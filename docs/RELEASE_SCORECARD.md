@@ -27,7 +27,7 @@ limit. (#42)
 
 | Check | Result |
 |---|---|
-| Unit tests, debug and release builds, release-hygiene checks (CI) | pass on a437a8e, the release code ([run 46164742442](https://github.com/namanwtf/atom/actions/runs/46164742442)), including the new tests for the update route; only Release readiness held the pull request until this scorecard |
+| Unit tests, debug and release builds, release-hygiene checks (CI) | the CI run on the last commit of #42 (the release code plus this file), shown on the pull request; the merge waits for it to pass, including the new tests for the update route |
 | Screenshots, dark and light | pass on 4c389a0 ([run 46153920735](https://github.com/namanwtf/atom/actions/runs/46153920735)), with four frames of the moving light, the multi-turn panel and the glass over a busy wallpaper; the commits after it change the update check, names and the test workflow, not the screens |
 | Side-by-side comparison | not a release gate |
 | End-to-end tasks | full run on 4c389a0 ([run 46153920772](https://github.com/namanwtf/atom/actions/runs/46153920772)) reached its 2-hour limit after 17 scored tasks on a slow runner (the model at 2.3 tok/s, under half the usual); 12 passed. A rerun of r and s alone was started on dd4105a ([run 46164551810](https://github.com/namanwtf/atom/actions/runs/46164551810)); the release did not wait for it, after the owner had waited more than six hours |
