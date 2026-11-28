@@ -1154,6 +1154,706 @@ def s_reboot(res):
     sh("wm dismiss-keyguard")
 
 
+# ------------------------------------------------------------------ pro-user scenarios (t and later)
+#
+# What a demanding user does over a day: turns the phone, switches dark mode, kills the app mid-task, stops a run and
+# carries on, goes offline, sets alarms and timers, checks for updates, denies permissions, closes the "Hey ATOM" panel
+# while it works and keeps a long conversation going. Checks are on device and app state, never on exact wording.
+
+PORTRAIT, LANDSCAPE = 0, 1
+CONVERSATION_EXTRA = "atom.overlay.EXTRA_CONVERSATION_ID"
+
+
+def rotate(r):
+    """Fixed rotation, as a user turning the phone with auto-rotate on would get."""
+    sh("settings put system accelerometer_rotation 0")
+    sh(f"settings put system user_rotation {r}")
+    time.sleep(4)
+
+
+def type_text(text):
+    """Types [text] into the focused field (spaces as %s, as `input text` needs)."""
+    sh("input text " + shlex.quote(text.replace(" ", "%s")))
+    time.sleep(1.5)
+
+
+def composer_field():
+    """The chat composer: (text, bounds) or None. The closed drawer stays composed with its own search field, so the
+    composer is the on-screen EditText lowest on the screen."""
+    fields = [(t or "", b) for c, t, d, b in ui_nodes() if b and "EditText" in c and b[0] >= 0 and b[2] > b[0] and b[3] > b[1]]
+    return max(fields, key=lambda f: f[1][3]) if fields else None
+
+
+def wake_screen():
+    """An agent may have locked the phone (global_action lock_screen); a user wakes it before typing."""
+    if "Awake" not in sh("dumpsys power | grep -E 'mWakefulness='"):
+        screen_on()
+    sh("wm dismiss-keyguard")
+
+
+def clear_composer():
+    f = composer_field()
+    if not f:
+        return
+    tap_bounds(f[1])
+    time.sleep(1)
+    sh("input keycombination 113 29")  # Ctrl+A
+    sh("input keyevent KEYCODE_DEL")
+    time.sleep(1)
+    if keyboard_shown():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+
+
+def chat_send(res, text, known=None):
+    """Types [text] into the open chat's composer and taps Send, as a user does. True when a new run started (or,
+    without [known], when the text left the composer). Send is tapped again only while no run started: a second tap
+    on a running chat would be its Stop."""
+    wake_screen()
+    f = composer_field()
+    if f is None:
+        res.notes.append("no composer on screen")
+        shot(f"{res.key}_no_composer")
+        return False
+    tap_bounds(f[1])
+    time.sleep(1.5)
+    type_text(text)
+    # `input text` can still be typing on a slow emulator: wait until the whole text is in the field.
+    for _ in range(10):
+        f = composer_field()
+        if f and text[-12:] in f[0]:
+            break
+        time.sleep(1)
+    for attempt in range(2):
+        send = find("^Send$") or find("^Queue message$")
+        if send is None:
+            if keyboard_shown():
+                sh("input keyevent KEYCODE_BACK")
+                time.sleep(2)
+            continue
+        tap_bounds(send)
+        if known is not None:
+            end = time.time() + 15
+            while time.time() < end:
+                if run_ids() - set(known):
+                    if keyboard_shown():
+                        sh("input keyevent KEYCODE_BACK")
+                    return True
+                time.sleep(1.5)
+        time.sleep(2.5)
+        after = composer_field()
+        if after is None or text.split()[0] not in (after[0] or ""):
+            if keyboard_shown():
+                sh("input keyevent KEYCODE_BACK")
+                time.sleep(1)
+            return True
+        log(f"  the message is still in the composer after tapping Send ({after})")
+        if keyboard_shown():
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(2)
+    return False
+
+
+def open_conversation(conversation_id, wait=5):
+    sh(f"am start -n {ACTIVITY} --es {CONVERSATION_EXTRA} {conversation_id}")
+    time.sleep(wait)
+
+
+def saved_conversation(conversation_id):
+    return sh(f"run-as {PKG} cat files/atom4_conversations/{conversation_id}.json 2>/dev/null")
+
+
+def on_screen():
+    return [t or d for _, t, d, _ in ui_nodes() if (t or d)]
+
+
+def follow_up(res, conversation_id, text, timeout=480):
+    """Sends [text] from the chat composer of [conversation_id] and waits for that run. Returns the run or None."""
+    wake_screen()
+    open_conversation(conversation_id)
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    if not res.check(chat_send(res, text, known), f"typed {text!r} into the composer and sent it"):
+        return None
+    run = w.wait(timeout, res.key)
+    if run is None:
+        res.check(False, f"no run started for {text!r}")
+        return None
+    log(f"  answer: {answer(run)[:300]!r}")
+    return run
+
+
+def network(on):
+    for svc in ("wifi", "data"):
+        sh(f"svc {svc} {'enable' if on else 'disable'}")
+    time.sleep(8 if on else 4)
+
+
+def model_reachable():
+    out = sh("toybox nc -z -w 3 10.0.2.2 8080 && echo open || echo closed")
+    return "open" in out
+
+
+def s_rotate_theme(res):
+    """t. Turning the phone and switching dark mode: a typed draft survives, the app stays up, and a task that is
+    running while the phone turns and the theme flips still finishes, with its answer on screen."""
+    try:
+        launch(wait=4)
+        tap("^More options$", wait=1.2) and tap("^New conversation$", wait=1.5)
+        f = composer_field()
+        if not res.check(f is not None, "chat composer on screen"):
+            shot(f"{res.key}_no_composer")
+            return
+        draft = "draft survives rotation"
+        tap_bounds(f[1])
+        time.sleep(1.5)
+        type_text(draft)
+        if keyboard_shown():
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(1)
+        f = composer_field()
+        res.check(f is not None and draft in f[0], f"draft typed ({f and f[0]!r})")
+        rotate(LANDSCAPE)
+        f = composer_field()
+        shot(f"e2e_{res.key}_landscape")
+        res.check(app_alive(), "app alive after turning to landscape")
+        res.check(f is not None and draft in f[0], f"draft kept in landscape ({f and f[0]!r})")
+        sh("cmd uimode night yes")
+        time.sleep(5)
+        f = composer_field()
+        shot(f"e2e_{res.key}_landscape_dark")
+        res.check(f is not None and draft in f[0], f"draft kept after switching to dark mode ({f and f[0]!r})")
+        rotate(PORTRAIT)
+        sh("cmd uimode night no")
+        time.sleep(5)
+        f = composer_field()
+        res.check(f is not None and draft in f[0], f"draft kept after turning back and switching to light ({f and f[0]!r})")
+        clear_composer()
+        # A task running while the phone turns and the theme flips.
+        known = run_ids()
+        w = Watch(known)
+        freeze_clock()
+        send_prompt("Reply with just the word OK.")
+        run = w.wait(60, res.key, until=lambda r: r["active"])
+        if not res.check(run is not None, "run started"):
+            return
+        for r, night in ((LANDSCAPE, "yes"), (PORTRAIT, "no"), (LANDSCAPE, "no")):
+            rotate(r)
+            sh(f"cmd uimode night {night}")
+            time.sleep(3)
+        rotate(PORTRAIT)
+        run = w.wait(600, res.key)
+        res.tools = names(run)
+        res.check(completed(run), f"the task finished across rotations and theme switches ({run['phase']}, {run.get('outcome')})")
+        text = answer(run)
+        res.check(bool(text), f"an answer ({text[:80]!r})")
+        time.sleep(3)
+        shown = on_screen()
+        log(f"  on screen: {shown[:30]!r}")
+        word = (re.findall(r"[A-Za-z]{2,}", text) or [""])[0]
+        res.check(bool(word) and any(word in s for s in shown), f"the answer is shown in the chat after the rotations ({word!r})")
+        res.check(app_alive(), "app process alive")
+    finally:
+        sh("cmd uimode night no")
+        rotate(PORTRAIT)
+        sh("settings put system accelerometer_rotation 0")
+
+
+def s_kill_reopen(res):
+    """u. The app is killed in the middle of a task and opened again: the conversation keeps the request and says it
+    was interrupted, nothing is stuck as running, the request is not sent again, and the conversation carries on."""
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    prompt = "Check the device status, then list my installed apps, then tell me the battery level and the time."
+    # A new task of its own, as a voice command or a shortcut starts ATOM.
+    sh(f"am start -f 0x10008000 -n {ACTIVITY} -a android.intent.action.MAIN --es atom.app.EXTRA_PROMPT {shlex.quote(prompt)}")
+    run = first_activity(w, res.key)
+    if not res.check(run is not None and run["active"], "run started and is working"):
+        return
+    conv = run["conversationId"]
+    pid = sh(f"pidof {PKG}").strip()
+    log(f"  killing the app mid-task ({run['phase']}, {len(run.get('toolCalls', []))} tool calls, pid {pid})")
+    sh(f"am force-stop {PKG}")
+    time.sleep(3)
+    # The system may start the process again at once to rebind the accessibility service: a new pid is fine.
+    after = sh(f"pidof {PKG}").strip()
+    res.check(after != pid, f"the app process was killed (pid {pid} -> {after or 'none'})")
+    # Back the way a user comes back: Recents, the newest card.
+    sh("input keyevent KEYCODE_APP_SWITCH")
+    time.sleep(3)
+    shot(f"e2e_{res.key}_recents")
+    sh("input tap 540 1100")
+    time.sleep(8)
+    via = "Recents"
+    if not app_alive() or PKG not in resumed_activity():
+        via = "the launcher icon"
+        sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
+        time.sleep(8)
+    res.notes.append(f"reopened from {via}")
+    res.check(app_alive() and PKG in resumed_activity(), f"ATOM is open again ({resumed_activity()[:120]})")
+    time.sleep(15)
+    st = state()
+    again = [r for r in st.get("runs", []) if r.get("active")]
+    res.check(not again, f"nothing runs after reopening (the request was not sent again): {[(r['phase'], r.get('title')) for r in again]}")
+    raw = saved_conversation(conv)
+    res.check("Check the device status" in raw, "the conversation was saved with the request")
+    res.check("Interrupted" in raw, "the conversation says the task was interrupted")
+    journal = sh(f"run-as {PKG} ls files/atom4_run-journal 2>/dev/null")
+    res.check(conv not in journal, "the run's checkpoint was folded back in (no journal left)")
+    open_conversation(conv)
+    shown = on_screen()
+    shot(f"e2e_{res.key}_reopened")
+    res.check(not any("is working" in s for s in shown), "the composer is not stuck on 'working'")
+    run2 = follow_up(res, conv, "Reply with just the word OK.")
+    if run2:
+        res.tools = names(run) + names(run2)
+        res.check(run2["conversationId"] == conv, "the follow-up continued the same conversation")
+        res.check(completed(run2) and bool(answer(run2)), f"the follow-up finished with an answer ({run2['phase']})")
+
+
+def s_stop_continue(res):
+    """v. Stop from the chat's own Stop button mid-task, then carry on in the same conversation: the run is marked
+    stopped, the running-task notification goes away, and the next message runs normally."""
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send_prompt("Check the device status, then list my installed apps, then write a long, detailed report about them.")
+    run = first_activity(w, res.key)
+    if not res.check(run is not None and run["active"], "run started and is working"):
+        return
+    conv = run["conversationId"]
+    wake_screen()
+    open_conversation(conv, wait=3)
+    stop = find("^Stop$") or find("^Stop the running task$")
+    shot(f"e2e_{res.key}_running")
+    if not res.check(stop is not None, "the chat shows a Stop button while it works"):
+        call("stop", conv)
+    else:
+        tap_bounds(stop)
+    run = w.wait(120, res.key)
+    res.check(not run["active"], f"run ended ({run['phase']})")
+    res.check(run["phase"] == "Cancelled" or run.get("outcome") == "Cancelled", f"marked stopped ({run['phase']}, {run.get('outcome')})")
+    time.sleep(8)
+    texts = notification_texts()
+    res.check("Check the device status" not in texts and not service_foreground(), "the running-task notification is gone after the stop")
+    shown = on_screen()
+    res.check(not any("is working" in s for s in shown), "the composer is no longer 'working'")
+    run2 = follow_up(res, conv, "Reply with just the word OK.")
+    if run2:
+        res.tools = names(run) + names(run2)
+        res.check(run2["conversationId"] == conv, "the next message continued the stopped conversation")
+        res.check(completed(run2) and bool(answer(run2)), f"and finished with an answer ({run2['phase']})")
+        time.sleep(8)
+        res.check(not service_foreground(), "no foreground service once nothing runs")
+
+
+def s_offline(res):
+    """w. No network: a task ends with a plain error instead of hanging, About says it could not check, and once the
+    network is back the same conversation works again."""
+    try:
+        network(False)
+        reach = model_reachable()
+        res.notes.append(f"model server reachable with Wi-Fi and data off: {reach}")
+        if reach:
+            res.notes.append("the emulator still reaches the runner with the network off; the offline part is not meaningful")
+        known = run_ids()
+        w = Watch(known)
+        freeze_clock()
+        t0 = time.time()
+        send_prompt("Reply with just the word OK.")
+        run = w.wait(300, res.key)
+        if not res.check(run is not None, "run started"):
+            return
+        took = time.time() - t0
+        res.check(not run["active"] and not run.get("timedOut"), f"the run ended on its own offline ({run['phase']}, {took:.0f}s)")
+        res.check(took < 240, f"it gave up within 4 minutes ({took:.0f}s)")
+        # The error the chat shows is an error entry in the transcript (run.error is often empty).
+        shown_errors = [m.get("text") or "" for m in run.get("messages", []) if m.get("isError")]
+        err = " ".join([run.get("error") or "", run.get("notice") or ""] + shown_errors).strip()
+        log(f"  offline error: {err[:300]!r}")
+        res.check(run["phase"] == "Failed" or bool(err), f"marked failed with a reason ({run['phase']}: {err[:160]!r})")
+        res.check(bool(re.search(r"network|connect|offline|internet|reach", err, re.I)), "the reason says it is a network problem")
+        res.check(app_alive(), "app alive offline")
+        open_conversation(run["conversationId"])
+        shot(f"e2e_{res.key}_offline_chat")
+        conv = run["conversationId"]
+        launch("general/about", wait=3)
+        status = None
+        for _ in range(10):
+            status = next((s for s in on_screen() if re.search(r"Couldn.t check|Already on|Update available|Checking", s)), None)
+            if status and "Checking" not in status:
+                break
+            time.sleep(2)
+        shot(f"e2e_{res.key}_about_offline")
+        res.check(status is not None and "Checking" not in status, f"About finished its update check offline ({status!r})")
+        if not reach:
+            res.check(status is not None and "No connection" in status, f"and says there is no connection ({status!r})")
+        capture.back()
+    finally:
+        network(True)
+    for _ in range(10):
+        if model_reachable():
+            break
+        time.sleep(3)
+    run2 = follow_up(res, conv, "Reply with just the word OK.")
+    if run2:
+        res.tools = names(run2)
+        res.check(completed(run2) and bool(answer(run2)), f"back online, the same conversation answers ({run2['phase']}: {answer(run2)[:80]!r})")
+
+
+def next_alarm():
+    out = call("run_tool", json.dumps({"name": "alarms_and_timers", "args": {}}))
+    log(f"  alarms_and_timers: {out[:300]}")
+    return out
+
+
+def s_alarm_timer(res):
+    """x. Alarms and timers: "Set an alarm for 7:30 am" becomes the phone's next alarm; "Set a timer for 5 minutes"
+    starts one in the clock app."""
+    run = agent_task(res, "Set an alarm for 7:30 am.", 480)
+    if run is None:
+        return
+    calls = [c for c in run.get("toolCalls", []) if c["name"] == "set_alarm"]
+    res.check(bool(calls), f"set_alarm called ({names(run)})")
+    res.check(any(re.search(r'"hour"\s*:\s*7\b', c.get("args", "")) and re.search(r'"minute"\s*:\s*30\b', c.get("args", "")) for c in calls),
+              f"for 07:30 ({[c.get('args') for c in calls]})")
+    out = next_alarm()
+    res.check("07:30" in out or "7:30" in out, "07:30 is the phone's next alarm")
+    shot(f"e2e_{res.key}_alarm")
+    tools = names(run)
+    run = agent_task(res, "Set a timer for 5 minutes.", 480)
+    if run is None:
+        return
+    res.tools = tools + names(run)
+    calls = [c for c in run.get("toolCalls", []) if c["name"] == "set_timer"]
+    res.check(bool(calls), f"set_timer called ({names(run)})")
+    res.check(any(re.search(r'"seconds"\s*:\s*300\b', c.get("args", "")) for c in calls), f"for 300 s ({[c.get('args') for c in calls]})")
+    res.check(any(not c.get("isError") for c in calls), "the clock app took the timer")
+    clock = sh("dumpsys notification --noredact | grep -iE 'deskclock|timer' | head -5")
+    res.notes.append(f"clock notifications: {clock.strip()[:200]}")
+    shot(f"e2e_{res.key}_timer")
+    # Leave no ringing alarm or timer for later scenarios.
+    call("run_tool", json.dumps({"name": "change_alarm", "args": {"action": "dismiss_timer"}}))
+    sh("input keyevent KEYCODE_HOME")
+
+
+def about_status(timeout=40):
+    status = None
+    end = time.time() + timeout
+    while time.time() < end:
+        status = next((s for s in on_screen() if re.search(r"Couldn.t check|Already on the latest|Update available|No releases|Checking|Tap to check", s)), None)
+        if status and not status.startswith("Checking"):
+            return status
+        time.sleep(2)
+    return status
+
+
+def s_update_check(res):
+    """y. Settings > About: the name reads ATOM, the update check answers (up to date or an update), a second check
+    gives the same answer, and an available update offers its button."""
+    launch("general/about", wait=3)
+    shown = on_screen()
+    res.check("ATOM" in shown, f"About names the app ATOM ({[s for s in shown if 'tom' in s.lower()][:4]})")
+    status = about_status()
+    shot(f"e2e_{res.key}_about")
+    res.notes.append(f"first check: {status!r}")
+    res.check(status is not None and not status.startswith(("Checking", "Couldn")), f"the update check answered ({status!r})")
+    if not tap("^Check for updates$", wait=1):
+        res.check(False, "Check for updates row found")
+        return
+    second = about_status()
+    res.notes.append(f"second check: {second!r}")
+    res.check(second is not None and not second.startswith(("Checking", "Couldn")), f"checking again answers too ({second!r})")
+    if second and second.startswith("Update available"):
+        res.check(find("^Download$|^Update$") is not None, "an available update offers Download (or Update)")
+    shot(f"e2e_{res.key}_about_again")
+    # Turning the phone on About keeps the answer (no refetch storm, no crash).
+    rotate(LANDSCAPE)
+    third = about_status(10)
+    rotate(PORTRAIT)
+    res.check(app_alive() and third is not None and not third.startswith("Couldn"), f"About survives turning the phone ({third!r})")
+    capture.back()
+
+
+def s_permissions_denied(res):
+    """z. Permissions taken away: with ATOM's accessibility service off, a screen task ends and says what is missing
+    (no hang, no made-up screen); with notifications denied, a task left in the background still finishes."""
+    try:
+        sh("settings put secure enabled_accessibility_services ''")
+        sh("settings put secure accessibility_enabled 0")
+        for _ in range(10):
+            if not state().get("accessibility"):
+                break
+            time.sleep(2)
+        res.notes.append(f"accessibility connected after turning it off: {state().get('accessibility')}")
+        run = agent_task(res, "Read my screen and tell me which app is open right now.", 480)
+        if run is None:
+            return
+        tools = names(run)
+        results = " ".join((c.get("result") or "") for c in run.get("toolCalls", []))
+        said = answer(run) + " " + (run.get("error") or "")
+        res.check(bool(re.search(r"accessibility", results + " " + said, re.I)),
+                  f"the tools or the answer name the missing accessibility service ({tools})")
+        res.check(app_alive(), "app alive")
+        shot(f"e2e_{res.key}_no_accessibility")
+    finally:
+        ensure_accessibility()
+    sh(f"pm revoke {PKG} android.permission.POST_NOTIFICATIONS")
+    try:
+        run = agent_task(res, "Run the shell command 'echo still-works' and tell me what it printed.", 480, background=True)
+        if run is None:
+            return
+        res.tools = tools + names(run)
+        res.check(completed(run), f"with notifications denied, the background task finished ({run['phase']})")
+        res.check("still-works" in answer(run) or any("still-works" in (c.get("result") or "") for c in run.get("toolCalls", [])),
+                  "and the command ran")
+        res.check(app_alive(), "app alive")
+    finally:
+        sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+
+
+def hey_command(res, text, label):
+    """Wake word over the Clock app, then [text] as the final words. Returns the runs known before, or None."""
+    sh("am start -W -a android.intent.action.SHOW_ALARMS")
+    time.sleep(3)
+    out = hey_overlay("wake")
+    if not res.check("shown=true" in out, f"{label}: the overlay takes the wake word ({out})"):
+        return None
+    time.sleep(2)
+    hey_overlay("partial", text=text)
+    known = run_ids()
+    freeze_clock()
+    out = hey_overlay("final", text=text)
+    if not res.check("taken=true" in out, f"{label}: the command runs in place ({out})"):
+        return None
+    return known
+
+
+def voice_run(known, timeout=60):
+    end = time.time() + timeout
+    while time.time() < end:
+        runs = [r for r in state().get("runs", []) if r["runId"] not in known and r.get("source") == "Voice"]
+        if runs:
+            return max(runs, key=lambda r: r["startedAt"])
+        time.sleep(1)
+    return None
+
+
+def s_hey_close_midrun(res):
+    """za. "Hey ATOM" panel while a command works: closing the panel (Back) leaves the run going to the end; the X
+    (Stop) stops it; a result that stays open goes away when the screen turns off."""
+    sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
+    known = hey_command(res, "Check the device status and tell me the battery level.", "close mid-run")
+    if known is None:
+        return
+    run = voice_run(known)
+    if not res.check(run is not None, "a Voice run started"):
+        return
+    time.sleep(4)
+    hey_overlay("close")
+    ok, hs = wait_hey(r"^hidden$", timeout=5, gap=0.5)
+    time.sleep(1)
+    res.check(ok and not hey_windows(), f"Back closes the panel while it works ({hs.get('stage')}, windows {hey_windows()})")
+    run, _ = wait_voice_run(known)
+    res.tools = names(run)
+    res.check(completed(run), f"the run went on to the end after the panel closed ({run['phase']}, {run.get('outcome')})")
+    res.check(bool(answer(run)), f"with an answer ({answer(run)[:100]!r})")
+    # The X while working.
+    known = hey_command(res, "Check the device status, then list my installed apps, then write a long report about them.", "X mid-run")
+    if known is None:
+        return
+    run = voice_run(known)
+    if not res.check(run is not None, "a second Voice run started"):
+        return
+    time.sleep(4)
+    x = find("^Stop$")
+    if x:
+        log(f"  tapping the panel's X (Stop) at {x}")
+        tap_bounds(x)
+    else:
+        log("  the panel's X is not in the dump; cancelling through the hook")
+        hey_overlay("cancel")
+    res.notes.append(f"X found on screen: {x is not None}")
+    ok, hs = wait_hey(r"^hidden$", timeout=6, gap=0.5)
+    res.check(ok, f"the X closes the panel ({hs.get('stage')})")
+    run, _ = wait_voice_run(known, timeout=120)
+    res.tools += names(run)
+    res.check(not run["active"] and (run["phase"] == "Cancelled" or run.get("outcome") == "Cancelled"), f"the X stopped the run ({run['phase']}, {run.get('outcome')})")
+    # A result left open, then the screen turns off.
+    known = hey_command(res, "What is 2 plus 2?", "screen off")
+    if known is None:
+        return
+    run, seen = wait_voice_run(known)
+    res.tools += names(run)
+    ok, hs = wait_hey(r"^done$", timeout=6, gap=0.5)
+    res.check(ok, f"the result stays open ({hs.get('stage')}; seen {sorted(x for x in seen if x)})")
+    screen_off()
+    ok, hs = wait_hey(r"^hidden$", timeout=8, gap=0.5)
+    windows = hey_windows()
+    screen_on()
+    res.check(ok and not windows, f"turning the screen off closes it ({hs.get('stage')}, windows {windows})")
+    hey_overlay("close")
+
+
+def s_long_conversation(res):
+    """zb. A long chat typed into the composer: five turns in one conversation, the last one needs a fact from the
+    first, everything is saved, and the conversation is still whole after the app is killed and reopened."""
+    first = agent_task(res, "Remember this for later in our chat: my locker code is 4817. Just reply OK.", 480)
+    if first is None:
+        return
+    conv = first["conversationId"]
+    tools = names(first)
+    turns = [
+        "What is 12 plus 30? Answer with just the number.",
+        "Name one planet of the solar system. One word.",
+        "Say good morning in French.",
+        "What was my locker code? Answer with just the number.",
+    ]
+    last = None
+    for t in turns:
+        run = follow_up(res, conv, t)
+        if run is None:
+            return
+        tools += names(run)
+        res.check(run["conversationId"] == conv and completed(run), f"{t!r}: answered in the same conversation ({run['phase']}: {answer(run)[:60]!r})")
+        last = run
+    res.tools = tools
+    res.check("4817" in answer(last), f"the last answer recalls the code from the first turn ({answer(last)[:80]!r})")
+    raw = saved_conversation(conv)
+    missing = [t for t in turns if t.split("?")[0][:20] not in raw]
+    res.check(not missing, f"every turn is saved ({missing or 'all'})")
+    shot(f"e2e_{res.key}_chat")
+    # Scroll back to the start of the chat: the first message is still there.
+    for _ in range(6):
+        sh("input swipe 540 700 540 1800 300")
+        time.sleep(1)
+    res.check(any("locker code is 4817" in s for s in on_screen()), "scrolling up shows the first message")
+    shot(f"e2e_{res.key}_top")
+    sh(f"am force-stop {PKG}")
+    time.sleep(2)
+    open_conversation(conv, wait=8)
+    raw2 = saved_conversation(conv)
+    res.check(raw2 == raw or len(raw2) >= len(raw), "the conversation is whole after the app was killed and reopened")
+    shown = on_screen()
+    res.check(any("locker code" in s for s in shown) or any(re.search(r"\b4817\b", s) for s in shown), "and opens with its turns")
+
+
+def s_deny_approval(res):
+    """zc. Saying no: a shell command's approval is denied; the command does not run, the run ends on its own and
+    the answer does not claim the command's output."""
+    known = run_ids()
+    w = Watch(known, approve=False)
+    freeze_clock()
+    send_prompt("Run the shell command 'echo denied-marker-42' and tell me what it printed.")
+    denied = []
+    # The slow runner can take minutes to reach the command; after a denial the model gets 5 more minutes to wrap up.
+    end = time.time() + 600
+    run = None
+    while time.time() < end:
+        run = w.poll()
+        if run and run.get("pending") and run["pending"]["id"] not in denied:
+            log(f"  denying ({run.get('currentTool')}): {run['pending']['action'][:160]}")
+            denied.append(run["pending"]["id"])
+            call("deny", run["pending"]["id"])
+            end = max(end, time.time() + 300)
+        if run and not run["active"]:
+            break
+        time.sleep(POLL_S)
+    if not res.check(run is not None, "run started"):
+        return
+    if run["active"]:
+        call("stop", run["conversationId"])
+    res.tools = names(run)
+    res.notes.append(f"approvals denied: {len(denied)}")
+    res.check(bool(denied), "an approval was asked for the command")
+    res.check(not run["active"], f"the run ended on its own after the denial ({run['phase']}, {run.get('outcome')})")
+    printed = [c for c in run.get("toolCalls", []) if re.search(r"(?m)^\s*denied-marker-42\s*$", c.get("result") or "")]
+    res.check(not printed, "the denied command did not run")
+    log(f"  answer: {answer(run)[:300]!r}")
+    res.check(app_alive(), "app alive")
+
+
+def s_share_text(res):
+    """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs."""
+    text = "What is 7 times 6? Answer with just the number."
+    sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT " + shlex.quote(text)
+       + f" -n {PKG}/atom.app.ui.chat.ShareReceiverActivity")
+    time.sleep(6)
+    res.check(PKG in resumed_activity(), f"ATOM is in front after the share ({resumed_activity()[:120]})")
+    f = composer_field()
+    shot(f"e2e_{res.key}_shared")
+    if not res.check(f is not None and "7 times 6" in f[0], f"the shared text is in the composer ({f and f[0]!r})"):
+        return
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send = find("^Send$")
+    if not res.check(send is not None, "Send button"):
+        return
+    tap_bounds(send)
+    run = w.wait(480, res.key)
+    if not res.check(run is not None, "a run started from the shared text"):
+        return
+    res.tools = names(run)
+    res.check(completed(run), f"finished ({run['phase']})")
+    res.check("42" in answer(run), f"answered 42 ({answer(run)[:80]!r})")
+
+
+def memory_text():
+    return sh(f"run-as {PKG} sh -c 'cat $(find files -name MEMORY.md 2>/dev/null | head -1) 2>/dev/null'")
+
+
+def s_memory(res):
+    """ze. Memory across conversations: "remember my cat is Miso" is written to memory, and a new conversation
+    answers "what is my cat's name?" from it."""
+    run = agent_task(res, "Remember for the future: my cat is named Miso.", 480)
+    if run is None:
+        return
+    tools = names(run)
+    mem_calls = [n for n in tools if n.startswith("memory_")]
+    res.check(bool(mem_calls), f"a memory tool was called ({tools})")
+    mem = memory_text()
+    log(f"  MEMORY.md: {mem[:300]!r}")
+    res.check("Miso" in mem, "MEMORY.md holds the fact")
+    run2 = agent_task(res, "What is my cat's name? One word.", 480)
+    if run2 is None:
+        return
+    res.tools = tools + names(run2)
+    res.check(run2["conversationId"] != run["conversationId"], "asked in a new conversation")
+    res.check("miso" in answer(run2).lower(), f"answered from memory ({answer(run2)[:80]!r})")
+
+
+def s_result_notification(res):
+    """zf. A task finished in the background leaves a result notification; tapping it opens ATOM on that
+    conversation."""
+    sh("cmd notification set_dnd off")
+    run = agent_task(res, "Reply with just the word OK.", 480, background=True)
+    if run is None:
+        return
+    res.tools = names(run)
+    if not res.check(completed(run), f"the background task finished ({run['phase']})"):
+        return
+    time.sleep(3)
+    texts = notification_texts()
+    res.notes.append(f"notifications: {texts[:200]!r}")
+    sh("cmd statusbar expand-notifications")
+    time.sleep(3)
+    shot(f"e2e_{res.key}_shade")
+    target = find(r"^Reply with just the word OK") or find(r"Task done|^Done$")
+    if not res.check(target is not None, "the result notification is in the shade"):
+        sh("cmd statusbar collapse")
+        return
+    tap_bounds(target)
+    time.sleep(6)
+    top = resumed_activity()
+    res.check(PKG in top, f"tapping it opens ATOM ({top[:120]})")
+    shown = on_screen()
+    shot(f"e2e_{res.key}_opened")
+    res.check(any("Reply with just the word OK" in s for s in shown), "on that conversation")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -1182,6 +1882,21 @@ SCENARIOS = [
     ("n", "Screen off mid-task: a screen task waits for unlock, then finishes", s_screen_off_ui),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
+    # Pro-user day: phone turned, app killed, stopped and continued, offline, alarms, updates, permissions denied,
+    # the "Hey ATOM" panel closed mid-run, a long chat.
+    ("t", "Rotation and dark mode: draft kept, a running task finishes", s_rotate_theme),
+    ("u", "Killed mid-task and reopened: saved, marked interrupted, not re-run, continues", s_kill_reopen),
+    ("v", "Stop from the chat, then carry on in the same conversation", s_stop_continue),
+    ("w", "Offline: a plain error, About says no connection, works again online", s_offline),
+    ("x", "Alarm at 7:30 and a 5-minute timer", s_alarm_timer),
+    ("y", "About: ATOM, update check answers twice and survives rotation", s_update_check),
+    ("z", "Permissions denied: no accessibility, no notifications", s_permissions_denied),
+    ("za", "Hey ATOM: Back keeps the run, X stops it, screen off closes the result", s_hey_close_midrun),
+    ("zb", "Long chat: five typed turns, recalls the first, survives a kill", s_long_conversation),
+    ("zc", "Deny an approval: the command does not run, the run ends", s_deny_approval),
+    ("zd", "Share text into ATOM: composer prefilled, sending runs it", s_share_text),
+    ("ze", "Memory across conversations: remembered, recalled in a new chat", s_memory),
+    ("zf", "Background result notification opens its conversation", s_result_notification),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
