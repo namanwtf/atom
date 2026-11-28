@@ -159,15 +159,17 @@ internal fun Dot(color: Color, description: String? = null) {
  * A counter that steps once per [periodMs] while composed. Motion shown for as long as a task runs uses it instead
  * of an infinite animation: one redraw per step, not one per frame. A continuous animation kept the chat drawing
  * every frame for the whole task, which on a slow phone (and the CI emulator) left typed keys waiting seconds (#69).
- * Read the value in a draw-phase lambda (graphicsLayer) so a step redraws without recomposing.
+ * Read the value in a draw-phase lambda (graphicsLayer) so a step redraws without recomposing. Steps fall on
+ * shared clock boundaries ([RunMotion.nextStepIn]), so every sign on screen (and [LiveTimer]) changes in the same
+ * frame: at most one redraw per [RunMotion.STEP_MS], however many signs show.
  */
 @Composable
 internal fun rememberTick(periodMs: Long): State<Int> {
-    val tick = remember { mutableIntStateOf(0) }
+    val tick = remember { mutableIntStateOf(RunMotion.stepOf(System.currentTimeMillis(), periodMs)) }
     LaunchedEffect(periodMs) {
         while (true) {
-            delay(periodMs)
-            tick.intValue++
+            delay(RunMotion.nextStepIn(System.currentTimeMillis(), periodMs))
+            tick.intValue = RunMotion.stepOf(System.currentTimeMillis(), periodMs)
         }
     }
     return tick
@@ -175,8 +177,16 @@ internal fun rememberTick(periodMs: Long): State<Int> {
 
 /** Slow motion for running things: a dot or icon that breathes between full and [low] alpha, one step at a time. */
 internal object RunMotion {
-    const val BREATH_MS = 700L
-    const val WAVE_MS = 400L
+    /** The shared step: every period below is a multiple of it, so their changes land in the same frames. */
+    const val STEP_MS = 500L
+    const val BREATH_MS = 1_000L
+    const val WAVE_MS = 500L
+
+    /** Which step of [periodMs] the clock [nowMs] is in. */
+    fun stepOf(nowMs: Long, periodMs: Long): Int = ((nowMs / periodMs) % Int.MAX_VALUE).toInt()
+
+    /** Milliseconds to the next boundary of [periodMs] (never 0, so a loop cannot spin). */
+    fun nextStepIn(nowMs: Long, periodMs: Long): Long = periodMs - nowMs % periodMs
 
     fun breath(tick: Int, low: Float): Float = if (tick % 2 == 0) 1f else low
 
@@ -218,7 +228,8 @@ internal fun LiveTimer(startedAt: Long, showAfterMs: Long = 3_000, color: Color 
     var now by remember(startedAt) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(startedAt) {
         while (true) {
-            delay(1_000)
+            // On the shared clock's second boundaries, so the timer changes in the same frame as the running signs.
+            delay(RunMotion.nextStepIn(System.currentTimeMillis(), 1_000))
             now = System.currentTimeMillis()
         }
     }

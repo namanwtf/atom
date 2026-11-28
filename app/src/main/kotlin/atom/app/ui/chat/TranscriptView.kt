@@ -679,10 +679,10 @@ private fun ReasoningBlock(t: WorkEntry.Thought) {
     }
 }
 
-/** Alpha 1 ↔ 0.58, one step every 820 ms, while something is live (see [rememberTick]). */
+/** Alpha 1 ↔ 0.58, one step a second, while something is live (see [rememberTick]). */
 @Composable
 private fun Modifier.pulsing(): Modifier {
-    val tick = rememberTick(820)
+    val tick = rememberTick(RunMotion.BREATH_MS)
     return this.graphicsLayer { this.alpha = RunMotion.breath(tick.value, 0.58f) }
 }
 

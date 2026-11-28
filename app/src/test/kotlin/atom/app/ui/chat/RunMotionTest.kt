@@ -26,7 +26,18 @@ class RunMotionTest {
 
     @Test
     fun stepsAreSlowEnoughToLeaveTheMainThreadAlone() {
-        assertTrue(RunMotion.WAVE_MS >= 250 && RunMotion.BREATH_MS >= 250)
+        assertTrue(RunMotion.STEP_MS >= 500)
+        // Every period is a multiple of the shared step, so all signs change in the same frame.
+        listOf(RunMotion.WAVE_MS, RunMotion.BREATH_MS, 1_000L).forEach { assertEquals(0L, it % RunMotion.STEP_MS, "$it") }
+    }
+
+    @Test
+    fun stepsFallOnSharedClockBoundaries() {
+        assertEquals(500L, RunMotion.nextStepIn(10_000, 500))
+        assertEquals(1L, RunMotion.nextStepIn(10_499, 500))
+        assertEquals(300L, RunMotion.nextStepIn(10_700, 1_000))
+        assertEquals(20, RunMotion.stepOf(10_000, 500))
+        assertEquals(RunMotion.stepOf(10_999, 1_000), RunMotion.stepOf(10_000, 1_000))
     }
 
     @Test
