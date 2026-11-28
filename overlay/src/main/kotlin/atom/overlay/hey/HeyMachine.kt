@@ -46,7 +46,14 @@ internal sealed interface HeyStage {
     data class Opening(val words: String) : HeyStage
 
     /** The run ended. [result] is its final message (plain text, shortened), or its error when [ok] is false. */
-    data class Done(val words: String, val conversationId: String, val ok: Boolean, val result: String) : HeyStage
+    /** [verdict]: the task-level check of a run that acted on the phone (Verified, Not verified, Failed). */
+    data class Done(
+        val words: String,
+        val conversationId: String,
+        val ok: Boolean,
+        val result: String,
+        val verdict: atom.core.agent.TaskVerdict? = null,
+    ) : HeyStage
 
     /** Nothing usable was heard. */
     data object Missed : HeyStage
@@ -268,7 +275,7 @@ internal object HeyMachine {
         val ok = run.phase == RunPhase.Done
         val text = if (ok) Markdown.plain(run.text) else run.error.orEmpty()
         // The answer stays, with the chat bar for a follow-up, until the user closes the panel: no timer.
-        return HeyStep(HeyStage.Done(stage.words, stage.conversationId, ok, shorten(text)), listOf(HeyEffect.ClearTimer))
+        return HeyStep(HeyStage.Done(stage.words, stage.conversationId, ok, shorten(text), run.verdict.takeIf { ok }), listOf(HeyEffect.ClearTimer))
     }
 
     /** One paragraph of at most [RESULT_CHARS], cut at a word with an ellipsis. */

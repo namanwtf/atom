@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import atom.core.agent.TaskStatus
 import atom.overlay.Overlay
 import atom.overlay.R
 import atom.overlay.ui.ApprovalCard
@@ -410,7 +411,12 @@ internal fun ResultCard() {
     var drag by remember(r) { mutableFloatStateOf(0f) }
     val threshold = with(density) { 96.dp.toPx() }
     val c = MaterialTheme.colorScheme
-    val accent = if (r.ok) Green else c.error
+    val status = r.verdict?.status
+    val accent = when {
+        !r.ok || status == TaskStatus.Failed -> c.error
+        status == TaskStatus.NotVerified -> Amber
+        else -> Green
+    }
     Column(
         Modifier
             .padding(10.dp)
@@ -441,12 +447,15 @@ internal fun ResultCard() {
             Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(c.onSurfaceVariant.copy(alpha = 0.4f)))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PhaseIndicator(if (r.ok) Phase.Finished else Phase.Failed, accent)
+            PhaseIndicator(if (r.ok && status != TaskStatus.Failed) Phase.Finished else Phase.Failed, accent)
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(
                     when {
                         !r.ok -> R.string.overlay_result_failed
+                        status == TaskStatus.Verified -> R.string.overlay_result_verified
+                        status == TaskStatus.NotVerified -> R.string.overlay_result_not_verified
+                        status == TaskStatus.Failed -> R.string.overlay_result_check_failed
                         locked -> R.string.overlay_result_ready_locked
                         else -> R.string.overlay_result_ready
                     },
@@ -458,6 +467,18 @@ internal fun ResultCard() {
             )
             Spacer(Modifier.weight(1f))
             if (r.text.isNotBlank() && !locked) RoundCopy(onClick = { RunOverlays.copy(context, r.text) })
+        }
+        // The check's evidence in one line (what was seen, or what could not be confirmed).
+        val evidence = r.verdict?.evidence
+        if (!evidence.isNullOrBlank() && !locked) {
+            Text(
+                evidence,
+                color = c.onSurfaceVariant,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         // Over the lock screen only the outcome shows: no answer text, no Copy, nothing that opens the app.
         if (r.text.isNotBlank() && !locked) {

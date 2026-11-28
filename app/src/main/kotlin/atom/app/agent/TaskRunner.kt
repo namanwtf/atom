@@ -144,6 +144,8 @@ data class LiveRun(
     val replyingLabel: String? = null,
     /** This run produces an alternative character reply (no tools) instead of a new turn. */
     val regenerating: Boolean = false,
+    /** For a finished run that acted on the phone: whether its result was checked (Verified, Not verified, Failed). */
+    val verdict: atom.core.agent.TaskVerdict? = null,
 ) {
     val active: Boolean get() = phase.active
 }
@@ -701,6 +703,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             pending = run.pending?.let { HostApproval(it.id, it.action, it.expiresAtMillis, it.reason) },
             queued = queues[run.conversation.id]?.items?.value?.map { it.text }.orEmpty(),
             error = run.error,
+            verdict = run.verdict,
         )
     }
 
@@ -731,6 +734,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         /** The run ended at the step limit because the loop guard found it repeating itself. */
         private var stuck = false
+
+        /** The task-level check the agent ended with; null for a run that did nothing on the phone. */
+        private var verdict: atom.core.agent.TaskVerdict? = null
         private var routed: RoutedEngine? = null
         private var support = ReasoningSupport.None
         private var journalOpen = false
@@ -807,6 +813,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 lease.acquire(runId)
                 updateRun(id) { if (phase == RunPhase.WaitingForControl) copy(phase = RunPhase.Running) else this }
             }
+
+            // Only a run that holds phone control (it drove the screen) has the screen read for its end check.
+            override suspend fun finalState(): String? = if (lease.holds(runId)) atom.device.screen.FinalScreen.describe() else null
         }
 
         /**
@@ -908,7 +917,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     // use them again (only its final reply replaces the old one).
                     .let { c -> if (request.regenerate != null && !regenerateUsesTools()) c.copy(maxSteps = 1, wrapUpPrompt = null) else c }
                     .let { c -> if (request.regenerate != null) c.copy(maxSteps = minOf(c.maxSteps, REGENERATE_MAX_STEPS)) else c }
-                    .let { c -> if (tiny) c.copy(maxSteps = minOf(c.maxSteps, TinyModel.MAX_STEPS)) else c }
+                    // A tiny model is no judge of its own work and has no room for one more request: its phone actions
+                    // are still checked, without the end-of-task check.
+                    .let { c -> if (tiny) c.copy(maxSteps = minOf(c.maxSteps, TinyModel.MAX_STEPS), verify = c.verify.copy(finalCheck = false)) else c }
                     .copy(contextWindow = window, autoCompact = autoCompact)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
@@ -1207,6 +1218,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         StopReason.OutputLimit -> RunOutcome.OutputLimit
                     }
                     stuck = event.reason == StopReason.Stuck
+                    verdict = event.verdict
                 }
                 is AgentEvent.Failed -> {
                     if (event.failure == atom.core.llm.LlmFailure.Unreadable) {
@@ -1443,6 +1455,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 RunOutcome.OutputLimit -> stored += StoredMessage.notice(app.getString(atom.app.R.string.run_output_limit))
                 else -> Unit
             }
+            if (outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit) verdict?.let { v ->
+                val res = when (v.status) {
+                    atom.core.agent.TaskStatus.Verified -> atom.app.R.string.run_verified
+                    atom.core.agent.TaskStatus.NotVerified -> atom.app.R.string.run_not_verified
+                    atom.core.agent.TaskStatus.Failed -> atom.app.R.string.run_check_failed
+                }
+                stored += StoredMessage.notice(app.getString(res, v.evidence)).copy(isError = v.status == atom.core.agent.TaskStatus.Failed)
+            }
             val final = request.regenerate?.let { regenerated(it) } ?: snapshot()
             saved = runCatching { graph.conversations.save(final) }.isSuccess
             if (saved && journalOpen) {
@@ -1464,6 +1484,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     outcome = outcome,
                     error = error,
                     finalText = finalText,
+                    verdict = verdict?.takeIf { outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit },
                     pending = null,
                     currentTool = null,
                     hostedTool = null,

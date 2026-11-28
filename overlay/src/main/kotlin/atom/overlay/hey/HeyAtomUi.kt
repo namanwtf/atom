@@ -312,13 +312,21 @@ private fun Header(s: HeyStage) {
         is HeyStage.Listening -> stringResource(R.string.hey_atom_listening)
         is HeyStage.Heard, is HeyStage.Opening -> stringResource(R.string.hey_atom_got_it)
         is HeyStage.Working -> statusLabel(s.status)
-        is HeyStage.Done -> stringResource(if (s.ok) R.string.hey_atom_done else R.string.hey_atom_failed)
+        is HeyStage.Done -> stringResource(
+            when {
+                !s.ok -> R.string.hey_atom_failed
+                s.verdict?.status == atom.core.agent.TaskStatus.Verified -> R.string.overlay_result_verified
+                s.verdict?.status == atom.core.agent.TaskStatus.NotVerified -> R.string.overlay_result_not_verified
+                s.verdict?.status == atom.core.agent.TaskStatus.Failed -> R.string.overlay_result_check_failed
+                else -> R.string.hey_atom_done
+            },
+        )
         is HeyStage.Typing -> stringResource(R.string.hey_atom_typing)
         HeyStage.Missed -> stringResource(R.string.hey_atom_missed_title)
         HeyStage.Hidden -> ""
     }
     val color = when {
-        s is HeyStage.Done && !s.ok -> h.error
+        s is HeyStage.Done && (!s.ok || s.verdict?.status == atom.core.agent.TaskStatus.Failed) -> h.error
         s == HeyStage.Missed -> h.words
         else -> h.label
     }

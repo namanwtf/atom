@@ -6,6 +6,10 @@
     <!-- Runs -->
     <string name="run_interrupted">Interrupted. Finished steps were restored; nothing was replayed.</string>
     <string name="run_stopped">Stopped</string>
+    <!-- The task-level check after a run that acted on the phone: status, then one line of evidence. -->
+    <string name="run_verified">Verified · %1$s</string>
+    <string name="run_not_verified">Not verified · %1$s</string>
+    <string name="run_check_failed">Failed · %1$s</string>
     <string name="run_failed">Runtime failed</string>
     <string name="run_no_text">The run completed without a text response.</string>
     <string name="run_save_failed">Couldn\'t save the conversation. Please try again.</string>
