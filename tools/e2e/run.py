@@ -326,6 +326,18 @@ class Result:
         self.tools = []
         self.duration = 0.0
         self.speed = ""
+        self.skipped = None
+
+    def skip(self, reason):
+        """Not run here, for a reason found at run time on this device (printed, listed, never counted as passed)."""
+        self.skipped = reason
+        self.notes.append("skipped: " + reason)
+
+    @property
+    def verdict(self):
+        if self.skipped:
+            return "SKIPPED"
+        return "PASS" if self.passed else ("FAIL" if self.core else "FAIL (optional)")
 
     def check(self, ok, what):
         self.notes.append(("ok: " if ok else "FAIL: ") + what)
@@ -408,6 +420,48 @@ def s_warm_up(res):
         res.check(bool(answer(run)), "an answer came back")
 
 
+def linux_cannot_run_guest(linux):
+    """Why this device cannot run Linux guest commands at all, or None. Found at run time, so a runner where PRoot
+    works runs scenario a again by itself. On the x86_64 CI emulator the arm64 PRoot runs through ndk_translation
+    and runs no guest command (#62)."""
+    if "Ready" in linux:
+        probe = call("run_tool", json.dumps({"name": "terminal_run", "args": {"command": "echo e2e-probe-ok", "env": "linux", "timeout_s": 60}}))
+        log(f"  Linux probe: {probe[:200]}")
+        if "e2e-probe-ok" not in probe and "timed out" in probe:
+            return f"PRoot ran no guest command in 60 s (probe `echo e2e-probe-ok`: {probe[:160]})"
+        return None
+    if "Installing" not in linux:
+        return None
+    queued = SETUP.get("linux_queued_at")
+    waited = time.time() - queued if queued else 0
+    # The installer's latest output line rides along with its progress; none at all after 10 minutes means its
+    # first guest command never printed (apk update prints at once).
+    if "detail=null" in linux and waited >= 600:
+        return f"PRoot ran no guest command: the Linux installer printed nothing in {waited / 60:.0f} min ({linux[:200]})"
+    # The same seen from the processes: PRoot waits for its guest while the guest sits stopped under ptrace with no
+    # CPU time at all, 60 s apart (it never ran an instruction of the guest's command).
+    first = proot_tracees()
+    if not first:
+        return None
+    time.sleep(60)
+    second = proot_tracees()
+    stuck = [p for p in first if p in second and second[p] == first[p] == ("t", "00:00:00")]
+    if stuck and len(stuck) == len(second):
+        return f"PRoot ran no guest command in 60 s: its guest process {', '.join(stuck)} stayed stopped under ptrace with no CPU time"
+    return None
+
+
+def proot_tracees():
+    """PRoot's guest processes now: pid -> (state, cpu time). A guest is a libproot.so process whose parent is
+    another libproot.so process (the tracer)."""
+    rows = {}
+    for ln in sh("ps -A -o PID=,PPID=,STAT=,TIME=,ARGS=").splitlines():
+        parts = ln.split(None, 4)
+        if len(parts) == 5 and "libproot.so" in parts[4]:
+            rows[parts[0]] = (parts[1], parts[2][:1], parts[3])
+    return {pid: (st, t) for pid, (ppid, st, t) in rows.items() if ppid in rows}
+
+
 def s_vibe(res):
     """a. Terminal: write and run a script, report its output."""
     st = state()
@@ -417,6 +471,10 @@ def s_vibe(res):
         time.sleep(15)
         st = state()
     res.notes.append(f"linux: {st.get('linux', '')[:400]}")
+    why = linux_cannot_run_guest(st.get("linux", ""))
+    if why:
+        res.skip(why)
+        return
     run = agent_task(res, "In the terminal, create hello.py that prints the sum of 2 and 3, run it, and tell me the output.", 900)
     if run is None:
         return
@@ -1132,7 +1190,11 @@ def s_screen_off_background(res):
     known = run_ids()
     w = Watch(known)
     freeze_clock()
-    send_prompt("Run the shell command 'sleep 20; echo screen-off-ok' and tell me exactly what it printed.")
+    # The shell is only the payload: m checks that a task keeps running with the screen off. Android's own shell, not
+    # the Linux terminal (PRoot does not run under the CI emulator's translation, #62).
+    send_prompt("Using Android's own shell (the shell tool, or terminal_run with env \"android\"), not the Linux terminal, "
+                "run the command 'sleep 20; echo screen-off-ok', then answer at once with exactly what it printed. "
+                "Use no other tool: the screen is not needed.")
     run = first_activity(w, res.key)
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
@@ -1311,9 +1373,10 @@ def setup():
     # The settings are flows: the open chat picks up the selection and the finished onboarding without a restart.
     launch(wait=4)
     # The terminal task needs Linux, as a user would have installed it; it downloads while other scenarios run.
-    # Minimal tools (core utilities and python3): under the emulator's arm64 translation the full base tools take
-    # longer than the 45-minute step limit (#62). Users get the full set.
+    # Minimal tools (core utilities and python3): users get the full set. On the CI emulator PRoot runs no guest
+    # command under arm64 translation (#62); scenario a then finds that out at run time and is skipped.
     log("linux: " + call("linux_install", "Alpine:minimal"))
+    SETUP["linux_queued_at"] = time.time()
     ensure_accessibility()
     st = state()
     SETUP["receiver_before"] = st.get("systemEventReceiver")
@@ -1345,7 +1408,7 @@ def main():
             res.passed = False
             log(f"{key}: FAIL; {gone}. The remaining scenarios cannot run.")
     scorecard(results)
-    failed = [r for r in results if r.core and not r.passed]
+    failed = [r for r in results if r.core and not r.passed and not r.skipped]
     sys.exit(1 if failed else 0)
 
 
@@ -1403,12 +1466,12 @@ def run_one(res, fn):
     if background:
         report_background(key, background, "during this scenario")
         res.notes.append(f"note: {len(background)} background crash(es) not started by this scenario, printed under BACKGROUND CRASH")
-    res.passed = all(n.startswith("ok: ") for n in res.notes if n.startswith(("ok: ", "FAIL: ")))
+    res.passed = not res.skipped and all(n.startswith("ok: ") for n in res.notes if n.startswith(("ok: ", "FAIL: ")))
     try:
         shot(f"e2e_{key}_end")
     except Exception as e:
         log(f"screenshot failed: {e}")
-    log(f"{key}: {'PASS' if res.passed else 'FAIL'} in {res.duration:.0f}s; {res.speed}")
+    log(f"{key}: {res.verdict.split()[0]} in {res.duration:.0f}s; {res.speed}")
     for n in res.notes:
         log("  " + n)
     # Leave the next scenario a clean home chat.
@@ -1420,7 +1483,7 @@ def scorecard(results):
     rows = [("", "Scenario", "Result", "Tool calls", "Time", "Model speed")]
     for r in results:
         tools = ", ".join(r.tools) if r.tools else "-"
-        verdict = "PASS" if r.passed else ("FAIL" if r.core else "FAIL (optional)")
+        verdict = r.verdict
         rows.append((r.key, r.title, verdict, tools[:70], f"{r.duration:.0f}s", r.speed or "-"))
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
     line = "+".join("-" * (w + 2) for w in widths)
@@ -1442,21 +1505,29 @@ def scorecard(results):
     print("=====END=====")
     core = [r for r in results if r.core]
     optional = [r for r in results if not r.core and r.key != "0"]
-    passed = sum(r.passed for r in core)
-    tally = f"{passed}/{len(core)} core scenarios passed" + (
+    skipped = [r for r in results if r.skipped]
+    ran = [r for r in core if not r.skipped]
+    passed = sum(r.passed for r in ran)
+    tally = f"{passed}/{len(ran)} core scenarios passed" + (
         f", {sum(r.passed for r in optional)}/{len(optional)} optional" if optional else ""
-    )
+    ) + (f", {len(skipped)} skipped (not counted as passed)" if skipped else "")
+    if skipped:
+        print("Skipped (a check found this device cannot run them; not counted as passed):")
+        for r in skipped:
+            print(f"    {r.key}. {r.title}: {r.skipped}")
     print(tally)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
             f.write("## End-to-end tasks\n\n| | Scenario | Result | Tool calls | Time | Model speed |\n|---|---|---|---|---|---|\n")
             for r in results:
-                verdict = "PASS" if r.passed else ("FAIL" if r.core else "FAIL (optional)")
+                verdict = r.verdict
                 f.write(f"| {r.key} | {r.title} | {verdict} | {', '.join(r.tools) or '-'} | {r.duration:.0f}s | {r.speed or '-'} |\n")
             f.write(f"\n{tally}\n")
+            if skipped:
+                f.write("\n**Skipped** (a check found this device cannot run them; not counted as passed)\n\n" + "".join(f"- {r.key}. {r.title}: {r.skipped}\n" for r in skipped))
             for r in results:
-                if not r.passed:
+                if not r.passed and not r.skipped:
                     f.write(f"\n**{r.key}. {r.title}**\n\n" + "".join(f"- {n}\n" for n in r.notes))
             if BACKGROUND_CRASHES:
                 f.write("\n**Background crashes** (not caused by the scenario they happened in)\n\n" + "".join(f"- {b}\n" for b in BACKGROUND_CRASHES))
