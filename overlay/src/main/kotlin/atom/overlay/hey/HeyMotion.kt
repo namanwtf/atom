@@ -9,7 +9,7 @@ internal object HeyMotion {
     const val LAP_MS = 2_800L
 
     /** A comet's length as a share of the edge. */
-    const val COMET_SHARE = 0.2f
+    const val COMET_SHARE = 0.26f
 
     /** How long a wave takes to ripple inward and fade. */
     const val WAVE_MS = 900L

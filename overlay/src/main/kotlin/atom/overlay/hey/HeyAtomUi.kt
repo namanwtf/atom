@@ -179,7 +179,8 @@ internal fun HeyEdgeLight() {
                 onDrawBehind {
                     val shown = appear.value
                     val v = voice.value
-                    drawEdgeGlow(cornerPx, strength = strength.value * shown * (1f + 0.3f * v), voice = v)
+                    // While the comets run, the resting line dims so they stand out against it.
+                    drawEdgeGlow(cornerPx, strength = strength.value * shown * (1f + 0.3f * v), voice = v, coreScale = 1f - 0.65f * comets.value)
                     val now = clock
                     for (w in waves.waves) {
                         val p = HeyMotion.waveProgress(w, now) ?: continue

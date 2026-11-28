@@ -111,6 +111,7 @@ internal fun DrawScope.drawEdgeGlow(
     voice: Float = 0f,
     turn: Float = 0f,
     paused: Boolean = false,
+    coreScale: Float = 1f,
 ) {
     if (strength <= 0.002f) return
     val d = density
@@ -133,7 +134,7 @@ internal fun DrawScope.drawEdgeGlow(
     val core = (EdgeGlowStyle.CORE_DP + 1.5f * voice) * d
     ring(SolidColor(EdgeGlowStyle.KEYLINE), 1.3f * d, (0.55f * full).coerceAtMost(1f), core, radius)
     val coreBrush = Brush.sweepGradient(*EdgeGlowStyle.stops(turn, EdgeGlowStyle.CORE, Color.White, 1f), center = center)
-    ring(coreBrush, core, (0.6f + 0.4f * full).coerceAtMost(1f), 0f, radius)
+    ring(coreBrush, core, ((0.6f + 0.4f * full) * coreScale).coerceAtMost(1f), 0f, radius)
 }
 
 /** A stroke following the display outline, [inset] px in from the edge. */
@@ -175,15 +176,18 @@ internal fun DrawScope.drawComet(measure: PathMeasure, head: Float, share: Float
     val pieces = 14
     val tail = share * length
     val start = head * length - tail
-    val halo = Stroke((14f + 8f * voice) * d, cap = StrokeCap.Round)
-    val core = Stroke((3.6f + 1.6f * voice) * d, cap = StrokeCap.Round)
+    // Three strokes per piece: a wide blue bloom, an ice glow and a white-hot core, all fading towards the tail.
+    val bloom = Stroke((40f + 16f * voice) * d, cap = StrokeCap.Round)
+    val glow = Stroke((18f + 8f * voice) * d, cap = StrokeCap.Round)
+    val core = Stroke((6f + 2f * voice) * d, cap = StrokeCap.Round)
     for (i in 0 until pieces) {
         val from = start + tail * i / pieces
         val to = start + tail * (i + 1) / pieces
         val fade = ((i + 1f) / pieces).let { it * it }
         val piece = segment(measure, from, to, length)
-        drawPath(piece, EdgeGlowStyle.STEEL, alpha = (0.38f * fade * alpha).coerceAtMost(1f), style = halo)
-        drawPath(piece, if (i >= pieces - 3) Color.White else EdgeGlowStyle.ICE, alpha = (0.95f * fade * alpha).coerceAtMost(1f), style = core)
+        drawPath(piece, EdgeGlowStyle.STEEL, alpha = (0.28f * fade * alpha).coerceAtMost(1f), style = bloom)
+        drawPath(piece, EdgeGlowStyle.ICE, alpha = (0.6f * fade * alpha).coerceAtMost(1f), style = glow)
+        drawPath(piece, Color.White, alpha = (fade * alpha).coerceAtMost(1f), style = core)
     }
 }
 
@@ -214,7 +218,7 @@ internal fun DrawScope.drawWave(cornerPx: Float?, progress: Float, strength: Flo
     val d = density
     val radius = cornerPx ?: (EdgeGlowStyle.FALLBACK_CORNER_DP * d)
     val inset = p * reachDp * d
-    val width = (2.5f + 7f * left) * d
-    ring(SolidColor(EdgeGlowStyle.STEEL), width * 2.6f, (0.32f * alpha).coerceAtMost(1f), (inset - width * 0.8f).coerceAtLeast(0f), radius)
-    ring(SolidColor(EdgeGlowStyle.ICE), width, (0.85f * alpha).coerceAtMost(1f), inset, radius)
+    val width = (4f + 10f * left) * d
+    ring(SolidColor(EdgeGlowStyle.STEEL), width * 2.6f, (0.4f * alpha).coerceAtMost(1f), (inset - width * 0.8f).coerceAtLeast(0f), radius)
+    ring(SolidColor(EdgeGlowStyle.ICE), width, alpha.coerceAtMost(1f), inset, radius)
 }
