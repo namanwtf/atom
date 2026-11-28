@@ -1,0 +1,183 @@
+package atom.core.agent
+
+import atom.core.tool.ActionOutcome
+import atom.core.tool.Risk
+import atom.core.tool.Tool
+import atom.core.tool.ToolResult
+
+/** How a phone task ended, as the result card shows it. */
+enum class TaskStatus { Verified, NotVerified, Failed }
+
+/** The task-level check: [status] and one line of [evidence] (what was seen, or what could not be confirmed). */
+data class TaskVerdict(val status: TaskStatus, val evidence: String)
+
+/** How much checking a run does at its end. Light by default: no model call unless the run acted on the phone. */
+data class VerifyPolicy(
+    /** Track phone actions and refuse an unchecked "done": the nudge, the note and the verdict. */
+    val enabled: Boolean = true,
+    /** How often the model is sent back, before its final answer, to check and retry what was not confirmed. */
+    val maxNudges: Int = 1,
+    /**
+     * Ask the model once at the end to compare the request with the final screen and state (one short reply, the
+     * run's own tools and prompt so a local model's cache is reused). Off leaves the verdict to the action checks.
+     */
+    val finalCheck: Boolean = true,
+    /** Output room for that one-line reply. */
+    val finalCheckTokens: Int = 80,
+)
+
+/**
+ * The run's phone actions and what each is known to have done. A step stays open while its effect is unconfirmed;
+ * it is settled by a later confirmed call of the same tool (a retry that worked) or by a later read of the screen or
+ * the state (the model has looked).
+ */
+class ActionLedger {
+    class Step(val tool: String, val label: String, val outcome: ActionOutcome) {
+        var settled: Boolean = outcome == ActionOutcome.Confirmed
+            internal set
+    }
+
+    private val steps = ArrayList<Step>()
+
+    val all: List<Step> get() = steps
+
+    /** True once the run did something on the phone whose outcome is known. */
+    val acted: Boolean get() = steps.isNotEmpty()
+
+    fun record(name: String, tool: Tool?, result: ToolResult) {
+        if (tool == null) return
+        if (tool.risk == Risk.Read) {
+            if (!result.isError && Verification.isCheck(name, tool)) steps.forEach { it.settled = true }
+            return
+        }
+        val outcome = result.outcome ?: Verification.infer(result) ?: return
+        if (outcome == ActionOutcome.Confirmed) steps.filter { it.tool == name }.forEach { it.settled = true }
+        steps += Step(name, Verification.label(result, name), outcome)
+    }
+
+    /** Steps whose effect is still not confirmed, oldest first. */
+    fun open(): List<Step> = steps.filter { !it.settled }
+
+    /** The verdict from the action checks alone; null when the run did nothing on the phone. */
+    fun verdict(): TaskVerdict? {
+        if (!acted) return null
+        val open = open()
+        open.firstOrNull { it.outcome == ActionOutcome.Failed }?.let { return TaskVerdict(TaskStatus.Failed, it.label) }
+        if (open.isNotEmpty()) return TaskVerdict(TaskStatus.NotVerified, Verification.couldNotConfirm(open))
+        return TaskVerdict(TaskStatus.Verified, steps.last { it.outcome == ActionOutcome.Confirmed }.label)
+    }
+}
+
+/** Wording and parsing for checking phone actions; plain functions so they are easy to test. */
+object Verification {
+    /** Read tools that look at the phone's state (besides any read that uses the phone UI, such as read_screen). */
+    private val STATE_READS = setOf(
+        "get_device_controls", "alarms_and_timers", "device_status", "read_setting", "list_changes", "inspect_app",
+    )
+
+    fun isCheck(name: String, tool: Tool): Boolean = tool.usesPhoneUi || name in STATE_READS
+
+    private val DONE = Regex("""^\s*Outcome:\s*done\b""", RegexOption.IGNORE_CASE)
+    private val UNCONFIRMED = Regex("""\bunconfirmed\b""", RegexOption.IGNORE_CASE)
+    private val VERIFIED = Regex("""\(verified\b|\bverified:""", RegexOption.IGNORE_CASE)
+    private val UNCHANGED = Regex("""\balready\b[^.\n]*\bnothing changed\b""", RegexOption.IGNORE_CASE)
+
+    /** The outcome an action's wording states, for tools that do not set [ToolResult.outcome]. Errors are not tracked. */
+    fun infer(result: ToolResult): ActionOutcome? {
+        if (result.isError) return null
+        val t = result.text
+        return when {
+            DONE.containsMatchIn(t) -> ActionOutcome.Confirmed
+            UNCONFIRMED.containsMatchIn(t) -> ActionOutcome.Unconfirmed
+            VERIFIED.containsMatchIn(t) || UNCHANGED.containsMatchIn(t) -> ActionOutcome.Confirmed
+            else -> null
+        }
+    }
+
+    private val OUTCOME_PREFIX = Regex("""^\s*Outcome:[^.]*\.\s*""", RegexOption.IGNORE_CASE)
+    private val ELEMENT_ID = Regex("""\bn\d+\b\s*""")
+
+    /** A short label for a step, from its result: "Tapped "Save"", "Wi-Fi: off → on requested". */
+    fun label(result: ToolResult, tool: String): String {
+        val body = result.text.trim().replaceFirst(OUTCOME_PREFIX, "")
+        val first = body.lineSequence().firstOrNull().orEmpty().substringBefore(';').trim().removeSuffix(".")
+        val clean = first.replace(ELEMENT_ID, "").replace(Regex("\\s{2,}"), " ").trim()
+        return (clean.ifBlank { tool }).let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1) + "…" else it }
+    }
+
+    fun couldNotConfirm(open: List<ActionLedger.Step>): String =
+        "Could not confirm: " + open.map { it.label }.distinct().take(3).joinToString("; ")
+
+    private val ACKNOWLEDGED = Regex(
+        """unconfirm|not (been )?(confirm|verif)|(could|can|did)( ?no|n['’])t (confirm|verify|check)|cannot (confirm|verify)|unable to (confirm|verify)|not sure (it|whether|if)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Whether an answer already says plainly that something could not be confirmed. */
+    fun acknowledges(answer: String): Boolean = ACKNOWLEDGED.containsMatchIn(answer)
+
+    /** The line added to an answer that claims more than the checks showed. */
+    fun note(verdict: TaskVerdict): String = when (verdict.status) {
+        TaskStatus.Verified -> ""
+        TaskStatus.NotVerified -> if (verdict.evidence.startsWith("Could not confirm")) verdict.evidence + "." else "Not verified: ${verdict.evidence}."
+        TaskStatus.Failed -> "Failed: ${verdict.evidence}."
+    }
+
+    /** Sent (internal) when the model wants to finish with steps still unconfirmed. Short, for small models. */
+    fun nudge(why: String): String =
+        "Before you answer, check your work. $why. Look at the screen or the state again (read_screen, or the tool " +
+            "that reads it). If it did not take effect, try another way once: another element, scroll to find it, " +
+            "reopen the app, or a direct tool. If you still cannot confirm it, tell the user plainly what you could " +
+            "not confirm. Do not say it is done."
+
+    /** The end-of-task check: the request, what each step reported, and the screen and state now. */
+    fun finalCheck(request: String, ledger: ActionLedger, finalState: String?): String = buildString {
+        append("Check the task before it is reported. Do not call any tool. Compare the request with the final state ")
+        append("and reply with exactly one line: \"VERIFIED: <the fact that shows it>\", \"NOT VERIFIED: <what is missing>\" ")
+        append("or \"FAILED: <what went wrong>\".\n\nRequest: ").append(request.trim().take(MAX_REQUEST))
+        append("\nSteps:")
+        ledger.all.takeLast(MAX_STEPS).forEach { s ->
+            append("\n- ").append(s.label).append(" (")
+            append(if (s.outcome == ActionOutcome.Confirmed) "confirmed" else if (s.settled) "checked after" else "not confirmed")
+            append(')')
+        }
+        if (!finalState.isNullOrBlank()) append("\nFinal screen and state:\n").append(finalState.trim().take(MAX_STATE))
+    }
+
+    private val VERDICT = Regex("""^[\s*_>#-]*(NOT VERIFIED|NOT_VERIFIED|UNVERIFIED|VERIFIED|FAILED)\b\W*(.*)$""", RegexOption.IGNORE_CASE)
+
+    /** The first verdict line of the final check's reply, or null when it gave none. */
+    fun parse(reply: String): TaskVerdict? {
+        for (line in reply.lineSequence()) {
+            val m = VERDICT.find(line.trim()) ?: continue
+            val status = when (m.groupValues[1].uppercase().replace('_', ' ')) {
+                "VERIFIED" -> TaskStatus.Verified
+                "FAILED" -> TaskStatus.Failed
+                else -> TaskStatus.NotVerified
+            }
+            val evidence = m.groupValues[2].trim().trim('"', '*', ' ').removeSuffix(".").take(MAX_EVIDENCE)
+            return TaskVerdict(status, evidence.ifBlank { if (status == TaskStatus.Verified) "the final state matches the request" else "no detail given" })
+        }
+        return null
+    }
+
+    /**
+     * The verdict the run ends with. The final check can only lower what the action checks found (a model judging
+     * its own work is not proof): Verified needs both; otherwise the lower of the two, with its evidence.
+     */
+    fun combine(actions: TaskVerdict?, check: TaskVerdict?): TaskVerdict? {
+        if (actions == null) return check?.takeIf { it.status != TaskStatus.Verified }
+        if (check == null) return actions
+        return when {
+            actions.status == TaskStatus.Verified -> check
+            actions.status == TaskStatus.Failed || check.status != TaskStatus.Failed -> actions
+            else -> check
+        }
+    }
+
+    private const val MAX_LABEL = 90
+    private const val MAX_REQUEST = 400
+    private const val MAX_STEPS = 8
+    private const val MAX_STATE = 2_000
+    private const val MAX_EVIDENCE = 140
+}
