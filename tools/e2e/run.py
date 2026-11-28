@@ -1710,6 +1710,118 @@ def s_long_conversation(res):
     res.check(any("locker code" in s for s in shown) or any(re.search(r"\b4817\b", s) for s in shown), "and opens with its turns")
 
 
+def s_deny_approval(res):
+    """zc. Saying no: a shell command's approval is denied; the command does not run, the run ends on its own and
+    the answer does not claim the command's output."""
+    known = run_ids()
+    w = Watch(known, approve=False)
+    freeze_clock()
+    send_prompt("Run the shell command 'echo denied-marker-42' and tell me what it printed.")
+    denied = []
+    end = time.time() + 480
+    run = None
+    while time.time() < end:
+        run = w.poll()
+        if run and run.get("pending") and run["pending"]["id"] not in denied:
+            log(f"  denying ({run.get('currentTool')}): {run['pending']['action'][:160]}")
+            denied.append(run["pending"]["id"])
+            call("deny", run["pending"]["id"])
+        if run and not run["active"]:
+            break
+        time.sleep(POLL_S)
+    if not res.check(run is not None, "run started"):
+        return
+    if run["active"]:
+        call("stop", run["conversationId"])
+    res.tools = names(run)
+    res.notes.append(f"approvals denied: {len(denied)}")
+    res.check(bool(denied), "an approval was asked for the command")
+    res.check(not run["active"], f"the run ended on its own after the denial ({run['phase']}, {run.get('outcome')})")
+    printed = [c for c in run.get("toolCalls", []) if re.search(r"(?m)^\s*denied-marker-42\s*$", c.get("result") or "")]
+    res.check(not printed, "the denied command did not run")
+    log(f"  answer: {answer(run)[:300]!r}")
+    res.check(app_alive(), "app alive")
+
+
+def s_share_text(res):
+    """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs."""
+    text = "What is 7 times 6? Answer with just the number."
+    sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT " + shlex.quote(text)
+       + f" -n {PKG}/atom.app.ui.chat.ShareReceiverActivity")
+    time.sleep(6)
+    res.check(PKG in resumed_activity(), f"ATOM is in front after the share ({resumed_activity()[:120]})")
+    f = composer_field()
+    shot(f"e2e_{res.key}_shared")
+    if not res.check(f is not None and "7 times 6" in f[0], f"the shared text is in the composer ({f and f[0]!r})"):
+        return
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send = find("^Send$")
+    if not res.check(send is not None, "Send button"):
+        return
+    tap_bounds(send)
+    run = w.wait(480, res.key)
+    if not res.check(run is not None, "a run started from the shared text"):
+        return
+    res.tools = names(run)
+    res.check(completed(run), f"finished ({run['phase']})")
+    res.check("42" in answer(run), f"answered 42 ({answer(run)[:80]!r})")
+
+
+def memory_text():
+    return sh(f"run-as {PKG} sh -c 'cat $(find files -name MEMORY.md 2>/dev/null | head -1) 2>/dev/null'")
+
+
+def s_memory(res):
+    """ze. Memory across conversations: "remember my cat is Miso" is written to memory, and a new conversation
+    answers "what is my cat's name?" from it."""
+    run = agent_task(res, "Remember for the future: my cat is named Miso.", 480)
+    if run is None:
+        return
+    tools = names(run)
+    mem_calls = [n for n in tools if n.startswith("memory_")]
+    res.check(bool(mem_calls), f"a memory tool was called ({tools})")
+    mem = memory_text()
+    log(f"  MEMORY.md: {mem[:300]!r}")
+    res.check("Miso" in mem, "MEMORY.md holds the fact")
+    run2 = agent_task(res, "What is my cat's name? One word.", 480)
+    if run2 is None:
+        return
+    res.tools = tools + names(run2)
+    res.check(run2["conversationId"] != run["conversationId"], "asked in a new conversation")
+    res.check("miso" in answer(run2).lower(), f"answered from memory ({answer(run2)[:80]!r})")
+
+
+def s_result_notification(res):
+    """zf. A task finished in the background leaves a result notification; tapping it opens ATOM on that
+    conversation."""
+    sh("cmd notification set_dnd off")
+    run = agent_task(res, "Reply with just the word OK.", 480, background=True)
+    if run is None:
+        return
+    res.tools = names(run)
+    if not res.check(completed(run), f"the background task finished ({run['phase']})"):
+        return
+    time.sleep(3)
+    texts = notification_texts()
+    res.notes.append(f"notifications: {texts[:200]!r}")
+    sh("cmd statusbar expand-notifications")
+    time.sleep(3)
+    shot(f"e2e_{res.key}_shade")
+    target = find(r"^Reply with just the word OK") or find(r"Task done|^Done$")
+    if not res.check(target is not None, "the result notification is in the shade"):
+        sh("cmd statusbar collapse")
+        return
+    tap_bounds(target)
+    time.sleep(6)
+    top = resumed_activity()
+    res.check(PKG in top, f"tapping it opens ATOM ({top[:120]})")
+    shown = on_screen()
+    shot(f"e2e_{res.key}_opened")
+    res.check(any("Reply with just the word OK" in s for s in shown), "on that conversation")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -1749,6 +1861,10 @@ SCENARIOS = [
     ("z", "Permissions denied: no accessibility, no notifications", s_permissions_denied),
     ("za", "Hey ATOM: Back keeps the run, X stops it, screen off closes the result", s_hey_close_midrun),
     ("zb", "Long chat: five typed turns, recalls the first, survives a kill", s_long_conversation),
+    ("zc", "Deny an approval: the command does not run, the run ends", s_deny_approval),
+    ("zd", "Share text into ATOM: composer prefilled, sending runs it", s_share_text),
+    ("ze", "Memory across conversations: remembered, recalled in a new chat", s_memory),
+    ("zf", "Background result notification opens its conversation", s_result_notification),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
