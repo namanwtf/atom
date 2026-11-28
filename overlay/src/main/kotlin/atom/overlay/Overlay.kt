@@ -124,11 +124,12 @@ internal object OverlayRuntime {
     val appInFront: Boolean get() = startedActivities > 0
     private var startedActivities = 0
 
-    /** Returns to Atom bring a hidden bubble back. */
+    /** Returns to ATOM bring a hidden bubble back and close the result card, which would cover the app. */
     private object AppVisibility : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
             startedActivities++
             Bubble.onAppOpened()
+            RunOverlays.onAppOpened()
         }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
         override fun onActivityResumed(activity: Activity) {}
