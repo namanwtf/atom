@@ -341,6 +341,13 @@ def s_vibe(res):
     deadline = time.time() + 240
     while "Ready" not in st.get("linux", "") and "Failed" not in st.get("linux", "") and time.time() < deadline:
         log(f"  waiting for Linux: {st.get('linux', '')[:400]}")
+        # Diagnostics (test branch only): where the installer's processes sit.
+        print("=====LINUX PS=====")
+        print(sh("ps -A -o PID,PPID,STAT,TIME,WCHAN:24,ARGS | grep -v ' \\[' | grep -i -E 'proot|ndk_translation|apk|/bin/sh|busybox|atom' | head -30"))
+        for pid in sh("pidof libproot.so ndk_translation_program_runner_binfmt_misc_arm64").split()[:4]:
+            print(f"pid {pid}: " + sh(f"cat /proc/{pid}/status | grep -E 'State|TracerPid|Threads'; cat /proc/{pid}/wchan; echo; ls -l /proc/{pid}/fd 2>/dev/null | head -12"))
+        print(sh("logcat -d | grep -i -E 'proot|AtomLinux|linux' | tail -30"))
+        print("=====END=====")
         time.sleep(15)
         st = state()
     res.notes.append(f"linux: {st.get('linux', '')[:400]}")
