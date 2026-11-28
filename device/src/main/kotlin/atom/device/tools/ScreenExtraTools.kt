@@ -184,6 +184,8 @@ internal class ScreenExtraTools(private val context: Context) {
             integer("timeout_s", "Give up after this many seconds. Default 15.")
         },
         usesPhoneUi = true,
+        // A plain timed wait looks at nothing: it neither takes phone control nor counts as driving the screen.
+        phoneUiFor = ::waitWatchesScreen,
     ) { args, _ ->
         val text = args.optString("text")?.takeIf { it.isNotBlank() }
         val appQuery = args.optString("app")?.takeIf { it.isNotBlank() }
@@ -229,3 +231,7 @@ internal class ScreenExtraTools(private val context: Context) {
         }
     }
 }
+
+/** True when a wait call watches the screen (for text or an app); a plain timed wait does not. */
+internal fun waitWatchesScreen(args: JsonObject): Boolean =
+    !args.optString("text").isNullOrBlank() || !args.optString("app").isNullOrBlank()

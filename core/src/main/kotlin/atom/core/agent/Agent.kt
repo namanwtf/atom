@@ -695,7 +695,7 @@ class Agent(
             return ToolResult.error("Arguments for '${call.name}' were not a valid JSON object: ${e.message}")
         }
 
-        if (tool.usesPhoneUi) control.acquirePhone()
+        if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
         val risk = runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
         if (risk == Risk.Sensitive) {
