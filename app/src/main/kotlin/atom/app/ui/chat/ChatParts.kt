@@ -1,12 +1,6 @@
 package atom.app.ui.chat
 
 import android.content.ClipData
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +24,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import atom.app.ui.common.formatDuration
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -160,39 +155,57 @@ internal fun Dot(color: Color, description: String? = null) {
     )
 }
 
-/** Breathing dot for something in flight. Only composed while it runs, so the animation stops with it. */
+/**
+ * A counter that steps once per [periodMs] while composed. Motion shown for as long as a task runs uses it instead
+ * of an infinite animation: one redraw per step, not one per frame. A continuous animation kept the chat drawing
+ * every frame for the whole task, which on a slow phone (and the CI emulator) left typed keys waiting seconds (#69).
+ * Read the value in a draw-phase lambda (graphicsLayer) so a step redraws without recomposing.
+ */
+@Composable
+internal fun rememberTick(periodMs: Long): State<Int> {
+    val tick = remember { mutableIntStateOf(0) }
+    LaunchedEffect(periodMs) {
+        while (true) {
+            delay(periodMs)
+            tick.intValue++
+        }
+    }
+    return tick
+}
+
+/** Slow motion for running things: a dot or icon that breathes between full and [low] alpha, one step at a time. */
+internal object RunMotion {
+    const val BREATH_MS = 700L
+    const val WAVE_MS = 400L
+
+    fun breath(tick: Int, low: Float): Float = if (tick % 2 == 0) 1f else low
+
+    /** The working dots: one lit, the one before it fading, the third dim. */
+    fun wave(dot: Int, tick: Int): Float = when ((tick - dot).mod(3)) {
+        0 -> 1f
+        1 -> 0.5f
+        else -> 0.22f
+    }
+}
+
+/** Breathing dot for something in flight. Only composed while it runs, so the motion stops with it. */
 @Composable
 internal fun RunningDot(color: Color = MaterialTheme.colorScheme.onSurface) {
-    val transition = rememberInfiniteTransition(label = "running")
-    val alpha = transition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "runningAlpha",
-    )
-    Box(Modifier.size(6.dp).graphicsLayer { this.alpha = alpha.value }.background(color, CircleShape))
+    val tick = rememberTick(RunMotion.BREATH_MS)
+    Box(Modifier.size(6.dp).graphicsLayer { this.alpha = RunMotion.breath(tick.value, 0.3f) }.background(color, CircleShape))
 }
 
 /** Three calm dots in a travelling wave. Composed only while a task runs; alpha is applied in the draw layer. */
 @Composable
 internal fun WorkingDots() {
-    val transition = rememberInfiniteTransition(label = "working")
-    val phase = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing)),
-        label = "workingPhase",
-    )
+    val tick = rememberTick(RunMotion.WAVE_MS)
     val color = MaterialTheme.colorScheme.onSurface
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(3) { i ->
             Box(
                 Modifier
                     .size(6.dp)
-                    .graphicsLayer {
-                        val d = ((phase.value - i * 0.18f) % 1f + 1f) % 1f
-                        alpha = 0.22f + 0.78f * (1f - abs(d * 2f - 1f))
-                    }
+                    .graphicsLayer { alpha = RunMotion.wave(i, tick.value) }
                     .background(color, CircleShape),
             )
         }
