@@ -109,9 +109,7 @@ object HeyAtomOverlay : WakePresenter {
     /** A debug sample is on screen: no capture, run or timer behind it. */
     private var sample = false
     private var glow: OverlayWindow? = null
-    private var scrim: OverlayWindow? = null
     private var panel: CardWindow? = null
-    private var scrimBaseFlags = 0
     private var screenReceiver: BroadcastReceiver? = null
 
     /** The card follows the system theme: a light or a dark glass. */
@@ -162,7 +160,7 @@ object HeyAtomOverlay : WakePresenter {
         holding = true
         // An earlier result still on screen must not be in the capture: it goes first, and the compositor gets a
         // frame to drop it.
-        val hadWindows = glow != null || panel != null || scrim != null
+        val hadWindows = glow != null || panel != null
         if (hadWindows) removeWindows()
         val at = System.currentTimeMillis()
         val app = OverlayRuntime.app
@@ -557,9 +555,8 @@ object HeyAtomOverlay : WakePresenter {
     // ------------------------------------------------------------------ Windows
 
     /**
-     * Makes the windows match [stage]. Three windows: the light (never touchable), the scrim (full screen and
-     * transparent: a tap on it, or Back, closes the panel; only while listening, typing or showing the answer) and the
-     * card, a window of its own so its frosted glass blurs only what is behind the card.
+     * Makes the windows match [stage]. Two windows: the light (never touchable) and the card, a window of its own so
+     * its frosted glass blurs only what is behind the card.
      */
     private fun sync() {
         val s = stage
@@ -589,16 +586,6 @@ object HeyAtomOverlay : WakePresenter {
         }
         shown = s
         ensureGlow()
-        val wantScrim = mode == HeyPanel.Modal || mode == HeyPanel.Typing
-        if (wantScrim && scrim == null) {
-            // The scrim must sit below the card: a card already shown is added again above it.
-            panel?.remove()
-            panel = null
-            ensureScrim()
-        } else if (!wantScrim) {
-            scrim?.remove()
-            scrim = null
-        }
         ensurePanel()
         if (mode != panelMode || wasLeaving) applyMode(mode)
         watchScreen(true)
@@ -614,7 +601,7 @@ object HeyAtomOverlay : WakePresenter {
         captureJob = null
         holding = false
         screen = null
-        if (glow == null && panel == null && scrim == null) {
+        if (glow == null && panel == null) {
             reset()
             return
         }
@@ -626,10 +613,6 @@ object HeyAtomOverlay : WakePresenter {
         leaving = true
         // Touches go to the app below while the overlay fades.
         panel?.setTouchable(false)
-        scrim?.let { w ->
-            w.params.flags = w.params.flags or LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_NOT_FOCUSABLE
-            w.update()
-        }
         exit = OverlayRuntime.scope.launch {
             delay(EXIT_MS)
             exit = null
@@ -659,23 +642,6 @@ object HeyAtomOverlay : WakePresenter {
         // Decoration only: screen readers and the agent's screen reading skip it.
         w.view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         if (w.show()) glow = w
-    }
-
-    /** The transparent full-screen layer under the card: a tap on it, or Back while it has focus, closes the panel. */
-    private fun ensureScrim() {
-        if (scrim != null) return
-        val slot = Windows.appOverlay() ?: return
-        val params = OverlayWindow.params(slot.type, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, 0).apply {
-            title = SCRIM_TITLE
-            @Suppress("DEPRECATION")
-            softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING or LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-        }
-        scrimBaseFlags = params.flags
-        val w = OverlayWindow(slot.context, params, onBack = {
-            close()
-            true
-        }) { HeyScrim() }
-        if (w.show()) scrim = w
     }
 
     private fun ensurePanel() {
@@ -712,25 +678,23 @@ object HeyAtomOverlay : WakePresenter {
     }
 
     /**
-     * Modal: the scrim has focus (Back closes) and catches taps outside the card. Typing: the card takes focus and
-     * the keyboard; the scrim still closes on a tap. Inline: no scrim, the app keeps every touch, and a touch outside
-     * the card closes it.
+     * Modal: the card has focus (Back closes) and a tap anywhere else closes it. Typing: the same, with the keyboard.
+     * Inline: the app keeps focus and every touch; a touch outside the card closes it.
      */
     private fun applyMode(mode: HeyPanel) {
         panelMode = mode
-        panel?.setInput(typing = mode == HeyPanel.Typing, watchOutside = mode == HeyPanel.Inline)
+        panel?.setInput(modal = mode == HeyPanel.Modal, typing = mode == HeyPanel.Typing)
         panel?.setTouchable(true)
-        scrim?.let { w ->
-            w.params.flags = scrimBaseFlags or (if (mode == HeyPanel.Typing) LayoutParams.FLAG_NOT_FOCUSABLE else LayoutParams.FLAG_ALT_FOCUSABLE_IM)
-            w.update()
-        }
+    }
+
+    /** The card follows its content's height. */
+    internal fun onCardHeight(px: Int) {
+        if (px > 0) panel?.setHeight(px)
     }
 
     private fun removePanel() {
         panel?.remove()
         panel = null
-        scrim?.remove()
-        scrim = null
         panelMode = HeyPanel.None
     }
 
@@ -780,5 +744,4 @@ object HeyAtomOverlay : WakePresenter {
     private const val HANDOVER_MS = 80L
     const val GLOW_TITLE = "AtomHeyAtomGlow"
     const val PANEL_TITLE = "AtomHeyAtom"
-    const val SCRIM_TITLE = "AtomHeyAtomScrim"
 }

@@ -32,8 +32,14 @@ internal class CardWindow(
         @Deprecated("Deprecated in Java")
         override fun onBackPressed() = this@CardWindow.onBack()
 
+        // A touch outside the card: ACTION_OUTSIDE while it watches outside touches, or a touch-down beyond its bounds
+        // while it is touch-modal (it then gets every touch on the screen).
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+            val decor = window?.decorView
+            val outside = event.actionMasked == MotionEvent.ACTION_OUTSIDE ||
+                (event.actionMasked == MotionEvent.ACTION_DOWN && decor != null &&
+                    (event.x < 0f || event.y < 0f || event.x > decor.width || event.y > decor.height))
+            if (outside) {
                 this@CardWindow.onOutsideTouch()
                 return true
             }
@@ -76,20 +82,34 @@ internal class CardWindow(
     }
 
     /**
-     * Not focusable: the app (or the scrim) keeps focus. [watchOutside]: a touch anywhere else closes it. Typing:
-     * focusable, and only then for the keyboard.
+     * Modal (listening, the answer): focusable, so Back reaches it, but not for the keyboard; touch-modal, so a tap
+     * anywhere else closes it. Typing: the same, and the keyboard. Inline (while a run works): never focused, and every
+     * touch outside goes to the app (it only closes the card).
      */
-    fun setInput(typing: Boolean, watchOutside: Boolean) {
-        var flags = LayoutParams.FLAG_NOT_TOUCH_MODAL
-        if (!typing) flags = flags or LayoutParams.FLAG_NOT_FOCUSABLE
-        if (watchOutside) flags = flags or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+    fun setInput(modal: Boolean, typing: Boolean) {
+        val flags = when {
+            typing -> 0
+            modal -> LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            else -> LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        }
         val mask = LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-            LayoutParams.FLAG_NOT_TOUCHABLE
+            LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_ALT_FOCUSABLE_IM
         window.setFlags(flags, mask)
         @Suppress("DEPRECATION")
         window.setSoftInputMode(
-            if (typing) LayoutParams.SOFT_INPUT_ADJUST_RESIZE or LayoutParams.SOFT_INPUT_STATE_VISIBLE else LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+            when {
+                typing -> LayoutParams.SOFT_INPUT_ADJUST_RESIZE or LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                else -> LayoutParams.SOFT_INPUT_ADJUST_NOTHING or LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            },
         )
+    }
+
+    /** The card's height in px, set from its content's own height (a dialog window does not follow it by itself). */
+    fun setHeight(px: Int) {
+        val p = window.attributes
+        if (p.height == px) return
+        p.height = px
+        window.attributes = p
     }
 
     /** While it fades out: touches go to what is below. */

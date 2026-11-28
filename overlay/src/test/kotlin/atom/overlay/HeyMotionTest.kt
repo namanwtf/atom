@@ -57,3 +57,16 @@ class HeyMotionTest {
         assertTrue(waves.waves.isEmpty())
     }
 }
+
+class HeyGlassTest {
+    private fun alpha(argb: Int) = ((argb ushr 24) and 0xFF) / 255f
+
+    @Test
+    fun theCardUsesAtomsGlassAlittleDenserOverABlur() {
+        assertEquals(0.86f, alpha(atom.overlay.hey.HeyGlass.tint(dark = true, blurred = true)), 0.01f)
+        assertEquals(0.78f, alpha(atom.overlay.hey.HeyGlass.tint(dark = false, blurred = true)), 0.01f)
+        // Without blur: the app's own fallback strength, nearly opaque.
+        assertEquals(0.96f, alpha(atom.overlay.hey.HeyGlass.tint(dark = true, blurred = false)), 0.01f)
+        assertEquals(0.95f, alpha(atom.overlay.hey.HeyGlass.tint(dark = false, blurred = false)), 0.01f)
+    }
+}

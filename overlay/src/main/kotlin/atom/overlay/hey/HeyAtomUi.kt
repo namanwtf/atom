@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -201,19 +203,6 @@ private fun restStrength(mode: HeyGlow): Float = when (mode) {
     HeyGlow.None -> 0f
 }
 
-// ------------------------------------------------------------------ Scrim
-
-/** The transparent layer under the card while it is modal: a tap anywhere on it closes the panel. */
-@Composable
-internal fun HeyScrim() {
-    val close = stringResource(R.string.hey_atom_close)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = close, onClick = HeyAtomOverlay::close),
-    )
-}
-
 // ------------------------------------------------------------------ Card
 
 /** The card's colours for a light or a dark glass. */
@@ -270,6 +259,9 @@ private fun HeyCard() {
     Column(
         Modifier
             .fillMaxWidth()
+            // The card window takes the content's own height (a dialog window does not follow it by itself).
+            .wrapContentHeight(Alignment.Bottom, unbounded = true)
+            .onSizeChanged { HeyAtomOverlay.onCardHeight(it.height) }
             .graphicsLayer {
                 val pull = (drag / threshold).coerceIn(0f, 1f)
                 translationY = pull * 18.dp.toPx() + (1f - enter.value) * 24.dp.toPx()
@@ -688,14 +680,19 @@ private fun CloseButton(s: HeyStage) {
 /** ATOM's glass for the card, from the app's one glass style ([AtomGlass]). */
 internal object HeyGlass {
     const val CORNER_DP = 28f
+    private const val CARD_LIFT = 0.12f
     private const val DARK_BASE = 0xFF0B0C0F.toInt()
     private const val LIGHT_BASE = 0xFFF4F6F9.toInt()
 
-    /** The card's tint (ARGB): translucent over a blur, nearly opaque without one. */
+    /**
+     * The card's tint (ARGB): translucent over a blur, nearly opaque without one. A floating card sits over any app or
+     * wallpaper, so over a blur it is a little denser than the app's glass bars ([CARD_LIFT]): text stays readable
+     * even where a device blurs only weakly.
+     */
     fun tint(dark: Boolean, blurred: Boolean): Int {
         val base = if (dark) DARK_BASE else LIGHT_BASE
         val color = Color(base)
-        val alpha = if (blurred) AtomGlass.tintAlpha(color) else AtomGlass.fallbackAlpha(color)
+        val alpha = if (blurred) (AtomGlass.tintAlpha(color) + CARD_LIFT).coerceAtMost(1f) else AtomGlass.fallbackAlpha(color)
         return (base and 0x00FFFFFF) or ((alpha * 255f).toInt().coerceIn(0, 255) shl 24)
     }
 }
