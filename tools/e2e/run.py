@@ -1185,10 +1185,10 @@ def type_text(text):
 
 
 def composer_field():
-    """The chat composer: (text, bounds) or None. The closed drawer stays composed with its own search field, so the
-    composer is the on-screen EditText lowest on the screen."""
+    """The chat composer: (text, bounds) or None. The drawer has its own search field (composed while closed, and
+    shown beside the chat in landscape), so the composer is the widest on-screen EditText, then the lowest."""
     fields = [(t or "", b) for c, t, d, b in ui_nodes() if b and "EditText" in c and b[0] >= 0 and b[2] > b[0] and b[3] > b[1]]
-    return max(fields, key=lambda f: f[1][3]) if fields else None
+    return max(fields, key=lambda f: (f[1][2] - f[1][0], f[1][3])) if fields else None
 
 
 def wake_screen():
