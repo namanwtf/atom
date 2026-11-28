@@ -1183,6 +1183,22 @@ def type_steadily(text, field=None, timeout=20, chunk=4):
     more while a run is active, and Android's input dispatcher drops keys that waited more than 10 s ("Dropped event
     because it is stale"), so one long `input text` loses its tail. Returns the composer text at the end."""
     field = field or composer_field
+    for attempt in range(3):
+        shown = _type_pieces(text, field, timeout, chunk)
+        if text in shown:
+            return shown
+        log(f"  typed {text!r} but the field holds {shown!r}; clearing it and typing again")
+        sh("input keycombination 113 29")  # Ctrl+A
+        sh("input keyevent KEYCODE_DEL")
+        time.sleep(2)
+        left = (field() or ("", None))[0]
+        if left:
+            sh("input keyevent KEYCODE_MOVE_END " + " ".join(["67"] * (len(left) + 2)))
+            time.sleep(len(left) * 0.3 + 2)
+    return shown
+
+
+def _type_pieces(text, field, timeout, chunk):
     shown = ""
     for i in range(0, len(text), chunk):
         piece = text[i:i + chunk]
