@@ -1925,7 +1925,8 @@ def s_queue_message(res):
     known = run_ids()
     w = Watch(known)
     freeze_clock()
-    send_prompt("Without using any tools, write the numbers from 1 to 40 in words, one per line.")
+    # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
+    send_prompt("Use the wait tool to wait 60 seconds, then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -2154,10 +2155,15 @@ def s_drawer_manage(res):
         hits = [s for s in on_screen() if "PINEAPPLE" in s.upper()]
         shot(f"e2e_{res.key}_search")
         res.check(bool(hits), f"search finds the chat ({hits[:3]})")
+        # Clear the query again (the Close search button is not in the dump either).
+        tap_bounds(search)
+        time.sleep(1)
+        sh("input keycombination 113 29")
+        sh("input keyevent KEYCODE_DEL")
+        time.sleep(1)
         if keyboard_shown():
             sh("input keyevent KEYCODE_BACK")
             time.sleep(1)
-        tap("^Close search$", wait=2)
     else:
         res.check(False, "the drawer's search field found")
     def row_menu(title_rx):
@@ -2177,15 +2183,19 @@ def s_drawer_manage(res):
     if not res.check(row_menu(r"^Reply with just the word PINEAPPLE"), "the chat's row and its menu"):
         return
     if res.check(tap("^Rename$", wait=2), "Rename in the menu"):
-        f = composer_field()
-        if f:
+        # The dialog's field holds the current title (the chat's composer is in the dump too).
+        fields = [(t, b) for c, t, d, b in ui_nodes() if b and "EditText" in c]
+        log(f"  edit fields with the rename dialog open: {fields}")
+        f = next((x for x in fields if "PINEAPPLE" in (x[0] or "")), None)
+        if res.check(f is not None, "the rename field holds the current title"):
             tap_bounds(f[1])
             sh("input keycombination 113 29")
             sh("input keyevent KEYCODE_DEL")
-            type_text("Fruit test")
+            type_steadily("Fruit test", field=lambda: next(((t, b) for c, t, d, b in ui_nodes() if b and "EditText" in c and "Fruit" in (t or "")), None))
         res.check(tap("^Save$", wait=2), "Save tapped")
         time.sleep(1)
-        res.check('"Fruit test"' in saved_conversation(conv), "the new name is saved")
+        res.check(re.search(r'"title"\s*:\s*"Fruit test"', saved_conversation(conv)) is not None, "the new name is saved as the title")
+        res.check(find("^Fruit test$") is not None, "and the list shows it")
     row_menu("^Fruit test$")
     if not res.check(tap("^Delete$", wait=2), "Delete in the menu"):
         return
