@@ -1922,6 +1922,7 @@ def s_queue_message(res):
         return
     tap_bounds(f[1])
     time.sleep(1.5)
+    sh("logcat -c")
     type_text(text)
     seen = []
     for _ in range(8):
@@ -1931,6 +1932,13 @@ def s_queue_message(res):
             break
         time.sleep(1)
     log(f"  composer while the task runs, once a second after typing: {seen}")
+    if not (seen and seen[-1] and text in seen[-1]):
+        # Where did the keys go: a stalled main thread (AtomWatchdog), dropped events (InputDispatcher), or focus.
+        print("=====ZH DIAGNOSTICS=====")
+        print(sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"))
+        print(sh("dumpsys input_method | grep -E 'mServedView|mInputShown|mCurRootView|mCurClient'"))
+        print(sh("logcat -d -s AtomWatchdog:W InputDispatcher:* ImeTracker:* | tail -60"))
+        print("=====END=====")
     shot(f"e2e_{res.key}_typed")
     res.check(bool(seen) and seen[-1] is not None and text in seen[-1], f"the whole text reached the composer while the task runs ({seen[-1]!r})")
     q = find("^Queue message$")
