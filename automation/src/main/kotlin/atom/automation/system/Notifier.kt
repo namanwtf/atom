@@ -36,8 +36,12 @@ internal class Notifier(private val context: Context) {
     fun result(key: String, title: String, text: String, conversationId: String?) =
         post(key.hashCode(), base(CH_RESULTS, title, text, conversationId).build())
 
-    fun alert(key: String, title: String, text: String, conversationId: String? = null) =
-        post(("alert:$key").hashCode(), base(CH_ALERTS, title, text, conversationId).setCategory(NotificationCompat.CATEGORY_ERROR).build())
+    /** [report]: a failed run, so the notice also offers Report a problem about it (about [conversationId] when known). */
+    fun alert(key: String, title: String, text: String, conversationId: String? = null, report: Boolean = false) {
+        val builder = base(CH_ALERTS, title, text, conversationId).setCategory(NotificationCompat.CATEGORY_ERROR)
+        if (report) reportProblem(key, conversationId)?.let { builder.addAction(0, "Report a problem", it) }
+        post(("alert:$key").hashCode(), builder.build())
+    }
 
     fun readyToRun(taskId: String, name: String) {
         val run = PendingIntent.getBroadcast(
@@ -88,6 +92,19 @@ internal class Notifier(private val context: Context) {
         )
     }
 
+    /** The app's launcher opens the route named by this extra: the Report a problem screen, about the run's conversation. */
+    private fun reportProblem(key: String, conversationId: String?): PendingIntent? {
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        launch.putExtra(EXTRA_ROUTE, reportRoute(conversationId))
+        return PendingIntent.getActivity(
+            context,
+            ("report:$key").hashCode(),
+            launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     private fun post(id: Int, n: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Health.granted(context, Manifest.permission.POST_NOTIFICATIONS)) return
         runCatching { manager.notify(id, n) }
@@ -101,5 +118,11 @@ internal class Notifier(private val context: Context) {
 
         /** Set on the launch intent when a notification should open a conversation. */
         const val EXTRA_CONVERSATION_ID = "atom.automation.extra.CONVERSATION_ID"
+
+        /** The app's route extra (atom.app.ui.MainActivity), as the Linux jobs notice uses it. */
+        private const val EXTRA_ROUTE = "atom.app.EXTRA_ROUTE"
+
+        /** The app's Report a problem route (atom.app.ui.report.ReportRoutes), about [conversationId] when known. */
+        fun reportRoute(conversationId: String?): String = if (conversationId.isNullOrBlank()) "report" else "report/$conversationId"
     }
 }

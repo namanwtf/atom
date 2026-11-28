@@ -35,6 +35,7 @@ object SettingsRows {
     const val VERSION = "row:version"
     const val CHECK_UPDATES = "row:check_updates"
     const val FEEDBACK = "row:feedback"
+    const val REPORT_PROBLEM = "row:report_problem"
     const val SOURCE_CODE = "row:source_code"
     const val LICENSES = "row:licenses"
 
@@ -129,6 +130,8 @@ object SettingsTree {
         SettingsGroup.About to listOf(
             SettingsRows.VERSION,
             SettingsRows.CHECK_UPDATES,
+            // Newer: Report a problem (also in the side pane, in About and under a failed run).
+            SettingsRows.REPORT_PROBLEM,
             SettingsRows.FEEDBACK,
             SettingsRows.SOURCE_CODE,
             // Newer: the open-source notices.
