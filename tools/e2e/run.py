@@ -1329,7 +1329,7 @@ def s_tap_pointer(res):
     fresh_settings()
     before = pointer_state().get("aims", 0)
     # What is checked is the pointer on each tap, not whether the small model stops in time.
-    run = agent_task(res, TAP_PROMPT, 900, must_finish=False)
+    run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
     if run is None:
         return
     taps = [c for c in tap_calls(run) if (c.get("result") or "").startswith("Outcome:")]
