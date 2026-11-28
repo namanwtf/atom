@@ -1939,7 +1939,47 @@ def s_queue_message(res):
     tap_bounds(f[1])
     time.sleep(1.5)
     sh("logcat -c")
+    # Diagnostics (test branch only): who uses the CPU while the keys are typed.
+    samples = []
+    stop_sampling = threading.Event()
+
+    def sample():
+        while not stop_sampling.is_set():
+            t = time.strftime("%H:%M:%S")
+            try:
+                host = subprocess.run(["top", "-bn1", "-w", "200"], capture_output=True, text=True, timeout=10).stdout.splitlines()
+                host_top = [ln for ln in host[:4]] + [ln for ln in host[6:14]]
+            except Exception as e:
+                host_top = [f"host top failed: {e}"]
+            try:
+                with urllib.request.urlopen(SERVER + "/metrics", timeout=5) as r:
+                    busy = [ln for ln in r.read().decode().splitlines() if "requests_processing" in ln and not ln.startswith("#")]
+            except Exception as e:
+                busy = [f"metrics failed: {e}"]
+            try:
+                dev = sh("top -b -n 1 -m 8", timeout=20).splitlines()
+            except Exception as e:
+                dev = [f"device top failed: {e}"]
+            samples.append((t, host_top, busy, dev))
+            stop_sampling.wait(3)
+
+    sampler = threading.Thread(target=sample, daemon=True)
+    sampler.start()
+    t_type = time.time()
     type_steadily(text)
+    log(f"  typing took {time.time() - t_type:.0f}s")
+    stop_sampling.set()
+    sampler.join(30)
+    print("=====ZH CPU SAMPLES=====")
+    for t, host_top, busy, dev in samples:
+        print(f"--- {t} llama-server: {busy}")
+        print("host:\n  " + "\n  ".join(host_top))
+        print("device:\n  " + "\n  ".join(dev[:16]))
+    print("----- Choreographer / GC -----")
+    print(sh("logcat -d | grep -E 'Choreographer|Background concurrent|Explicit concurrent|GC freed|Davey' | tail -40"))
+    print("----- gfxinfo -----")
+    print(sh(f"dumpsys gfxinfo {PKG} | head -25"))
+    print("=====END=====")
     seen = []
     for _ in range(3):
         f = composer_field()
