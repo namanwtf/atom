@@ -112,7 +112,7 @@ class ProblemReportTest {
 
     @Test fun reportKeepsWhatHelpsFindTheProblem() {
         val text = ProblemReport.text(input(), known = listOf(saved))
-        assertTrue("Atom 4.1.0 (2026120100)" in text)
+        assertTrue("ATOM 4.1.0 (2026120100)" in text)
         assertTrue("Android 15 (API 35)" in text)
         assertTrue("Model: Google Pixel 6" in text)
         assertTrue("Outcome: Failed" in text)
@@ -154,7 +154,7 @@ class ProblemReportTest {
     @Test fun logIsCappedAtTheLastLines() {
         val lines = (1..500).map { "11-26 10:00:00.000  1  1 I AtomTools: line $it" }
         val text = ProblemReport.text(input().copy(log = lines))
-        assertTrue("Atom log (last ${ProblemReport.MAX_LOG_LINES} lines)" in text)
+        assertTrue("ATOM log (last ${ProblemReport.MAX_LOG_LINES} lines)" in text)
         assertTrue("line 500" in text)
         assertFalse("line 300\n" in text)
     }

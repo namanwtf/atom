@@ -21,7 +21,7 @@
     <string name="characters_my_persona">My persona</string>
     <string name="characters_my_persona_empty">Not set</string>
     <string name="characters_restore_default">Restore Lumen</string>
-    <string name="characters_restore_default_subtitle">Bring back Atom\'s built-in companion</string>
+    <string name="characters_restore_default_subtitle">Bring back ATOM\'s built-in companion</string>
     <string name="characters_import_failed">Could not import: %1$s</string>
     <string name="characters_imported">Imported %1$s</string>
     <string name="characters_restored">Restored %1$s</string>

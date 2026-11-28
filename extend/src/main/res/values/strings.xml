@@ -11,9 +11,9 @@
     <string name="ext_off">Off</string>
 
     <string name="ext_entry_memory">Memory</string>
-    <string name="ext_entry_memory_sub">Long-term facts Atom remembers about you</string>
+    <string name="ext_entry_memory_sub">Long-term facts ATOM remembers about you</string>
     <string name="ext_entry_skills">Skills</string>
-    <string name="ext_entry_skills_sub">Instruction packages Atom loads when a task needs them</string>
+    <string name="ext_entry_skills_sub">Instruction packages ATOM loads when a task needs them</string>
     <string name="ext_entry_mcp">MCP servers</string>
     <string name="ext_entry_mcp_sub">Tools from remote MCP servers</string>
     <string name="ext_entry_subagents">Subagents</string>
@@ -21,7 +21,7 @@
 
     <!-- Memory -->
     <string name="mem_use">Enable memory</string>
-    <string name="mem_use_sub">When off, Atom neither reads nor writes MEMORY.md. The file is kept.</string>
+    <string name="mem_use_sub">When off, ATOM neither reads nor writes MEMORY.md. The file is kept.</string>
     <string name="mem_preview">Preview</string>
     <string name="mem_edit">Edit</string>
     <string name="mem_size">%1$s of 1 MiB</string>
@@ -34,7 +34,7 @@
     <string name="mem_cleared">Memory cleared.</string>
     <string name="mem_saved">Saved.</string>
     <string name="mem_conflict_title">Memory changed</string>
-    <string name="mem_conflict_body">Atom updated MEMORY.md while you were editing. Load the latest version (your edits are lost), or keep yours and replace it.</string>
+    <string name="mem_conflict_body">ATOM updated MEMORY.md while you were editing. Load the latest version (your edits are lost), or keep yours and replace it.</string>
     <string name="mem_conflict_load">Load latest</string>
     <string name="mem_conflict_keep">Keep mine</string>
     <string name="mem_unsaved_title">Discard your edits?</string>
@@ -48,8 +48,8 @@
     <string name="sk_more_actions">More actions for %1$s</string>
     <string name="sk_view_description">View description</string>
     <string name="sk_enabled_toast">\"%1$s\" is enabled and will be available from the next conversation turn.</string>
-    <string name="sk_removed_toast">\"%1$s\" was removed from Atom.</string>
-    <string name="sk_how">Ask Atom to install skills from any public GitHub repository, folder or SKILL.md link, for example “install the skills from github.com/anthropics/skills”. Scripts in skills never run on their own.</string>
+    <string name="sk_removed_toast">\"%1$s\" was removed from ATOM.</string>
+    <string name="sk_how">Ask ATOM to install skills from any public GitHub repository, folder or SKILL.md link, for example “install the skills from github.com/anthropics/skills”. Scripts in skills never run on their own.</string>
     <string name="sk_builtin">Built-in</string>
     <string name="sk_installed">Installed by you</string>
     <string name="sk_none">No skills installed yet</string>
@@ -80,16 +80,16 @@
     <string name="mcp_token_dialog_change">Enter a new bearer token. Leave it blank and save to remove the token.</string>
     <string name="mcp_token_dialog_new">Enter the bearer token the server expects.</string>
     <string name="mcp_enable_tool_title">Enable this tool?</string>
-    <string name="mcp_enable_tool_body">\"%1$s\" is not marked read-only, so it may modify data or call an external service. Atom still asks before each use.</string>
+    <string name="mcp_enable_tool_body">\"%1$s\" is not marked read-only, so it may modify data or call an external service. ATOM still asks before each use.</string>
     <string name="mcp_enable_tool_ok">Enable</string>
     <string name="mcp_enable_all_title">Enable all tools?</string>
     <plurals name="mcp_enable_all_body">
-        <item quantity="one">%1$d tool is not marked read-only and may modify data or call an external service. Atom still asks before each use.</item>
-        <item quantity="other">%1$d tools are not marked read-only and may modify data or call an external service. Atom still asks before each use.</item>
+        <item quantity="one">%1$d tool is not marked read-only and may modify data or call an external service. ATOM still asks before each use.</item>
+        <item quantity="other">%1$d tools are not marked read-only and may modify data or call an external service. ATOM still asks before each use.</item>
     </plurals>
     <string name="mcp_truncated_tools">Only part of this server\'s tools are listed: it offers more than the limit of 2,048 tools.</string>
     <string name="mcp_truncated_pages">Only part of this server\'s tools are listed: the tool list ran past the limit of 64 pages.</string>
-    <string name="mcp_truncated_size">Only part of this server\'s tools are listed: the tool definitions exceed Atom\'s size budget.</string>
+    <string name="mcp_truncated_size">Only part of this server\'s tools are listed: the tool definitions exceed ATOM\'s size budget.</string>
     <string name="mcp_truncated_cursor">Only part of this server\'s tools are listed: the server sent the same page cursor twice.</string>
     <string name="mcp_truncated_old">Only part of this server\'s tools are listed. Refresh tools to see why.</string>
     <string name="mcp_servers">Servers</string>
@@ -105,7 +105,7 @@
     <string name="mcp_discovering">Connecting…</string>
     <string name="mcp_connect">Add</string>
     <string name="mcp_enabled">Enable server</string>
-    <string name="mcp_enabled_sub">Off hides all of this server\'s tools from Atom.</string>
+    <string name="mcp_enabled_sub">Off hides all of this server\'s tools from ATOM.</string>
     <string name="mcp_token_row">Authentication</string>
     <string name="mcp_token_saved">Bearer token configured</string>
     <string name="mcp_token_none">No authentication</string>
@@ -120,7 +120,7 @@
     <string name="mcp_disable_all">Disable all</string>
     <string name="mcp_asks">May modify data or call an external service</string>
     <string name="mcp_readonly">Read-only tool</string>
-    <string name="mcp_truncated">This server offers more tools than Atom can list. Only the first %1$d are shown.</string>
+    <string name="mcp_truncated">This server offers more tools than ATOM can list. Only the first %1$d are shown.</string>
     <string name="mcp_no_tools">No compatible tools</string>
     <string name="mcp_delete">Delete server</string>
     <string name="mcp_delete_title">Delete %1$s?</string>
@@ -142,7 +142,7 @@
         <item quantity="other">%1$d earlier steps folded</item>
     </plurals>
     <string name="sa_enable">Enable Subagent</string>
-    <string name="sa_enable_sub">Atom can hand self-contained tasks to Subagents that work in their own context, also several at once. They run only inside a task you started.</string>
+    <string name="sa_enable_sub">ATOM can hand self-contained tasks to Subagents that work in their own context, also several at once. They run only inside a task you started.</string>
     <string name="sa_unavailable">Not available: this build provides no model for Subagents.</string>
     <string name="sa_model">Subagent model</string>
     <string name="sa_follow_main">Follow main model</string>
@@ -152,14 +152,14 @@
     <string name="sa_custom">Custom Subagents</string>
     <string name="sa_new">New Subagent</string>
     <string name="sa_none">No custom Subagents</string>
-    <string name="sa_none_body">Create a Subagent with its own instructions and tools, or ask Atom in chat to create one. It is saved as agents/&lt;name&gt;.md.</string>
+    <string name="sa_none_body">Create a Subagent with its own instructions and tools, or ask ATOM in chat to create one. It is saved as agents/&lt;name&gt;.md.</string>
     <string name="sa_recent">Recent runs</string>
     <string name="sa_name">Name</string>
     <string name="sa_name_hint">kebab-case, e.g. code-reviewer</string>
     <string name="sa_description">Description</string>
     <string name="sa_description_hint">What it does, in one line</string>
     <string name="sa_when">When to use</string>
-    <string name="sa_when_hint">When Atom should hand work to it</string>
+    <string name="sa_when_hint">When ATOM should hand work to it</string>
     <string name="sa_tools">Allowed tools</string>
     <string name="sa_tools_hint">Phone screen control is never given unless you pick it. Tools that change things still ask you first.</string>
     <string name="sa_instructions">System instructions</string>

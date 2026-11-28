@@ -172,7 +172,7 @@ class AudioChatController(
         runWatch?.cancel()
         val host = runCatching { Atom.host }.getOrNull()
         if (host == null) {
-            fail("Atom is not ready")
+            fail("ATOM is not ready")
             return
         }
         val existing = ui.value.conversationId

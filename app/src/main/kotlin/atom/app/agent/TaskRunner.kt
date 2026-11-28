@@ -371,7 +371,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         scope.launch {
             delay(NOTIFY_ASK_AFTER_MS)
             if (isRunning(conversationId)) {
-                PermissionAsks.notifications(app, "Atom shows a running task in a notification, so you can follow it or stop it after you leave the app.")
+                PermissionAsks.notifications(app, "ATOM shows a running task in a notification, so you can follow it or stop it after you leave the app.")
             }
         }
     }

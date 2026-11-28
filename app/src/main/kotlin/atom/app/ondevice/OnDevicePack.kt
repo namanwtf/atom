@@ -159,9 +159,9 @@ object OnDevicePack {
                 val version = appVersionName()
                 val repo = GeneralConfig.updateRepo.trim()
                 val release = ReleaseFiles.releaseByTag(repo, "v$version")
-                    ?: throw ReleaseFileException("Atom $version has no release on GitHub")
+                    ?: throw ReleaseFileException("ATOM $version has no release on GitHub")
                 val asset = ReleaseFiles.asset(repo, release, Releases.packAssetName(version))
-                    ?: throw ReleaseFileException("Atom $version has no on-device AI pack")
+                    ?: throw ReleaseFileException("ATOM $version has no on-device AI pack")
                 _offer.value = PackOffer.Available(asset.size)
                 val file = ReleaseFiles.download(asset, File(app.cacheDir, DOWNLOADS)) { done, total ->
                     set(PackState.Downloading(done, total))
@@ -261,7 +261,7 @@ object OnDevicePack {
             UpdateVerify.PackCheck.Ok -> null
             UpdateVerify.PackCheck.Unreadable -> "the download is not a readable APK"
             is UpdateVerify.PackCheck.WrongPackage -> "the download is ${c.found}, not the on-device AI pack"
-            is UpdateVerify.PackCheck.WrongVersion -> "the pack is for another Atom version (${c.found}, this is ${c.app})"
+            is UpdateVerify.PackCheck.WrongVersion -> "the pack is for another ATOM version (${c.found}, this is ${c.app})"
             UpdateVerify.PackCheck.SignerMismatch -> "the pack is not signed with this app's key"
         }
         if (reason != null) {

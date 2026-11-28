@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="atom_voice_assistant_label">Atom</string>
-    <string name="atom_speech_recognition_label">Atom speech recognition</string>
+    <string name="atom_voice_assistant_label">ATOM</string>
+    <string name="atom_speech_recognition_label">ATOM speech recognition</string>
     <string name="atom_voice_title">ATOM</string>
     <string name="atom_voice_listening">Listening for “Hey ATOM”</string>
     <string name="atom_voice_paused">“Hey ATOM” paused: %1$s</string>

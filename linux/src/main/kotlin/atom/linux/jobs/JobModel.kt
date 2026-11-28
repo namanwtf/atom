@@ -109,7 +109,7 @@ object JobRules {
             JobState.Failed -> "$what failed (exit ${r.exitCode ?: "?"})"
             JobState.TimedOut -> "$what timed out after ${r.timeoutMs / 60_000} min and was stopped"
             JobState.Stopped -> "$what was stopped"
-            JobState.Interrupted -> "$what was interrupted (Atom restarted)"
+            JobState.Interrupted -> "$what was interrupted (ATOM restarted)"
         }
     }
 

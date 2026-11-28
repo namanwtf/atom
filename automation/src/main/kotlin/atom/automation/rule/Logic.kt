@@ -202,7 +202,7 @@ object Templates {
 }
 
 fun Action.describe(): String = when (this) {
-    is Action.Agent -> "Ask Atom: \"${prompt}\"" + when (waitFor) {
+    is Action.Agent -> "Ask ATOM: \"${prompt}\"" + when (waitFor) {
         WaitFor.None -> ""
         WaitFor.Charging -> " (waits until charging)"
         WaitFor.Idle -> " (waits until idle)"

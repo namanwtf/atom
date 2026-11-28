@@ -258,7 +258,7 @@ class RuleEngine(
                     out += DryLine("$n. Would run ${a.tool} ${renderArgs(a.args, vars)}" + if (known == false) " - tool not available" else "", known != false && tools != null)
                 }
                 is Action.Agent -> out += DryLine(
-                    "$n. Would ask Atom: \"${Templates.render(a.prompt, vars)}\"" + when (a.waitFor) {
+                    "$n. Would ask ATOM: \"${Templates.render(a.prompt, vars)}\"" + when (a.waitFor) {
                         WaitFor.None -> ""
                         WaitFor.Charging -> if (device.charging == true) " (charging now, so right away)" else " after the phone starts charging"
                         WaitFor.Idle -> " once the phone is idle"

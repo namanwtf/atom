@@ -9,7 +9,7 @@ enum class RouteReason(val text: String) {
     NoTarget("no target app was named"),
     TargetInFront("the app is already on screen"),
     LauncherOrSystemUi("the home screen and system UI live on the main screen"),
-    Self("Atom itself runs on the main screen"),
+    Self("ATOM itself runs on the main screen"),
 }
 
 data class RouteInput(

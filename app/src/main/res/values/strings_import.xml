@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One-time import from the previous Atom app (docs/IMPORT.md). -->
-    <string name="import_summary">Imported from the previous Atom: %1$s, %2$s (%3$s, %4$s).</string>
+    <string name="import_summary">Imported from the previous ATOM: %1$s, %2$s (%3$s, %4$s).</string>
     <plurals name="import_conversations">
         <item quantity="one">%d conversation</item>
         <item quantity="other">%d conversations</item>
@@ -20,8 +20,8 @@
     </plurals>
     <string name="import_selection">Your default model was carried over.</string>
     <string name="import_memory">Your long-term memory was carried over.</string>
-    <string name="import_memory_failed">Your previous memory could not be carried over this time. Atom tries again at the next start; the old memory is kept until then.</string>
-    <string name="import_memory_too_large">Your previous memory is too large to merge. Shorten Atom\'s memory in Memory, then Atom will retry.</string>
+    <string name="import_memory_failed">Your previous memory could not be carried over this time. ATOM tries again at the next start; the old memory is kept until then.</string>
+    <string name="import_memory_too_large">Your previous memory is too large to merge. Shorten ATOM\'s memory in Memory, then ATOM will retry.</string>
     <string name="import_sign_in_again">Sign in again: %1$s.</string>
     <plurals name="import_failed_providers">
         <item quantity="one">%d provider could not be read; importing again retries it.</item>
@@ -56,7 +56,7 @@
         <item quantity="other">%d character chats were imported as normal chats.</item>
     </plurals>
     <string name="import_not_included">Not imported: MCP servers, skills, scheduled tasks and other settings. The old app\'s files stay for 7 days after an import that brought everything over, then they are removed together with those (sooner from Settings, Data backup).</string>
-    <string name="import_nothing">No data from the previous Atom was found on this phone.</string>
+    <string name="import_nothing">No data from the previous ATOM was found on this phone.</string>
     <string name="import_error">The import stopped early (%1$s). What was imported is kept; it continues at the next start or when you import again.</string>
     <string name="import_error_space">not enough free storage for a temporary copy</string>
     <string name="import_busy">An import is already running.</string>
