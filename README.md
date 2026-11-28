@@ -133,7 +133,15 @@ No telemetry, no analytics, no account and no Atom server. Every line of code is
 
 ## What's new
 
-**4.0.8, the current release**
+**4.0.9, the current release**
+
+- **A light that moves:** while ATOM listens, bright comets race round the screen edge and a ripple comes in with every word you say.
+- **Frosted glass:** the "Hey ATOM" panel is the same frosted glass as the app, blurring whatever is behind it (Android 12 and later).
+- **The chat stays:** after the answer the panel stays open with your conversation and the type bar, so you can keep going. Back, a swipe down, a tap outside or the X closes it. Closing never stops a task that is running.
+- Release titles now say ATOM.
+
+<details>
+<summary><b>Earlier: 4.0.8</b></summary>
 
 - **"Hey ATOM" on screen:** say "Hey ATOM" and a silver-blue light glows around the screen, your words appear as you speak, and ATOM does the task right there. No guessing after the chime.
 - **It sees what you see:** a "Hey ATOM" command can use what is on the screen, so "summarise this" or "reply to this" just works. It is skipped for password fields and secure screens, and one tap turns it off.
@@ -142,6 +150,8 @@ No telemetry, no analytics, no account and no Atom server. Every line of code is
 - **Deep Think finishes its answers:** thinking models get far more room (up to 64K tokens for Claude, GPT and Gemini, more when the provider says so). If an answer still runs out, ATOM asks for the answer straight away and offers Continue.
 - **Limits follow your model:** large models get more of the conversation, more screenshots and longer tool results; small ones stay light. Power users can tune them in Settings > LLM providers > Advanced.
 - The notification shows the ATOM octopus and the name "ATOM".
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.7</b></summary>

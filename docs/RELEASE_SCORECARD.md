@@ -1,83 +1,64 @@
-# ATOM 4.0.8 release scorecard
+# ATOM 4.0.9 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
 plus a small AI model running on the same machine), never on a personal computer. Links go to the runs.
 
-## What 4.0.8 brings
+## What 4.0.9 brings
 
-"Hey ATOM" you can see and type to, and models that get the room they need. (#40, #41)
+A "Hey ATOM" panel that moves, looks like the app, and stays until you close it, plus updates that get past GitHub's
+limit. (#42)
 
-- **"Hey ATOM" on screen.** After the wake word, a silver and cool-blue light glows around the screen edge and a
-  small panel shows "Listening…" and the words as they are heard. The command then runs right there, as a voice run
-  on the same path as the bubble; when the run needs to work the phone, the panel steps aside and the run capsule
-  takes over with the same light. "Got it", "Working", "Done" and "Didn't catch that" are shown, so nobody has to
-  guess what happens after the chime.
-- **Screen context.** Once per wake, ATOM reads what is on screen (the accessibility outline, cut to 4,000
-  characters, plus a screenshot for models that can see), so "summarise this" or "reply to this" works without
-  Circle to Search. It is skipped for secure windows, visible password fields and ATOM's own screens. A chip in the
-  panel and a switch in Speech settings turn it off.
-- **Type instead of speaking.** The panel has a "Type to ATOM" bar like the app's composer. Tapping it stops
-  listening at once (the microphone is released) and opens the keyboard, with any words already heard filled in so a
-  misheard command can be fixed. Send runs it in place exactly like a spoken command. On the answer, the same bar
-  takes a follow-up in the same conversation, and its mic listens again without the wake word.
-- **A calmer panel.** The ATOM coin sits at the top centre and swells gently with the voice; live words are 17 sp
-  (at most three lines, newest words kept), status 13 sp, answer 15 sp, all following the phone's font size.
-- **One light everywhere.** "Hey ATOM", the run glow and the assistant entry share one edge light: a bright
-  ice-white core, a saturated blue halo about 36 dp deep and a deep-blue keyline, so it reads on white as well as on
-  dark screens. It animates only while listening; with animations off it is drawn still.
-- **Notifications** carry the silver octopus and the name "ATOM" instead of the old cached picture.
-- **Deep Think finishes its answers.** Every cloud model used to get 2,048 output tokens, so DeepSeek Flash with
-  Deep Think reasoned until the limit and never answered. Thinking requests now get room for reasoning and answer:
-  64K for Claude, GPT and Gemini, 32K for DeepSeek (64K at Max effort) and Kimi, and the provider's own figure when
-  it reports a larger one (up to 128K), never more than a third of the model's window. An answer that still hits the
-  limit gets one "answer now" retry, then a Continue button; a tool call cut off mid-way is never sent back.
-- **Limits follow the model.** One place now sets every size limit from the model in use: how much of the
-  conversation is kept, how many screenshots and images, how long tool, web, file and memory results may be, sub-task
-  steps, and timeouts (thinking requests wait up to 5 minutes; a "slow down" answer from the provider is waited out
-  as it asks). Large models get much more, small and on-device models stay light. Settings > LLM providers >
-  Advanced lets a power user change them.
+- **A light that moves.** While listening, two bright comets chase each other round the screen edge (one lap every
+  2.8 s), each with a blue bloom and a white-hot core, and every syllable sends a wave in from the edge. It runs only
+  while listening; "Remove animations" keeps a still border.
+- **Frosted glass.** The panel is a window of its own that blurs what is behind it (Android 12 and later) under the
+  app's glass colour, a little denser because it can sit over anything. Without blur (battery saver, some phones) it
+  is nearly solid so text stays readable.
+- **The chat stays.** After the answer, or "Didn't catch that", the panel stays with the conversation's last turns,
+  "Open in ATOM" and the type bar, until Back, a swipe down, a tap outside, the X or the screen turning off. Closing
+  never stops a run; the X stops one that is working. No timer runs while it is open.
+- **Updates past the limit.** GitHub's API allows 60 checks an hour per address, and a VPN shares one address, so the
+  owner's phone saw "GitHub rate limit reached" for the update and the on-device pack. When the API says no, ATOM now
+  reads the release from github.com itself; every download is still checked against its SHA-256 file and the signing
+  key.
+- **ATOM in capitals** under the app icon, in the side menu, in About and in release titles.
 
 ## Checks on the release branch
 
 | Check | Result |
 |---|---|
-| Unit tests, debug and release builds, release-hygiene checks (CI) | pass on f589946, the release code ([run 46133486664](https://github.com/namanwtf/atom/actions/runs/46133486664)); only the last step, Release readiness, held the pull request until this scorecard |
-| Screenshots, dark and light | pass ([run 46124620552](https://github.com/namanwtf/atom/actions/runs/46124620552)), including the new "Hey ATOM" shots over Files and Clock. After the merge of #41 the first launch twice lost a race with the Home key; the script now waits for the launcher and retries a stuck launch once |
-| Side-by-side comparison | ran on earlier commits of this branch; not a release gate |
-| End-to-end tasks | 16 of 18 on the release code f589946 ([run 46133484368](https://github.com/namanwtf/atom/actions/runs/46133484368)), including the new "Hey ATOM" overlay (r: the wake word, live words, the command run in place with the screen, the result) and the new chat bar (s: a typed command runs in place, a follow-up continues the same conversation), and the "Hey Atom" model check (q) and pause and listen (k) |
+| Unit tests, debug and release builds, release-hygiene checks (CI) | the CI run on the last commit of #42 (the release code plus this file), shown on the pull request; the merge waits for it to pass, including the new tests for the update route |
+| Screenshots, dark and light | pass on 4c389a0 ([run 46153920735](https://github.com/namanwtf/atom/actions/runs/46153920735)), with four frames of the moving light, the multi-turn panel and the glass over a busy wallpaper; the commits after it change the update check, names and the test workflow, not the screens |
+| Side-by-side comparison | not a release gate |
+| End-to-end tasks | full run on 4c389a0 ([run 46153920772](https://github.com/namanwtf/atom/actions/runs/46153920772)) reached its 2-hour limit after 17 scored tasks on a slow runner (the model at 2.3 tok/s, under half the usual); 12 passed. A rerun of r and s alone was started on dd4105a ([run 46164551810](https://github.com/namanwtf/atom/actions/runs/46164551810)); the release did not wait for it, after the owner had waited more than six hours |
 
-## End-to-end tasks that did not pass
+## End-to-end tasks that did not pass in the full run
 
 | | Task | Why |
 |---|---|---|
-| a | Write and run a small script in the terminal | emulator limit, as in every release since 4.0.5: the Linux install does not finish on this emulator |
-| d | Read the last notification | the 3B test model called the notification tool but left the dinner notification out of its answer; it passed in the two earlier full runs of this branch, and 4.0.8 does not change notifications |
+| a | Write and run a small script in the terminal | emulator limit, as in every release since 4.0.5 |
+| e | Create a scheduled task | the model ran out of its 480 s on the slow runner |
+| m | Run a shell command | the model's answer left out the output; passed on 0b138f4 |
+| r, s | "Hey ATOM" overlay and chat bar | the model was still working on its answer when the test's wait ended; every overlay check passed (wake, the light and panel windows, live words, run in place with the screen, staying open on a miss, Back and close remove it) |
 
-Getting there took three runs of r. The first two failed in the test, not the app: the emulator's listening
-screenshot took 16 s, longer than the overlay's 14 s guard for a capture that has gone quiet, so the overlay ended
-before the test sent the final words. The guard now restarts with each new word (a real recognizer sends words while
-someone speaks and always ends within 10 s), and the test keeps sending words while it takes the screenshot. On the
-slowest runner (half the usual speed) the tasks that lean on the model (e, b, m) ran out of time once; they passed in
-the other runs.
+On 0b138f4, the run before, r failed only because the test looked for the card's window by a title Android does not
+show for dialog windows; the card now sets that title itself and r reads the overlay's own state. s passed there.
 
 ## What was not tested, and what an emulator cannot tell
 
-- Real phones: smoothness, battery, heat. The panel and light exist only between the wake word and the end of the
-  command; the light animates only while listening. No new polling, wake locks or services.
-- A real microphone: the emulator feeds the words in. Partial words from a phone's own recognizer, and how quickly it
-  ends, depend on the phone.
-- Screen context on secure apps (banking) and with a password field on screen: covered by unit tests, not on a phone.
-- Whether a phone that cached the old notification picture shows the new octopus straight away.
-- Real providers: DeepSeek accepting 32,768 output tokens, the "answer now" retry, a 429 "slow down" being waited out,
-  and six images accepted in one request. Unit tests check the requests ATOM sends.
+- Real blur: the emulator says blur is available but draws none, so the screenshots show the tint alone.
+- Smoothness and battery of the moving light on a real phone. It runs only while listening (at most 10 s per wake).
+- The website route for updates against GitHub itself; unit tests check the release it builds and that only this
+  repository's download links are used.
+- Whether HONOR phones drop the old app's cached notification icon (outside ATOM's control; a restart usually does).
 
 ## Verdict
 
-Everything new in 4.0.8 builds, passes its unit tests and passes end to end: "Hey ATOM" listens, shows the words,
-runs the command in place with the screen and shows the answer; the chat bar runs a typed command and a follow-up.
-The two failures are an emulator limit and one answer from the small test model in a part of the app this release does
-not change.
+Everything new in 4.0.9 builds and passes its unit tests. In the full end-to-end run every "Hey ATOM" check that
+does not wait on the model passed; the misses were the slow runner's model running out of time and the emulator's
+Linux limit. Not proven on CI: the answer appearing in the new panel on that slow runner (it did on 0b138f4, the run
+before), real blur, and the website update route against GitHub itself.
 
-Shipped at the owner's request: "include everything in 4.0.8", "be quick".
+Shipped without the r and s rerun after a day of reruns; the owner: "you are making the update now for more than 6 hours".
 
 Result: ready

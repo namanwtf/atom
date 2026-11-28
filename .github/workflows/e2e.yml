@@ -5,6 +5,11 @@ name: E2E
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Scenarios to run, comma-separated (for example r,s). Empty runs all."
+        required: false
+        default: ""
   schedule:
     - cron: "41 3 * * 1" # Mondays
   pull_request:
@@ -157,6 +162,8 @@ jobs:
 
       - name: Run the tasks
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_ONLY: ${{ inputs.only }}
         with:
           api-level: 35
           target: google_apis
