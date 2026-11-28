@@ -1300,15 +1300,21 @@ def s_rotate_theme(res):
     running while the phone turns and the theme flips still finishes, with its answer on screen."""
     try:
         launch(wait=4)
-        tap("^More options$", wait=1.2) and tap("^New conversation$", wait=1.5)
         f = composer_field()
         if not res.check(f is not None, "chat composer on screen"):
             shot(f"{res.key}_no_composer")
             return
         draft = "draft survives rotation"
+        log(f"  edit fields: {[(t, b) for c, t, d, b in ui_nodes() if 'EditText' in c]}")
         tap_bounds(f[1])
         time.sleep(1.5)
         type_text(draft)
+        for _ in range(8):
+            f = composer_field()
+            if f and draft in f[0]:
+                break
+            time.sleep(1)
+        shot(f"e2e_{res.key}_typed")
         if keyboard_shown():
             sh("input keyevent KEYCODE_BACK")
             time.sleep(1)
