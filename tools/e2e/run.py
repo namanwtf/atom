@@ -340,10 +340,10 @@ def s_vibe(res):
     st = state()
     deadline = time.time() + 240
     while "Ready" not in st.get("linux", "") and "Failed" not in st.get("linux", "") and time.time() < deadline:
-        log(f"  waiting for Linux: {st.get('linux', '')[:160]}")
+        log(f"  waiting for Linux: {st.get('linux', '')[:400]}")
         time.sleep(15)
         st = state()
-    res.notes.append(f"linux: {st.get('linux', '')[:120]}")
+    res.notes.append(f"linux: {st.get('linux', '')[:400]}")
     run = agent_task(res, "In the terminal, create hello.py that prints the sum of 2 and 3, run it, and tell me the output.", 900)
     if run is None:
         return
