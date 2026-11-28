@@ -1193,7 +1193,8 @@ def s_screen_off_background(res):
     # The shell is only the payload: m checks that a task keeps running with the screen off. Android's own shell, not
     # the Linux terminal (PRoot does not run under the CI emulator's translation, #62).
     send_prompt("Using Android's own shell (the shell tool, or terminal_run with env \"android\"), not the Linux terminal, "
-                "run the command 'sleep 20; echo screen-off-ok' and tell me exactly what it printed.")
+                "run the command 'sleep 20; echo screen-off-ok', then answer at once with exactly what it printed. "
+                "Use no other tool: the screen is not needed.")
     run = first_activity(w, res.key)
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
