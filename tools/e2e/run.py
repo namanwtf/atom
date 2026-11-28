@@ -1178,11 +1178,17 @@ def type_text(text):
 
 
 def composer_field():
-    """The chat composer (the app's only EditText on the chat screen): (text, bounds) or None."""
-    for c, t, d, b in ui_nodes():
-        if b and "EditText" in c:
-            return t or "", b
-    return None
+    """The chat composer: (text, bounds) or None. The closed drawer stays composed with its own search field, so the
+    composer is the on-screen EditText lowest on the screen."""
+    fields = [(t or "", b) for c, t, d, b in ui_nodes() if b and "EditText" in c and b[0] >= 0 and b[2] > b[0] and b[3] > b[1]]
+    return max(fields, key=lambda f: f[1][3]) if fields else None
+
+
+def wake_screen():
+    """An agent may have locked the phone (global_action lock_screen); a user wakes it before typing."""
+    if "Awake" not in sh("dumpsys power | grep -E 'mWakefulness='"):
+        screen_on()
+    sh("wm dismiss-keyguard")
 
 
 def clear_composer():
@@ -1199,8 +1205,11 @@ def clear_composer():
         time.sleep(1)
 
 
-def chat_send(res, text):
-    """Types [text] into the open chat's composer and taps Send, as a user does. True when it left the composer."""
+def chat_send(res, text, known=None):
+    """Types [text] into the open chat's composer and taps Send, as a user does. True when a new run started (or,
+    without [known], when the text left the composer). Send is tapped again only while no run started: a second tap
+    on a running chat would be its Stop."""
+    wake_screen()
     f = composer_field()
     if f is None:
         res.notes.append("no composer on screen")
@@ -1209,6 +1218,12 @@ def chat_send(res, text):
     tap_bounds(f[1])
     time.sleep(1.5)
     type_text(text)
+    # `input text` can still be typing on a slow emulator: wait until the whole text is in the field.
+    for _ in range(10):
+        f = composer_field()
+        if f and text[-12:] in f[0]:
+            break
+        time.sleep(1)
     for attempt in range(2):
         send = find("^Send$") or find("^Queue message$")
         if send is None:
@@ -1217,6 +1232,14 @@ def chat_send(res, text):
                 time.sleep(2)
             continue
         tap_bounds(send)
+        if known is not None:
+            end = time.time() + 15
+            while time.time() < end:
+                if run_ids() - set(known):
+                    if keyboard_shown():
+                        sh("input keyevent KEYCODE_BACK")
+                    return True
+                time.sleep(1.5)
         time.sleep(2.5)
         after = composer_field()
         if after is None or text.split()[0] not in (after[0] or ""):
@@ -1246,11 +1269,12 @@ def on_screen():
 
 def follow_up(res, conversation_id, text, timeout=480):
     """Sends [text] from the chat composer of [conversation_id] and waits for that run. Returns the run or None."""
+    wake_screen()
     open_conversation(conversation_id)
     known = run_ids()
     w = Watch(known)
     freeze_clock()
-    if not res.check(chat_send(res, text), f"typed {text!r} into the composer and sent it"):
+    if not res.check(chat_send(res, text, known), f"typed {text!r} into the composer and sent it"):
         return None
     run = w.wait(timeout, res.key)
     if run is None:
@@ -1349,10 +1373,13 @@ def s_kill_reopen(res):
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
     conv = run["conversationId"]
-    log(f"  killing the app mid-task ({run['phase']}, {len(run.get('toolCalls', []))} tool calls)")
+    pid = sh(f"pidof {PKG}").strip()
+    log(f"  killing the app mid-task ({run['phase']}, {len(run.get('toolCalls', []))} tool calls, pid {pid})")
     sh(f"am force-stop {PKG}")
     time.sleep(3)
-    res.check(not app_alive(), "app process gone")
+    # The system may start the process again at once to rebind the accessibility service: a new pid is fine.
+    after = sh(f"pidof {PKG}").strip()
+    res.check(after != pid, f"the app process was killed (pid {pid} -> {after or 'none'})")
     # Back the way a user comes back: Recents, the newest card.
     sh("input keyevent KEYCODE_APP_SWITCH")
     time.sleep(3)
@@ -1392,11 +1419,12 @@ def s_stop_continue(res):
     known = run_ids()
     w = Watch(known)
     freeze_clock()
-    send_prompt("Check the device status, then list my installed apps, then read the screen, and write a long report.")
+    send_prompt("Check the device status, then list my installed apps, then write a long, detailed report about them.")
     run = first_activity(w, res.key)
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
     conv = run["conversationId"]
+    wake_screen()
     open_conversation(conv, wait=3)
     stop = find("^Stop$") or find("^Stop the running task$")
     shot(f"e2e_{res.key}_running")
@@ -1441,7 +1469,9 @@ def s_offline(res):
         took = time.time() - t0
         res.check(not run["active"] and not run.get("timedOut"), f"the run ended on its own offline ({run['phase']}, {took:.0f}s)")
         res.check(took < 240, f"it gave up within 4 minutes ({took:.0f}s)")
-        err = (run.get("error") or run.get("notice") or "")
+        # The error the chat shows is an error entry in the transcript (run.error is often empty).
+        shown_errors = [m.get("text") or "" for m in run.get("messages", []) if m.get("isError")]
+        err = " ".join([run.get("error") or "", run.get("notice") or ""] + shown_errors).strip()
         log(f"  offline error: {err[:300]!r}")
         res.check(run["phase"] == "Failed" or bool(err), f"marked failed with a reason ({run['phase']}: {err[:160]!r})")
         res.check(bool(re.search(r"network|connect|offline|internet|reach", err, re.I)), "the reason says it is a network problem")
@@ -1718,7 +1748,8 @@ def s_deny_approval(res):
     freeze_clock()
     send_prompt("Run the shell command 'echo denied-marker-42' and tell me what it printed.")
     denied = []
-    end = time.time() + 480
+    # The slow runner can take minutes to reach the command; after a denial the model gets 5 more minutes to wrap up.
+    end = time.time() + 600
     run = None
     while time.time() < end:
         run = w.poll()
@@ -1726,6 +1757,7 @@ def s_deny_approval(res):
             log(f"  denying ({run.get('currentTool')}): {run['pending']['action'][:160]}")
             denied.append(run["pending"]["id"])
             call("deny", run["pending"]["id"])
+            end = max(end, time.time() + 300)
         if run and not run["active"]:
             break
         time.sleep(POLL_S)
