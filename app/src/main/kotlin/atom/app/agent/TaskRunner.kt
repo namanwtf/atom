@@ -466,7 +466,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     suspend fun editConversation(conversationId: String, change: (Conversation) -> Conversation): Conversation? {
         val e = synchronized(lock) { executions[conversationId] }
         e?.applyMeta(change)
-        return graph.conversations.update(conversationId, change)
+        val saved = graph.conversations.update(conversationId, change)
+        // A finished run's snapshot stays on show (chat header, drawer); give it the same title, pin and settings.
+        if (saved != null && !isRunning(conversationId)) {
+            updateRun(conversationId) {
+                if (active) this else copy(conversation = conversation.withMetaOf(saved))
+            }
+        }
+        return saved
     }
 
     /** Drops the finished state of [conversationId] (its conversation is saved). */
@@ -1283,15 +1290,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         suspend fun applyMeta(change: (Conversation) -> Conversation) = withContext(dispatcher) {
             if (!::conversation.isInitialized) return@withContext
-            val changed = change(conversation)
-            conversation = conversation.copy(
-                title = changed.title,
-                titleSource = changed.titleSource,
-                pinned = changed.pinned,
-                selection = changed.selection,
-                reasoningEnabled = changed.reasoningEnabled,
-                reasoningEffort = changed.reasoningEffort,
-            )
+            conversation = conversation.withMetaOf(change(conversation))
             publish()
         }
 
@@ -1565,3 +1564,13 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         const val INTERRUPTED_RESULT = "[Interrupted: Atom was closed before this finished. Outcome unknown.]"
     }
 }
+
+/** This conversation with [other]'s own settings (title, pin, model, reasoning); its messages stay as they are. */
+internal fun Conversation.withMetaOf(other: Conversation): Conversation = copy(
+    title = other.title,
+    titleSource = other.titleSource,
+    pinned = other.pinned,
+    selection = other.selection,
+    reasoningEnabled = other.reasoningEnabled,
+    reasoningEffort = other.reasoningEffort,
+)
