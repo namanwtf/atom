@@ -34,7 +34,8 @@ data class VerifyPolicy(
  * confirmed: the model found another way.
  */
 class ActionLedger {
-    class Step(val tool: String, val label: String, val outcome: ActionOutcome, val error: Boolean = false) {
+    /** [key] is the call itself (tool and arguments), to tell the same action tried again from a different one. */
+    class Step(val tool: String, val label: String, val outcome: ActionOutcome, val error: Boolean = false, val key: String = tool) {
         var settled: Boolean = outcome == ActionOutcome.Confirmed
             internal set
     }
@@ -46,16 +47,26 @@ class ActionLedger {
     /** True once the run did something on the phone whose outcome is known. */
     val acted: Boolean get() = steps.isNotEmpty()
 
-    fun record(name: String, tool: Tool?, result: ToolResult) {
+    fun record(name: String, tool: Tool?, result: ToolResult, arguments: String = "") {
         if (tool == null || tool.risk == Risk.Read) return
+        val key = name + ":" + arguments.filterNot(Char::isWhitespace)
         if (result.isError && result.outcome == null) {
             // Only screen actions: an error elsewhere (a shell command, a web call) says nothing about the phone.
-            if (tool.usesPhoneUi) steps += Step(name, Verification.errorLabel(result, name), ActionOutcome.Failed, error = true)
+            if (tool.usesPhoneUi) steps += Step(name, Verification.errorLabel(result, name), ActionOutcome.Failed, error = true, key = key)
             return
         }
         val outcome = result.outcome ?: Verification.infer(result) ?: return
         if (outcome == ActionOutcome.Confirmed) steps.filter { it.tool == name || it.error }.forEach { it.settled = true }
-        steps += Step(name, Verification.label(result, name), outcome)
+        steps += Step(name, Verification.label(result, name), outcome, key = key)
+    }
+
+    /**
+     * How often the latest step was already made and came back unconfirmed: the same call (tool and arguments) with
+     * no effect, again and again. The agent stops a run at [Verification.MAX_SAME_UNCONFIRMED].
+     */
+    fun sameUnconfirmed(): Int {
+        val last = steps.lastOrNull()?.takeIf { !it.settled && it.outcome == ActionOutcome.Unconfirmed } ?: return 0
+        return steps.count { !it.settled && it.outcome == ActionOutcome.Unconfirmed && it.key == last.key }
     }
 
     /** Steps whose effect is still not confirmed, oldest first. */
@@ -90,14 +101,19 @@ object Verification {
         }
     }
 
+    /** The same action, unconfirmed this many times (each already tried two ways), ends the run: it will not land. */
+    const val MAX_SAME_UNCONFIRMED = 3
+
     private val OUTCOME_PREFIX = Regex("""^\s*Outcome:[^.]*\.\s*""", RegexOption.IGNORE_CASE)
     private val ELEMENT_ID = Regex("""\bn\d+\b\s*""")
 
     /** A short label for a step, from its result: "Tapped "Save"", "Wi-Fi: off → on requested". */
     fun label(result: ToolResult, tool: String): String {
         val body = result.text.trim().replaceFirst(OUTCOME_PREFIX, "")
-        val first = body.lineSequence().firstOrNull().orEmpty().substringBefore(';').trim().removeSuffix(".")
-        val clean = first.replace(ELEMENT_ID, "").replace(Regex("\\s{2,}"), " ").trim()
+        // The first clause: what was done, without how a retry went ("…, then as a touch (…)").
+        val first = body.lineSequence().firstOrNull().orEmpty().substringBefore(';').substringBefore(", then ")
+            .substringBefore(" had no visible effect").trim().removeSuffix(".")
+        val clean = first.replace(ELEMENT_ID, "").replace(Regex("\\s+,"), ",").replace(Regex("\\s{2,}"), " ").trim()
         return (clean.ifBlank { tool }).let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1) + "…" else it }
     }
 

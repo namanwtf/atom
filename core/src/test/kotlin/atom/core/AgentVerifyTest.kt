@@ -175,4 +175,16 @@ class AgentVerifyTest {
         assertEquals("Done.", done.finalText)
         assertEquals(2, engine.requests.size)
     }
+
+    @Test
+    fun theSameTapWithNoEffectThreeTimesEndsTheRunAndSaysSo() = runTest {
+        val engine = Script(listOf("call:tap", "call:tap", "call:tap", "I tapped Network & internet three times; it did not open."))
+        val tap = Tap(listOf(missed))
+        val events = agent(engine, tap).run(ask, ctx, control).toList()
+        val done = assertIs<AgentEvent.Done>(events.last())
+        assertEquals(3, tap.calls)
+        assertEquals(atom.core.agent.StopReason.Stuck, done.reason)
+        assertEquals(TaskStatus.NotVerified, done.verdict?.status)
+        assertTrue("Could not confirm: Tapped \"Network & internet\"" in done.finalText, done.finalText)
+    }
 }

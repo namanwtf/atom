@@ -397,7 +397,7 @@ class Agent(
                 val result = execute(call, ctx, control)
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
-                checks.ledger.record(call.name, tools[call.name], result)
+                checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
                 append(
                     state,
                     ChatMessage.toolResult(call, result.toParts()),
@@ -408,7 +408,10 @@ class Agent(
             if (cut.isNotEmpty()) append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
 
             val verdict = guard.after(turn.calls, results)
-            if (verdict.stuck && config.stopWhenStuck) {
+            // The same screen action, tried both ways each time, came back with no effect again and again: it will not
+            // land. The run stops like a stuck one, and its wrap-up says what could not be confirmed.
+            val hopeless = config.verify.enabled && checks.ledger.sameUnconfirmed() >= Verification.MAX_SAME_UNCONFIRMED
+            if ((verdict.stuck || hopeless) && config.stopWhenStuck) {
                 stuckAt = step
                 break
             }

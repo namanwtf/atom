@@ -146,8 +146,10 @@ class E2eProvider : ContentProvider() {
             "run_tool" -> runBlocking(Dispatchers.Default) {
                 val spec = JSONObject(arg ?: "{}")
                 val name = spec.optString("name")
+                // The screen tools (read_screen, tap...) too, for checks of what they do on the emulator's screen.
                 val tool = atom.app.feature.Features.all.flatMap { f -> runCatching { f.tools(ctx) }.getOrDefault(emptyList()) }
                     .firstOrNull { it.spec.name == name }
+                    ?: atom.device.DeviceTools.create(ctx, graph.shell()).firstOrNull { it.spec.name == name }
                 if (tool == null) {
                     "no tool $name"
                 } else {
@@ -158,7 +160,7 @@ class E2eProvider : ContentProvider() {
                         override suspend fun confirm(action: String): Boolean = true
                     }
                     val r = tool.run(args, toolCtx)
-                    (if (r.isError) "error: " else "ok: ") + r.text.take(300)
+                    (if (r.isError) "error: " else "ok: ") + r.text.take(if (name == "read_screen") 3_000 else 600)
                 }
             }
             // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening stays off,

@@ -133,4 +133,20 @@ class VerificationTest {
         assertEquals("Not verified: still on the main page.", Verification.note(TaskVerdict(TaskStatus.NotVerified, "still on the main page")))
         assertEquals("", Verification.note(TaskVerdict(TaskStatus.Verified, "x")))
     }
+
+    @Test
+    fun theSameActionWithNoEffectAgainAndAgainIsCounted() {
+        val ledger = ActionLedger()
+        val retried = ToolResult.ok("Outcome: submitted, unconfirmed. Tapped n5, then as a touch (Tapped n5 by touch at (540,885)); neither changed the screen; screen settled.")
+        assertEquals("Tapped", Verification.label(retried, "tap"))
+        ledger.record("tap", tap, retried, """{"id": "n5 "}""")
+        ledger.record("tap", tap, retried, """{"id":"n5 "}""")
+        assertEquals(2, ledger.sameUnconfirmed())
+        ledger.record("tap", tap, missed, """{"id": "n7"}""")
+        assertEquals(1, ledger.sameUnconfirmed(), "another element is another try")
+        ledger.record("tap", tap, retried, """{"id": "n5 "}""")
+        assertEquals(3, ledger.sameUnconfirmed())
+        ledger.record("tap", tap, landed, """{"id": "n9"}""")
+        assertEquals(0, ledger.sameUnconfirmed())
+    }
 }

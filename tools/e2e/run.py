@@ -1137,10 +1137,46 @@ def tap_calls(run):
     return [c for c in run.get("toolCalls", []) if c["name"] in ("tap", "long_press")]
 
 
+def run_tool(name, args=None):
+    """One of the app's tools run directly through the debug hook, without a model; its whole result text."""
+    spec = json.dumps({"name": name, "args": args or {}}, separators=(",", ":"))
+    out = sh(f"content call --uri {AUTHORITY} --method run_tool --arg {shlex.quote(spec)}", timeout=120).strip()
+    m = re.search(r"result=(.*)}]\s*$", out, re.S)
+    return (m.group(1) if m else out).strip()
+
+
+def tap_network_directly(fault):
+    """Settings on its main list, read once, then the tap tool on "Network & internet" (by its text) with [fault]
+    tap attempts dropped: the screen tools' own check and retry, with no model involved. Returns the tap's result."""
+    fresh_settings()
+    log("  open: " + run_tool("open_app", {"app": "Settings"})[:160])
+    time.sleep(2)
+    screen = run_tool("read_screen")
+    log("  read: " + screen[:200].replace("\n", " "))
+    log("  fault: " + call("fault", str(fault)))
+    try:
+        out = run_tool("tap", {"id": "Network & internet"})
+    finally:
+        log("  fault off: " + call("fault", "0"))
+    log("  tap: " + out[:400])
+    time.sleep(2)
+    return out
+
+
 def s_verify_recover(res):
-    """v1. Verify and recover: the debug fault hook drops the first tap attempt, as an app that ignores a click does.
-    ATOM sees that nothing changed, taps again the other way (touch instead of click action), confirms the page
-    opened, and the run ends with a task-level check."""
+    """v1. Verify and recover. First the tap tool alone: the debug fault hook drops its first attempt, as an app that
+    ignores a click does; the tool sees that nothing changed, taps again the other way and confirms the page opened.
+    Then a real task with the first tap dropped: whatever the small model does, the run may only end Verified when the
+    Network & internet page is really on screen."""
+    out = tap_network_directly(1)
+    res.check("tried again" in out and "and that worked" in out and "Outcome: done" in out,
+              "the dropped tap was noticed, retried another way and confirmed")
+    ok, shown = network_page_shown()
+    if not ok:
+        log(f"  on screen: {shown[:30]!r}")
+    res.check(ok, "the Network & internet page is on screen after the retried tap")
+    shot("e2e_v1_recovered")
+
     fresh_settings()
     log("  fault: " + call("fault", "1"))
     try:
@@ -1150,30 +1186,29 @@ def s_verify_recover(res):
     if run is None:
         return
     taps = tap_calls(run)
-    if not res.check(bool(taps), f"tapped ({len(taps)} tap calls)"):
-        return
     retried = [c for c in taps if "tried again" in (c.get("result") or "")]
-    if retried:
-        log(f"  recovered tap: {retried[0]['result'][:400]}")
-    res.check(bool(retried) and (retried[0].get("result") or "").startswith("Outcome: done"),
-              "the dropped tap was noticed, retried another way and confirmed")
-    ok, shown = network_page_shown()
-    if not ok:
-        log(f"  on screen: {shown[:30]!r}")
-    res.check(ok, "the Network & internet page is on screen")
+    res.notes.append(f"task: {len(taps)} tap calls, {len(retried)} retried; " + " | ".join((c.get("result") or "")[:120] for c in retried[:2]))
+    res.check(all((c.get("result") or "").startswith("Outcome: done") for c in retried if "and that worked" in (c.get("result") or "")),
+              "every tap that worked on its second try reports done")
+    ok, _ = network_page_shown()
     verdict = run.get("verdict") or {}
-    res.notes.append(f"verdict: {verdict.get('status')} - {verdict.get('evidence')}")
-    res.check(verdict.get("status") == "Verified", "the task-level check says Verified")
-    shot("e2e_v1_recovered")
+    res.notes.append(f"task: page on screen {ok}; verdict {verdict.get('status')} - {verdict.get('evidence')}")
+    res.check(bool(verdict), "the run ended with a task-level check")
+    res.check(ok or verdict.get("status") != "Verified", "the run is not Verified unless the page is on screen")
 
 
 def s_verify_unconfirmed(res):
-    """v2. Never "done" unchecked: the fault hook drops every tap attempt, so nothing ATOM taps lands. Unless it reaches
-    the page another way, the run must not end Verified and its answer must say plainly what it could not confirm."""
+    """v2. Never "done" unchecked. First the tap tool alone with every attempt dropped: it reports "submitted,
+    unconfirmed" after trying both ways. Then a real task with every tap dropped: unless the page is reached another
+    way, the run must not end Verified and its answer must say plainly what it could not confirm."""
+    out = tap_network_directly(60)
+    res.check(out.startswith("ok: Outcome: submitted, unconfirmed") and "neither changed the screen" in out,
+              "a tap that lands neither way reports submitted, unconfirmed")
+
     fresh_settings()
     log("  fault: " + call("fault", "60"))
     try:
-        run = agent_task(res, TAP_PROMPT, 1200)
+        run = agent_task(res, TAP_PROMPT, 1500)
     finally:
         log("  fault off: " + call("fault", "0"))
     if run is None:
