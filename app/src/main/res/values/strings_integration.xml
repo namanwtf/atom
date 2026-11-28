@@ -8,5 +8,5 @@
     <string name="backup_part_characters">Characters</string>
     <string name="backup_part_voice">Speech settings</string>
     <string name="backup_invalid_section">This part of the file is damaged.</string>
-    <string name="backup_unsupported_version">This part was made by a newer version of Atom.</string>
+    <string name="backup_unsupported_version">This part was made by a newer version of ATOM.</string>
 </resources>

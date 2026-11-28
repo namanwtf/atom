@@ -19,7 +19,7 @@ import org.tensorflow.lite.Interpreter
 /**
  * LiteRT (TFLite) implementation of [WakeModels]: CPU only, 1 thread, XNNPack on, never GPU (waking the GPU
  * for kilobyte-sized models costs more than the inference). The models are read from the pack APK's
- * `assets/wakeword/` into direct buffers (about 2.4 MB, held only while a listening session runs), and all I/O goes
+ * `assets/wakeword/` into direct buffers (about 2.4 MB, held while the "Hey ATOM" service runs), and all I/O goes
  * through preallocated direct buffers.
  *
  * Shapes are validated at load time against openWakeWord's front-end (dscripka/openWakeWord,

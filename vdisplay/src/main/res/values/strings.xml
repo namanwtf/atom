@@ -20,22 +20,22 @@
     <string name="vd_framework_not_connected">Not connected</string>
     <string name="vd_framework_scope">Scope: %1$s</string>
     <string name="vd_framework_scope_none">No scope enabled yet</string>
-    <string name="vd_framework_hooked">Running with Atom\'s hooks: %1$s</string>
-    <string name="vd_framework_hooked_none">No process is running Atom\'s hooks yet; restart them (or reboot) after enabling the scope.</string>
+    <string name="vd_framework_hooked">Running with ATOM\'s hooks: %1$s</string>
+    <string name="vd_framework_hooked_none">No process is running ATOM\'s hooks yet; restart them (or reboot) after enabling the scope.</string>
     <string name="vd_module_help">Module activation and scope</string>
-    <string name="vd_module_help_body">The power-key, assistant, Circle to Search and accessibility options need LSPosed (or a compatible fork with the modern API 101+). In LSPosed, enable Atom as a module and tick its recommended scope: System Framework, System UI, Google, and your launcher. Then reboot.\n\nConnected means LSPosed sees the module; it does not prove every hook is active. Hooks start after the scoped processes restart, and a ROM that differs from what a hook expects simply leaves that option without effect (it is logged once in LSPosed\'s log). The list of processes running Atom\'s hooks shows what is really active.</string>
+    <string name="vd_module_help_body">The power-key, assistant, Circle to Search and accessibility options need LSPosed (or a compatible fork with the modern API 101+). In LSPosed, enable ATOM as a module and tick its recommended scope: System Framework, System UI, Google, and your launcher. Then reboot.\n\nConnected means LSPosed sees the module; it does not prove every hook is active. Hooks start after the scoped processes restart, and a ROM that differs from what a hook expects simply leaves that option without effect (it is logged once in LSPosed\'s log). The list of processes running ATOM\'s hooks shows what is really active.</string>
     <string name="vd_request_scope">Request recommended scope</string>
 
     <!-- Assistant -->
     <string name="vd_section_assistant">Assistant</string>
     <string name="vd_digital_assistant">Digital assistant app</string>
-    <string name="vd_assistant_atom">Atom</string>
+    <string name="vd_assistant_atom">ATOM</string>
     <string name="vd_assistant_other">%1$s</string>
     <string name="vd_assistant_none">Not set</string>
     <string name="vd_power_target">Long press the power button</string>
     <string name="vd_power_system">System default assistant</string>
     <string name="vd_power_gemini">Gemini</string>
-    <string name="vd_power_atom">Atom</string>
+    <string name="vd_power_atom">ATOM</string>
     <string name="vd_power_sub">ColorOS, HyperOS and AOSP-based ROMs</string>
     <string name="vd_auto_assistant">Automatically set default assistant</string>
     <string name="vd_auto_assistant_sub">Keeps the assistant role on the power-key target if the system changes it</string>
@@ -56,7 +56,7 @@
     <!-- Protection -->
     <string name="vd_section_protection">Protection</string>
     <string name="vd_enforce_a11y">Enforce accessibility</string>
-    <string name="vd_enforce_a11y_sub">Turns Atom\'s accessibility service back on if the ROM drops it (limited retries). While on, switching the service off in system settings is undone too.</string>
+    <string name="vd_enforce_a11y_sub">Turns ATOM\'s accessibility service back on if the ROM drops it (limited retries). While on, switching the service off in system settings is undone too.</string>
 
     <!-- Background display -->
     <string name="vd_section_background">Background</string>
@@ -70,7 +70,7 @@
     <string name="vd_viewfinder_label">Background</string>
     <string name="vd_viewfinder_open">Open the background display</string>
     <string name="vd_stage_title">Background display</string>
-    <string name="vd_stage_agent">Atom is working here</string>
+    <string name="vd_stage_agent">ATOM is working here</string>
     <string name="vd_stage_user">You are in control</string>
     <string name="vd_take_over">Take over</string>
     <string name="vd_continue">Continue</string>
@@ -94,7 +94,7 @@
     <string name="vd_cap_cts">Gemini and Circle to Search</string>
     <string name="vd_cap_cts_sub">With the framework: choose what the power button opens and start Circle to Search from the gesture bar or with two fingers</string>
     <string name="vd_cap_a11y">Accessibility protection</string>
-    <string name="vd_cap_a11y_sub">With the framework: keeps Atom\'s accessibility service on when the system turns it off</string>
+    <string name="vd_cap_a11y_sub">With the framework: keeps ATOM\'s accessibility service on when the system turns it off</string>
     <string name="vd_settings_hint">The power button, Circle to Search, accessibility protection and background display switches are on the Settings page.</string>
     <string name="vd_assistant_open_failed">Couldn\'t open default assistant settings</string>
 </resources>

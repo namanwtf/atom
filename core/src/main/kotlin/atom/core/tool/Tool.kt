@@ -97,6 +97,13 @@ interface Tool {
     val usesPhoneUi: Boolean get() = false
 
     /**
+     * Whether one call with [args] drives the phone UI, deciding whether the run takes phone control for it. By
+     * default [usesPhoneUi]; a tool that only sometimes looks at the screen (a plain timed wait does not) judges
+     * each call. [usesPhoneUi] stays the worst case, for scoping and listings. Must not throw.
+     */
+    fun usesPhoneUiFor(args: JsonObject): Boolean = usesPhoneUi
+
+    /**
      * True when the tool needs the screen on and unlocked (reading the screen, gestures, typing). The runtime waits
      * for that through [PhoneScreen] before the call, outside the call's timeout.
      */

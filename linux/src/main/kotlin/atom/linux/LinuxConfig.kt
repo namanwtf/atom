@@ -11,6 +11,10 @@ data class LinuxConfig(
     /** The mode the user picked; Proot ("Standard") is the default. */
     val preferredMode: RunMode = RunMode.Proot,
     val toolsInstalled: Boolean = false,
+    /** Base-tool groups already installed ([atom.linux.install.InstallScripts.TOOL_BATCHES] keys). */
+    val toolsDone: Set<String> = emptySet(),
+    /** Set once a base-tools run started, so the next run first repairs what a kill may have left half done. */
+    val toolsStarted: Boolean = false,
     val profiles: Set<Profile> = emptySet(),
     /** Installed version per profile, as the tool reports it. */
     val versions: Map<String, String> = emptyMap(),

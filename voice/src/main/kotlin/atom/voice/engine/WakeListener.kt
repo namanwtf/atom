@@ -9,17 +9,16 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Process
 import android.os.SystemClock
-import atom.core.ondevice.WakeModels
 import atom.core.ondevice.WakeModelsLoad
-import atom.voice.Wake
 import atom.voice.audio.ShortRingBuffer
 import atom.voice.audio.SpeechGate
 import atom.voice.audio.TriggerDebouncer
 import atom.voice.engine.WakePipeline.Companion.FRAME_SAMPLES
 
 /**
- * One listening session: loads the models, opens the microphone, runs the gate + pipeline on one dedicated
- * background-priority thread (scheduled on the little cores), and releases everything when it ends.
+ * One listening session: takes the models from [models] (loaded once per service lifetime), opens the microphone,
+ * runs the gate + pipeline on one dedicated background-priority thread (scheduled on the little cores), and
+ * releases the microphone and hands the models back when it ends.
  * A session ends on [stop], on a trigger, or on an error; callbacks are posted to [callbackHandler].
  *
  * Per 80 ms frame with the gate closed the cost is one blocking read, a 2.5 KB ring-buffer copy and the VAD pass;
@@ -29,6 +28,8 @@ internal class WakeListener(
     private val context: Context,
     /** Owned by the caller so the 2 s cooldown survives listener restarts. */
     private val debouncer: TriggerDebouncer,
+    /** Owned by the caller so the models are loaded once, not on every session. */
+    private val models: WakeModelCache,
     private val callbackHandler: Handler,
     private val listener: Callback,
 ) {
@@ -64,7 +65,7 @@ internal class WakeListener(
         thread = Thread(::loop, "atom-wakeword").apply { start() }
     }
 
-    /** Stops and waits for the mic and interpreters to be released. Safe to call more than once. */
+    /** Stops and waits for the mic to be released and the models handed back. Safe to call more than once. */
     fun stop() {
         running = false
         synchronized(lock) { runCatching { record?.stop() } } // unblocks a pending read
@@ -75,23 +76,29 @@ internal class WakeListener(
     private fun loop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
         var outcome: () -> Unit = {}
-        var models: WakeModels? = null
+        var acquired = false
+        var failed = false
         try {
-            when (val result = Wake.loadModels()) {
+            when (val result = models.acquire()) {
                 is WakeModelsLoad.Failed -> {
-                    outcome = { listener.onFatal(result.reason) }
+                    // Not running: the session was stopped (or the service closed the cache) while it waited.
+                    outcome = if (running) ({ listener.onFatal(result.reason) }) else ({})
                     return
                 }
-                is WakeModelsLoad.Ok -> models = result.models
+                is WakeModelsLoad.Ok -> {
+                    acquired = true
+                    if (!running) return
+                    val rec = openMic() ?: run {
+                        outcome = { listener.onMicUnavailable("Microphone unavailable") }
+                        return
+                    }
+                    outcome = runLoop(rec, WakePipeline(result.models))
+                }
             }
-            val rec = openMic() ?: run {
-                outcome = { listener.onMicUnavailable("Microphone unavailable") }
-                return
-            }
-            outcome = runLoop(rec, WakePipeline(models))
         } catch (e: SecurityException) {
             outcome = { listener.onFatal("Microphone permission not granted") }
         } catch (e: Exception) {
+            failed = true
             val reason = "Microphone error: ${e.message ?: e.javaClass.simpleName}"
             outcome = if (running) ({ listener.onMicUnavailable(reason) }) else ({})
         } finally {
@@ -100,7 +107,7 @@ internal class WakeListener(
                 record = null
             }
             audioSessionId = 0
-            models?.close()
+            if (acquired) models.release(discard = failed)
             val result = outcome
             callbackHandler.post(result)
         }

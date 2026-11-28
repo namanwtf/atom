@@ -38,13 +38,13 @@
     <string name="cd_step_error">Failed</string>
 
     <!-- Chat -->
-    <string name="input_hint">Ask Atom to do something…</string>
-    <string name="input_hint_running">Atom is working…</string>
+    <string name="input_hint">Ask ATOM to do something…</string>
+    <string name="input_hint_running">ATOM is working…</string>
     <string name="empty_title">What should I do?</string>
-    <string name="empty_subtitle">Atom reads your screen and taps through apps for you.</string>
+    <string name="empty_subtitle">ATOM reads your screen and taps through apps for you.</string>
     <string name="empty_no_engine">Pick a model to get started.</string>
     <string name="empty_choose_model">Choose a model</string>
-    <string name="empty_no_accessibility">Turn on Accessibility so Atom can see and tap.</string>
+    <string name="empty_no_accessibility">Turn on Accessibility so ATOM can see and tap.</string>
     <string name="empty_open_setup">Set up</string>
     <string name="suggestion_1">What\'s on my screen right now?</string>
     <string name="suggestion_2">Turn on Do Not Disturb until 8 am</string>
@@ -74,7 +74,7 @@
 
     <!-- Confirmation -->
     <string name="confirm_title">Allow this action?</string>
-    <string name="confirm_text">Atom wants to do something that needs your OK.</string>
+    <string name="confirm_text">ATOM wants to do something that needs your OK.</string>
     <string name="confirm_countdown">Denied automatically in %1$d s</string>
     <string name="confirm_countdown_pause">If you don\'t answer in %1$s, ATOM pauses the task until you do</string>
     <string name="confirm_parked">ATOM paused this task. It goes on as soon as you answer.</string>
@@ -162,24 +162,24 @@
     <string name="cloud_models_found">%1$d available</string>
     <string name="cloud_set_fallback">Use as cloud fallback</string>
     <string name="cloud_is_fallback">This is your cloud fallback</string>
-    <string name="cloud_fallback_explain">When the phone is hot or the battery is low, Atom pauses on-device models and uses the fallback instead.</string>
+    <string name="cloud_fallback_explain">When the phone is hot or the battery is low, ATOM pauses on-device models and uses the fallback instead.</string>
     <string name="test_running">Sending a test request…</string>
     <string name="test_ok">Works: “%1$s” in %2$s</string>
     <string name="test_ok_empty">Connected in %1$s</string>
     <string name="test_failed">Failed: %1$s</string>
 
     <!-- Setup -->
-    <string name="setup_welcome_title">Welcome to Atom</string>
-    <string name="setup_welcome_text">A few permissions and Atom can work your phone for you.</string>
+    <string name="setup_welcome_title">Welcome to ATOM</string>
+    <string name="setup_welcome_text">A few permissions and ATOM can work your phone for you.</string>
     <string name="setup_accessibility_title">Accessibility</string>
-    <string name="setup_accessibility_text">Lets Atom read what is on screen and tap, type and scroll for you. It is only active while a task runs.</string>
+    <string name="setup_accessibility_text">Lets ATOM read what is on screen and tap, type and scroll for you. It is only active while a task runs.</string>
     <string name="setup_open_accessibility">Open Accessibility settings</string>
     <string name="setup_notifications_title">Notifications</string>
-    <string name="setup_notifications_text">Shows progress with a Stop button, and asks for approval while Atom works in other apps.</string>
-    <string name="setup_notifications_later">Nothing to do now: Atom asks once, the first time a task keeps running in the background.</string>
+    <string name="setup_notifications_text">Shows progress with a Stop button, and asks for approval while ATOM works in other apps.</string>
+    <string name="setup_notifications_later">Nothing to do now: ATOM asks once, the first time a task keeps running in the background.</string>
     <string name="setup_shell_title">Shell access</string>
     <string name="setup_battery_title">Battery</string>
-    <string name="setup_battery_1">Atom does nothing in the background. It runs only while a task you started is in progress, and the notification disappears when it ends.</string>
+    <string name="setup_battery_1">ATOM does nothing in the background. It runs only while a task you started is in progress, and the notification disappears when it ends.</string>
     <string name="setup_battery_2">On-device models are unloaded from memory after 5 minutes idle, or sooner if the system needs the memory.</string>
     <string name="setup_battery_3">When the phone is hot or the battery is low, on-device inference pauses and your cloud fallback (if set) takes over.</string>
     <string name="setup_battery_4">The screen is never kept awake. A short CPU wake lock is held only if a task is still running with the screen off.</string>
@@ -188,17 +188,17 @@
     <string name="setup_continue">Continue</string>
     <string name="status_connected">Connected</string>
     <string name="status_enabled_not_connected">Enabled, waiting to connect</string>
-    <string name="setup_restricted_hint">Installed outside a store? Android blocks this switch until you open Atom\'s App info, tap ⋮ and choose \"Allow restricted settings\".</string>
+    <string name="setup_restricted_hint">Installed outside a store? Android blocks this switch until you open ATOM\'s App info, tap ⋮ and choose \"Allow restricted settings\".</string>
     <string name="setup_open_app_info">Open App info</string>
     <string name="setup_voice_title">Voice</string>
-    <string name="voice_assistant_on">Atom is your assistant</string>
+    <string name="voice_assistant_on">ATOM is your assistant</string>
     <string name="voice_assistant_off">Not your assistant yet</string>
-    <string name="voice_assistant_text">Long-press the power button to open Atom. Costs nothing: no microphone, nothing in the background.</string>
+    <string name="voice_assistant_text">Long-press the power button to open ATOM. Costs nothing: no microphone, nothing in the background.</string>
     <string name="voice_assistant_set">Set as assistant</string>
-    <string name="voice_hey_atom">\"Hey Atom\"</string>
+    <string name="voice_hey_atom">\"Hey ATOM\"</string>
     <string name="voice_hey_atom_text">Listens only while the screen is on or charging. Pauses on battery saver, heat, low battery and calls.</string>
     <string name="voice_model_missing">Needs the on-device AI pack. Tap to get it.</string>
-    <string name="voice_state_listening">Listening for \"Hey Atom\"</string>
+    <string name="voice_state_listening">Listening for \"Hey ATOM\"</string>
     <string name="voice_state_paused">Paused: %1$s</string>
     <string name="voice_screen_off">Also with the screen off</string>
     <string name="voice_screen_off_text">Keeps the microphone open on battery. Costs noticeably more.</string>
@@ -210,12 +210,12 @@
     <string name="shell_shizuku">Shizuku connected</string>
     <string name="shell_none">App shell (no root)</string>
     <string name="shell_tier_none_label">App</string>
-    <string name="shell_tier_none_desc">Screen control plus a sandboxed shell as Atom\'s own user. Always available.</string>
+    <string name="shell_tier_none_desc">Screen control plus a sandboxed shell as ATOM\'s own user. Always available.</string>
     <string name="shell_tier_shizuku_label">Shizuku</string>
     <string name="shell_tier_shizuku_desc">Adds ADB-level shell commands: toggle settings, manage apps, read system state. No root needed.</string>
     <string name="shell_tier_root_label">Root</string>
     <string name="shell_tier_root_desc">Full shell as root. Powerful; every shell command still asks you first.</string>
-    <string name="shell_root_hint">Rooted? KernelSU hides root until you allow it: open KernelSU (or Magisk), give Atom superuser, then tap Check again.</string>
+    <string name="shell_root_hint">Rooted? KernelSU hides root until you allow it: open KernelSU (or Magisk), give ATOM superuser, then tap Check again.</string>
     <string name="shell_check_again">Check again</string>
 
     <!-- Settings -->
@@ -243,14 +243,14 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_license">GNU GPL v3.0 or later</string>
     <string name="about_license_view">View LICENSE</string>
-    <string name="about_notices_desc">Third-party software included in Atom</string>
-    <string name="about_trademark">The license grants no rights to use the Atom name or logo. Modified versions must use their own name and branding.</string>
+    <string name="about_notices_desc">Third-party software included in ATOM</string>
+    <string name="about_trademark">The license grants no rights to use the ATOM name or logo. Modified versions must use their own name and branding.</string>
 
     <!-- Open-source notices (mirrors the repository NOTICE file) -->
     <string name="legal_notice">NOTICE</string>
-    <string name="legal_notice_desc">Copyright, the Atom name rule, and every third-party component.</string>
+    <string name="legal_notice_desc">Copyright, the ATOM name rule, and every third-party component.</string>
     <string name="legal_gpl">GNU General Public License v3.0</string>
-    <string name="legal_gpl_desc">Atom\'s own license (version 3 or any later version).</string>
+    <string name="legal_gpl_desc">ATOM\'s own license (version 3 or any later version).</string>
     <string name="legal_apache">Apache License 2.0</string>
     <string name="legal_apache_desc">LiteRT-LM, LiteRT, OkHttp, Kotlin, AndroidX, Compose, Shizuku API, libxposed service, Miuix, MaterialKolor, Haze, the Google speech_embedding model and openWakeWord (wake word).</string>
     <string name="legal_mit">MIT License</string>
@@ -278,14 +278,14 @@
     <string name="settings_auto_compaction">Automatic context compaction</string>
     <string name="settings_auto_titles">Auto-generate titles</string>
     <string name="settings_keep_screen_on">Keep screen on while running</string>
-    <string name="settings_keep_screen_on_sub">Only while Atom is open and working, with a safety timeout</string>
+    <string name="settings_keep_screen_on_sub">Only while ATOM is open and working, with a safety timeout</string>
     <string name="settings_permissions_setup">Permissions &amp; setup</string>
     <!-- Optional on-device AI pack (app/src/main/kotlin/atom/app/ondevice/OnDevicePack.kt) -->
     <string name="route_needs_pack">On-device models need the on-device AI pack. Get it in Settings &gt; LLM providers &gt; On-device models.</string>
     <string name="pack_section">On-device AI pack</string>
     <string name="pack_missing_title_size">On-device AI (optional, about %1$s)</string>
     <string name="pack_missing_title">On-device AI (optional)</string>
-    <string name="pack_missing_text">Run models offline and use the “Hey Atom” wake word.</string>
+    <string name="pack_missing_text">Run models offline and use the “Hey ATOM” wake word.</string>
     <string name="pack_download">Download</string>
     <string name="pack_downloading">Downloading… %1$d%%</string>
     <string name="pack_verifying">Checking the pack…</string>
@@ -295,13 +295,13 @@
     <string name="pack_loading_engines">Installed · %1$s</string>
     <string name="pack_remove">Remove pack</string>
     <string name="pack_remove_title">Remove the on-device AI pack?</string>
-    <string name="pack_remove_text">Frees %1$s. On-device models and “Hey Atom” stop working until you download the pack again. Downloaded models stay on the phone.</string>
+    <string name="pack_remove_text">Frees %1$s. On-device models and “Hey ATOM” stop working until you download the pack again. Downloaded models stay on the phone.</string>
     <string name="pack_outdated">Update the on-device AI pack</string>
-    <string name="pack_outdated_text">Atom was updated, and the pack has to match this version. It is not used until it is updated.</string>
+    <string name="pack_outdated_text">ATOM was updated, and the pack has to match this version. It is not used until it is updated.</string>
     <string name="pack_update">Update pack</string>
     <string name="pack_failed">Could not set up the pack: %1$s</string>
     <string name="pack_retry">Try again</string>
-    <string name="pack_not_published">This version of Atom has no on-device AI pack to download yet.</string>
+    <string name="pack_not_published">This version of ATOM has no on-device AI pack to download yet.</string>
     <string name="pack_needed_for_models">On-device models run with the on-device AI pack above. Download it first.</string>
-    <string name="pack_source_note">Downloaded only from Atom\'s own GitHub release for this version, checked against its published SHA-256 and this app\'s signing key.</string>
+    <string name="pack_source_note">Downloaded only from ATOM\'s own GitHub release for this version, checked against its published SHA-256 and this app\'s signing key.</string>
 </resources>

@@ -134,11 +134,15 @@ class E2eProvider : ContentProvider() {
                     "$method $id"
                 }
             }
+            // --arg Alpine | Debian, optionally ":minimal": the first base-tools group plus python3 instead of all
+            // base tools (enough for the terminal scenarios; the emulator runs PRoot through arm64 translation).
             "linux_install" -> {
                 val env = atom.linux.LinuxEnv.get(ctx)
-                val distro = atom.linux.Distro.entries.firstOrNull { it.name.equals(arg ?: "Alpine", ignoreCase = true) } ?: atom.linux.Distro.Alpine
-                env.install(distro)
-                "linux install queued: $distro"
+                val (name, option) = (arg ?: "Alpine").split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                val distro = atom.linux.Distro.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: atom.linux.Distro.Alpine
+                val minimal = option.equals("minimal", ignoreCase = true)
+                env.install(distro, toolBatches = if (minimal) setOf("core", "python3") else null)
+                "linux install queued: $distro" + if (minimal) " (minimal tools)" else ""
             }
             // Runs one of the app's tools directly, the way the agent would, without a model: for checks that must
             // not depend on what a small test model decides (e.g. creating a scheduled task for the battery checks).

@@ -103,7 +103,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.animateFloat
 import atom.ui.components.AtomMenu
 import atom.ui.components.glassSource
 import atom.ui.feature.RunPhase
@@ -680,20 +679,11 @@ private fun ReasoningBlock(t: WorkEntry.Thought) {
     }
 }
 
-/** Alpha 0.58 ↔ 1 over 820 ms while something is live. */
+/** Alpha 1 ↔ 0.58, one step a second, while something is live (see [rememberTick]). */
 @Composable
 private fun Modifier.pulsing(): Modifier {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse")
-    val alpha = transition.animateFloat(
-        initialValue = 0.58f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            tween(820, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "pulseAlpha",
-    )
-    return this.graphicsLayer { this.alpha = alpha.value }
+    val tick = rememberTick(RunMotion.BREATH_MS)
+    return this.graphicsLayer { this.alpha = RunMotion.breath(tick.value, 0.58f) }
 }
 
 @Composable

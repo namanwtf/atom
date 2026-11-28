@@ -27,7 +27,8 @@ interface TaskPorts {
     fun currentRuns(): List<HostRun>
     fun stop(conversationId: String)
     fun notifyResult(task: ScheduledTask, run: TaskRun, text: String)
-    fun notifyAlert(task: ScheduledTask, message: String)
+    /** A run failed; [conversationId] is the conversation it ran in, so the notice can open it or report it. */
+    fun notifyAlert(task: ScheduledTask, message: String, conversationId: String? = null)
     /** The task paused itself after repeated failures. */
     fun notifyPaused(task: ScheduledTask, message: String) = notifyAlert(task, message)
     fun notifyReadyToRun(task: ScheduledTask)
@@ -232,7 +233,7 @@ class TaskEngine(
             paused -> Unit
             status == RunStatus.Succeeded && fresh.notify != NotifyMode.Silent -> ports.notifyResult(fresh, done, text)
             status == RunStatus.Unchanged && fresh.notify == NotifyMode.EveryRun -> ports.notifyResult(fresh, done, summary)
-            status.failure && fresh.notify != NotifyMode.Silent -> ports.notifyAlert(fresh, TaskNotices.failedBody(summary))
+            status.failure && fresh.notify != NotifyMode.Silent -> ports.notifyAlert(fresh, TaskNotices.failedBody(summary), a.conversationId)
         }
     }
 

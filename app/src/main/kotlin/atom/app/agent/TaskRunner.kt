@@ -373,7 +373,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         scope.launch {
             delay(NOTIFY_ASK_AFTER_MS)
             if (isRunning(conversationId)) {
-                PermissionAsks.notifications(app, "Atom shows a running task in a notification, so you can follow it or stop it after you leave the app.")
+                PermissionAsks.notifications(app, "ATOM shows a running task in a notification, so you can follow it or stop it after you leave the app.")
             }
         }
     }
@@ -468,7 +468,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     suspend fun editConversation(conversationId: String, change: (Conversation) -> Conversation): Conversation? {
         val e = synchronized(lock) { executions[conversationId] }
         e?.applyMeta(change)
-        return graph.conversations.update(conversationId, change)
+        val saved = graph.conversations.update(conversationId, change)
+        // A finished run's snapshot stays on show (chat header, drawer); give it the same title, pin and settings.
+        if (saved != null && !isRunning(conversationId)) {
+            updateRun(conversationId) {
+                if (active) this else copy(conversation = conversation.withMetaOf(saved))
+            }
+        }
+        return saved
     }
 
     /** Drops the finished state of [conversationId] (its conversation is saved). */
@@ -1295,15 +1302,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         suspend fun applyMeta(change: (Conversation) -> Conversation) = withContext(dispatcher) {
             if (!::conversation.isInitialized) return@withContext
-            val changed = change(conversation)
-            conversation = conversation.copy(
-                title = changed.title,
-                titleSource = changed.titleSource,
-                pinned = changed.pinned,
-                selection = changed.selection,
-                reasoningEnabled = changed.reasoningEnabled,
-                reasoningEffort = changed.reasoningEffort,
-            )
+            conversation = conversation.withMetaOf(change(conversation))
             publish()
         }
 
@@ -1420,7 +1419,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             flushJob?.cancel()
             if (!::conversation.isInitialized) {
                 saved = false
-                updateRun(id) { copy(phase = if (outcome == RunOutcome.Cancelled) RunPhase.Cancelled else RunPhase.Failed, outcome = outcome, error = error) }
+                // Read here, not inside the lambda, where outcome and error would be the old LiveRun's own.
+                val end = RunEnd(outcome, error, finalText)
+                updateRun(id) { end.applyEarly(this) }
                 return
             }
             val live = _live.value[id]
@@ -1469,31 +1470,12 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 graph.journal.finish(id)
                 journalOpen = false
             }
-            val phase = when (outcome) {
-                RunOutcome.Failed -> RunPhase.Failed
-                RunOutcome.Cancelled -> RunPhase.Cancelled
-                else -> RunPhase.Done
-            }
             // A failed save keeps the turn on screen with a notice; nothing pretends it was stored.
             val shown = if (saved) final else final.copy(messages = final.messages + StoredMessage.notice(app.getString(atom.app.R.string.run_save_failed)).copy(isError = true))
-            // Read here, outside the update below: inside it the LiveRun's own fields of the same names would be read.
+            // Read here, not inside the lambda, where outcome, error, finalText and verdict would be the old LiveRun's own.
+            val end = RunEnd(outcome, error, finalText)
             val checked = verdict?.takeIf { outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit }
-            updateRun(id) {
-                copy(
-                    conversation = shown,
-                    stream = StreamState(),
-                    phase = phase,
-                    outcome = outcome,
-                    error = error,
-                    finalText = finalText,
-                    verdict = checked,
-                    pending = null,
-                    currentTool = null,
-                    hostedTool = null,
-                    retry = null,
-                    compacting = false,
-                )
-            }
+            updateRun(id) { end.applyTo(this, shown).copy(verdict = checked) }
             if (outcome == RunOutcome.Completed && request.regenerate == null) titleCandidate = final
             if (outcome == RunOutcome.Completed && request.source == RunSource.Chat) autoReadAloud(final, finalText, request.regenerate?.answerIndex)
             pruneFinished()
@@ -1600,6 +1582,16 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         const val TEXT_FLUSH_MS = 32L
 
         const val STOPPED_RESULT = "[Stopped by the user before this finished. Outcome unknown.]"
-        const val INTERRUPTED_RESULT = "[Interrupted: Atom was closed before this finished. Outcome unknown.]"
+        const val INTERRUPTED_RESULT = "[Interrupted: ATOM was closed before this finished. Outcome unknown.]"
     }
 }
+
+/** This conversation with [other]'s own settings (title, pin, model, reasoning); its messages stay as they are. */
+internal fun Conversation.withMetaOf(other: Conversation): Conversation = copy(
+    title = other.title,
+    titleSource = other.titleSource,
+    pinned = other.pinned,
+    selection = other.selection,
+    reasoningEnabled = other.reasoningEnabled,
+    reasoningEffort = other.reasoningEffort,
+)

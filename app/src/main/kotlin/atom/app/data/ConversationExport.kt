@@ -10,7 +10,7 @@ object ConversationExport {
     fun markdown(c: Conversation, now: Long = System.currentTimeMillis()): String = buildString {
         val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         append("# ").append(c.title.ifBlank { "Conversation" }).append("\n\n")
-        append("_Exported from Atom on ").append(date.format(Date(now)))
+        append("_Exported from ATOM on ").append(date.format(Date(now)))
         append(" · started ").append(date.format(Date(c.createdAt))).append("_\n")
         var images = 0
         for (m in c.messages) {
@@ -32,7 +32,7 @@ object ConversationExport {
                     if (m.attachments.isNotEmpty()) append('\n')
                 }
                 msg.role == Role.Assistant -> {
-                    append("\n## Atom\n\n")
+                    append("\n## ATOM\n\n")
                     m.reasoning?.takeIf { it.isNotBlank() }?.let { r ->
                         append("<details><summary>Thinking")
                         m.reasoningMs?.let { append(" · ").append((it + 500) / 1000).append(" s") }

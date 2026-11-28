@@ -8,31 +8,31 @@
     <string name="overlay_section_bubble">Bubble</string>
     <string name="overlay_bubble_switch">Floating bubble</string>
     <string name="overlay_bubble_hint">Tap it for a mini chat. Hold the bubble for actions.</string>
-    <string name="overlay_bubble_needs_permission">On, but hidden: Atom isn’t allowed to display over other apps. Tap to allow it.</string>
+    <string name="overlay_bubble_needs_permission">On, but hidden: ATOM isn’t allowed to display over other apps. Tap to allow it.</string>
     <string name="overlay_permission">Display over other apps</string>
     <string name="overlay_permission_granted">Allowed</string>
     <string name="overlay_permission_missing">Not allowed. Needed for the bubble and the run capsule.</string>
     <string name="overlay_reset_position">Reset position</string>
     <string name="overlay_reset_position_hint">Move the bubble back to the right edge</string>
 
-    <string name="overlay_section_running">While Atom uses the screen</string>
+    <string name="overlay_section_running">While ATOM uses the screen</string>
     <string name="overlay_edge_glow">Edge glow</string>
-    <string name="overlay_edge_glow_hint">A thin light around the screen while Atom operates it</string>
+    <string name="overlay_edge_glow_hint">A thin light around the screen while ATOM operates it</string>
     <string name="overlay_capsule">Run capsule</string>
-    <string name="overlay_capsule_accessibility">Shown through Atom’s accessibility service. Tap it to pause, steer or stop.</string>
+    <string name="overlay_capsule_accessibility">Shown through ATOM’s accessibility service. Tap it to pause, steer or stop.</string>
     <string name="overlay_capsule_overlay">Shown over other apps. Tap it to pause, steer or stop.</string>
-    <string name="overlay_capsule_missing">Allow display over other apps, or turn on Atom’s accessibility service, to see run controls.</string>
+    <string name="overlay_capsule_missing">Allow display over other apps, or turn on ATOM’s accessibility service, to see run controls.</string>
 
     <string name="overlay_section_assistant">Assistant</string>
     <string name="overlay_section_overlay">Assistant overlay</string>
     <string name="overlay_reasoning">Reasoning level</string>
     <string name="overlay_reasoning_hint">How hard the assistant thinks; set with its model</string>
     <string name="overlay_default_assistant">Default assistant</string>
-    <string name="overlay_default_assistant_hint">Long-press power or use the assist gesture to call Atom over any app</string>
-    <string name="overlay_assistant_atom">Atom</string>
+    <string name="overlay_default_assistant_hint">Long-press power or use the assist gesture to call ATOM over any app</string>
+    <string name="overlay_assistant_atom">ATOM</string>
     <string name="overlay_assistant_other">Another app</string>
     <string name="overlay_assistant_none">Not set</string>
-    <string name="overlay_assistant_other_or_none">Not Atom</string>
+    <string name="overlay_assistant_other_or_none">Not ATOM</string>
     <string name="overlay_assistant_model">Assistant model</string>
     <string name="overlay_assistant_model_hint">Model and reasoning for the assistant overlay</string>
     <string name="overlay_chips">Suggestion chips</string>
@@ -41,10 +41,10 @@
     <string name="overlay_auto_speak_hint">Final answers to voice questions, while the assistant is open. Same switch as in Settings → Speech.</string>
     <string name="overlay_auto_speak_unavailable">Needs a voice for reading aloud (Settings → Speech)</string>
     <string name="overlay_screen_context_title">Screen context</string>
-    <string name="overlay_screen_context_hint">Atom reads the screen only at the moment you call it. For this, turn on “Use text from screen” and “Use screenshot” in the system’s assistant settings.</string>
+    <string name="overlay_screen_context_hint">ATOM reads the screen only at the moment you call it. For this, turn on “Use text from screen” and “Use screenshot” in the system’s assistant settings.</string>
 
     <!-- Bubble -->
-    <string name="overlay_bubble_description">Atom bubble. Tap to chat, hold for actions.</string>
+    <string name="overlay_bubble_description">ATOM bubble. Tap to chat, hold for actions.</string>
     <string name="overlay_hide">Hide</string>
     <string name="overlay_open_chat">Open chat</string>
     <string name="overlay_talk">Talk</string>
@@ -53,27 +53,27 @@
     <string name="overlay_status_with_hint">%1$s · hold the bubble for actions</string>
 
     <!-- Mini chat -->
-    <string name="overlay_title">Atom</string>
+    <string name="overlay_title">ATOM</string>
     <string name="overlay_new_chat">New chat</string>
-    <string name="overlay_open_app">Open in Atom</string>
+    <string name="overlay_open_app">Open in ATOM</string>
     <string name="overlay_close">Close</string>
     <string name="overlay_no_model">No model</string>
-    <string name="overlay_empty_title">Ask Atom anything</string>
+    <string name="overlay_empty_title">Ask ATOM anything</string>
     <string name="overlay_empty_hint">Draft a reply, look something up, or hand me a task.</string>
-    <string name="overlay_composer_hint">Ask Atom…</string>
+    <string name="overlay_composer_hint">Ask ATOM…</string>
     <string name="overlay_send">Send</string>
     <string name="overlay_stop">Stop</string>
     <string name="overlay_mic">Dictate</string>
     <string name="overlay_listening">Listening…</string>
     <string name="overlay_thinking">Thinking…</string>
-    <string name="overlay_not_ready">Atom is still starting. Try again in a moment.</string>
-    <string name="overlay_failed">Atom couldn’t finish this.</string>
+    <string name="overlay_not_ready">ATOM is still starting. Try again in a moment.</string>
+    <string name="overlay_failed">ATOM couldn’t finish this.</string>
     <string name="overlay_stopped">Stopped.</string>
     <plurals name="overlay_steps">
         <item quantity="one">%d step</item>
         <item quantity="other">%d steps</item>
     </plurals>
-    <string name="overlay_approval_title">Atom wants to</string>
+    <string name="overlay_approval_title">ATOM wants to</string>
     <string name="overlay_allow">Allow</string>
     <string name="overlay_deny">Deny</string>
 
@@ -98,7 +98,7 @@
     <string name="overlay_pause">Pause</string>
     <string name="overlay_resume">Resume</string>
     <string name="overlay_add_input">Add input</string>
-    <string name="overlay_steer_hint">Add instructions; Atom continues the current task</string>
+    <string name="overlay_steer_hint">Add instructions; ATOM continues the current task</string>
     <string name="overlay_result_ready">Result ready</string>
     <string name="overlay_result_failed">Request failed</string>
     <!-- The task-level check of a run that acted on the phone. -->
@@ -109,7 +109,7 @@
     <string name="overlay_unlock_to_answer">Unlock to answer</string>
     <string name="overlay_open_screen">Open screen</string>
     <string name="overlay_cancel">Cancel</string>
-    <string name="overlay_open_atom">Open Atom</string>
+    <string name="overlay_open_atom">Open ATOM</string>
     <string name="overlay_done">Done</string>
 
     <!-- Assistant overlay -->
@@ -119,7 +119,7 @@
     <string name="overlay_chip_explain_prompt">Explain this page to me.</string>
     <string name="overlay_chip_extract">Extract key info</string>
     <string name="overlay_chip_extract_prompt">Extract the key information from this screen.</string>
-    <string name="overlay_assistant_hint">Message Atom…</string>
+    <string name="overlay_assistant_hint">Message ATOM…</string>
     <string name="overlay_assistant_hold_hint">Release to send, slide away to cancel</string>
     <string name="overlay_tap_to_speak">Tap to speak</string>
     <string name="overlay_finish_and_send">Finish recording and send</string>
@@ -127,8 +127,8 @@
     <string name="overlay_release_to_cancel">Release to cancel</string>
     <string name="overlay_working_hint">Working on it…</string>
     <string name="overlay_use_keyboard">Type instead</string>
-    <string name="overlay_pull_to_open">Pull up to open Atom</string>
-    <string name="overlay_release_to_open">Release to open Atom</string>
+    <string name="overlay_pull_to_open">Pull up to open ATOM</string>
+    <string name="overlay_release_to_open">Release to open ATOM</string>
     <string name="overlay_screen_context">%1$s · screen from %2$s</string>
     <string name="overlay_screen_context_off">Screen context off · tap to include</string>
     <string name="overlay_this_screen">This screen</string>
@@ -140,7 +140,7 @@
     <!-- Voice -->
     <string name="overlay_voice_settings">Voice settings</string>
     <string name="overlay_voice_not_set_up">Voice input isn’t set up yet.</string>
-    <string name="overlay_voice_no_permission">Atom needs the microphone permission to listen.</string>
+    <string name="overlay_voice_no_permission">ATOM needs the microphone permission to listen.</string>
     <string name="overlay_voice_no_recognizer">No speech recognizer on this device.</string>
     <string name="overlay_voice_no_match">Didn’t catch that.</string>
     <string name="overlay_voice_network">Speech recognition needs a connection.</string>

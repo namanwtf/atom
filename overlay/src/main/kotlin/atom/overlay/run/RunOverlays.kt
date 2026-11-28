@@ -157,7 +157,7 @@ internal object RunOverlays {
         val drove = driving.remove(run.conversationId)
         // Only this run's own record counts: the display state now may belong to another run, or be lost.
         val onDisplay = usedDisplay.remove(run.conversationId)
-        if (drove && !presentedElsewhere && run.phase != RunPhase.Cancelled) {
+        if (ResultCard.shows(drove, presentedElsewhere, run.phase, OverlayRuntime.appInFront)) {
             showResult(
                 ResultView(
                     conversationId = run.conversationId,
@@ -170,6 +170,11 @@ internal object RunOverlays {
             )
         }
         refresh()
+    }
+
+    /** One of ATOM's own screens started: the chat shows the answer, so the result card must not cover the app. */
+    fun onAppOpened() {
+        if (ResultCard.closesOnAppOpened(result != null)) dismissResult()
     }
 
     fun onWindowSourceChanged() {

@@ -49,5 +49,8 @@ class AutomationFeature : AtomFeature {
 
         /** String extra on result notifications' launch intent: the conversation to open. */
         const val EXTRA_CONVERSATION_ID = atom.automation.system.Notifier.EXTRA_CONVERSATION_ID
+
+        /** The route a failed task's notice opens with "Report a problem" (the app's Report a problem screen). */
+        fun reportRoute(conversationId: String?): String = atom.automation.system.Notifier.reportRoute(conversationId)
     }
 }

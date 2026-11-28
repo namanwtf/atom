@@ -114,7 +114,7 @@ internal fun RulesScreen(nav: FeatureNav) {
                 AtomField(text, { text = it }, "Whenever I… do this", singleLine = false, minLines = 3)
                 Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactButton(if (busy) "Compiling…" else "Create", ::create, enabled = text.isNotBlank() && !busy)
-                    Text("Atom turns it into a rule you can check and edit. The model is used only now.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("ATOM turns it into a rule you can check and edit. The model is used only now.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -379,7 +379,7 @@ private fun needsOf(context: Context, rule: Rule, request: (Array<String>) -> Un
         }
     }
     if (t is Trigger.Location) {
-        out += Need("Location all the time", Health.backgroundLocation(context), "So places work while Atom is closed") {
+        out += Need("Location all the time", Health.backgroundLocation(context), "So places work while ATOM is closed") {
             if (!Health.location(it)) request(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION))
             else request(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
         }
@@ -390,12 +390,12 @@ private fun needsOf(context: Context, rule: Rule, request: (Array<String>) -> Un
         }
     }
     if (t is Trigger.Notification) {
-        out += Need("Notification access", Health.notificationAccess(context), "Atom's notification listener feeds this trigger") {
+        out += Need("Notification access", Health.notificationAccess(context), "ATOM's notification listener feeds this trigger") {
             it.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
     }
     if (t is Trigger.AppOpened) {
-        out += Need("Accessibility service", Health.accessibility(context), "Atom Agent reports which app is in front") {
+        out += Need("Accessibility service", Health.accessibility(context), "ATOM Agent reports which app is in front") {
             it.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
@@ -403,7 +403,7 @@ private fun needsOf(context: Context, rule: Rule, request: (Array<String>) -> Un
     if (rule.actions.any { it is Action.Agent } || atom.automation.system.TriggerService.needsService(t)) {
         // The one-tap battery dialog is only offered from Scheduled tasks' health banner; here it opens the list.
         out += Health.battery(context).let { h ->
-            Need(h.title, h.ok, "Lets Atom start work from the background") { c -> c.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            Need(h.title, h.ok, "Lets ATOM start work from the background") { c -> c.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
     }
     if (rule.actions.any { it is Action.Notify }) out += Health.notifications(context).let { h -> Need(h.title, h.ok, h.detail) { c -> c.launch(h.fix) } }

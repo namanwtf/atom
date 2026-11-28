@@ -121,8 +121,11 @@ class LinuxEnv private constructor(context: Context) {
 
     // ================================================================ install / upgrade / repair
 
-    /** One tap: base system, base tools, then [profiles]. Already installed parts are skipped. */
-    fun install(distro: Distro, profiles: Set<Profile> = emptySet()) {
+    /**
+     * One tap: base system, base tools, then [profiles]. Already installed parts are skipped. [toolBatches] limits
+     * the base tools to those groups (the debug-only E2E hook installs just "core"); null installs them all.
+     */
+    fun install(distro: Distro, profiles: Set<Profile> = emptySet(), toolBatches: Set<String>? = null) {
         val installed = installedDistro()
         if (installed != null && installed != distro) return
         val cfg = store.get()
@@ -131,7 +134,7 @@ class LinuxEnv private constructor(context: Context) {
             if (installed == null || !cfg.toolsInstalled) add(InstallStep.Tools)
             profiles.filter { it !in cfg.profiles || installed == null }.forEach { add(InstallStep.ProfileStep(it)) }
         }
-        enqueue(distro, steps)
+        enqueue(distro, steps, toolBatches)
     }
 
     /** Runs what is left of an interrupted or failed install. */
@@ -166,7 +169,7 @@ class LinuxEnv private constructor(context: Context) {
         workManager.cancelUniqueWork(LinuxInstallWorker.UNIQUE_NAME)
     }
 
-    private fun enqueue(distro: Distro, steps: List<InstallStep>) {
+    private fun enqueue(distro: Distro, steps: List<InstallStep>, toolBatches: Set<String>? = null) {
         if (steps.isEmpty() || _state.value is LinuxState.Installing) return
         store.update { it.copy(pendingSteps = steps.map { s -> s.key }) }
         val request = OneTimeWorkRequestBuilder<LinuxInstallWorker>()
@@ -174,12 +177,13 @@ class LinuxEnv private constructor(context: Context) {
                 workDataOf(
                     LinuxInstallWorker.KEY_DISTRO to distro.name,
                     LinuxInstallWorker.KEY_STEPS to steps.joinToString(",") { it.key },
+                    LinuxInstallWorker.KEY_TOOL_BATCHES to toolBatches?.joinToString(","),
                 ),
             )
             .addTag(TAG_PREFIX + distro.name)
             .build()
         workManager.enqueueUniqueWork(LinuxInstallWorker.UNIQUE_NAME, ExistingWorkPolicy.KEEP, request)
-        PermissionAsks.notifications(app, "Atom shows install progress in a notification while Linux installs in the background.")
+        PermissionAsks.notifications(app, "ATOM shows install progress in a notification while Linux installs in the background.")
         _state.value = LinuxState.Installing(distro, LinuxInstallWorker.STEP_RESOLVE, 0f, steps.first().title, 0, steps.size)
     }
 
@@ -222,7 +226,7 @@ class LinuxEnv private constructor(context: Context) {
                 SafeDelete.deleteTree(paths.guestTmp)
                 SafeDelete.deleteTree(paths.prootTmp)
                 SafeDelete.deleteTree(paths.fakeProc)
-                store.update { it.copy(toolsInstalled = false, profiles = emptySet(), versions = emptyMap(), pendingSteps = emptyList(), usedChroot = false) }
+                store.update { it.copy(toolsInstalled = false, toolsDone = emptySet(), toolsStarted = false, profiles = emptySet(), versions = emptyMap(), pendingSteps = emptyList(), usedChroot = false) }
             }
         } finally {
             _config.value = store.get()
@@ -416,6 +420,7 @@ class LinuxEnv private constructor(context: Context) {
                 stage = p.getString(LinuxInstallWorker.P_STAGE) ?: "",
                 stageIndex = p.getInt(LinuxInstallWorker.P_STAGE_INDEX, 0),
                 stageCount = p.getInt(LinuxInstallWorker.P_STAGE_COUNT, 1),
+                detail = p.getString(LinuxInstallWorker.P_DETAIL),
             )
         }
         val cfg = store.get()

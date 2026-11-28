@@ -95,7 +95,7 @@ class SpoofService : Service() {
         try {
             providers.forEach { addProvider(lm, it) }
         } catch (e: SecurityException) {
-            LocationSpoof.set(SpoofState(false, error = "Atom is not the mock location app. Developer options → Select mock location app → Atom."))
+            LocationSpoof.set(SpoofState(false, error = "ATOM is not the mock location app. Developer options → Select mock location app → ATOM."))
             shutdown()
             return START_NOT_STICKY
         }

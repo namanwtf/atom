@@ -152,10 +152,83 @@ def clear_crashes():
 
 
 def crash_log():
-    """Crash-buffer entries of the app since the last clear (empty string when clean)."""
+    """The whole crash buffer since the last clear, one line per entry (empty string when clean)."""
     text = adb("logcat", "-d", "-b", "crash", timeout=60).decode(errors="replace")
-    lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("--------- beginning")]
-    return "\n".join(lines) if any(PKG in ln or "FATAL EXCEPTION" in ln for ln in lines) else ""
+    return "\n".join(ln for ln in text.splitlines() if ln.strip() and not ln.startswith("--------- beginning"))
+
+
+_FATAL_SIGNAL = re.compile(r"Fatal signal \d+ .*\bpid (\d+) \(([^)]*)\)")
+_TOMBSTONE_PID = re.compile(r"\bpid: (\d+), tid: \d+, name: .*>>> (.+?) <<<")
+_JAVA_PROCESS = re.compile(r"\bProcess: ([^,\s]+), PID: (\d+)")
+_UPTIME = re.compile(r"Process uptime: (\d+)s")
+_CMDLINE = re.compile(r"Cmdline: (.*)")
+
+
+def crash_entries(text):
+    """Splits the crash buffer into one entry per crash: a Java crash (FATAL EXCEPTION) or a native tombstone
+    (Fatal signal, then tombstoned's DEBUG lines). Each entry: kind, process, cmdline, uptime (s, natives only), lines."""
+    entries = []
+    cur = None
+    for ln in text.splitlines():
+        starts_java = "FATAL EXCEPTION" in ln
+        signal = _FATAL_SIGNAL.search(ln)
+        header = " DEBUG " in ln and "*** *** ***" in ln
+        # tombstoned's header continues the Fatal signal line it belongs to.
+        if header and cur is not None and cur["kind"] == "native" and not cur["debug"]:
+            cur["debug"] = True
+        elif starts_java or signal or header:
+            cur = {"kind": "java" if starts_java else "native", "process": "", "cmdline": "", "uptime": None,
+                   "debug": header, "lines": []}
+            if signal:
+                cur["process"] = signal.group(2)
+            entries.append(cur)
+        if cur is None:
+            cur = {"kind": "other", "process": "", "cmdline": "", "uptime": None, "debug": False, "lines": []}
+            entries.append(cur)
+        cur["lines"].append(ln)
+        m = _JAVA_PROCESS.search(ln) or _TOMBSTONE_PID.search(ln)
+        if m:
+            cur["process"] = m.group(1) if m.re is _JAVA_PROCESS else m.group(2).strip()
+        m = _UPTIME.search(ln)
+        if m:
+            cur["uptime"] = int(m.group(1))
+        m = _CMDLINE.search(ln)
+        if m and not cur["cmdline"]:
+            cur["cmdline"] = m.group(1).strip()
+    return entries
+
+
+def attribute_crashes(text, elapsed_s):
+    """Splits crash entries into (scenario's, background). The scenario's: any crash of ATOM's own process, and any
+    crash of a process ATOM started (its path or package in the entry) that began during this scenario. Background:
+    processes ATOM started before this scenario (by its tombstone's uptime, e.g. the Linux install the setup
+    queued) and crashes of other processes. Background crashes are printed and listed, never dropped."""
+    mine, background = [], []
+    for e in crash_entries(text):
+        proc = e["process"]
+        own = proc == PKG or proc.startswith(PKG + ":")
+        started_by_app = any(PKG in ln for ln in e["lines"])
+        older = e["uptime"] is not None and e["uptime"] > elapsed_s + 5
+        if own or (started_by_app and not older):
+            mine.append(e)
+        else:
+            background.append(e)
+    return mine, background
+
+
+BACKGROUND_CRASHES = []
+
+
+def report_background(key, entries, when):
+    """Prints crashes not caused by the scenario under their own heading and keeps them for the summary."""
+    for e in entries:
+        what = f"{e['process'] or 'unknown process'}" + (f" ({e['cmdline'][:160]})" if e["cmdline"] else "")
+        age = f", running {e['uptime']}s" if e["uptime"] is not None else ""
+        BACKGROUND_CRASHES.append(f"{key} ({when}): {e['kind']} crash of {what}{age}")
+        print(f"=====BACKGROUND CRASH {key}=====")
+        print(f"process: {e['process'] or '-'}; cmdline: {e['cmdline'] or '-'}; uptime: {e['uptime'] if e['uptime'] is not None else '-'}s; seen {when}")
+        print("\n".join(e["lines"][:80]))
+        print("=====END=====")
 
 
 def app_alive():
@@ -343,10 +416,10 @@ def s_vibe(res):
     st = state()
     deadline = time.time() + 240
     while "Ready" not in st.get("linux", "") and "Failed" not in st.get("linux", "") and time.time() < deadline:
-        log(f"  waiting for Linux: {st.get('linux', '')[:160]}")
+        log(f"  waiting for Linux: {st.get('linux', '')[:400]}")
         time.sleep(15)
         st = state()
-    res.notes.append(f"linux: {st.get('linux', '')[:120]}")
+    res.notes.append(f"linux: {st.get('linux', '')[:400]}")
     run = agent_task(res, "In the terminal, create hello.py that prints the sum of 2 and 3, run it, and tell me the output.", 900)
     if run is None:
         return
@@ -736,6 +809,12 @@ def wait_wake(pattern, timeout=20):
     return False, w
 
 
+def wake_model_loads():
+    """How often the "Hey ATOM" service loaded its models (one log line per load, tag AtomWake)."""
+    out = sh("logcat -d -s AtomWake:I")
+    return out.count("Wake-word models loaded")
+
+
 def s_wake_models(res):
     """q. Every "Hey Atom" model stage loads from the installed on-device AI pack and runs once on silence."""
     st = state()
@@ -754,6 +833,7 @@ def s_hey_atom_charging(res):
         return
     sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
     launch(wait=3)  # the microphone service may only start from the foreground
+    loads_before = wake_model_loads()
     log("  " + call("hey_atom", "on"))
     ok, w = wait_wake(r"^Listening")
     res.check(ok, f"screen on: listening ({w})")
@@ -768,6 +848,8 @@ def s_hey_atom_charging(res):
         sh("dumpsys battery set ac 0")
         ok, w = wait_wake(r"Paused")
         res.check(ok, f"screen off, unplugged again: paused ({w})")
+        loads = wake_model_loads() - loads_before
+        res.check(loads == 1, f"the wake-word models loaded once for both listening sessions ({loads} loads)")
     finally:
         sh("dumpsys battery reset")
         sh("input keyevent KEYCODE_WAKEUP")
@@ -1346,7 +1428,9 @@ def setup():
     # The settings are flows: the open chat picks up the selection and the finished onboarding without a restart.
     launch(wait=4)
     # The terminal task needs Linux, as a user would have installed it; it downloads while other scenarios run.
-    log("linux: " + call("linux_install", "Alpine"))
+    # Minimal tools (core utilities and python3): under the emulator's arm64 translation the full base tools take
+    # longer than the 45-minute step limit (#62). Users get the full set.
+    log("linux: " + call("linux_install", "Alpine:minimal"))
     ensure_accessibility()
     st = state()
     SETUP["receiver_before"] = st.get("systemEventReceiver")
@@ -1402,6 +1486,14 @@ def run_one(res, fn):
     sh("input keyevent KEYCODE_HOME")
     if not ensure_accessibility(wait_s=10):
         res.notes.append("accessibility service not connected")
+    # Whatever crashed between the last scenario's check and now is reported, not silently cleared.
+    try:
+        between = crash_log()
+    except subprocess.TimeoutExpired:
+        between = ""
+    if between:
+        report_background(key, crash_entries(between), "before this scenario started")
+        res.notes.append("note: a crash between scenarios, printed under BACKGROUND CRASH")
     clear_crashes()
     m0 = server_metrics()
     t0 = time.time()
@@ -1418,11 +1510,16 @@ def run_one(res, fn):
     except subprocess.TimeoutExpired:
         check_device()
         crash = ""
-    if res.check(not crash, "no crash in logcat -b crash") is False:
-        print("=====CRASH " + key + "=====")
-        # The head carries the exception and the app's own frames; Compose's layout frames follow.
-        print("\n".join(crash.splitlines()[:80]))
-        print("=====END=====")
+    mine, background = attribute_crashes(crash, time.time() - t0)
+    if res.check(not mine, "no crash of ATOM or of a process this scenario started (logcat -b crash)") is False:
+        for e in mine:
+            print("=====CRASH " + key + "=====")
+            # The head carries the exception and the app's own frames; Compose's layout frames follow.
+            print("\n".join(e["lines"][:80]))
+            print("=====END=====")
+    if background:
+        report_background(key, background, "during this scenario")
+        res.notes.append(f"note: {len(background)} background crash(es) not started by this scenario, printed under BACKGROUND CRASH")
     res.passed = all(n.startswith("ok: ") for n in res.notes if n.startswith(("ok: ", "FAIL: ")))
     try:
         shot(f"e2e_{key}_end")
@@ -1455,6 +1552,10 @@ def scorecard(results):
             print(f"{r.key}. {r.title}:")
             for n in r.notes:
                 print("    " + n)
+    if BACKGROUND_CRASHES:
+        print("Background crashes (not caused by the scenario they happened in; full text under BACKGROUND CRASH):")
+        for b in BACKGROUND_CRASHES:
+            print("    " + b)
     print("=====END=====")
     core = [r for r in results if r.core]
     optional = [r for r in results if not r.core and r.key != "0"]
@@ -1474,6 +1575,8 @@ def scorecard(results):
             for r in results:
                 if not r.passed:
                     f.write(f"\n**{r.key}. {r.title}**\n\n" + "".join(f"- {n}\n" for n in r.notes))
+            if BACKGROUND_CRASHES:
+                f.write("\n**Background crashes** (not caused by the scenario they happened in)\n\n" + "".join(f"- {b}\n" for b in BACKGROUND_CRASHES))
     sys.stdout.flush()
 
 

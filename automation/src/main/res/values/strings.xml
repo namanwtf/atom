@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="automation_tasks_title">Scheduled tasks</string>
-    <string name="automation_tasks_subtitle">Run Atom on a schedule</string>
+    <string name="automation_tasks_subtitle">Run ATOM on a schedule</string>
     <string name="automation_rules_title">Automations</string>
     <string name="automation_rules_subtitle">Describe it once; it runs on phone events</string>
     <string name="automation_channel_results">Scheduled task results</string>
@@ -27,8 +27,8 @@
     <string name="routine_price_blurb">Tells you when a price drops</string>
     <string name="routine_price_name">Price watch: %1$s</string>
     <string name="routine_price_prompt">Check the current price of %1$s at %2$s. Use the shop\'s own page and read the price for the item itself, not shipping or add-ons. If there is no previous result to compare with, reply with the current price, the currency and the link. If there is one, compare: when the price is now lower, reply starting with \"Price drop:\" and give the old price, the new price and the link. When it is the same or higher, or the price cannot be found, reply with exactly %3$s.</string>
-    <string name="routine_price_ask_title">What should Atom watch?</string>
-    <string name="routine_price_ask_summary">Atom checks once a day and tells you only when the price drops.</string>
+    <string name="routine_price_ask_title">What should ATOM watch?</string>
+    <string name="routine_price_ask_summary">ATOM checks once a day and tells you only when the price drops.</string>
     <string name="routine_price_what">Item, for example a model of headphones</string>
     <string name="routine_price_where">Where: a shop name or a link</string>
     <string name="routine_price_continue">Continue</string>

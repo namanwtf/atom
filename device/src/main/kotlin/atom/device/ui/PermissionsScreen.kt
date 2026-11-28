@@ -137,7 +137,7 @@ fun PermissionsScreen(nav: FeatureNav) {
     AtomDialog(show = explainNearby, onDismiss = { explainNearby = false }, title = "Local network access") {
         Column {
             Text(
-                "You can allow local network access for Atom in the system settings (Permissions). Atom needs it for " +
+                "You can allow local network access for ATOM in the system settings (Permissions). ATOM needs it for " +
                     "models, MCP servers, the browser and terminals on your local network; internet access keeps " +
                     "working without it.",
             )
@@ -200,7 +200,7 @@ fun PermissionsScreen(nav: FeatureNav) {
                 }
             }
             Text(
-                "Atom asks for each of these once, at the moment a feature first needs it, and says why. Saying no only " +
+                "ATOM asks for each of these once, at the moment a feature first needs it, and says why. Saying no only " +
                     "turns that feature off; you can allow it here any time.",
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -234,7 +234,7 @@ fun PermissionsScreen(nav: FeatureNav) {
                     val st = when (shizuku) {
                         null -> CapState(CapStatus.Checking)
                         ShizukuState.Ready -> CapState(CapStatus.Available, "Running and allowed")
-                        ShizukuState.NoPermission -> CapState(CapStatus.Missing, "Running; Atom not allowed yet")
+                        ShizukuState.NoPermission -> CapState(CapStatus.Missing, "Running; ATOM not allowed yet")
                         ShizukuState.TooOld -> CapState(CapStatus.Issue, "Update Shizuku")
                         ShizukuState.NotRunning -> CapState(
                             if (shizukuInstalled) CapStatus.NotEnabled else CapStatus.Unsupported,
