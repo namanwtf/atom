@@ -1925,7 +1925,7 @@ def s_queue_message(res):
     w = Watch(known)
     freeze_clock()
     # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
-    send_prompt("Use the wait tool to wait 60 seconds, then reply with just the word DONE.")
+    send_prompt("Use the wait tool to wait 50 seconds, then wait 50 seconds more, then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
