@@ -1171,13 +1171,6 @@ def rotate(r):
     time.sleep(4)
 
 
-def let_result_card_go():
-    """An earlier background run's "Result ready" card covers the bottom of every screen, ATOM's own too, for 30 s
-    (#58), and it is not in the accessibility dump, so its Done cannot be found. Scenarios that tap near the bottom
-    wait it out."""
-    time.sleep(32)
-
-
 def type_text(text):
     """Types [text] into the focused field (spaces as %s, as `input text` needs)."""
     sh("input text " + shlex.quote(text.replace(" ", "%s")))
@@ -1306,7 +1299,6 @@ def s_rotate_theme(res):
     """t. Turning the phone and switching dark mode: a typed draft survives, the app stays up, and a task that is
     running while the phone turns and the theme flips still finishes, with its answer on screen."""
     try:
-        let_result_card_go()
         launch(wait=4)
         f = composer_field()
         if not res.check(f is not None, "chat composer on screen"):
@@ -1791,7 +1783,6 @@ def s_deny_approval(res):
 
 def s_share_text(res):
     """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs."""
-    let_result_card_go()
     text = "What is 7 times 6? Answer with just the number."
     sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT " + shlex.quote(text)
        + f" -n {PKG}/atom.app.ui.chat.ShareReceiverActivity")
@@ -1913,7 +1904,6 @@ def s_approve_from_shade(res):
 def s_queue_message(res):
     """zh. A message typed while a task runs is queued, not lost: the whole text goes into the queue, and it runs on
     its own right after, in the same conversation."""
-    let_result_card_go()
     known = run_ids()
     w = Watch(known)
     freeze_clock()
@@ -2019,7 +2009,6 @@ def s_scheduled_ui(res):
     if not res.check(task is not None, "a scheduled task to manage exists"):
         return
     tid = task["id"]
-    let_result_card_go()
     launch("automation/tasks", wait=3)
     row = find("^E2E stretch$")
     res.check(row is not None, "the task is listed in Scheduled tasks")
@@ -2074,7 +2063,6 @@ def s_scheduled_ui(res):
 def s_character_chat(res):
     """zk. Chatting with a character: Lumen's Start chat opens a chat with her greeting, a typed message gets her
     reply, and the conversation is saved."""
-    let_result_card_go()
     launch("characters/library", wait=4)
     found = None
     for _ in range(8):
@@ -2120,7 +2108,6 @@ def s_drawer_manage(res):
         return
     res.tools = names(run)
     conv = run["conversationId"]
-    let_result_card_go()
     wake_screen()
     open_conversation(conv)
     if not res.check(tap("^Conversations$", wait=3), "the conversation list opens"):
