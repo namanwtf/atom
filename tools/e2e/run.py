@@ -1328,7 +1328,8 @@ def s_tap_pointer(res):
     is tapped (and the run waits for it), and once the run is over nothing listens any more (battery rule)."""
     fresh_settings()
     before = pointer_state().get("aims", 0)
-    run = agent_task(res, TAP_PROMPT, 900)
+    # What is checked is the pointer on each tap, not whether the small model stops in time.
+    run = agent_task(res, TAP_PROMPT, 900, must_finish=False)
     if run is None:
         return
     taps = [c for c in tap_calls(run) if (c.get("result") or "").startswith("Outcome:")]
