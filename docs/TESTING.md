@@ -95,12 +95,25 @@ Confirmations the agent asks for are approved, as the person at the phone would.
 | zd | Share: text shared to ATOM from another app (`ACTION_SEND`) | ATOM comes to the front with the text in the composer; Send runs it and the answer is 42 |
 | ze | Memory: "Remember for the future: my cat is named Miso.", then "What is my cat's name?" in a new conversation | A memory tool is called, MEMORY.md holds Miso, and the new conversation answers Miso |
 | zf | Result notification: a task finished in the background | Its result notification is in the shade, and tapping it opens ATOM on that conversation |
+| zg | Approval in the background: a shell command's approval while ATOM is behind the home screen | The heads-up notification shows the command with Deny and Open to review; Open to review brings ATOM up with the approval, and Allow there runs the command |
+| zh | Queue: while a task runs, "Now reply with just the word QUEUED." is typed into the composer | The whole text reaches the composer, Send reads Queue message, the queue shows the message, and it runs on its own after the first turn, in the same conversation |
+| zi | Two tasks at once: two requests in a row, then home | Two runs in two conversations, both finish, each with its own answer (the notification's "2 tasks are running" is noted) |
+| zj | Scheduled task screen: a task made with the tool, then Settings > Scheduled tasks | Tapping it in the list opens it, Run now starts a scheduled run that finishes, switching the schedule off is saved, and Delete removes the task |
+| zk | Character chat: Lumen in the library, Start chat, then a message | The chat opens with Lumen's greeting, she replies, and the chat is saved |
+| zl | Conversation list: a chat, then the drawer | Search finds it by a word in it, Rename is saved, Delete removes the file and the row |
+| zm | Theme setting: Appearance > Theme mode Dark with the phone in light mode, the app killed and reopened, the phone turned; then Follow system | The chat turns dark (screen brightness), stays dark after the kill and the rotation, and Follow system brings the light theme back |
 
 Bubble send (h): the mini chat moves up for the on-screen keyboard, and the accessibility bounds of its nodes can still
 be those from before the move, so a tap on Send landed on the keyboard's Enter key. The runner therefore closes the
 keyboard first (the first Back closes only the keyboard; the panel stays), finds Send again from a fresh dump and taps
 it on the composer field's row; if the message is still in the composer, it finds Send and taps once more. The log
 shows the bounds each tap used.
+
+Typing into the chat (t to zm): on the CI emulator the app runs through ARM translation on a CPU it shares with the
+model, so a key can take half a second, and while a run streams Android's input dispatcher drops keys that waited more
+than 10 s ("Dropped event because it is stale"). One long `input text` then loses its tail. The scenarios type a word
+at a time and wait for each word to show in the composer, and a follow-up's Send is tapped again only while no run has
+started (a second tap on a running chat would be its Stop).
 
 All of them are core except the warm-up (0) and p: the job fails if any core scenario fails. p is marked optional because the 3B test
 model may not manage a whole site; its result is still printed and shown as "FAIL (optional)" in the scorecard. Every scenario also fails on any entry in the crash buffer
