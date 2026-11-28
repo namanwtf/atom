@@ -42,6 +42,7 @@ internal fun OverlaySettingsScreen(nav: FeatureNav) {
     val prefs = remember { OverlayPrefs.get(context) }
     val bubbleOn by prefs.bubbleEnabled.collectAsState()
     val glowOn by prefs.edgeGlow.collectAsState()
+    val pointerOn by prefs.tapPointer.collectAsState()
     val chipsOn by prefs.suggestionChips.collectAsState()
     val speakOn by prefs.autoSpeak.collectAsState()
     var canOverlay by remember { mutableStateOf(Windows.canDrawOverlays()) }
@@ -135,6 +136,13 @@ internal fun OverlaySettingsScreen(nav: FeatureNav) {
                     subtitle = stringResource(R.string.overlay_edge_glow_hint),
                     onClick = { prefs.setEdgeGlow(!glowOn) },
                     trailing = { AtomSwitch(glowOn, onCheckedChange = prefs::setEdgeGlow) },
+                )
+                GroupDivider(inset = 18.dp)
+                GroupRow(
+                    title = stringResource(R.string.overlay_tap_pointer),
+                    subtitle = stringResource(R.string.overlay_tap_pointer_hint),
+                    onClick = { prefs.setTapPointer(!pointerOn) },
+                    trailing = { AtomSwitch(pointerOn, onCheckedChange = prefs::setTapPointer) },
                 )
                 GroupDivider(inset = 18.dp)
                 GroupRow(

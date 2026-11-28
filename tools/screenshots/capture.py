@@ -666,6 +666,16 @@ def hey_atom_overlay(p):
             hey_overlay("sample", stage=stage, app="Clock")
             time.sleep(1.8)
             shot(f"{p}53b_hey_clock_{stage}")
+        # Show where ATOM taps: the pointer on an element about to be tapped, with the step's one-line caption, then
+        # the same under "Remove animations" (it only appears, without moving or circling).
+        caption = "Opening Clock \u2192 tapping 7:00"
+        hey_overlay("sample", stage="tap_pointer", app="Clock", detail=caption)
+        time.sleep(1.8)
+        shot(f"{p}53c_tap_pointer")
+        sh("settings put global animator_duration_scale 0")
+        hey_overlay("sample", stage="tap_pointer", app="Clock", detail=caption)
+        time.sleep(1.2)
+        shot(f"{p}53d_tap_pointer_no_animations")
         sh("settings put global animator_duration_scale 1")
         hey_overlay("sample", stage="hide")
         time.sleep(1.5)

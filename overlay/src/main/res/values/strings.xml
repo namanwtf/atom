@@ -18,6 +18,8 @@
     <string name="overlay_section_running">While ATOM uses the screen</string>
     <string name="overlay_edge_glow">Edge glow</string>
     <string name="overlay_edge_glow_hint">A thin light around the screen while ATOM operates it</string>
+    <string name="overlay_tap_pointer">Show where ATOM taps</string>
+    <string name="overlay_tap_pointer_hint">A small light moves to each button before ATOM taps it, with a line on what it is doing</string>
     <string name="overlay_capsule">Run capsule</string>
     <string name="overlay_capsule_accessibility">Shown through ATOM’s accessibility service. Tap it to pause, steer or stop.</string>
     <string name="overlay_capsule_overlay">Shown over other apps. Tap it to pause, steer or stop.</string>
