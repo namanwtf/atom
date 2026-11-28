@@ -52,6 +52,17 @@ internal object UiController {
     /** id ("n12") to live node from the latest read. Touched only on [ui]. */
     private var registry: Map<String, Ref> = emptyMap()
 
+    /**
+     * id to the label its line showed in the latest read of this task, kept (as text only) when the live nodes are
+     * dropped, so an id the model still holds can be found again by what it said. Touched only on [ui].
+     */
+    private var lastLabels: Map<String, String> = emptyMap()
+
+    /** A new task starts: ids from an earlier task's reads mean nothing to it. */
+    fun newTask() {
+        scope.launch { lastLabels = emptyMap() }
+    }
+
     /** Used for key-event fallbacks when the accessibility API cannot submit. */
     @Volatile
     var shell: ShellExecutor? = null
@@ -106,6 +117,7 @@ internal object UiController {
             keep.values.forEach { kept += it.node }
             raw.forEach { if (it !in kept) it.release() }
             replaceRegistry(keep)
+            lastLabels = result.labels
 
             buildString {
                 append("app: ").append(root.packageName ?: "unknown")
@@ -206,6 +218,9 @@ internal object UiController {
             }
             return n
         }
+        // An id of this task's latest read whose node was dropped: the element that showed the same text, if it is on
+        // the screen now.
+        lastLabels[key]?.takeIf { ElementNames.isName(it) }?.let { label -> lookup(svc, label)?.let { return it } }
         // A small model often names the element instead of giving its id ("network-internet"): the element with that
         // text is used then, from the latest read if it is still there, else from the screen as it is now.
         if (ElementNames.isName(id)) {
