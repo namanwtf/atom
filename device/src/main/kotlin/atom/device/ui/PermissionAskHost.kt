@@ -3,12 +3,12 @@ package atom.device.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.ui.components.AtomDialogFor
 import atom.ui.components.DialogButtons
@@ -30,13 +30,16 @@ fun PermissionAskHost() {
         requesting?.let { PermissionAsks.answered(context, it) }
         requesting = null
     }
-    // An ask the user could no longer connect to what they were doing is dropped, not shown late.
-    LaunchedEffect(queue) {
+    val isGranted: (String) -> Boolean = { PermissionAsks.granted(context, it) }
+    // An ask the user could no longer connect to what they were doing is dropped, not shown late, and so is one
+    // whose permissions were allowed elsewhere meanwhile. Checked again each time the app comes back to the front.
+    LifecycleResumeEffect(queue) {
         val now = System.currentTimeMillis()
-        queue.filter { now - it.raisedAt > PermissionAsks.STALE_MS }.forEach(PermissionAsks::drop)
+        queue.filterNot { PermissionAsks.stillWanted(it, now, isGranted) }.forEach(PermissionAsks::drop)
+        onPauseOrDispose { }
     }
     val now = System.currentTimeMillis()
-    val ask = if (requesting != null) null else queue.firstOrNull { now - it.raisedAt <= PermissionAsks.STALE_MS }
+    val ask = if (requesting != null) null else queue.firstOrNull { PermissionAsks.stillWanted(it, now, isGranted) }
 
     AtomDialogFor(
         ask,

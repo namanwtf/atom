@@ -1373,7 +1373,9 @@ def setup():
     # The settings are flows: the open chat picks up the selection and the finished onboarding without a restart.
     launch(wait=4)
     # The terminal task needs Linux, as a user would have installed it; it downloads while other scenarios run.
-    log("linux: " + call("linux_install", "Alpine"))
+    # Minimal tools (core utilities and python3): users get the full set. On the CI emulator PRoot runs no guest
+    # command under arm64 translation (#62); scenario a then finds that out at run time and is skipped.
+    log("linux: " + call("linux_install", "Alpine:minimal"))
     SETUP["linux_queued_at"] = time.time()
     ensure_accessibility()
     st = state()

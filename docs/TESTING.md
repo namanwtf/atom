@@ -137,7 +137,8 @@ adb shell content read --uri content://io.github.namanwtf.atom.debug.e2e/state  
 ```
 
 Other methods: `clear` (forget finished runs), `stop` (the same broadcast the notification's Stop button sends),
-`approve` / `deny` (a pending confirmation), `linux_install` and `run_tool` (one of the app's tools, run directly the
+`approve` / `deny` (a pending confirmation), `linux_install` (`--arg Alpine`, or `Alpine:minimal` for core utilities and
+python3 only, which the E2E setup uses because the emulator runs PRoot through arm64 translation) and `run_tool` (one of the app's tools, run directly the
 way the agent would; the Screenshots workflow makes its demo website with it). Runner: `tools/e2e/run.py` (scenario keys can be passed
 as arguments, e.g. `run.py c d`).
 
