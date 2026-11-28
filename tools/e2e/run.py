@@ -2071,6 +2071,103 @@ def s_scheduled_ui(res):
     res.check(app_alive(), "app alive")
 
 
+def s_character_chat(res):
+    """zk. Chatting with a character: Lumen's Start chat opens a chat with her greeting, a typed message gets her
+    reply, and the conversation is saved."""
+    let_result_card_go()
+    launch("characters/library", wait=4)
+    found = None
+    for _ in range(8):
+        found = find("^Lumen$")
+        if found:
+            break
+        time.sleep(2)
+    if not res.check(found is not None, "Lumen listed"):
+        return
+    tap_bounds(found)
+    time.sleep(4)
+    for _ in range(3):
+        if find("^Start chat$"):
+            break
+        sh("input swipe 540 1800 540 700 300")
+        time.sleep(1)
+    if not res.check(tap("^Start chat$", wait=5), "Start chat tapped"):
+        return
+    shown = on_screen()
+    shot(f"e2e_{res.key}_greeting")
+    res.check(any("notification shade" in s or "There you are" in s for s in shown), "the chat opens with Lumen's greeting")
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    if not res.check(chat_send(res, "Hi Lumen, how are you today? One short sentence.", known), "message sent"):
+        return
+    run = w.wait(480, res.key)
+    if not res.check(run is not None, "a run started"):
+        return
+    res.tools = names(run)
+    res.check(completed(run) and bool(answer(run)), f"Lumen replied ({run['phase']}: {answer(run)[:100]!r})")
+    raw = saved_conversation(run["conversationId"])
+    res.check("how are you today" in raw, "the chat is saved")
+    time.sleep(2)
+    shot(f"e2e_{res.key}_reply")
+    res.check(app_alive(), "app alive")
+
+
+def s_drawer_manage(res):
+    """zl. The conversation list: search finds a chat by a word in it, Rename is saved, Delete removes it."""
+    run = agent_task(res, "Reply with just the word PINEAPPLE.", 480)
+    if run is None:
+        return
+    res.tools = names(run)
+    conv = run["conversationId"]
+    let_result_card_go()
+    wake_screen()
+    open_conversation(conv)
+    if not res.check(tap("^Conversations$", wait=3), "the conversation list opens"):
+        return
+    shot(f"e2e_{res.key}_drawer")
+    if tap("^Search conversations$", wait=2):
+        type_text("PINEAPPLE")
+        time.sleep(2)
+        hits = [s for s in on_screen() if "PINEAPPLE" in s.upper()]
+        shot(f"e2e_{res.key}_search")
+        res.check(bool(hits), f"search finds the chat ({hits[:3]})")
+        if keyboard_shown():
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(1)
+        tap("^Close search$", wait=2)
+    else:
+        res.check(False, "search field found")
+    more = find("^More$")
+    if not res.check(more is not None, "the open chat's row has More"):
+        return
+    tap_bounds(more)
+    time.sleep(1.5)
+    if res.check(tap("^Rename$", wait=2), "Rename in the menu"):
+        f = composer_field()
+        if f:
+            tap_bounds(f[1])
+            sh("input keycombination 113 29")
+            sh("input keyevent KEYCODE_DEL")
+            type_text("Fruit test")
+        res.check(tap("^Save$", wait=2), "Save tapped")
+        time.sleep(1)
+        res.check('"Fruit test"' in saved_conversation(conv), "the new name is saved")
+    more = find("^More$")
+    if more:
+        tap_bounds(more)
+        time.sleep(1.5)
+    if not res.check(tap("^Delete$", wait=2), "Delete in the menu"):
+        return
+    shot(f"e2e_{res.key}_confirm")
+    res.check(tap("^Delete$", wait=3), "the confirmation's Delete tapped")
+    time.sleep(2)
+    res.check(not saved_conversation(conv).strip(), "the conversation file is gone")
+    res.check(not any(s == "Fruit test" for s in on_screen()), "and it is no longer listed")
+    res.check(app_alive(), "app alive")
+    capture.back()
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2118,6 +2215,8 @@ SCENARIOS = [
     ("zh", "Message typed while a task runs is queued and runs next", s_queue_message),
     ("zi", "Two tasks at once in two conversations", s_parallel),
     ("zj", "Scheduled task screen: Run now, pause, delete", s_scheduled_ui),
+    ("zk", "Character chat: Lumen greets and replies", s_character_chat),
+    ("zl", "Conversation list: search, rename, delete", s_drawer_manage),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
