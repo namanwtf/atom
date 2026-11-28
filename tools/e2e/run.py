@@ -1171,6 +1171,13 @@ def rotate(r):
     time.sleep(4)
 
 
+def let_result_card_go():
+    """An earlier background run's "Result ready" card covers the bottom of every screen, ATOM's own too, for 30 s
+    (#58), and it is not in the accessibility dump, so its Done cannot be found. Scenarios that tap near the bottom
+    wait it out."""
+    time.sleep(32)
+
+
 def type_text(text):
     """Types [text] into the focused field (spaces as %s, as `input text` needs)."""
     sh("input text " + shlex.quote(text.replace(" ", "%s")))
@@ -1299,6 +1306,7 @@ def s_rotate_theme(res):
     """t. Turning the phone and switching dark mode: a typed draft survives, the app stays up, and a task that is
     running while the phone turns and the theme flips still finishes, with its answer on screen."""
     try:
+        let_result_card_go()
         launch(wait=4)
         f = composer_field()
         if not res.check(f is not None, "chat composer on screen"):
@@ -1994,11 +2002,8 @@ def s_scheduled_ui(res):
     if not res.check(task is not None, "a scheduled task to manage exists"):
         return
     tid = task["id"]
+    let_result_card_go()
     launch("automation/tasks", wait=3)
-    # A "Result ready" card left by an earlier background run can sit over the list (#58): a user taps its Done.
-    if find("^Result ready$") and find("^Open Atom$|^Open ATOM$"):
-        res.notes.append("a run's result card covered the screen; tapped its Done")
-        tap("^Done$", wait=2)
     row = find("^E2E stretch$")
     res.check(row is not None, "the task is listed in Scheduled tasks")
     opened = False
