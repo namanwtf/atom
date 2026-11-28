@@ -16,6 +16,7 @@ import atom.device.Accessibility
 import atom.device.AtomAccessibilityService
 import atom.device.ShellExecutor
 import atom.device.ShellTier
+import atom.ui.feature.TapPointer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +42,9 @@ internal object UiController {
 
     /** Room for the outline a lookup by name renders (only to find the element; nothing is shown). */
     private const val LOOKUP_CHARS = 30_000
+
+    /** Half the size of the pointer's ring around a bare point, in dp. */
+    private const val POINT_AIM_DP = 22f
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ui = Dispatchers.IO.limitedParallelism(1)
@@ -294,6 +298,7 @@ internal object UiController {
      */
     suspend fun tap(svc: AtomAccessibilityService, id: String?, x: Int?, y: Int?, long: Boolean, suffix: String = ""): ToolResult {
         val point = if (id == null) requirePoint(svc, x, y) else null
+        aim(svc, id, point)
         var first = ActionCheck.TapWay.Click
         return checked(
             svc,
@@ -313,6 +318,31 @@ internal object UiController {
                 }
             },
         )
+    }
+
+    /**
+     * Shows the run overlay's pointer on what is about to be tapped and waits until it got there ([TapPointer]); a
+     * no-op while the overlay is not listening (no run on screen, overlays not allowed).
+     */
+    private suspend fun aim(svc: AtomAccessibilityService, id: String?, point: Pair<Int, Int>?) {
+        if (!TapPointer.listening) return
+        val target = if (id != null) {
+            withContext(ui) {
+                runCatching {
+                    val n = resolve(svc, id)
+                    @Suppress("DEPRECATION")
+                    val label = (n.text?.takeUnless { n.isShowingHintText } ?: n.contentDescription)?.toString()?.replace(Regex("\\s+"), " ")
+                    n.box().clampTo(screenBox(svc)) to label?.take(40)
+                }.getOrNull()
+            }
+        } else {
+            point?.let { (px, py) ->
+                val r = (POINT_AIM_DP * svc.resources.displayMetrics.density).toInt()
+                Box(px - r, py - r, px + r, py + r) to null
+            }
+        } ?: return
+        val (b, label) = target
+        TapPointer.aimAt(b.left, b.top, b.right, b.bottom, label)
     }
 
     /**
