@@ -1133,7 +1133,7 @@ def tap_calls(run):
 
 
 def s_verify_recover(res):
-    """z. Verify and recover: the debug fault hook drops the first tap attempt, as an app that ignores a click does.
+    """v1. Verify and recover: the debug fault hook drops the first tap attempt, as an app that ignores a click does.
     ATOM sees that nothing changed, taps again the other way (touch instead of click action), confirms the page
     opened, and the run ends with a task-level check."""
     log("  fault: " + call("fault", "1"))
@@ -1158,11 +1158,11 @@ def s_verify_recover(res):
     verdict = run.get("verdict") or {}
     res.notes.append(f"verdict: {verdict.get('status')} - {verdict.get('evidence')}")
     res.check(verdict.get("status") == "Verified", "the task-level check says Verified")
-    shot("e2e_z_recovered")
+    shot("e2e_v1_recovered")
 
 
 def s_verify_unconfirmed(res):
-    """y. Never "done" unchecked: the fault hook drops every tap attempt, so nothing ATOM taps lands. Unless it reaches
+    """v2. Never "done" unchecked: the fault hook drops every tap attempt, so nothing ATOM taps lands. Unless it reaches
     the page another way, the run must not end Verified and its answer must say plainly what it could not confirm."""
     log("  fault: " + call("fault", "60"))
     try:
@@ -1239,8 +1239,8 @@ SCENARIOS = [
     ("m", "Screen off mid-task: a shell task finishes", s_screen_off_background),
     ("n", "Screen off mid-task: a screen task waits for unlock, then finishes", s_screen_off_ui),
     # Verify and recover (debug fault hook: dropped taps).
-    ("z", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
-    ("y", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
+    ("v1", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
+    ("v2", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),

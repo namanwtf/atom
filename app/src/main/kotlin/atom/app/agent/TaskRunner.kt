@@ -1476,6 +1476,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             }
             // A failed save keeps the turn on screen with a notice; nothing pretends it was stored.
             val shown = if (saved) final else final.copy(messages = final.messages + StoredMessage.notice(app.getString(atom.app.R.string.run_save_failed)).copy(isError = true))
+            // Read here, outside the update below: inside it the LiveRun's own fields of the same names would be read.
+            val checked = verdict?.takeIf { outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit }
             updateRun(id) {
                 copy(
                     conversation = shown,
@@ -1484,7 +1486,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     outcome = outcome,
                     error = error,
                     finalText = finalText,
-                    verdict = verdict?.takeIf { outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit },
+                    verdict = checked,
                     pending = null,
                     currentTool = null,
                     hostedTool = null,
