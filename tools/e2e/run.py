@@ -1964,6 +1964,58 @@ def s_parallel(res):
     res.notes.append(f"notification counted both while they ran: {counted}")
 
 
+def s_scheduled_ui(res):
+    """zj. Managing a scheduled task in Settings > Scheduled tasks: Run now starts a background run that finishes,
+    pausing it is saved, and Delete removes it."""
+    before = {t.get("id") for t in state().get("scheduledTasks", [])}
+    out = call("run_tool", json.dumps({"name": "scheduled_task_create", "args": {"name": "E2E stretch", "prompt": "Reply with just the word STRETCH.", "schedule": "daily 18:00"}}))
+    log(f"  created: {out[:200]}")
+    task = None
+    for _ in range(5):
+        task = next((t for t in state().get("scheduledTasks", []) if t.get("id") not in before and t.get("name") == "E2E stretch"), None)
+        if task:
+            break
+        time.sleep(2)
+    if not res.check(task is not None, "a scheduled task to manage exists"):
+        return
+    tid = task["id"]
+    launch("automation/tasks", wait=3)
+    if not res.check(tap("^E2E stretch$", wait=3), "the task is listed in Scheduled tasks"):
+        shot(f"e2e_{res.key}_list")
+        launch(f"automation/task/{tid}", wait=3)
+    shot(f"e2e_{res.key}_detail")
+    known = run_ids()
+    w = Watch(known, source="Schedule")
+    freeze_clock()
+    if not res.check(tap("^Run now$", wait=2), "Run now tapped"):
+        return
+    run = w.wait(480, res.key)
+    if not res.check(run is not None, "Run now started a scheduled run"):
+        return
+    res.tools = names(run)
+    res.check(completed(run), f"the run finished ({run['phase']}: {answer(run)[:60]!r})")
+    time.sleep(3)
+    shown = on_screen()
+    shot(f"e2e_{res.key}_after_run")
+    res.check(not any(s.startswith("Running in background") for s in shown), "the screen no longer says it is running")
+    sw = switch_checked("Enable schedule")
+    if res.check(sw is True, f"the schedule is on ({sw})"):
+        tap("^Enable schedule$", wait=2)
+        t = next((t for t in state().get("scheduledTasks", []) if t.get("id") == tid), {})
+        res.check(t.get("enabled") is False, f"switching it off is saved (enabled={t.get('enabled')})")
+    for _ in range(4):
+        if find("^Delete scheduled task$"):
+            break
+        sh("input swipe 540 1800 540 600 300")
+        time.sleep(1)
+    if not res.check(tap("^Delete scheduled task$", wait=2), "Delete scheduled task found"):
+        return
+    res.check(tap("^Delete$", wait=3), "the confirmation's Delete tapped")
+    gone = not any(t.get("id") == tid for t in state().get("scheduledTasks", []))
+    res.check(gone, "the task is gone")
+    res.check(app_alive(), "app alive")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2010,6 +2062,7 @@ SCENARIOS = [
     ("zg", "Approval in the background: Open to review, Allow in ATOM", s_approve_from_shade),
     ("zh", "Message typed while a task runs is queued and runs next", s_queue_message),
     ("zi", "Two tasks at once in two conversations", s_parallel),
+    ("zj", "Scheduled task screen: Run now, pause, delete", s_scheduled_ui),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
