@@ -1408,7 +1408,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             flushJob?.cancel()
             if (!::conversation.isInitialized) {
                 saved = false
-                updateRun(id) { copy(phase = if (outcome == RunOutcome.Cancelled) RunPhase.Cancelled else RunPhase.Failed, outcome = outcome, error = error) }
+                // Read here, not inside the lambda, where outcome and error would be the old LiveRun's own.
+                val end = RunEnd(outcome, error, finalText)
+                updateRun(id) { end.applyEarly(this) }
                 return
             }
             val live = _live.value[id]
@@ -1449,28 +1451,11 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 graph.journal.finish(id)
                 journalOpen = false
             }
-            val phase = when (outcome) {
-                RunOutcome.Failed -> RunPhase.Failed
-                RunOutcome.Cancelled -> RunPhase.Cancelled
-                else -> RunPhase.Done
-            }
             // A failed save keeps the turn on screen with a notice; nothing pretends it was stored.
             val shown = if (saved) final else final.copy(messages = final.messages + StoredMessage.notice(app.getString(atom.app.R.string.run_save_failed)).copy(isError = true))
-            updateRun(id) {
-                copy(
-                    conversation = shown,
-                    stream = StreamState(),
-                    phase = phase,
-                    outcome = outcome,
-                    error = error,
-                    finalText = finalText,
-                    pending = null,
-                    currentTool = null,
-                    hostedTool = null,
-                    retry = null,
-                    compacting = false,
-                )
-            }
+            // Read here, not inside the lambda, where outcome, error and finalText would be the old LiveRun's own.
+            val end = RunEnd(outcome, error, finalText)
+            updateRun(id) { end.applyTo(this, shown) }
             if (outcome == RunOutcome.Completed && request.regenerate == null) titleCandidate = final
             if (outcome == RunOutcome.Completed && request.source == RunSource.Chat) autoReadAloud(final, finalText, request.regenerate?.answerIndex)
             pruneFinished()
