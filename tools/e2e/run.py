@@ -733,6 +733,12 @@ def wait_wake(pattern, timeout=20):
     return False, w
 
 
+def wake_model_loads():
+    """How often the "Hey ATOM" service loaded its models (one log line per load, tag AtomWake)."""
+    out = sh("logcat -d -s AtomWake:I")
+    return out.count("Wake-word models loaded")
+
+
 def s_wake_models(res):
     """q. Every "Hey Atom" model stage loads from the installed on-device AI pack and runs once on silence."""
     st = state()
@@ -751,6 +757,7 @@ def s_hey_atom_charging(res):
         return
     sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
     launch(wait=3)  # the microphone service may only start from the foreground
+    loads_before = wake_model_loads()
     log("  " + call("hey_atom", "on"))
     ok, w = wait_wake(r"^Listening")
     res.check(ok, f"screen on: listening ({w})")
@@ -765,6 +772,8 @@ def s_hey_atom_charging(res):
         sh("dumpsys battery set ac 0")
         ok, w = wait_wake(r"Paused")
         res.check(ok, f"screen off, unplugged again: paused ({w})")
+        loads = wake_model_loads() - loads_before
+        res.check(loads == 1, f"the wake-word models loaded once for both listening sessions ({loads} loads)")
     finally:
         sh("dumpsys battery reset")
         sh("input keyevent KEYCODE_WAKEUP")
