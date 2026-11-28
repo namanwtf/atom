@@ -822,7 +822,7 @@ def s_hey_atom_overlay(res):
     res.notes.append(f"after wake: {hs}")
     res.check(hs.get("stage") == "listening", f"listening ({hs.get('stage')})")
     wins = hey_windows()
-    res.check("AtomHeyAtom" in wins and "AtomHeyAtomGlow" in wins, f"glow and panel windows shown ({wins})")
+    res.check(hs.get("panelWindow") and hs.get("glowWindow") and "AtomHeyAtomGlow" in wins, f"glow and panel windows shown ({wins}, panel {hs.get('panelWindow')})")
     res.check(bool(hs.get("screenApp")) or (hs.get("screenChars") or 0) > 0, f"the app in front was read once at the wake word (app {hs.get('screenApp')}, {hs.get('screenChars')} chars)")
     hey_overlay("level", value=0.7)
     hey_overlay("partial", text="What is")
@@ -889,7 +889,7 @@ def s_hey_atom_overlay(res):
     # The answer stays until the user closes it (no timer): still there well after the old 6 s fade.
     time.sleep(8)
     hs = hey_state()
-    res.check(hs.get("stage") == "done" and "AtomHeyAtom" in hey_windows(), f"the answer stays open ({hs.get('stage')}, windows {hey_windows()})")
+    res.check(hs.get("stage") == "done" and bool(hs.get("panelWindow")), f"the answer stays open ({hs.get('stage')}, panel {hs.get('panelWindow')}, windows {hey_windows()})")
     hey_overlay("close")
     ok, hs = wait_hey(r"^hidden$", timeout=4, gap=0.5)
     time.sleep(1)

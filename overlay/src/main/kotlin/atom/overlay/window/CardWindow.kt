@@ -68,7 +68,9 @@ internal class CardWindow(
         window.setWindowAnimations(android.R.style.Animation_Toast)
         window.decorView.setPadding(0, 0, 0, 0)
         window.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        window.setTitle(title)
+        // The window's own title (a dialog's setTitle only names it for accessibility): window dumps and the
+        // end-to-end checks find the card by it.
+        window.attributes = window.attributes.also { it.title = title }
     }
 
     /** Size and place the card: [widthPx] wide, its own height, [bottomPx] above the bottom edge. */
