@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import atom.core.tool.ActionOutcome
 import atom.core.tool.ToolResult
 import atom.device.Accessibility
 import atom.device.ShellExecutor
@@ -120,7 +121,12 @@ object ControlRunner {
 
     suspend fun <T : Any> apply(env: DeviceEnv, c: Control<T>, target: T, tool: String): ToolResult {
         val change = change(env, c, target, tool, journal = true)
-        return ToolResult(change.text, isError = change.status == ChangeStatus.Failed)
+        val outcome = when (change.status) {
+            ChangeStatus.Verified, ChangeStatus.Unchanged -> ActionOutcome.Confirmed
+            ChangeStatus.Unconfirmed -> ActionOutcome.Unconfirmed
+            ChangeStatus.Failed -> ActionOutcome.Failed
+        }
+        return ToolResult(change.text, isError = change.status == ChangeStatus.Failed, outcome = outcome)
     }
 
     suspend fun <T : Any> change(env: DeviceEnv, c: Control<T>, target: T, tool: String, journal: Boolean): Change {

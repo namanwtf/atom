@@ -87,7 +87,8 @@ internal class UiTools(private val context: Context) {
         description = (if (long) "Long-press (press and hold)" else "Tap") +
             " an element by id from read_screen (preferred), by area (a screen region left,top,right,bottom: the best " +
             "element inside it, else its centre), or a screen point x,y in pixels only when nothing else fits. " +
-            "Waits for the screen to settle and reports done or \"submitted, unconfirmed\".",
+            "Checks that the screen reacted; if nothing happened it tries once more another way (click action or " +
+            "touch), then reports done or \"submitted, unconfirmed\".",
         risk = Risk.Act,
         parameters = schema {
             string("id", "Element id from the latest read_screen, e.g. n12.")
@@ -122,12 +123,11 @@ internal class UiTools(private val context: Context) {
             }
         }
         UiController.tool { svc ->
-            val done = if (area != null) {
+            if (area != null) {
                 UiController.tapArea(svc, area, long)
             } else {
                 UiController.tap(svc, id, args.optInt("x"), args.optInt("y"), long)
             }
-            UiController.outcome(svc, done)
         }
     }
 
@@ -197,7 +197,7 @@ internal class UiTools(private val context: Context) {
         val direction = args.string("direction").lowercase()
         if (direction !in directions) throw ToolArgumentException("direction must be one of ${directions.joinToString()}")
         UiController.tool { svc ->
-            UiController.outcome(svc, UiController.scroll(svc, args.optString("id"), direction))
+            UiController.scrollChecked(svc, args.optString("id"), direction)
         }
     }
 
@@ -223,8 +223,7 @@ internal class UiTools(private val context: Context) {
             else ToolResult.error("The shell input command failed.")
         }
         UiController.tool { svc ->
-            val done = UiController.swipe(svc, args.int("x1"), args.int("y1"), args.int("x2"), args.int("y2"), ms)
-            UiController.outcome(svc, done)
+            UiController.checked(svc, action = { UiController.swipe(svc, args.int("x1"), args.int("y1"), args.int("x2"), args.int("y2"), ms) })
         }
     }
 
@@ -255,6 +254,6 @@ internal class UiTools(private val context: Context) {
             return@SimpleTool if (sh!!.run(cmd, 10_000).ok) ToolResult.ok("Outcome: submitted, unconfirmed. Performed $action via shell; call read_screen.")
             else ToolResult.error("The shell could not perform $action.")
         }
-        UiController.tool { svc -> UiController.outcome(svc, UiController.globalAction(svc, action)) }
+        UiController.tool { svc -> UiController.checked(svc, action = { UiController.globalAction(svc, action) }) }
     }
 }
