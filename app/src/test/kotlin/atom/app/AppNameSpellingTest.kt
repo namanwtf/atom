@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * name on the phone, so it stays as it is.
  */
 class AppNameSpellingTest {
-    private val root = File("..")
+    private val root = File("..").canonicalFile // the repository (tests run in app/)
     private val element = Regex("""<(string|item)\b[^>]*>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL)
     private val word = Regex("""\bAtom\b""")
     private val allowed = listOf("Pictures/Atom")
