@@ -2171,6 +2171,60 @@ def s_drawer_manage(res):
     capture.back()
 
 
+def screen_luma():
+    """Mean brightness (0-255) of the screen's middle band, from a screencap."""
+    import io
+    from PIL import Image
+
+    png = adb("exec-out", "screencap", "-p", timeout=60)
+    img = Image.open(io.BytesIO(png)).convert("L")
+    w, h = img.size
+    band = img.crop((0, h // 4, w, h * 3 // 4)).resize((54, 60))
+    px = list(band.getdata())
+    return sum(px) / len(px)
+
+
+def pick_theme(label):
+    launch("general/appearance", wait=3)
+    if not tap("^Theme mode$", wait=2):
+        return False
+    return tap(f"^{label}$", wait=3)
+
+
+def s_theme_setting(res):
+    """zm. ATOM's own theme setting: Dark in Appearance darkens the app with the phone in light mode, stays dark
+    after the app is killed and reopened, and Follow system brings light back."""
+    sh("cmd uimode night no")
+    try:
+        launch(wait=4)
+        light = screen_luma()
+        res.notes.append(f"chat brightness, phone light, theme Follow system: {light:.0f}")
+        if not res.check(pick_theme("Dark"), "Theme mode set to Dark in Appearance"):
+            shot(f"e2e_{res.key}_appearance")
+            return
+        capture.back()
+        launch(wait=3)
+        dark = screen_luma()
+        shot(f"e2e_{res.key}_dark")
+        res.check(dark < light - 60, f"the chat turns dark ({light:.0f} -> {dark:.0f})")
+        sh(f"am force-stop {PKG}")
+        time.sleep(2)
+        launch(wait=6)
+        again = screen_luma()
+        shot(f"e2e_{res.key}_dark_reopened")
+        res.check(again < light - 60, f"still dark after the app was killed and reopened ({again:.0f})")
+        rotate(LANDSCAPE)
+        turned = screen_luma()
+        rotate(PORTRAIT)
+        res.check(turned < light - 60, f"and after turning the phone ({turned:.0f})")
+    finally:
+        ok = pick_theme("Follow system")
+        capture.back()
+        launch(wait=3)
+        back_light = screen_luma()
+        res.check(ok and back_light > light - 30, f"Follow system brings the light theme back ({back_light:.0f})")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2220,6 +2274,7 @@ SCENARIOS = [
     ("zj", "Scheduled task screen: Run now, pause, delete", s_scheduled_ui),
     ("zk", "Character chat: Lumen greets and replies", s_character_chat),
     ("zl", "Conversation list: search, rename, delete", s_drawer_manage),
+    ("zm", "Theme setting: Dark kept across a kill and a rotation", s_theme_setting),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
