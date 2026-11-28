@@ -1238,7 +1238,9 @@ def setup():
     # The settings are flows: the open chat picks up the selection and the finished onboarding without a restart.
     launch(wait=4)
     # The terminal task needs Linux, as a user would have installed it; it downloads while other scenarios run.
-    log("linux: " + call("linux_install", "Alpine"))
+    # Minimal tools (core utilities and python3): under the emulator's arm64 translation the full base tools take
+    # longer than the 45-minute step limit (#62). Users get the full set.
+    log("linux: " + call("linux_install", "Alpine:minimal"))
     ensure_accessibility()
     st = state()
     SETUP["receiver_before"] = st.get("systemEventReceiver")

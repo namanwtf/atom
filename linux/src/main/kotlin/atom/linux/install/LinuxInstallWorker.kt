@@ -56,6 +56,8 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
         const val UNIQUE_NAME = "atom-linux-install"
         const val KEY_DISTRO = "distro"
         const val KEY_STEPS = "steps"
+        /** Comma-separated base-tool groups to install; absent: all of them. */
+        const val KEY_TOOL_BATCHES = "toolBatches"
         const val KEY_ERROR = "error"
         const val P_STEP = "step"
         const val P_PROGRESS = "progress"
@@ -129,12 +131,12 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
 
     private suspend fun runStep(env: LinuxEnv, distro: Distro, step: InstallStep) {
         when (step) {
-            InstallStep.Base -> installBase(distro)
-            InstallStep.Tools -> {
-                checkSpace(env.toolsBytes(distro))
-                guest(env, distro, InstallScripts.tools(distro), "Installing packages")
-                env.updateConfig { it.copy(toolsInstalled = true) }
+            InstallStep.Base -> {
+                // A new system has none of the base-tool groups, whatever an earlier one recorded.
+                env.updateConfig { it.copy(toolsDone = emptySet(), toolsStarted = false) }
+                installBase(distro)
             }
+            InstallStep.Tools -> installTools(env, distro)
             is InstallStep.ProfileStep -> {
                 checkSpace(step.profile.approxBytes)
                 guest(env, distro, InstallScripts.profile(step.profile, distro), "Installing ${step.profile.title}")
@@ -152,9 +154,43 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
         }
     }
 
-    /** Runs an installer script in the distro, turning package-manager output into progress. */
-    private suspend fun guest(env: LinuxEnv, distro: Distro, script: String, step: String, failOnError: Boolean = true) {
-        report(distro, step, 0.02f)
+    /**
+     * The base tools, one group at a time ([InstallScripts.TOOL_BATCHES]). Each finished group is recorded at once,
+     * so a timeout, a kill or a reboot keeps it and the next attempt ("Continue installation") starts with the
+     * next group. Each group has the full time limit of one step.
+     */
+    private suspend fun installTools(env: LinuxEnv, distro: Distro) {
+        val wanted = inputData.getString(KEY_TOOL_BATCHES)?.split(',')?.filter { it.isNotBlank() }?.toSet()
+        val batches = InstallScripts.batchesFor(wanted)
+        val plan = ToolPlan.of(batches.map { it.key }, env.config.value.toolsDone)
+        if (plan.todo.isNotEmpty()) checkSpace(env.toolsBytes(distro) * plan.todo.size / batches.size.coerceAtLeast(1))
+        val resume = env.config.value.toolsStarted
+        env.updateConfig { it.copy(toolsStarted = true) }
+        for ((i, key) in plan.todo.withIndex()) {
+            val batch = batches.first { it.key == key }
+            val n = batches.indexOf(batch)
+            guest(
+                env, distro,
+                InstallScripts.toolsBatch(distro, batch, refresh = i == 0, resume = resume && i == 0),
+                "Installing packages ${n + 1}/${batches.size}: ${batch.title}",
+                from = n.toFloat() / batches.size, to = (n + 1f) / batches.size,
+            )
+            env.updateConfig { it.copy(toolsDone = it.toolsDone + batch.key) }
+        }
+        val done = env.config.value.toolsDone
+        if (InstallScripts.TOOL_BATCHES.all { it.key in done }) env.updateConfig { it.copy(toolsInstalled = true) }
+    }
+
+    /**
+     * Runs an installer script in the distro, turning package-manager output into progress. [from]..[to] is the
+     * share of the step this script covers (a base-tools group covers its part of the step).
+     */
+    private suspend fun guest(
+        env: LinuxEnv, distro: Distro, script: String, step: String, failOnError: Boolean = true,
+        from: Float = 0f, to: Float = 1f,
+    ) {
+        fun span(f: Float) = from + (to - from) * f
+        report(distro, step, span(0.02f))
         val progress = PackageProgress()
         val tail = ArrayDeque<String>()
         var lastReport = 0L
@@ -167,7 +203,7 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
             val now = System.currentTimeMillis()
             if (now - lastReport >= 500) {
                 lastReport = now
-                reportBlocking(distro, step, 0.05f + 0.9f * f)
+                reportBlocking(distro, step, span(0.05f + 0.9f * f))
             }
         }
         if (r.timedOut) throw IOException("it took longer than 45 minutes")
@@ -508,4 +544,11 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
     }
 
     private fun mb(bytes: Long): String = "%.1f MB".format(bytes / 1e6)
+}
+
+/** Which base-tool groups an attempt still has to install, in their fixed order. */
+internal data class ToolPlan(val todo: List<String>) {
+    companion object {
+        fun of(wanted: List<String>, done: Set<String>) = ToolPlan(wanted.filter { it !in done })
+    }
 }
