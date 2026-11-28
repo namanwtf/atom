@@ -1910,8 +1910,8 @@ def s_approve_from_shade(res):
 
 
 def s_queue_message(res):
-    """zh. A message typed while a task runs is queued, not lost: it runs on its own right after, in the same
-    conversation."""
+    """zh. A message typed while a task runs is queued, not lost: the whole text goes into the queue, and it runs on
+    its own right after, in the same conversation."""
     known = run_ids()
     w = Watch(known)
     freeze_clock()
@@ -1919,39 +1919,54 @@ def s_queue_message(res):
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
-    conv = run["conversationId"]
+    conv, first_id = run["conversationId"], run["runId"]
     wake_screen()
     open_conversation(conv, wait=3)
-    queued = chat_send(res, "Now reply with just the word QUEUED.")
-    shot(f"e2e_{res.key}_queued")
-    st = state()
-    first = next((r for r in st.get("runs", []) if r["runId"] == run["runId"]), run)
-    res.notes.append(f"first run active when the message was sent: {first['active']}")
-    res.check(queued, "the message left the composer")
-    run = w.wait(600, res.key)
-    res.tools = names(run)
-    res.check(completed(run), f"the first run finished ({run['phase']})")
-    second = None
-    end = time.time() + 600
-    while time.time() < end:
-        runs = [r for r in state().get("runs", []) if r["conversationId"] == conv and r["runId"] != run["runId"]]
-        if runs and not runs[-1]["active"]:
-            second = runs[-1]
+    text = "Now reply with just the word QUEUED."
+    f = composer_field()
+    if not res.check(f is not None, "composer on screen while it works"):
+        return
+    tap_bounds(f[1])
+    time.sleep(1.5)
+    type_text(text)
+    seen = []
+    for _ in range(8):
+        f = composer_field()
+        seen.append(f[0] if f else None)
+        if f and text in f[0]:
             break
-        # liveRuns keeps one run per conversation: the queued turn replaces the first under the same id.
-        cur = next((r for r in state().get("runs", []) if r["conversationId"] == conv), None)
-        if cur and cur["runId"] != run["runId"]:
-            if not cur["active"]:
-                second = cur
-                break
+        time.sleep(1)
+    log(f"  composer while the task runs, once a second after typing: {seen}")
+    shot(f"e2e_{res.key}_typed")
+    res.check(bool(seen) and seen[-1] is not None and text in seen[-1], f"the whole text reached the composer while the task runs ({seen[-1]!r})")
+    q = find("^Queue message$")
+    if not res.check(q is not None, "Send reads Queue message while it works"):
+        return
+    tap_bounds(q)
+    time.sleep(2)
+    shot(f"e2e_{res.key}_queued")
+    shown = on_screen()
+    res.check(any(s == text for s in shown), f"the queue shows the whole message ({[s for s in shown if 'QUEUED' in s or len(s) < 3][:4]})")
+
+    def current():
+        return next((r for r in state().get("runs", []) if r["conversationId"] == conv), None)
+
+    end = time.time() + 600
+    second = None
+    while time.time() < end:
+        cur = current()
+        # liveRuns holds one run per conversation: the queued turn replaces the first under the same conversation.
+        if cur and cur["runId"] != first_id and not cur["active"]:
+            second = cur
+            break
         time.sleep(POLL_S)
     if not res.check(second is not None, "the queued message ran on its own after the first run"):
         return
-    res.tools += names(second)
+    res.tools = names(second)
     log(f"  queued answer: {answer(second)[:200]!r}")
     res.check(completed(second) and "QUEUED" in answer(second).upper(), f"and was answered ({second['phase']}: {answer(second)[:80]!r})")
     raw = saved_conversation(conv)
-    res.check("reply with just the word QUEUED" in raw, "the queued message is saved in the conversation")
+    res.check(text in raw, "the queued message is saved in the conversation")
 
 
 def s_parallel(res):
