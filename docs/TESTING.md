@@ -112,7 +112,7 @@ shows the bounds each tap used.
 Typing into the chat (t to zm): on the CI emulator the app runs through ARM translation on a CPU it shares with the
 model, so a key can take half a second, and while a run streams Android's input dispatcher drops keys that waited more
 than 10 s ("Dropped event because it is stale"). One long `input text` then loses its tail. The scenarios type a word
-at a time and wait for each word to show in the composer, and a follow-up's Send is tapped again only while no run has
+a few characters at a time and wait for each piece to show in the composer, and a follow-up's Send is tapped again only while no run has
 started (a second tap on a running chat would be its Stop).
 
 All of them are core except the warm-up (0) and p: the job fails if any core scenario fails. p is marked optional because the 3B test

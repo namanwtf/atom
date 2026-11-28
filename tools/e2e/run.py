@@ -1177,25 +1177,24 @@ def type_text(text):
     time.sleep(1.5)
 
 
-def type_steadily(text, field=None, timeout=20):
-    """Types [text] a word at a time into the composer, waiting for each word to show before the next. On the CI
-    emulator (the app runs through ARM translation on a CPU shared with the model) a key can take half a second, and
-    while a run streams the input dispatcher drops keys queued for more than 10 s ("Dropped event because it is
-    stale"), so one long `input text` loses its tail. Returns the composer text at the end."""
+def type_steadily(text, field=None, timeout=20, chunk=4):
+    """Types [text] a few characters at a time into the composer, waiting for each piece to show before the next. On
+    the CI emulator (the app runs through ARM translation on a CPU shared with the model) a key can take a second or
+    more while a run is active, and Android's input dispatcher drops keys that waited more than 10 s ("Dropped event
+    because it is stale"), so one long `input text` loses its tail. Returns the composer text at the end."""
     field = field or composer_field
-    words = text.split(" ")
     shown = ""
-    for i, word in enumerate(words):
-        chunk = word + (" " if i < len(words) - 1 else "")
-        sh("input text " + shlex.quote(chunk.replace(" ", "%s")))
-        want = " ".join(words[: i + 1])
+    for i in range(0, len(text), chunk):
+        piece = text[i:i + chunk]
+        sh("input text " + shlex.quote(piece.replace(" ", "%s")))
+        want = text[: i + len(piece)].rstrip()
         end = time.time() + timeout
         while time.time() < end:
             f = field()
             shown = f[0] if f else ""
-            if want in shown:
+            if shown.rstrip().endswith(want[-12:]):
                 break
-            time.sleep(0.7)
+            time.sleep(0.5)
     return shown
 
 
