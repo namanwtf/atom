@@ -413,10 +413,10 @@ def s_vibe(res):
     st = state()
     deadline = time.time() + 240
     while "Ready" not in st.get("linux", "") and "Failed" not in st.get("linux", "") and time.time() < deadline:
-        log(f"  waiting for Linux: {st.get('linux', '')[:160]}")
+        log(f"  waiting for Linux: {st.get('linux', '')[:400]}")
         time.sleep(15)
         st = state()
-    res.notes.append(f"linux: {st.get('linux', '')[:120]}")
+    res.notes.append(f"linux: {st.get('linux', '')[:400]}")
     run = agent_task(res, "In the terminal, create hello.py that prints the sum of 2 and 3, run it, and tell me the output.", 900)
     if run is None:
         return
@@ -1311,7 +1311,9 @@ def setup():
     # The settings are flows: the open chat picks up the selection and the finished onboarding without a restart.
     launch(wait=4)
     # The terminal task needs Linux, as a user would have installed it; it downloads while other scenarios run.
-    log("linux: " + call("linux_install", "Alpine"))
+    # Minimal tools (core utilities and python3): under the emulator's arm64 translation the full base tools take
+    # longer than the 45-minute step limit (#62). Users get the full set.
+    log("linux: " + call("linux_install", "Alpine:minimal"))
     ensure_accessibility()
     st = state()
     SETUP["receiver_before"] = st.get("systemEventReceiver")

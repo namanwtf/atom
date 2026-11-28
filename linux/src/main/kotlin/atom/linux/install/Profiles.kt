@@ -75,19 +75,78 @@ internal object InstallScripts {
 
     fun approxToolsBytes(distro: Distro) = if (distro == Distro.Alpine) 70_000_000L else 180_000_000L
 
-    fun tools(distro: Distro): String = when (distro) {
-        Distro.Alpine -> """
-            |set -e
-            |apk update
-            |apk add --no-progress ca-certificates bash ripgrep fd git openssh-client-default curl jq sqlite file xz unzip less nano htop procps tar
-            |""".trimMargin()
-        Distro.Debian -> """
-            |set -e
-            |export DEBIAN_FRONTEND=noninteractive
-            |apt-get update
-            |apt-get install -y --no-install-recommends ca-certificates ripgrep fd-find git openssh-client curl jq sqlite3 file xz-utils unzip less nano htop procps
-            |ln -sf /usr/bin/fdfind /usr/local/bin/fd
-            |""".trimMargin()
+    /**
+     * The base tools in small groups. Each group is installed and recorded on its own, so a timeout, a kill or a
+     * reboot keeps the groups already done and the next attempt continues with the rest. The first group is enough
+     * for plain shell work (scripts, sleep, archives).
+     */
+    data class ToolBatch(val key: String, val title: String, val alpine: List<String>, val debian: List<String>) {
+        fun packages(distro: Distro) = if (distro == Distro.Alpine) alpine else debian
+    }
+
+    val TOOL_BATCHES = listOf(
+        ToolBatch(
+            "core", "Core utilities",
+            listOf("ca-certificates", "bash", "tar", "xz", "unzip", "less", "procps", "file"),
+            listOf("ca-certificates", "xz-utils", "unzip", "less", "procps", "file"),
+        ),
+        ToolBatch("net", "Network tools", listOf("curl", "jq", "openssh-client-default"), listOf("curl", "jq", "openssh-client")),
+        ToolBatch("search", "Search tools", listOf("ripgrep", "fd"), listOf("ripgrep", "fd-find")),
+        ToolBatch("git", "Git", listOf("git"), listOf("git")),
+        ToolBatch("extras", "Editors and monitors", listOf("nano", "htop", "sqlite"), listOf("nano", "htop", "sqlite3")),
+    )
+
+    /**
+     * Groups that are never part of the default base tools; only the debug-only E2E setup asks for them by key (its
+     * minimal install: "core" plus the distro's python3, enough for the terminal scenarios).
+     */
+    val EXTRA_BATCHES = listOf(ToolBatch("python3", "Python 3", listOf("python3"), listOf("python3")))
+
+    /** The groups to install: all default groups when [keys] is null, else the named ones (default or extra), in order. */
+    fun batchesFor(keys: Set<String>?): List<ToolBatch> =
+        if (keys == null) TOOL_BATCHES else (TOOL_BATCHES + EXTRA_BATCHES).filter { it.key in keys }
+
+    /**
+     * One group of base tools. [refresh] updates the package index first (the first group of an attempt);
+     * [resume] first repairs what an interrupted attempt may have left half done (a killed apk or dpkg run).
+     */
+    fun toolsBatch(distro: Distro, batch: ToolBatch, refresh: Boolean, resume: Boolean): String = buildString {
+        appendLine("set -e")
+        when (distro) {
+            Distro.Alpine -> {
+                if (resume) appendLine("apk fix --no-progress || true")
+                if (refresh) appendLine("apk update")
+                appendLine("apk add --no-progress " + batch.alpine.joinToString(" "))
+            }
+            Distro.Debian -> {
+                appendLine("export DEBIAN_FRONTEND=noninteractive")
+                if (resume) {
+                    appendLine("dpkg --configure -a || true")
+                    appendLine("apt-get -f install -y || true")
+                }
+                if (refresh) appendLine("apt-get update")
+                appendLine("apt-get install -y --no-install-recommends " + batch.debian.joinToString(" "))
+                if ("fd-find" in batch.debian) appendLine("ln -sf /usr/bin/fdfind /usr/local/bin/fd")
+            }
+        }
+    }
+
+    /** All base tools in one run (Repair reinstalls them this way). */
+    fun tools(distro: Distro): String = buildString {
+        appendLine("set -e")
+        val all = TOOL_BATCHES.flatMap { it.packages(distro) }.joinToString(" ")
+        when (distro) {
+            Distro.Alpine -> {
+                appendLine("apk update")
+                appendLine("apk add --no-progress $all")
+            }
+            Distro.Debian -> {
+                appendLine("export DEBIAN_FRONTEND=noninteractive")
+                appendLine("apt-get update")
+                appendLine("apt-get install -y --no-install-recommends $all")
+                appendLine("ln -sf /usr/bin/fdfind /usr/local/bin/fd")
+            }
+        }
     }
 
     fun upgrade(distro: Distro): String = when (distro) {

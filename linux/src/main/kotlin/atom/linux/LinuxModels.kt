@@ -47,6 +47,8 @@ sealed interface LinuxState {
         val stage: String = "",
         val stageIndex: Int = 0,
         val stageCount: Int = 1,
+        /** The installer's latest output line (e.g. the package manager's), when a guest step runs. */
+        val detail: String? = null,
     ) : LinuxState
 
     data class Ready(
