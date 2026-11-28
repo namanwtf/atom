@@ -519,7 +519,7 @@ internal object RunOverlays {
     /** Debug screenshots only: the pointer on a sample element with [caption], without a run. */
     private var samplePointer = false
 
-    fun showSamplePointer(on: Boolean, caption: String? = null) {
+    fun showSamplePointer(on: Boolean, caption: String? = null, box: String? = null) {
         if (!on && !samplePointer) return
         samplePointer = on
         pointerSticky = on
@@ -529,7 +529,10 @@ internal object RunOverlays {
             val h = m.heightPixels
             pointerMotion = animationsOn()
             pointerCaption = caption ?: "Opening Clock \u2192 tapping 7:00"
-            pointerAim = TapPointer.Aim((w * 0.14f).toInt(), (h * 0.36f).toInt(), (w * 0.86f).toInt(), (h * 0.43f).toInt(), "7:00", System.nanoTime())
+            // [box] is "left,top,right,bottom" in screen pixels (an element of the app behind); else a sample row.
+            val b = box?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 4 }
+                ?: listOf((w * 0.14f).toInt(), (h * 0.36f).toInt(), (w * 0.86f).toInt(), (h * 0.43f).toInt())
+            pointerAim = TapPointer.Aim(b[0], b[1], b[2], b[3], null, System.nanoTime())
             ensurePointer()
         } else {
             pointerAim = null
