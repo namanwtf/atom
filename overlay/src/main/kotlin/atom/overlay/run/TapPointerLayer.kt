@@ -123,7 +123,10 @@ internal fun TapPointerLayer() {
             val t = aim.top - origin.y - pad
             val r = aim.right - origin.x + pad
             val b = aim.bottom - origin.y + pad
-            val corner = minOf((b - t) / 2f, 20f * d)
+            // A round ring for a square-ish element (a button, an icon), a rounded box round a row.
+            val w = r - l
+            val h = b - t
+            val corner = if (kotlin.math.abs(w - h) < 0.4f * maxOf(w, h)) minOf(w, h) / 2f else minOf(h / 2f, 20f * d)
             val outline = Path().apply { addRoundRect(RoundRect(l, t, r, b, CornerRadius(corner))) }
             val sweep = ring.value
             if (sweep > 0f) {
