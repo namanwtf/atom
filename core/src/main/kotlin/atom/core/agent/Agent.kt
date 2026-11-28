@@ -360,7 +360,7 @@ class Agent(
 
             // The model says it is finished: before that stands, the phone actions it took are checked. An unchecked
             // "done" sends it back once to look and retry; what stays unconfirmed is said plainly in the answer.
-            var verdict: TaskVerdict? = null
+            var taskVerdict: TaskVerdict? = null
             if (turn.calls.isEmpty() && !(cut.isNotEmpty() && cutCalls < MAX_CUT_CALLS)) {
                 when (val f = finish(state, checks, turn.text, specs, control, canRetry = step < config.maxSteps, mayCheck = true)) {
                     is Finish.Again -> {
@@ -371,7 +371,7 @@ class Agent(
                     }
                     is Finish.Final -> {
                         turn = turn.copy(text = f.text)
-                        verdict = f.verdict
+                        taskVerdict = f.verdict
                     }
                 }
             }
@@ -385,7 +385,7 @@ class Agent(
                 }
                 if (deliverSteering(state, control)) continue
                 val reason = if (turn.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
-                emit(AgentEvent.Done(turn.text, reason, step, state.appended.toList(), verdict))
+                emit(AgentEvent.Done(turn.text, reason, step, state.appended.toList(), taskVerdict))
                 return@flow
             }
 
