@@ -194,8 +194,10 @@ internal object UiController {
 
     /** The cached node for [id], refreshed; throws a stale-id error the model can act on. */
     private fun resolve(id: String): AccessibilityNodeInfo {
-        val key = id.trim().lowercase().removePrefix("#").let { if (it.startsWith("n")) it else "n$it" }
-        val ref = registry[key] ?: throw UiError(
+        val key = keyOf(id)
+        // A small model often names the element instead of giving its id ("network-internet"): the element of the
+        // latest read with that text is used then, the other way to reach the same element.
+        val ref = registry[key] ?: byText(id) ?: throw UiError(
             "Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.",
         )
         val n = ref.node
@@ -203,6 +205,22 @@ internal object UiController {
             throw UiError("Element $key is stale (the screen changed since the last read). Call read_screen again for fresh ids.")
         }
         return n
+    }
+
+    private fun keyOf(id: String): String = id.trim().lowercase().removePrefix("#").let { if (it.startsWith("n")) it else "n$it" }
+
+    /** True when [id] is not an id of the latest read but was matched to an element by its text. */
+    private fun byTextOnly(id: String): Boolean = registry[keyOf(id)] == null
+
+    /** The element of the latest read whose text or description is what [name] says ([ElementNames.match]). */
+    private fun byText(name: String): Ref? {
+        val labels = registry.values.map { ref ->
+            @Suppress("DEPRECATION")
+            val n = ref.node
+            ElementNames.Label((n.text?.takeUnless { n.isShowingHintText } ?: n.contentDescription)?.toString(), n.isClickable)
+        }
+        val i = ElementNames.match(name, labels) ?: return null
+        return registry.values.elementAt(i)
     }
 
     /** [n] itself or its nearest ancestor matching [test]; ancestors obtained go into [bag]. */
@@ -267,33 +285,40 @@ internal object UiController {
         way: ActionCheck.TapWay?,
     ): Pair<String, ActionCheck.TapWay> {
         val verb = if (long) "Long-pressed" else "Tapped"
-        val dropped = ActionFaults.miss()
         if (id == null) {
             val (px, py) = point ?: throw UiError("Give either an element id from read_screen, or both x and y.")
+            val dropped = ActionFaults.miss()
             if (!dropped && !tapAt(svc, px, py, long)) throw UiError("The system rejected the gesture at ($px,$py).")
             return "$verb ($px,$py)" to ActionCheck.TapWay.Gesture
         }
         val target = withContext(ui) {
             withBag { bag ->
                 val n = resolve(id)
-                val label = n.shortLabel()
+                val label = n.shortLabel() + if (byTextOnly(id)) " (found by its text)" else ""
+                // Counted only for a tap that is really about to go out, never for one that failed before it.
+                val dropped = ActionFaults.miss()
                 val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
                 val actor = if (way == ActionCheck.TapWay.Gesture) null else selfOrAncestor(n, bag) { if (long) it.isLongClickable else it.isClickable }
                 if (actor != null && actor.isEnabled && (dropped || actor.performAction(action))) {
                     TapPlan(done = "$verb $id$label", way = ActionCheck.TapWay.Click)
                 } else {
                     val c = n.box().clampTo(screenBox(svc))
-                    TapPlan(fallback = c.centerX to c.centerY, done = "$verb $id$label by touch at (${c.centerX},${c.centerY})", way = ActionCheck.TapWay.Gesture)
+                    TapPlan(
+                        fallback = c.centerX to c.centerY,
+                        done = "$verb $id$label by touch at (${c.centerX},${c.centerY})",
+                        way = ActionCheck.TapWay.Gesture,
+                        dropped = dropped,
+                    )
                 }
             }
         }
         target.fallback?.let { (px, py) ->
-            if (!dropped && !tapAt(svc, px, py, long)) throw UiError("Could not tap $id: neither the click action nor a gesture worked.")
+            if (!target.dropped && !tapAt(svc, px, py, long)) throw UiError("Could not tap $id: neither the click action nor a gesture worked.")
         }
         return target.done to target.way
     }
 
-    private class TapPlan(val done: String, val way: ActionCheck.TapWay, val fallback: Pair<Int, Int>? = null)
+    private class TapPlan(val done: String, val way: ActionCheck.TapWay, val fallback: Pair<Int, Int>? = null, val dropped: Boolean = false)
 
     /** The elements of the latest read_screen that are still on screen unchanged, for tapping by area or by point. */
     private suspend fun candidates(long: Boolean): List<TapArea.Candidate> = withContext(ui) {

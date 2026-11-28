@@ -1128,6 +1128,11 @@ def network_page_shown():
     return any(NETWORK_PAGE.match(x.strip()) for x in shown), shown
 
 
+def fresh_settings():
+    """Settings opens on its main list, not on the page an earlier scenario left it on."""
+    sh("am force-stop com.android.settings")
+
+
 def tap_calls(run):
     return [c for c in run.get("toolCalls", []) if c["name"] in ("tap", "long_press")]
 
@@ -1136,6 +1141,7 @@ def s_verify_recover(res):
     """v1. Verify and recover: the debug fault hook drops the first tap attempt, as an app that ignores a click does.
     ATOM sees that nothing changed, taps again the other way (touch instead of click action), confirms the page
     opened, and the run ends with a task-level check."""
+    fresh_settings()
     log("  fault: " + call("fault", "1"))
     try:
         run = agent_task(res, TAP_PROMPT, 900)
@@ -1164,6 +1170,7 @@ def s_verify_recover(res):
 def s_verify_unconfirmed(res):
     """v2. Never "done" unchecked: the fault hook drops every tap attempt, so nothing ATOM taps lands. Unless it reaches
     the page another way, the run must not end Verified and its answer must say plainly what it could not confirm."""
+    fresh_settings()
     log("  fault: " + call("fault", "60"))
     try:
         run = agent_task(res, TAP_PROMPT, 1200)

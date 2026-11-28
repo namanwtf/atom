@@ -28,11 +28,13 @@ data class VerifyPolicy(
 
 /**
  * The run's phone actions and what each is known to have done. A step stays open while its effect is unconfirmed;
- * it is settled by a later confirmed call of the same tool (a retry that worked) or by a later read of the screen or
- * the state (the model has looked).
+ * it is settled only by a later confirmed call of the same tool (a retry that worked). Reading the screen again does
+ * not settle it: an action that changed nothing on screen is not shown done by a second look. A screen action that
+ * failed with an error (an element id that does not exist, a refused gesture) is open too, until any later action is
+ * confirmed: the model found another way.
  */
 class ActionLedger {
-    class Step(val tool: String, val label: String, val outcome: ActionOutcome) {
+    class Step(val tool: String, val label: String, val outcome: ActionOutcome, val error: Boolean = false) {
         var settled: Boolean = outcome == ActionOutcome.Confirmed
             internal set
     }
@@ -45,13 +47,14 @@ class ActionLedger {
     val acted: Boolean get() = steps.isNotEmpty()
 
     fun record(name: String, tool: Tool?, result: ToolResult) {
-        if (tool == null) return
-        if (tool.risk == Risk.Read) {
-            if (!result.isError && Verification.isCheck(name, tool)) steps.forEach { it.settled = true }
+        if (tool == null || tool.risk == Risk.Read) return
+        if (result.isError && result.outcome == null) {
+            // Only screen actions: an error elsewhere (a shell command, a web call) says nothing about the phone.
+            if (tool.usesPhoneUi) steps += Step(name, Verification.errorLabel(result, name), ActionOutcome.Failed, error = true)
             return
         }
         val outcome = result.outcome ?: Verification.infer(result) ?: return
-        if (outcome == ActionOutcome.Confirmed) steps.filter { it.tool == name }.forEach { it.settled = true }
+        if (outcome == ActionOutcome.Confirmed) steps.filter { it.tool == name || it.error }.forEach { it.settled = true }
         steps += Step(name, Verification.label(result, name), outcome)
     }
 
@@ -62,7 +65,7 @@ class ActionLedger {
     fun verdict(): TaskVerdict? {
         if (!acted) return null
         val open = open()
-        open.firstOrNull { it.outcome == ActionOutcome.Failed }?.let { return TaskVerdict(TaskStatus.Failed, it.label) }
+        open.firstOrNull { it.outcome == ActionOutcome.Failed && !it.error }?.let { return TaskVerdict(TaskStatus.Failed, it.label) }
         if (open.isNotEmpty()) return TaskVerdict(TaskStatus.NotVerified, Verification.couldNotConfirm(open))
         return TaskVerdict(TaskStatus.Verified, steps.last { it.outcome == ActionOutcome.Confirmed }.label)
     }
@@ -70,13 +73,6 @@ class ActionLedger {
 
 /** Wording and parsing for checking phone actions; plain functions so they are easy to test. */
 object Verification {
-    /** Read tools that look at the phone's state (besides any read that uses the phone UI, such as read_screen). */
-    private val STATE_READS = setOf(
-        "get_device_controls", "alarms_and_timers", "device_status", "read_setting", "list_changes", "inspect_app",
-    )
-
-    fun isCheck(name: String, tool: Tool): Boolean = tool.usesPhoneUi || name in STATE_READS
-
     private val DONE = Regex("""^\s*Outcome:\s*done\b""", RegexOption.IGNORE_CASE)
     private val UNCONFIRMED = Regex("""\bunconfirmed\b""", RegexOption.IGNORE_CASE)
     private val VERIFIED = Regex("""\(verified\b|\bverified:""", RegexOption.IGNORE_CASE)
@@ -103,6 +99,12 @@ object Verification {
         val first = body.lineSequence().firstOrNull().orEmpty().substringBefore(';').trim().removeSuffix(".")
         val clean = first.replace(ELEMENT_ID, "").replace(Regex("\\s{2,}"), " ").trim()
         return (clean.ifBlank { tool }).let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1) + "…" else it }
+    }
+
+    /** "tap did not work (Unknown element id 'x')": a screen action that failed with an error. */
+    fun errorLabel(result: ToolResult, tool: String): String {
+        val why = result.text.trim().lineSequence().firstOrNull().orEmpty().substringBefore(". ").removeSuffix(".").take(60)
+        return if (why.isBlank()) "$tool did not work" else "$tool did not work ($why)"
     }
 
     fun couldNotConfirm(open: List<ActionLedger.Step>): String =
@@ -138,7 +140,7 @@ object Verification {
         append("\nSteps:")
         ledger.all.takeLast(MAX_STEPS).forEach { s ->
             append("\n- ").append(s.label).append(" (")
-            append(if (s.outcome == ActionOutcome.Confirmed) "confirmed" else if (s.settled) "checked after" else "not confirmed")
+            append(if (s.outcome == ActionOutcome.Confirmed) "confirmed" else if (s.settled) "tried again, worked" else "not confirmed")
             append(')')
         }
         if (!finalState.isNullOrBlank()) append("\nFinal screen and state:\n").append(finalState.trim().take(MAX_STATE))

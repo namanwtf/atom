@@ -79,3 +79,30 @@ object ActionFaults {
         return true
     }
 }
+
+/**
+ * Finding an element by what it says, for an id that is not one of the latest read's ("network-internet",
+ * "Do Not Disturb"): small models often name the element instead of giving its id. Pure, so it is unit-tested.
+ */
+internal object ElementNames {
+    class Label(val text: String?, val clickable: Boolean)
+
+    private val ID = Regex("""^n?\d+$""")
+    private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
+
+    /** Lower case, "&" as "and", punctuation and "and" dropped: "Network & internet" and "network-internet" agree. */
+    fun norm(s: String): String = s.lowercase().replace("&", " and ").split(NON_WORD).filter { it.isNotEmpty() && it != "and" }.joinToString(" ")
+
+    /**
+     * The index of the label [name] means: the same words first, else a label containing them; clickable first, then
+     * the shortest. Null for real ids ("n12") and names too short to mean anything.
+     */
+    fun match(name: String, labels: List<Label>): Int? {
+        val q = norm(name)
+        if (q.length < 3 || ID.matches(q.replace(" ", ""))) return null
+        val normed = labels.map { it.text?.let(::norm).orEmpty() }
+        val order = compareBy<Int> { if (labels[it].clickable) 0 else 1 }.thenBy { normed[it].length }
+        normed.indices.filter { normed[it] == q }.minWithOrNull(order)?.let { return it }
+        return normed.indices.filter { normed[it].isNotEmpty() && (" ${normed[it]} ").contains(" $q ") }.minWithOrNull(order)
+    }
+}

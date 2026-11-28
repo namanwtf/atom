@@ -77,4 +77,23 @@ class ActionCheckTest {
             ActionCheck.describeRetry("Tapped n4 \"Save\"", "as a touch (Tapped n4 \"Save\" by touch at (10,20))", worked = true),
         )
     }
+
+    @Test
+    fun anElementNamedInsteadOfItsIdIsFoundByItsText() {
+        val labels = listOf(
+            ElementNames.Label("Search settings", clickable = true),
+            ElementNames.Label("Network & internet", clickable = false),
+            ElementNames.Label("Network & internet", clickable = true),
+            ElementNames.Label("Do Not Disturb", clickable = true),
+            ElementNames.Label(null, clickable = true),
+        )
+        assertEquals(2, ElementNames.match("network-internet", labels), "same words, the clickable one")
+        assertEquals(2, ElementNames.match("Network and Internet", labels))
+        assertEquals(3, ElementNames.match("do_not_disturb", labels))
+        assertEquals(0, ElementNames.match("search", labels), "a label that contains the name")
+        assertNull(ElementNames.match("n12", labels), "real ids are never matched by text")
+        assertNull(ElementNames.match("12", labels))
+        assertNull(ElementNames.match("ok", labels), "too short")
+        assertNull(ElementNames.match("bluetooth", labels))
+    }
 }

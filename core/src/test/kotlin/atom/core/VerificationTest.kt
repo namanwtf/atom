@@ -53,12 +53,13 @@ class VerificationTest {
     }
 
     @Test
-    fun anUnconfirmedTapStaysOpenUntilARetryWorksOrTheScreenIsRead() {
+    fun anUnconfirmedTapStaysOpenUntilARetryWorks() {
         val ledger = ActionLedger()
         ledger.record("tap", tap, missed)
         assertEquals(listOf("Tapped \"Save\""), ledger.open().map { it.label })
-        // A read that does not look at the phone settles nothing.
+        // Reads settle nothing: a tap that changed nothing on screen is not shown done by a second look.
         ledger.record("web_search", webSearch, ToolResult.ok("results"))
+        ledger.record("read_screen", readScreen, ToolResult.ok("app: com.x"))
         assertEquals(1, ledger.open().size)
         // A confirmed action of another tool does not confirm the tap either.
         ledger.record("set_toggle", setToggle, ToolResult("Wi-Fi: off → on (verified)", outcome = ActionOutcome.Confirmed))
@@ -66,11 +67,21 @@ class VerificationTest {
         // The tap tried again and it worked.
         ledger.record("tap", tap, landed)
         assertTrue(ledger.open().isEmpty())
+    }
 
-        val other = ActionLedger()
-        other.record("tap", tap, missed)
-        other.record("read_screen", readScreen, ToolResult.ok("app: com.x"))
-        assertTrue(other.open().isEmpty(), "the model looked at the screen after it")
+    @Test
+    fun aScreenActionThatFailedStaysOpenUntilAnotherWayWorks() {
+        val ledger = ActionLedger()
+        ledger.record("tap", tap, ToolResult.error("Unknown element id 'network-internet'. Ids come from the latest read_screen only."))
+        assertEquals(listOf("tap did not work (Unknown element id 'network-internet')"), ledger.open().map { it.label })
+        assertEquals(TaskStatus.NotVerified, ledger.verdict()!!.status)
+        // Errors of tools that do not drive the screen say nothing about it.
+        val other = ActionLedger().apply { record("set_toggle", setToggle, ToolResult.error("bad arguments")) }
+        assertNull(other.verdict())
+        // Any confirmed action after it: the model found another way.
+        ledger.record("set_toggle", setToggle, ToolResult("Wi-Fi: off → on (verified)", outcome = ActionOutcome.Confirmed))
+        assertTrue(ledger.open().isEmpty())
+        assertEquals(TaskStatus.Verified, ledger.verdict()!!.status)
     }
 
     @Test
