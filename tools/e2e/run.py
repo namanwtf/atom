@@ -1472,7 +1472,12 @@ def s_stop_continue(res):
     conv = run["conversationId"]
     wake_screen()
     open_conversation(conv, wait=3)
-    stop = find("^Stop$") or find("^Stop the running task$")
+    stop = None
+    for _ in range(5):
+        stop = find("^Stop$") or find("^Stop the running task$")
+        if stop:
+            break
+        time.sleep(2)
     shot(f"e2e_{res.key}_running")
     if not res.check(stop is not None, "the chat shows a Stop button while it works"):
         call("stop", conv)
@@ -2169,7 +2174,16 @@ def s_drawer_manage(res):
     conv = run["conversationId"]
     wake_screen()
     open_conversation(conv)
-    if not res.check(tap("^Conversations$", wait=3), "the conversation list opens"):
+    if keyboard_shown():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+    opened = False
+    for _ in range(3):
+        tap("^Conversations$", wait=3)
+        if find("^Close conversations$"):
+            opened = True
+            break
+    if not res.check(opened, "the conversation list opens"):
         return
     shot(f"e2e_{res.key}_drawer")
     # The search pill's label is not in the accessibility dump; its field is the drawer's (narrower) EditText.
