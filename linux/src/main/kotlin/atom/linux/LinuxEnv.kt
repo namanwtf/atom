@@ -420,6 +420,7 @@ class LinuxEnv private constructor(context: Context) {
                 stage = p.getString(LinuxInstallWorker.P_STAGE) ?: "",
                 stageIndex = p.getInt(LinuxInstallWorker.P_STAGE_INDEX, 0),
                 stageCount = p.getInt(LinuxInstallWorker.P_STAGE_COUNT, 1),
+                detail = p.getString(LinuxInstallWorker.P_DETAIL),
             )
         }
         val cfg = store.get()

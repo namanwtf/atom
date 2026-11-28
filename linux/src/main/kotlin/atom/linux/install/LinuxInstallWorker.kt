@@ -71,6 +71,8 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
         private const val DOWNLOAD_END = 0.55f
         private const val VERIFY_END = 0.6f
         private const val EXTRACT_END = 0.95f
+        private const val DETAIL_CHARS = 160
+        const val P_DETAIL = "detail"
 
         const val STEP_RESOLVE = "Finding the image"
         const val STEP_DOWNLOAD = "Downloading"
@@ -194,19 +196,25 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
         val progress = PackageProgress()
         val tail = ArrayDeque<String>()
         var lastReport = 0L
+        var local = span(0.02f)
         val r = env.runInDistro(distro, script, 45 * 60_000L) { line ->
             synchronized(tail) {
                 tail.addLast(line)
                 while (tail.size > 12) tail.removeFirst()
             }
-            val f = progress.line(line) ?: return@runInDistro
+            progress.line(line)?.let { local = span(0.05f + 0.9f * it) }
+            // The package manager's latest line goes with the progress (what it is doing now, also while a step
+            // shows no numbers), at most every 2 s.
             val now = System.currentTimeMillis()
-            if (now - lastReport >= 500) {
+            if (now - lastReport >= 2_000) {
                 lastReport = now
-                reportBlocking(distro, step, span(0.05f + 0.9f * f))
+                reportBlocking(distro, step, local, line.trim().take(DETAIL_CHARS))
             }
         }
-        if (r.timedOut) throw IOException("it took longer than 45 minutes")
+        if (r.timedOut) {
+            val last = synchronized(tail) { tail.joinToString("\n") }.ifBlank { r.stderr.takeLast(800) }
+            throw IOException("it took longer than 45 minutes" + if (last.isNotBlank()) ". Last output:\n$last" else "")
+        }
         if (failOnError && r.exitCode != 0) {
             val last = synchronized(tail) { tail.joinToString("\n") }.ifBlank { r.stderr.takeLast(800) }
             val space = last.contains("No space left", ignoreCase = true)
@@ -452,8 +460,9 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
 
     private fun overall(local: Float) = ((stageIndex + local.coerceIn(0f, 1f)) / stageCount).coerceIn(0f, 1f)
 
-    private fun progressData(step: String, progress: Float) = workDataOf(
+    private fun progressData(step: String, progress: Float, detail: String? = null) = workDataOf(
         P_STEP to step,
+        P_DETAIL to detail,
         P_PROGRESS to progress,
         P_STAGE to stageTitle,
         P_STAGE_INDEX to stageIndex,
@@ -461,9 +470,9 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
     )
 
     /** For progress from inside blocking stream callbacks (WorkManager's progress store is thread-safe). */
-    private fun reportBlocking(distro: Distro, step: String, local: Float) {
+    private fun reportBlocking(distro: Distro, step: String, local: Float, detail: String? = null) {
         val progress = overall(local)
-        setProgressAsync(progressData(step, progress))
+        setProgressAsync(progressData(step, progress, detail))
         val pct = (progress * 100).toInt()
         if (foregroundOk && pct != lastPct) {
             lastPct = pct

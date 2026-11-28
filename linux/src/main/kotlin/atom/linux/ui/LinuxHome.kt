@@ -312,6 +312,10 @@ private fun StatusText(stage: LinuxStage, state: LinuxState, config: LinuxConfig
             )
             LinearProgressIndicator(progress = { i.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             Text(stringResource(R.string.linux_progress, i.step, (i.progress * 100).toInt()), style = MiuixTheme.textStyles.footnote1, color = c.onSurfaceVariantSummary)
+            // What the package manager is doing right now, so a long step visibly moves.
+            i.detail?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MiuixTheme.textStyles.footnote2, color = c.onSurfaceVariantSummary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
         LinuxStage.RootLost -> Text(stringResource(R.string.linux_root_lost), style = MiuixTheme.textStyles.body2, color = c.error)
         LinuxStage.BaseReady -> Text(stringResource(R.string.linux_status_base_ready), style = MiuixTheme.textStyles.body2, color = c.onSurfaceVariantSummary)
