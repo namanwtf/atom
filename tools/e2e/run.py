@@ -1845,6 +1845,125 @@ def s_result_notification(res):
     res.check(any("Reply with just the word OK" in s for s in shown), "on that conversation")
 
 
+def s_approve_from_shade(res):
+    """zg. An approval while ATOM is in the background: the heads-up notification shows the command with Deny and
+    Open to review; Open to review brings ATOM up with the approval, Allow there runs the command."""
+    known = run_ids()
+    w = Watch(known, approve=False)
+    freeze_clock()
+    send_prompt("Run the shell command 'echo shade-ok-77' and tell me what it printed.")
+    time.sleep(5)
+    sh("input keyevent KEYCODE_HOME")
+    run = w.wait(600, res.key, until=lambda r: bool(r.get("pending")))
+    if not res.check(run is not None and bool(run.get("pending")), "the run asked for approval"):
+        return
+    time.sleep(3)
+    texts = notification_texts()
+    res.check("shade-ok-77" in texts, f"the approval notification shows the command ({texts[:160]!r})")
+    sh("cmd statusbar expand-notifications")
+    time.sleep(3)
+    shot(f"e2e_{res.key}_shade")
+    res.check(find("^Deny$|^DENY$") is not None, "the notification offers Deny")
+    review = find("^Open to review$|^OPEN TO REVIEW$")
+    if not res.check(review is not None, "and Open to review (a shell command is answered in the app)"):
+        sh("cmd statusbar collapse")
+        call("approve", run["pending"]["id"])
+    else:
+        tap_bounds(review)
+        time.sleep(5)
+        top = resumed_activity()
+        res.check(PKG in top, f"Open to review brings ATOM up ({top[:100]})")
+        shot(f"e2e_{res.key}_dialog")
+        allow = find("^Allow$")
+        if not res.check(allow is not None, "the approval is shown in ATOM with Allow"):
+            call("approve", run["pending"]["id"])
+        else:
+            tap_bounds(allow)
+    run = w.wait(480, res.key)
+    res.tools = names(run)
+    res.check(completed(run), f"the run finished after the approval ({run['phase']})")
+    ran = any("shade-ok-77" in (c.get("result") or "") for c in run.get("toolCalls", []))
+    res.check(ran, "the approved command ran")
+
+
+def s_queue_message(res):
+    """zh. A message typed while a task runs is queued, not lost: it runs on its own right after, in the same
+    conversation."""
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send_prompt("Check the device status and tell me the battery level and whether it is charging.")
+    run = w.wait(120, res.key, until=lambda r: r["active"])
+    if not res.check(run is not None, "first run started"):
+        return
+    conv = run["conversationId"]
+    wake_screen()
+    open_conversation(conv, wait=3)
+    queued = chat_send(res, "Now reply with just the word QUEUED.")
+    shot(f"e2e_{res.key}_queued")
+    st = state()
+    first = next((r for r in st.get("runs", []) if r["runId"] == run["runId"]), run)
+    res.notes.append(f"first run active when the message was sent: {first['active']}")
+    res.check(queued, "the message left the composer")
+    run = w.wait(600, res.key)
+    res.tools = names(run)
+    res.check(completed(run), f"the first run finished ({run['phase']})")
+    second = None
+    end = time.time() + 600
+    while time.time() < end:
+        runs = [r for r in state().get("runs", []) if r["conversationId"] == conv and r["runId"] != run["runId"]]
+        if runs and not runs[-1]["active"]:
+            second = runs[-1]
+            break
+        # liveRuns keeps one run per conversation: the queued turn replaces the first under the same id.
+        cur = next((r for r in state().get("runs", []) if r["conversationId"] == conv), None)
+        if cur and cur["runId"] != run["runId"]:
+            if not cur["active"]:
+                second = cur
+                break
+        time.sleep(POLL_S)
+    if not res.check(second is not None, "the queued message ran on its own after the first run"):
+        return
+    res.tools += names(second)
+    log(f"  queued answer: {answer(second)[:200]!r}")
+    res.check(completed(second) and "QUEUED" in answer(second).upper(), f"and was answered ({second['phase']}: {answer(second)[:80]!r})")
+    raw = saved_conversation(conv)
+    res.check("reply with just the word QUEUED" in raw, "the queued message is saved in the conversation")
+
+
+def s_parallel(res):
+    """zi. Two tasks at once in two conversations: the running-task notification counts both, and both finish."""
+    known = run_ids()
+    freeze_clock()
+    send_prompt("Reply with just the word ONE.")
+    time.sleep(4)
+    send_prompt("Reply with just the word TWO.")
+    time.sleep(4)
+    sh("input keyevent KEYCODE_HOME")
+    both, counted = [], False
+    end = time.time() + 900
+    while time.time() < end:
+        runs = [r for r in state().get("runs", []) if r["runId"] not in known]
+        if len([r for r in runs if r["active"]]) >= 2 and not counted:
+            texts = notification_texts()
+            counted = "2 tasks" in texts
+            if counted:
+                res.notes.append("notification: 2 tasks are running")
+        if len(runs) >= 2 and not any(r["active"] for r in runs):
+            both = runs
+            break
+        time.sleep(POLL_S)
+    res.check(len(both) == 2, f"two runs, in {len({r['conversationId'] for r in both})} conversations")
+    if len(both) < 2:
+        return
+    res.tools = [n for r in both for n in names(r)]
+    res.check(len({r["conversationId"] for r in both}) == 2, "each in its own conversation")
+    res.check(all(completed(r) for r in both), f"both finished ({[r['phase'] for r in both]})")
+    words = sorted(answer(r).upper() for r in both)
+    res.check(any("ONE" in a for a in words) and any("TWO" in a for a in words), f"each answered its own request ({words})")
+    res.notes.append(f"notification counted both while they ran: {counted}")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -1888,6 +2007,9 @@ SCENARIOS = [
     ("zd", "Share text into ATOM: composer prefilled, sending runs it", s_share_text),
     ("ze", "Memory across conversations: remembered, recalled in a new chat", s_memory),
     ("zf", "Background result notification opens its conversation", s_result_notification),
+    ("zg", "Approval in the background: Open to review, Allow in ATOM", s_approve_from_shade),
+    ("zh", "Message typed while a task runs is queued and runs next", s_queue_message),
+    ("zi", "Two tasks at once in two conversations", s_parallel),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
