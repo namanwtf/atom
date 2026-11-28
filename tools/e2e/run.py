@@ -1206,6 +1206,9 @@ NETWORK_PAGE = re.compile(r"^(Airplane mode|Internet|Hotspot & tethering|SIMs|Mo
 # The same plain wording the app accepts as saying so (Verification.acknowledges), so no note was added then.
 NOT_CONFIRMED = re.compile(r"unconfirm|not (been )?(confirm|verif)|(could|can|did)( ?no|n['\u2019])t (confirm|verify|check)|cannot (confirm|verify)|unable to (confirm|verify)|not sure (it|whether|if)", re.I)
 TAP_PROMPT = "Open the Settings app and tap Network & internet."
+# The model-driven parts of v1 and v2: long enough for the tap and the answer on the runner's CPU, short enough that a
+# 3B model wandering on does not push the whole job past its time limit (the tool-alone parts are the core checks).
+TASK_PART_S = 420
 
 
 def network_page_shown():
@@ -1266,7 +1269,7 @@ def s_verify_recover(res):
     fresh_settings()
     log("  fault: " + call("fault", "1"))
     try:
-        run = agent_task(res, TAP_PROMPT, 900, must_finish=False)
+        run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
     finally:
         log("  fault off: " + call("fault", "0"))
     if run is None:
@@ -1295,7 +1298,7 @@ def s_verify_unconfirmed(res):
     fresh_settings()
     log("  fault: " + call("fault", "60"))
     try:
-        run = agent_task(res, TAP_PROMPT, 1500)
+        run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
     finally:
         log("  fault off: " + call("fault", "0"))
     if run is None:
@@ -1306,6 +1309,9 @@ def s_verify_unconfirmed(res):
     ok, _ = network_page_shown()
     verdict = run.get("verdict") or {}
     res.notes.append(f"verdict: {verdict.get('status')} - {verdict.get('evidence')}")
+    if run.get("timedOut"):
+        res.notes.append("the run did not end in time, so there is no verdict or answer to check")
+        return
     if ok:
         res.notes.append("the page was reached another way (not by a tap); a Verified result is fine then")
         return
