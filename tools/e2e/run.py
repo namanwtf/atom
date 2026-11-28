@@ -1219,11 +1219,13 @@ def chat_send(res, text, known=None):
     time.sleep(1.5)
     type_text(text)
     # `input text` can still be typing on a slow emulator: wait until the whole text is in the field.
-    for _ in range(10):
+    for _ in range(20):
         f = composer_field()
         if f and text[-12:] in f[0]:
             break
         time.sleep(1)
+    else:
+        log(f"  the composer still holds {f and f[0]!r} after 20 s of typing")
     for attempt in range(2):
         send = find("^Send$") or find("^Queue message$")
         if send is None:
