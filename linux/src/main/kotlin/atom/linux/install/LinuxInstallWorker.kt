@@ -489,7 +489,7 @@ class LinuxInstallWorker(context: Context, params: WorkerParameters) : Coroutine
             .setSmallIcon(atom.ui.R.drawable.ic_stat_atom)
             .setColor(android.graphics.Color.BLACK)
             .setContentTitle(if (steps.first() == InstallStep.Base) "${distro.displayName} is ready" else "${steps.last().title} finished")
-            .setContentText("Open the terminal in Atom to use it.")
+            .setContentText("Open the terminal in ATOM to use it.")
             .setAutoCancel(true)
             .build()
         runCatching { nm.notify(NOTIFICATION_ID + 1, n) }

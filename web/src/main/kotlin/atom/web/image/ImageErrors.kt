@@ -19,7 +19,7 @@ object ImageErrors {
             "Use fewer images or pick a model that takes more."
 
     const val REDIRECT_BLOCKED =
-        "The image service tried to redirect the request to another address. Atom blocked it so your API key is not " +
+        "The image service tried to redirect the request to another address. ATOM blocked it so your API key is not " +
             "sent anywhere else. Check the base URL in Settings > AI image generation."
 
     /** "<backend>: HTTP <code> – <what it usually means>[ – <server detail>]". */

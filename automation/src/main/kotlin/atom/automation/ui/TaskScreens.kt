@@ -117,7 +117,7 @@ internal fun Context.launch(intent: Intent?) {
  * the user turns one on, Atom asks once, with the reason.
  */
 internal fun Context.askNotificationsForResults() =
-    PermissionAsks.notifications(this, "Atom sends each scheduled task's result, and any failure, as a notification.")
+    PermissionAsks.notifications(this, "ATOM sends each scheduled task's result, and any failure, as a notification.")
 
 /** The health banner copy and button for one failing check; null when the check passes. */
 private fun banner(h: HealthItem): Pair<String, String>? = if (h.ok) null else when (h.key) {
@@ -184,7 +184,7 @@ internal fun TasksScreen(nav: FeatureNav) {
         }
         item {
             Text(
-                "Atom runs these in the background at the times you set, using the tools you allow, and sends you the result. " +
+                "ATOM runs these in the background at the times you set, using the tools you allow, and sends you the result. " +
                     "Each run is kept in its own conversation so you can follow up.",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -294,7 +294,7 @@ internal fun TaskEditorScreen(taskId: String?, presetIndex: Int?, nav: FeatureNa
             Group {
                 AtomField(t.name, { t = t.copy(name = it) }, "Name")
                 GroupDivider(18.dp)
-                AtomField(t.prompt, { t = t.copy(prompt = it) }, "What should Atom do", singleLine = false, minLines = 3)
+                AtomField(t.prompt, { t = t.copy(prompt = it) }, "What should ATOM do", singleLine = false, minLines = 3)
             }
         }
         item { SectionLabel("Schedule") }
@@ -538,7 +538,7 @@ internal fun TaskDetailScreen(taskId: String, nav: FeatureNav) {
                         if (it) context.askNotificationsForResults()
                     },
                     summary = if (task.enabled) {
-                        "Automatically wakes Atom to run " + ScheduleText.describe(task.schedule).replaceFirstChar { it.lowercase() }
+                        "Automatically wakes ATOM to run " + ScheduleText.describe(task.schedule).replaceFirstChar { it.lowercase() }
                     } else {
                         "Automatic triggers paused; you can still run manually anytime"
                     },

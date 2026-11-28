@@ -116,7 +116,7 @@ internal fun SitesScreen(nav: FeatureNav) {
                 list.isEmpty() -> Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No sites yet", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
                     Text(
-                        "Ask Atom in any chat to make you a website, for example \"make me a small website that tracks my water intake\". " +
+                        "Ask ATOM in any chat to make you a website, for example \"make me a small website that tracks my water intake\". " +
                             "Each site gets a live preview here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.onSurfaceVariant,
@@ -125,7 +125,7 @@ internal fun SitesScreen(nav: FeatureNav) {
                     )
                 }
                 else -> Text(
-                    "Websites, web apps and games Atom made. They are kept on this phone; tap one for its live preview.",
+                    "Websites, web apps and games ATOM made. They are kept on this phone; tap one for its live preview.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
@@ -160,7 +160,7 @@ internal fun SitesScreen(nav: FeatureNav) {
     val shown = deleting ?: lastDeleting
     ConfirmDialog(
         "Delete ${shown?.title ?: "site"}?",
-        "Deletes the site and its files from Atom. Copies you shared stay.",
+        "Deletes the site and its files from ATOM. Copies you shared stay.",
         "Delete",
         onConfirm = { shown?.let { s -> scope.launch(Dispatchers.IO) { Sites.delete(app, s.id) } } },
         onDismiss = { deleting = null },
@@ -390,7 +390,7 @@ internal fun SitePreviewScreen(nav: FeatureNav, id: String) {
                     web.reload()
                 }
             }, size = 40.dp)
-            CircleIconButton(WebIcons.OpenInNew, "Open in Atom's browser", {
+            CircleIconButton(WebIcons.OpenInNew, "Open in ATOM's browser", {
                 url?.let { nav.open(WebFeature.browserRoute(it)) }
             }, size = 40.dp)
             CircleIconButton(Icons.Filled.Share, "Share as .zip", {

@@ -82,7 +82,7 @@ fun NotificationHistoryScreen(nav: FeatureNav) {
                     if (granted) "Recording · ${page.second} matching" else "Not recording: notification access is off",
                 )
                 Text(
-                    "Atom keeps the last 7 days (up to 1000 notifications) on this phone only, and reads it only when you ask.",
+                    "ATOM keeps the last 7 days (up to 1000 notifications) on this phone only, and reads it only when you ask.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

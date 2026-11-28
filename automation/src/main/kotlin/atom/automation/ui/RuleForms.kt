@@ -106,8 +106,8 @@ internal object Specs {
     val actions = listOf(
         TypeSpec("tool", "Device or app tool", listOf(FieldSpec("tool", "Tool", FieldKind.ToolName), FieldSpec("args", "Arguments (JSON)", FieldKind.Json)), mapOf("tool" to p(""), "args" to JsonObject(emptyMap()))),
         TypeSpec(
-            "agent", "Ask Atom",
-            listOf(FieldSpec("prompt", "What should Atom do", FieldKind.Text), FieldSpec("wait_for", "Run", FieldKind.WaitFor), FieldSpec("capabilities", "Atom may use", FieldKind.Caps)),
+            "agent", "Ask ATOM",
+            listOf(FieldSpec("prompt", "What should ATOM do", FieldKind.Text), FieldSpec("wait_for", "Run", FieldKind.WaitFor), FieldSpec("capabilities", "ATOM may use", FieldKind.Caps)),
             mapOf("prompt" to p(""), "wait_for" to p("none"), "capabilities" to p(listOf("web", "device_read"))),
         ),
         TypeSpec("notify", "Post a notification", listOf(FieldSpec("title", "Title", FieldKind.Text), FieldSpec("text", "Text", FieldKind.OptText)), mapOf("title" to p(""), "text" to p(""))),
@@ -279,7 +279,7 @@ private fun CurrentLocationButton(values: SnapshotStateMap<String, JsonElement>)
     CompactButton("Use current location", {
         val loc = lastLocation(context)
         if (loc == null) {
-            note = if (Health.location(context)) "No recent location; open a maps app once and try again" else "Allow location for Atom first"
+            note = if (Health.location(context)) "No recent location; open a maps app once and try again" else "Allow location for ATOM first"
         } else {
             values["latitude"] = JsonPrimitive(loc.first)
             values["longitude"] = JsonPrimitive(loc.second)

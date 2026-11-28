@@ -85,7 +85,7 @@ object Wake {
     /** Whether the wake-word models can load, kept current (the pack can be downloaded or removed at any time). */
     val modelAvailable: StateFlow<Boolean> get() = modelSource?.available ?: noSource
     internal const val REASON_BACKGROUND_START =
-        "Turn on \"Hey Atom\" while Atom is open: Android does not allow microphone listening to start from the background"
+        "Turn on \"Hey ATOM\" while ATOM is open: Android does not allow microphone listening to start from the background"
 
     private val mutableState = MutableStateFlow<WakeState>(WakeState.Off)
     val state: StateFlow<WakeState> = mutableState.asStateFlow()
