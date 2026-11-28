@@ -1232,6 +1232,11 @@ def chat_send(res, text, known=None):
     on a running chat would be its Stop."""
     wake_screen()
     f = composer_field()
+    if f is None and find("^Allow Notifications\\?$") and find("^Not now$"):
+        # A notifications prompt queued while the permission was off can show after it was granted again (#68).
+        res.notes.append("an 'Allow Notifications?' prompt covered the chat (#68); answered Not now")
+        tap("^Not now$", wait=2)
+        f = composer_field()
     if f is None:
         res.notes.append("no composer on screen")
         shot(f"{res.key}_no_composer")
@@ -1625,7 +1630,7 @@ def s_permissions_denied(res):
         ensure_accessibility()
     sh(f"pm revoke {PKG} android.permission.POST_NOTIFICATIONS")
     try:
-        run = agent_task(res, "Run the shell command 'echo still-works' and tell me what it printed.", 480, background=True)
+        run = agent_task(res, "Run the command 'echo still-works' in Android's shell (not Linux) and tell me what it printed.", 480, background=True)
         if run is None:
             return
         res.tools = tools + names(run)
@@ -1635,6 +1640,13 @@ def s_permissions_denied(res):
         res.check(app_alive(), "app alive")
     finally:
         sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    # Notifications are allowed again: the prompt ATOM queued while they were off must not show now (#68).
+    launch(wait=4)
+    stale = find("^Allow Notifications\\?$") is not None
+    shot(f"e2e_{res.key}_after_grant")
+    res.check(not stale, "no 'Allow Notifications?' prompt once notifications are allowed again")
+    if stale:
+        tap("^Not now$", wait=2)
 
 
 def hey_command(res, text, label):
@@ -1705,7 +1717,7 @@ def s_hey_close_midrun(res):
     res.tools += names(run)
     res.check(not run["active"] and (run["phase"] == "Cancelled" or run.get("outcome") == "Cancelled"), f"the X stopped the run ({run['phase']}, {run.get('outcome')})")
     # A result left open, then the screen turns off.
-    known = hey_command(res, "What is 2 plus 2?", "screen off")
+    known = hey_command(res, "Without using any tools, say hello in one word.", "screen off")
     if known is None:
         return
     run, seen = wait_voice_run(known)
