@@ -39,6 +39,9 @@ internal object UiController {
     private const val MAX_NODES = 1_500
     private const val MAX_DEPTH = 64
 
+    /** Room for the outline a lookup by name renders (only to find the element; nothing is shown). */
+    private const val LOOKUP_CHARS = 30_000
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ui = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + ui)
@@ -194,18 +197,45 @@ internal object UiController {
     // ---- node lookup ---------------------------------------------------------------------------------
 
     /** The cached node for [id], refreshed; throws a stale-id error the model can act on. */
-    private fun resolve(id: String): AccessibilityNodeInfo {
+    private fun resolve(svc: AccessibilityService, id: String): AccessibilityNodeInfo {
         val key = keyOf(id)
-        // A small model often names the element instead of giving its id ("network-internet"): the element of the
-        // latest read with that text is used then, the other way to reach the same element.
-        val ref = registry[key] ?: byText(id) ?: throw UiError(
-            "Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.",
-        )
-        val n = ref.node
-        if (!n.refresh() || !n.isVisibleToUser || n.fingerprint() != ref.fingerprint) {
-            throw UiError("Element $key is stale (the screen changed since the last read). Call read_screen again for fresh ids.")
+        registry[key]?.let { ref ->
+            val n = ref.node
+            if (!n.refresh() || !n.isVisibleToUser || n.fingerprint() != ref.fingerprint) {
+                throw UiError("Element $key is stale (the screen changed since the last read). Call read_screen again for fresh ids.")
+            }
+            return n
         }
-        return n
+        // A small model often names the element instead of giving its id ("network-internet"): the element with that
+        // text is used then, from the latest read if it is still there, else from the screen as it is now.
+        if (ElementNames.isName(id)) {
+            byText(id)?.let { ref ->
+                val n = ref.node
+                if (n.refresh() && n.isVisibleToUser && n.fingerprint() == ref.fingerprint) return n
+            }
+            lookup(svc, id)?.let { return it }
+        }
+        throw UiError("Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.")
+    }
+
+    /** The node [lookup] found, kept until the next lookup; touched only on [ui]. */
+    private var looseNode: AccessibilityNodeInfo? = null
+
+    /**
+     * The element named [name] on the screen as it is now: one walk like read_screen's, without touching the ids of
+     * the model's latest read (they stay what the model saw).
+     */
+    private fun lookup(svc: AccessibilityService, name: String): AccessibilityNodeInfo? {
+        val root = svc.rootInActiveWindow ?: return null
+        val raw = ArrayList<AccessibilityNodeInfo>()
+        val result = ScreenRenderer.render(listOf(snapshot(root, raw, 0)), screenBox(svc), LOOKUP_CHARS)
+        val ids = result.ids.keys.toList()
+        val labels = ids.map { ElementNames.Label(result.labels[it], raw[result.ids.getValue(it)].isClickable) }
+        val pick = ElementNames.match(name, labels)?.let { raw[result.ids.getValue(ids[it])] }
+        raw.forEach { if (it !== pick) it.release() }
+        looseNode?.release()
+        looseNode = pick
+        return pick
     }
 
     private fun keyOf(id: String): String = id.trim().lowercase().removePrefix("#").let { if (it.startsWith("n")) it else "n$it" }
@@ -290,7 +320,7 @@ internal object UiController {
         }
         val target = withContext(ui) {
             withBag { bag ->
-                val n = resolve(id)
+                val n = resolve(svc, id)
                 val label = n.shortLabel() + if (byTextOnly(id)) " (found by its text)" else ""
                 // Counted only for a tap that is really about to go out, never for one that failed before it.
                 val dropped = ActionFaults.miss()
@@ -394,7 +424,7 @@ internal object UiController {
         val (summary, needsKeyEnter) = withContext(ui) {
             withBag { bag ->
                 val start = if (id != null) {
-                    resolve(id)
+                    resolve(svc, id)
                 } else {
                     bag.add(svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))
                         ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
@@ -459,7 +489,7 @@ internal object UiController {
     suspend fun paste(svc: AtomAccessibilityService, id: String?): Typed = withContext(ui) {
         withBag { bag ->
             val start = if (id != null) {
-                resolve(id)
+                resolve(svc, id)
             } else {
                 bag.add(svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))
                     ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
@@ -529,7 +559,7 @@ internal object UiController {
         val plan = withContext(ui) {
             withBag { bag ->
                 val start = if (id != null) {
-                    resolve(id)
+                    resolve(svc, id)
                 } else {
                     val root = bag.add(svc.rootInActiveWindow) ?: throw UiError("No window to scroll. Call read_screen.")
                     largestScrollable(root, bag)

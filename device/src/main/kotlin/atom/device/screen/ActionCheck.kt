@@ -97,9 +97,15 @@ internal object ElementNames {
      * The index of the label [name] means: the same words first, else a label containing them; clickable first, then
      * the shortest. Null for real ids ("n12") and names too short to mean anything.
      */
-    fun match(name: String, labels: List<Label>): Int? {
+    /** True when [name] reads as an element's name rather than an id ("n12") or a stray token. */
+    fun isName(name: String): Boolean {
         val q = norm(name)
-        if (q.length < 3 || ID.matches(q.replace(" ", ""))) return null
+        return q.length >= 3 && !ID.matches(q.replace(" ", ""))
+    }
+
+    fun match(name: String, labels: List<Label>): Int? {
+        if (!isName(name)) return null
+        val q = norm(name)
         val normed = labels.map { it.text?.let(::norm).orEmpty() }
         val order = compareBy<Int> { if (labels[it].clickable) 0 else 1 }.thenBy { normed[it].length }
         normed.indices.filter { normed[it] == q }.minWithOrNull(order)?.let { return it }
