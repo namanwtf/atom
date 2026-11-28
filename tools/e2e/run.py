@@ -1989,8 +1989,15 @@ def s_scheduled_ui(res):
         return
     tid = task["id"]
     launch("automation/tasks", wait=3)
-    if not res.check(tap("^E2E stretch$", wait=3), "the task is listed in Scheduled tasks"):
+    # A "Result ready" card left by an earlier background run can sit over the list (#58): a user taps its Done.
+    if find("^Result ready$") and find("^Open Atom$|^Open ATOM$"):
+        res.notes.append("a run's result card covered the screen; tapped its Done")
+        tap("^Done$", wait=2)
+    res.check(find("^E2E stretch$") is not None, "the task is listed in Scheduled tasks")
+    tap("^E2E stretch$", wait=3)
+    if not find("^Run now$"):
         shot(f"e2e_{res.key}_list")
+        log("  the task did not open from the list; opening its route")
         launch(f"automation/task/{tid}", wait=3)
     shot(f"e2e_{res.key}_detail")
     known = run_ids()
