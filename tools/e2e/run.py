@@ -1326,6 +1326,7 @@ def pointer_state():
 def s_tap_pointer(res):
     """p1. Show where ATOM taps: during a task that taps, the run overlay's pointer is aimed at each element before it
     is tapped (and the run waits for it), and once the run is over nothing listens any more (battery rule)."""
+    fresh_settings()
     before = pointer_state().get("aims", 0)
     run = agent_task(res, TAP_PROMPT, 900)
     if run is None:
