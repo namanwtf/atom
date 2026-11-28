@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Atom</string>
+    <string name="app_name">ATOM</string>
 
     <!-- Screens -->
     <string name="screen_models">Models</string>

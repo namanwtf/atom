@@ -148,7 +148,8 @@ object UpdateChecker {
                 when (code) {
                     200 -> Releases.evaluate(repo, currentVersion, Releases.parseRelease(body))
                     404 -> UpdateStatus.NoReleases
-                    403, 429 -> UpdateStatus.Failed("GitHub rate limit reached, try again later")
+                    403, 429 -> ReleaseFiles.webRelease(repo)?.let { Releases.evaluate(repo, currentVersion, it) }
+                        ?: UpdateStatus.Failed("GitHub rate limit reached, try again later")
                     else -> UpdateStatus.Failed("GitHub answered HTTP $code")
                 }
             } catch (e: IOException) {
