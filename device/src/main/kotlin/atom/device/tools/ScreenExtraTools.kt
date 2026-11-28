@@ -14,6 +14,7 @@ import atom.core.tool.ToolArgumentException
 import atom.core.tool.ToolResult
 import atom.core.tool.optInt
 import atom.core.tool.optString
+import kotlinx.serialization.json.JsonObject
 import atom.core.tool.schema
 import atom.core.tool.string
 import atom.device.Accessibility
