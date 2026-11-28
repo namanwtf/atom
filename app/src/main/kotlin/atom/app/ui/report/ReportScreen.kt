@@ -53,17 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Routes: "report" (from About) and "report/<conversationId>" (from a failed run in that conversation). */
-object ReportRoutes {
-    const val REPORT = "report"
-
-    fun matches(route: String) = route == REPORT || route.startsWith("$REPORT/")
-
-    fun conversationOf(route: String): String? = route.removePrefix(REPORT).removePrefix("/").takeIf { it.isNotBlank() }
-
-    fun forConversation(id: String?) = if (id.isNullOrBlank()) REPORT else "$REPORT/$id"
-}
-
 private enum class Shot { None, Captured, Picked }
 
 @Composable
@@ -72,9 +61,10 @@ fun ReportScreen(route: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val conversationId = remember(route) { ReportRoutes.conversationOf(route) }
     // A screen captured for an earlier report must not ride along: only the chat's report action captures one, right
-    // before it opens this screen. Saveable, so turning the phone keeps what was captured or chosen.
+    // before it opens this screen, and says so in the route. Saveable, so turning the phone keeps what was captured
+    // or chosen.
     var shot by rememberSaveable {
-        val captured = conversationId != null && ReportCollector.screenshotFile(context).isFile
+        val captured = ReportRoutes.screenCaptured(route) && ReportCollector.screenshotFile(context).isFile
         if (!captured) ReportCollector.clearScreenshot(context)
         mutableStateOf(if (captured) Shot.Captured else Shot.None)
     }

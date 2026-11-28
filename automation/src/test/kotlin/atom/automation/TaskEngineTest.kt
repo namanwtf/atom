@@ -43,7 +43,11 @@ class TaskEngineTest {
         override fun currentRuns() = runs.toList()
         override fun stop(conversationId: String) { stopped += conversationId }
         override fun notifyResult(task: ScheduledTask, run: TaskRun, text: String) { results += text }
-        override fun notifyAlert(task: ScheduledTask, message: String) { alerts += message }
+        val alertConversations = mutableListOf<String?>()
+        override fun notifyAlert(task: ScheduledTask, message: String, conversationId: String?) {
+            alerts += message
+            alertConversations += conversationId
+        }
         override fun notifyReadyToRun(task: ScheduledTask) { reminders += task.id }
         override fun wakeupsChanged() { wakeups++ }
     }
@@ -110,6 +114,16 @@ class TaskEngineTest {
         assertNotNull(t.pausedReason)
         assertTrue(ports.alerts.last().contains("Paused"))
         assertNull(engine.earliestWakeup())
+    }
+
+    @Test fun failedRunAlertNamesItsConversation() = runTest {
+        val (_, engine, ports) = setup(this)
+        engine.save(task())
+        engine.runNow("t")
+        finish(engine, ports, "c0", RunPhase.Failed, error = "boom")
+        assertEquals(listOf("boom"), ports.alerts)
+        // The notice opens that conversation and offers Report a problem about it.
+        assertEquals(listOf<String?>("c0"), ports.alertConversations)
     }
 
     @Test fun successResetsFailureCount() = runTest {

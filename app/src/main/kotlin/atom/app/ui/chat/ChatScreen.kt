@@ -301,6 +301,8 @@ fun ChatScreen(
         onTools = onOpenRoute?.let { open -> closeThen { open(ROUTE_TOOLS) } },
         onSkills = onOpenRoute?.let { open -> closeThen { open(ROUTE_SKILLS) } },
         onScheduled = onOpenRoute?.let { open -> closeThen { open(ROUTE_SCHEDULED) } },
+        // About the open conversation's last run when there is one; the screen offers to include it.
+        onReportProblem = onOpenRoute?.let { open -> closeThen { open(ReportRoutes.forConversation(state.conversationId)) } },
         onPermissions = closeThen(permissions),
         onSettings = closeThen(onOpenSettings),
     )
@@ -339,8 +341,8 @@ fun ChatScreen(
         onReportProblem = onOpenRoute?.let { open ->
             {
                 scope.launch {
-                    context.findActivity()?.let { runCatching { ReportCollector.captureScreen(it) } }
-                    open(ReportRoutes.forConversation(state.conversationId))
+                    val captured = context.findActivity()?.let { runCatching { ReportCollector.captureScreen(it) }.getOrDefault(false) } ?: false
+                    open(ReportRoutes.forConversation(state.conversationId, screenCaptured = captured))
                 }
             }
         },

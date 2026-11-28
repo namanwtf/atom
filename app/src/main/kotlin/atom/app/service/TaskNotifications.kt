@@ -18,6 +18,7 @@ import atom.app.agent.PendingApproval
 import atom.app.agent.RunOutcome
 import atom.app.ui.MainActivity
 import atom.app.ui.chat.ChatLinkActivity
+import atom.app.ui.report.ReportRoutes
 import atom.app.ui.common.humanizeTool
 import atom.core.llm.Role
 import atom.core.runtime.LiveUpdate
@@ -249,6 +250,12 @@ class TaskNotifications(private val context: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text.ifBlank { title }))
             .setAutoCancel(true)
             .setContentIntent(openConversation(run.conversation.id))
+            .apply {
+                // A failed run offers the report about it, as the chat does under the failed run.
+                if (run.outcome == RunOutcome.Failed) {
+                    addAction(0, context.getString(R.string.chat_report_problem), reportProblem(run.conversation.id))
+                }
+            }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 // The lock screen gets only "Task done" (or failed): no conversation title, no answer text.
@@ -306,6 +313,13 @@ class TaskNotifications(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    private fun reportProblem(conversationId: String): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQ_REPORT + childId(conversationId),
+        MainActivity.routeIntent(context, ReportRoutes.forConversation(conversationId)),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun broadcast(action: String, conversationId: String?, requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
         requestCode,
@@ -343,6 +357,7 @@ class TaskNotifications(private val context: Context) {
         private const val REQ_PAUSE = 15
         private const val REQ_RESUME = 16
         private const val REQ_OPEN_CONVERSATION = 17
+        private const val REQ_REPORT = 18
 
         /** Black, so phones draw the emblem on a black disc like the launcher icon. */
         private const val ACCENT = 0xFF000000.toInt()
