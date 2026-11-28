@@ -39,7 +39,7 @@ import org.json.JSONObject
  *   (OpenAI-compatible, no key), selects it and finishes onboarding.
  * - `content read --uri content://<pkg>.e2e/state` prints a JSON dump of the runs (phase, tool calls, answer, errors),
  *   scheduled tasks, Linux and accessibility state.
- * - methods `clear`, `stop`, `approve`, `deny`, `linux_install`, `wake_models` (see [call]).
+ * - methods `clear`, `stop`, `approve`, `deny`, `linux_install`, `wake_models`, `fault` (see [call]).
  *
  * Only the shell (adb) and root uids, and the app itself, may use it.
  */
@@ -190,6 +190,12 @@ class E2eProvider : ContentProvider() {
             "state" -> {
                 result.putString("json", state().toString())
                 "ok"
+            }
+            // Fault injection for the verify-and-recover checks: the next N tap attempts are reported as made but
+            // not delivered (--arg N; 0 turns it off). See atom.device.screen.ActionFaults.
+            "fault" -> {
+                atom.device.screen.ActionFaults.missTaps = arg?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                "missTaps=${atom.device.screen.ActionFaults.missTaps}"
             }
             else -> "unknown method $method"
         }
@@ -400,6 +406,10 @@ class E2eProvider : ContentProvider() {
                 } ?: JSONObject.NULL,
             )
             put("finalText", run.finalText ?: answer?.message?.text ?: JSONObject.NULL)
+            put(
+                "verdict",
+                run.verdict?.let { JSONObject().put("status", it.status.name).put("evidence", it.evidence.take(TEXT_CAP)) } ?: JSONObject.NULL,
+            )
             put("toolCalls", calls)
             put("messages", transcript)
             put("availableTools", JSONArray(toolsByRun[run.runId].orEmpty()))

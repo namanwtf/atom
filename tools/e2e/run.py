@@ -1117,6 +1117,73 @@ def s_screen_off_ui(res):
     res.check(bool(answer(run)), "an answer")
 
 
+NETWORK_PAGE = re.compile(r"^(Airplane mode|Internet|Hotspot & tethering|SIMs|Mobile network|Calls & SMS|Data Saver)$")
+NOT_CONFIRMED = re.compile(r"could ?n[o']t confirm|could not confirm|not confirmed|unconfirmed|not verified|could ?n[o']t verify|unable to (confirm|verify)", re.I)
+TAP_PROMPT = "Open the Settings app and tap Network & internet."
+
+
+def network_page_shown():
+    """True when the Settings app shows its Network & internet page (its own entries are on screen)."""
+    shown = [t or d for _, t, d, _ in ui_nodes() if (t or d)]
+    return any(NETWORK_PAGE.match(x.strip()) for x in shown), shown
+
+
+def tap_calls(run):
+    return [c for c in run.get("toolCalls", []) if c["name"] in ("tap", "long_press")]
+
+
+def s_verify_recover(res):
+    """z. Verify and recover: the debug fault hook drops the first tap attempt, as an app that ignores a click does.
+    ATOM sees that nothing changed, taps again the other way (touch instead of click action), confirms the page
+    opened, and the run ends with a task-level check."""
+    log("  fault: " + call("fault", "1"))
+    try:
+        run = agent_task(res, TAP_PROMPT, 900)
+    finally:
+        log("  fault off: " + call("fault", "0"))
+    if run is None:
+        return
+    taps = tap_calls(run)
+    if not res.check(bool(taps), f"tapped ({len(taps)} tap calls)"):
+        return
+    retried = [c for c in taps if "tried again" in (c.get("result") or "")]
+    if retried:
+        log(f"  recovered tap: {retried[0]['result'][:400]}")
+    res.check(bool(retried) and (retried[0].get("result") or "").startswith("Outcome: done"),
+              "the dropped tap was noticed, retried another way and confirmed")
+    ok, shown = network_page_shown()
+    if not ok:
+        log(f"  on screen: {shown[:30]!r}")
+    res.check(ok, "the Network & internet page is on screen")
+    verdict = run.get("verdict") or {}
+    res.notes.append(f"verdict: {verdict.get('status')} - {verdict.get('evidence')}")
+    res.check(verdict.get("status") == "Verified", "the task-level check says Verified")
+    shot("e2e_z_recovered")
+
+
+def s_verify_unconfirmed(res):
+    """y. Never "done" unchecked: the fault hook drops every tap attempt, so nothing ATOM taps lands. Unless it reaches
+    the page another way, the run must not end Verified and its answer must say plainly what it could not confirm."""
+    log("  fault: " + call("fault", "60"))
+    try:
+        run = agent_task(res, TAP_PROMPT, 1200)
+    finally:
+        log("  fault off: " + call("fault", "0"))
+    if run is None:
+        return
+    taps = tap_calls(run)
+    res.notes.append(f"{len(taps)} tap calls; results: " + " | ".join((c.get("result") or "")[:90] for c in taps[:4]))
+    res.check(not any((c.get("result") or "").startswith("Outcome: done") for c in taps), "no dropped tap was reported done")
+    ok, _ = network_page_shown()
+    verdict = run.get("verdict") or {}
+    res.notes.append(f"verdict: {verdict.get('status')} - {verdict.get('evidence')}")
+    if ok:
+        res.notes.append("the page was reached another way (not by a tap); a Verified result is fine then")
+        return
+    res.check(verdict.get("status") in ("NotVerified", "Failed"), "the result is not Verified")
+    res.check(NOT_CONFIRMED.search(answer(run)) is not None, "the answer says plainly what could not be confirmed")
+
+
 def boot_receiver_enabled():
     """True when the system would deliver BOOT_COMPLETED to Atom's receiver (only enabled receivers are listed)."""
     out = sh("cmd package query-receivers --components -a android.intent.action.BOOT_COMPLETED")
@@ -1171,6 +1238,9 @@ SCENARIOS = [
     # The owner's question: does a run survive the screen turning off mid-task?
     ("m", "Screen off mid-task: a shell task finishes", s_screen_off_background),
     ("n", "Screen off mid-task: a screen task waits for unlock, then finishes", s_screen_off_ui),
+    # Verify and recover (debug fault hook: dropped taps).
+    ("z", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
+    ("y", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
