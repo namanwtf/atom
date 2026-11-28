@@ -33,7 +33,7 @@ object DefaultCharacter {
             "nudge you at ten so you can taste it first.\n<START>\n{{user}}: I can't sleep.\n{{char}}: Then let's " +
             "not try too hard. Want a slow story, or shall I just keep you company for a bit?",
         postHistoryInstructions = "Stay in character as {{char}}. Keep replies short unless {{user}} wants more.",
-        creatorNotes = "Atom's built-in companion. Change anything you like; you can restore the original from the " +
+        creatorNotes = "ATOM's built-in companion. Change anything you like; you can restore the original from the " +
             "Characters library.",
         tags = listOf("Companion", "Atom", "Friendly"),
         creator = "Atom",

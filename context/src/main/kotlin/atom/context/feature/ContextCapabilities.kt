@@ -34,7 +34,7 @@ private object LocationCap : Capability(
         val bg = has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         return when {
             !fine && !coarse -> CapState(CapStatus.Missing)
-            !bg -> CapState(CapStatus.Issue, "Only while using Atom: background tasks cannot read location")
+            !bg -> CapState(CapStatus.Issue, "Only while using ATOM: background tasks cannot read location")
             !fine -> CapState(CapStatus.Issue, "Approximate only")
             else -> CapState(CapStatus.Available)
         }
@@ -57,7 +57,7 @@ internal object ContextCapabilities {
         atom.device.caps.Capabilities.register(
             SpecialCap(
                 "notification_listener", "Notification access", "Current notifications, searchable 7-day history (recorded from the moment you grant it), media controls.",
-                "Special access: notification access → Atom notification history", CapGroup.Personal, optional = true,
+                "Special access: notification access → ATOM notification history", CapGroup.Personal, optional = true,
                 check = { c -> CapState(if (Notifications.accessGranted(c)) CapStatus.Available else CapStatus.NotEnabled) },
                 open = { c ->
                     Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)

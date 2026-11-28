@@ -119,7 +119,7 @@ object ToolCatalog {
             ToolGroupInfo(
                 "power", "Power tools",
                 "Per-app firewall (root), background-data restriction, refresh-rate lock, battery charge limit (root and a supported kernel), " +
-                    "and GPS spoofing (Atom as mock location app).",
+                    "and GPS spoofing (ATOM as mock location app).",
                 listOf("app_firewall", "refresh_rate", "charge_limit", "spoof_location"), Needs.ShizukuOrRoot,
                 setOf(ToolSwitch.SensitiveOps), 60,
             ),
@@ -139,7 +139,7 @@ object ToolCatalog {
                 listOf("web_search", "read_page"), Needs.Nothing, emptySet(), 25,
             ),
             ToolGroupInfo(
-                "browser", "Agent browser", "Open, read and operate web pages in Atom's own browser; you can take over any time.",
+                "browser", "Agent browser", "Open, read and operate web pages in ATOM's own browser; you can take over any time.",
                 listOf(
                     "browser_open", "browser_navigate", "browser_extract", "browser_find", "browser_click", "browser_type",
                     "browser_submit", "browser_scroll", "browser_screenshot", "browser_wait",
@@ -160,7 +160,7 @@ object ToolCatalog {
                 listOf("view_image"), Needs.Nothing, emptySet(), 80,
             ),
             ToolGroupInfo(
-                "memory", "Memory", "Read and update Atom's long-term memory (MEMORY.md).",
+                "memory", "Memory", "Read and update ATOM's long-term memory (MEMORY.md).",
                 listOf("memory_read", "memory_append", "memory_update", "memory_clear"), Needs.Nothing, emptySet(), 85,
             ),
             ToolGroupInfo(

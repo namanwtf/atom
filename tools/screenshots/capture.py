@@ -881,7 +881,7 @@ def main():
         shot(p + "37b_keyboard_closed")
     back(wait=1.5)
     focus_report()
-    if find("^Ask Atom anything$|^Ask Atom"):
+    if find("^Ask ATOM anything$|^Ask ATOM"):
         print("[capture] the panel is still open after Back; closing it with its X")
         tap("^Close$", wait=1.5)
     window_frames()
@@ -907,7 +907,7 @@ def main():
         back(wait=2.5)
         shot(p + "42_keyboard_measured_closed")
     back(wait=1.5)
-    if find("^Ask Atom anything$"):
+    if find("^Ask ATOM anything$"):
         tap("^Close$", wait=1.5)
     print("=====LOGCAT AtomOverlay=====")
     print(sh("logcat -d -s AtomOverlay:I | tail -20"))

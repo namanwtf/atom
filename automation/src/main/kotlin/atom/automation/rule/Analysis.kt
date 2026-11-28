@@ -174,11 +174,11 @@ object BatteryEstimator {
         }
         Trigger.BootCompleted -> Triple(CostLevel.None, "runs once at start-up", false)
         is Trigger.BluetoothConnected, is Trigger.BluetoothDisconnected ->
-            Triple(CostLevel.VeryLow, "the system wakes Atom only when a device connects or disconnects", false)
+            Triple(CostLevel.VeryLow, "the system wakes ATOM only when a device connects or disconnects", false)
         is Trigger.BatteryLevel -> Triple(CostLevel.Low, "listens to each 1% battery change", false)
         is Trigger.Location -> Triple(CostLevel.Medium, "the system checks coarse location in the background", false)
         is Trigger.Notification -> Triple(CostLevel.VeryLow, "uses notification access, which is already listening", true)
-        is Trigger.AppOpened -> Triple(CostLevel.Low, "needs Atom's accessibility service, which sees every app switch", true)
+        is Trigger.AppOpened -> Triple(CostLevel.Low, "needs ATOM's accessibility service, which sees every app switch", true)
         Trigger.ScreenOn, Trigger.ScreenOff, Trigger.Unlocked ->
             Triple(CostLevel.VeryLow, "system broadcast; a quiet service keeps listening", true)
         else -> Triple(CostLevel.VeryLow, "system broadcast; a quiet service keeps listening", false)

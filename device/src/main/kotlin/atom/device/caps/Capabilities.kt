@@ -162,8 +162,8 @@ object Capabilities {
 
     private fun deviceRows(): List<Capability> = listOf(
         SpecialCap(
-            "accessibility", "Accessibility service (Atom Agent)", "Reads the screen, taps, swipes, types and takes screenshots for tasks you start.",
-            "Settings → Accessibility → Atom", CapGroup.Screen,
+            "accessibility", "Accessibility service (ATOM Agent)", "Reads the screen, taps, swipes, types and takes screenshots for tasks you start.",
+            "Settings → Accessibility → ATOM", CapGroup.Screen,
             check = { c ->
                 when {
                     Accessibility.connected.value -> CapState(CapStatus.Available)
@@ -204,13 +204,13 @@ object Capabilities {
             open = { c -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${c.packageName}")) },
         ),
         SpecialCap(
-            "all_files", "All files access", "Search your photos, videos, music and documents, and reach shared folders. Atom's own workspace, pickers and import/export work without it.",
+            "all_files", "All files access", "Search your photos, videos, music and documents, and reach shared folders. ATOM's own workspace, pickers and import/export work without it.",
             "Special access: all files", CapGroup.System, optional = true,
             check = { yes(Environment.isExternalStorageManager()) },
             open = { c -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${c.packageName}")) },
         ),
         SpecialCap(
-            "app_list", "Full installed-app list", "Lets Atom find any app by name.", "Install-time permission", CapGroup.System, optional = true,
+            "app_list", "Full installed-app list", "Lets ATOM find any app by name.", "Install-time permission", CapGroup.System, optional = true,
             check = { c -> yes(Perms.declared(c, "android.permission.QUERY_ALL_PACKAGES"), CapStatus.Missing) },
             open = { c -> Perms.appDetails(c) },
         ),
@@ -229,7 +229,7 @@ object Capabilities {
         ),
         SpecialCap(
             "mock_location", "Mock location app", "Optional: GPS spoofing, only while you switch it on.",
-            "Developer options → Select mock location app → Atom", CapGroup.Advanced, optional = true,
+            "Developer options → Select mock location app → ATOM", CapGroup.Advanced, optional = true,
             check = { c -> yes(LocationSpoof.isMockApp(c)) },
             open = { Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) },
         ),

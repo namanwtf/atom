@@ -16,7 +16,7 @@ import atom.engine.llamacpp.LlamaCppEngine
  * wake-word models need them, through this APK's class loader (its library path points into this APK).
  */
 class PackEntry : OnDeviceEngines {
-    override val engineNames: List<String> = listOf("LiteRT-LM", "llama.cpp", "LiteRT (Hey Atom)")
+    override val engineNames: List<String> = listOf("LiteRT-LM", "llama.cpp", "LiteRT (Hey ATOM)")
 
     override fun liteRt(context: Any, modelPath: String, backend: OnDeviceBackend, contextWindow: Int): LlmEngine =
         LiteRtEngine(
