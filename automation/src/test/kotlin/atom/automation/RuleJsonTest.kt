@@ -86,7 +86,7 @@ class RuleJsonTest {
         assertEquals(Condition.Days(listOf("mon", "tue", "wed", "thu", "fri")), r.rule!!.conditions[0])
         assertEquals(Condition.Charging(false), r.rule!!.conditions[1])
         assertEquals(Condition.WifiSsid("Home", true), r.rule!!.conditions[2])
-        assertEquals(Action.Notify("Atom", "Low battery at {{battery}}%"), r.rule!!.actions.single())
+        assertEquals(Action.Notify("ATOM", "Low battery at {{battery}}%"), r.rule!!.actions.single())
     }
 
     @Test fun scheduleTriggerVariants() {

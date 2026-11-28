@@ -1561,7 +1561,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         const val TEXT_FLUSH_MS = 32L
 
         const val STOPPED_RESULT = "[Stopped by the user before this finished. Outcome unknown.]"
-        const val INTERRUPTED_RESULT = "[Interrupted: Atom was closed before this finished. Outcome unknown.]"
+        const val INTERRUPTED_RESULT = "[Interrupted: ATOM was closed before this finished. Outcome unknown.]"
     }
 }
 
