@@ -89,9 +89,13 @@ internal object ElementNames {
 
     private val ID = Regex("""^n?\d+$""")
     private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
+    private val CAMEL = Regex("""(\p{Ll})(\p{Lu})""")
 
-    /** Lower case, "&" as "and", punctuation and "and" dropped: "Network & internet" and "network-internet" agree. */
-    fun norm(s: String): String = s.lowercase().replace("&", " and ").split(NON_WORD).filter { it.isNotEmpty() && it != "and" }.joinToString(" ")
+    /**
+     * Lower case, camel case split, "&" as "and", punctuation and "and" dropped: "Network & internet",
+     * "network-internet" and "networkAndInternet" agree.
+     */
+    fun norm(s: String): String = s.replace(CAMEL, "$1 $2").lowercase().replace("&", " and ").split(NON_WORD).filter { it.isNotEmpty() && it != "and" }.joinToString(" ")
 
     /**
      * The index of the label [name] means: the same words first, else a label containing them; clickable first, then

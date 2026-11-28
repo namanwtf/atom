@@ -96,7 +96,7 @@ class ActionCheckTest {
         assertNull(ElementNames.match("ok", labels), "too short")
         assertNull(ElementNames.match("bluetooth", labels))
         assertEquals(2, ElementNames.match("network_and_internet", labels))
-        assertTrue(ElementNames.isName("networkAndInternet".replace(Regex("([a-z])([A-Z])"), "$1 $2")))
+        assertEquals(2, ElementNames.match("networkAndInternet", labels))
         assertFalse(ElementNames.isName("n5 "))
     }
 }
