@@ -1925,7 +1925,7 @@ def s_queue_message(res):
     known = run_ids()
     w = Watch(known)
     freeze_clock()
-    send_prompt("Check the device status and tell me the battery level and whether it is charging.")
+    send_prompt("Without using any tools, write the numbers from 1 to 40 in words, one per line.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -1971,7 +1971,8 @@ def s_queue_message(res):
     def current():
         return next((r for r in state().get("runs", []) if r["conversationId"] == conv), None)
 
-    end = time.time() + 600
+    # The slow runner can need several minutes per turn.
+    end = time.time() + 900
     second = None
     while time.time() < end:
         cur = current()
@@ -2159,11 +2160,22 @@ def s_drawer_manage(res):
         tap("^Close search$", wait=2)
     else:
         res.check(False, "the drawer's search field found")
-    more = find("^More$")
-    if not res.check(more is not None, "the open chat's row has More"):
+    def row_menu(title_rx):
+        """The row's menu: its More button (the open chat's row) or a long press on the row."""
+        more = find("^More$")
+        if more:
+            tap_bounds(more)
+        else:
+            row = find(title_rx)
+            if not row:
+                return False
+            x, y = (row[0] + row[2]) // 2, (row[1] + row[3]) // 2
+            sh(f"input swipe {x} {y} {x} {y} 900")
+        time.sleep(1.5)
+        return True
+
+    if not res.check(row_menu(r"^Reply with just the word PINEAPPLE"), "the chat's row and its menu"):
         return
-    tap_bounds(more)
-    time.sleep(1.5)
     if res.check(tap("^Rename$", wait=2), "Rename in the menu"):
         f = composer_field()
         if f:
@@ -2174,10 +2186,7 @@ def s_drawer_manage(res):
         res.check(tap("^Save$", wait=2), "Save tapped")
         time.sleep(1)
         res.check('"Fruit test"' in saved_conversation(conv), "the new name is saved")
-    more = find("^More$")
-    if more:
-        tap_bounds(more)
-        time.sleep(1.5)
+    row_menu("^Fruit test$")
     if not res.check(tap("^Delete$", wait=2), "Delete in the menu"):
         return
     shot(f"e2e_{res.key}_confirm")
