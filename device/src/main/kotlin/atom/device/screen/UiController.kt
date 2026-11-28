@@ -711,18 +711,23 @@ internal object UiController {
         action: suspend () -> String,
         retry: (suspend () -> String?)? = null,
         nothingNote: String = " Nothing visibly changed; call read_screen to check before acting again.",
+        /**
+         * Only what apps show counts (their windows, a keyboard, a dialog): the status bar, the notification shade and
+         * the navigation bar change on their own. False for system actions, whose effect is exactly there.
+         */
+        appsOnly: Boolean = true,
     ): ToolResult {
         // A screen still changing on its own (an app loading) would read as the action's effect: let it settle first.
         val quiet = Accessibility.settle.awaitQuietBefore()
-        val before = signature(svc)
+        val before = signature(svc, appsOnly)
         var done = action()
         var settle = Accessibility.settle.awaitSettleDetailed()
-        var seen = ActionCheck.seen(before, signature(svc), settle.changed)
+        var seen = ActionCheck.seen(before, signature(svc, appsOnly), settle.changed)
         if (seen.nothing && retry != null) {
             val again = retry()
             if (again != null) {
                 settle = Accessibility.settle.awaitSettleDetailed()
-                seen = ActionCheck.seen(before, signature(svc), settle.changed)
+                seen = ActionCheck.seen(before, signature(svc, appsOnly), settle.changed)
                 done = ActionCheck.describeRetry(done, again, seen.confirmed)
             }
         }
@@ -739,7 +744,7 @@ internal object UiController {
      * A fingerprint of what is on screen: the windows (type, layer, bounds, title) and the visible nodes of the app in
      * front (class, text, description, state, bounds), up to [MAX_NODES]. Null when nothing can be read. Keeps no node.
      */
-    suspend fun signature(svc: AccessibilityService): Long? = withContext(ui) {
+    suspend fun signature(svc: AccessibilityService, appsOnly: Boolean = true): Long? = withContext(ui) {
         val sig = ActionCheck.Signature()
         val windows = runCatching { svc.windows }.getOrDefault(emptyList())
         try {
@@ -749,6 +754,7 @@ internal object UiController {
                     // ATOM's own windows (the run capsule, the glow, the bubble) change while it works: not the app's
                     // reaction, so they are left out, as their events are (AtomAccessibilityService).
                     if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                    if (appsOnly && w.type == AccessibilityWindowInfo.TYPE_SYSTEM) continue
                     if (bag.add(w.root)?.packageName?.toString() == svc.packageName) continue
                     w.getBoundsInScreen(r)
                     sig.add(w.type).add(w.layer).add(w.isActive).add(w.title?.toString()).add(r.left).add(r.top).add(r.right).add(r.bottom)

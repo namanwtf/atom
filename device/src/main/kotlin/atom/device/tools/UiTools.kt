@@ -254,6 +254,6 @@ internal class UiTools(private val context: Context) {
             return@SimpleTool if (sh!!.run(cmd, 10_000).ok) ToolResult.ok("Outcome: submitted, unconfirmed. Performed $action via shell; call read_screen.")
             else ToolResult.error("The shell could not perform $action.")
         }
-        UiController.tool { svc -> UiController.checked(svc, action = { UiController.globalAction(svc, action) }) }
+        UiController.tool { svc -> UiController.checked(svc, action = { UiController.globalAction(svc, action) }, appsOnly = false) }
     }
 }
