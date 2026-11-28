@@ -1791,6 +1791,7 @@ def s_deny_approval(res):
 
 def s_share_text(res):
     """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs."""
+    let_result_card_go()
     text = "What is 7 times 6? Answer with just the number."
     sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT " + shlex.quote(text)
        + f" -n {PKG}/atom.app.ui.chat.ShareReceiverActivity")
@@ -1912,6 +1913,7 @@ def s_approve_from_shade(res):
 def s_queue_message(res):
     """zh. A message typed while a task runs is queued, not lost: the whole text goes into the queue, and it runs on
     its own right after, in the same conversation."""
+    let_result_card_go()
     known = run_ids()
     w = Watch(known)
     freeze_clock()
