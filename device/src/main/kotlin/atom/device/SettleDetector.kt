@@ -19,13 +19,38 @@ internal class SettleDetector(
     private val initialQuietMs: Long = 500,
     private val quietMs: Long = 350,
     private val maxMs: Long = 3_000,
+    /** Milliseconds on a monotonic clock; injectable for tests. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val counter = MutableStateFlow(0L)
+
+    @Volatile
+    private var lastSignalAt = Long.MIN_VALUE / 2
 
     /** Increments on every window event while a task is active; collectors wake only on real changes. */
     val events: StateFlow<Long> = counter.asStateFlow()
 
-    fun signal() = counter.update { it + 1 }
+    fun signal() {
+        lastSignalAt = clock()
+        counter.update { it + 1 }
+    }
+
+    /**
+     * Before an action: when the screen changed within the last quiet window (an app still loading, an animation),
+     * waits until it is quiet, at most [capMs], so a change already under way is not taken for the action's effect.
+     * Returns at once on a still screen. False when it was still changing at the cap.
+     */
+    suspend fun awaitQuietBefore(capMs: Long = 1_500): Boolean {
+        if (clock() - lastSignalAt > quietMs) return true
+        return withTimeoutOrNull(capMs) {
+            var seen = counter.value
+            while (true) {
+                val next = withTimeoutOrNull(quietMs) { counter.first { it != seen } } ?: break
+                seen = next
+            }
+            true
+        } ?: false
+    }
 
     /** True if the screen went quiet; false if it was still changing when the cap was hit. */
     suspend fun awaitSettle(): Boolean = awaitSettleDetailed().settled

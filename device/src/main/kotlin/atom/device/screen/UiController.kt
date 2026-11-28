@@ -712,6 +712,8 @@ internal object UiController {
         retry: (suspend () -> String?)? = null,
         nothingNote: String = " Nothing visibly changed; call read_screen to check before acting again.",
     ): ToolResult {
+        // A screen still changing on its own (an app loading) would read as the action's effect: let it settle first.
+        val quiet = Accessibility.settle.awaitQuietBefore()
         val before = signature(svc)
         var done = action()
         var settle = Accessibility.settle.awaitSettleDetailed()
@@ -729,7 +731,8 @@ internal object UiController {
         val outcome = ActionCheck.outcomeOf(seen)
         val result = if (outcome == ActionOutcome.Confirmed) "done" else "submitted, unconfirmed"
         val note = if (outcome == ActionOutcome.Confirmed) "" else nothingNote
-        return ToolResult("Outcome: $result. $done; $state; foreground: $fg.$note", outcome = outcome)
+        val busy = if (quiet) "" else " The screen was already changing before the action, so this check is weaker; call read_screen if unsure."
+        return ToolResult("Outcome: $result. $done; $state; foreground: $fg.$note$busy", outcome = outcome)
     }
 
     /**
