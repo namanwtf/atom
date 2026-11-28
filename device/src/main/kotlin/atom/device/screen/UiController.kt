@@ -43,7 +43,8 @@ internal object UiController {
     private val ui = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + ui)
 
-    private class Ref(val node: AccessibilityNodeInfo, val fingerprint: String)
+    /** [label] is what the element's line in read_screen said, for finding it by its text ([byText]). */
+    private class Ref(val node: AccessibilityNodeInfo, val fingerprint: String, val label: String = "")
 
     /** id ("n12") to live node from the latest read. Touched only on [ui]. */
     private var registry: Map<String, Ref> = emptyMap()
@@ -97,7 +98,7 @@ internal object UiController {
             val tree = snapshot(root, raw, 0)
             val result = ScreenRenderer.render(listOf(tree), screen, maxChars)
 
-            val keep = result.ids.mapValues { (_, handle) -> raw[handle].let { Ref(it, it.fingerprint()) } }
+            val keep = result.ids.mapValues { (id, handle) -> raw[handle].let { Ref(it, it.fingerprint(), result.labels[id].orEmpty()) } }
             val kept = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<AccessibilityNodeInfo, Boolean>())
             keep.values.forEach { kept += it.node }
             raw.forEach { if (it !in kept) it.release() }
@@ -214,11 +215,7 @@ internal object UiController {
 
     /** The element of the latest read whose text or description is what [name] says ([ElementNames.match]). */
     private fun byText(name: String): Ref? {
-        val labels = registry.values.map { ref ->
-            @Suppress("DEPRECATION")
-            val n = ref.node
-            ElementNames.Label((n.text?.takeUnless { n.isShowingHintText } ?: n.contentDescription)?.toString(), n.isClickable)
-        }
+        val labels = registry.values.map { ref -> ElementNames.Label(ref.label, ref.node.isClickable) }
         val i = ElementNames.match(name, labels) ?: return null
         return registry.values.elementAt(i)
     }

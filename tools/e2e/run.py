@@ -1118,7 +1118,8 @@ def s_screen_off_ui(res):
 
 
 NETWORK_PAGE = re.compile(r"^(Airplane mode|Internet|Hotspot & tethering|SIMs|Mobile network|Calls & SMS|Data Saver)$")
-NOT_CONFIRMED = re.compile(r"could ?n[o']t confirm|could not confirm|not confirmed|unconfirmed|not verified|could ?n[o']t verify|unable to (confirm|verify)", re.I)
+# The same plain wording the app accepts as saying so (Verification.acknowledges), so no note was added then.
+NOT_CONFIRMED = re.compile(r"unconfirm|not (been )?(confirm|verif)|(could|can|did)( ?no|n['\u2019])t (confirm|verify|check)|cannot (confirm|verify)|unable to (confirm|verify)|not sure (it|whether|if)", re.I)
 TAP_PROMPT = "Open the Settings app and tap Network & internet."
 
 
