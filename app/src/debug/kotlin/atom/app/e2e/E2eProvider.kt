@@ -338,6 +338,8 @@ class E2eProvider : ContentProvider() {
         val settings = runBlocking(Dispatchers.IO) { graph.settings.current() }
         return JSONObject().apply {
             put("now", System.currentTimeMillis())
+            // "Show where ATOM taps": whether the run overlay listens for taps now, and how many it was shown.
+            put("tapPointer", JSONObject().put("listening", atom.ui.feature.TapPointer.listening).put("aims", atom.ui.feature.TapPointer.aims))
             put("selection", settings.selection?.toString() ?: JSONObject.NULL)
             put("onboarded", settings.onboarded)
             put("accessibility", runCatching { atom.device.Accessibility.connected.value }.getOrDefault(false))

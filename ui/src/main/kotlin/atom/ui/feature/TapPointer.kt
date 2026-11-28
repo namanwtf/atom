@@ -26,6 +26,9 @@ object TapPointer {
     private var leadMs = 0L
     private var seq = 0L
 
+    /** How many aims were shown since the app started (for the end-to-end checks). */
+    val aims: Long get() = synchronized(this) { seq }
+
     /** True while the overlay can draw the pointer (a run is operating the phone and overlays are allowed). */
     val listening: Boolean get() = leadMs > 0
 

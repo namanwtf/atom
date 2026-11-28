@@ -1319,6 +1319,27 @@ def s_verify_unconfirmed(res):
     res.check(NOT_CONFIRMED.search(answer(run)) is not None, "the answer says plainly what could not be confirmed")
 
 
+def pointer_state():
+    return state().get("tapPointer") or {}
+
+
+def s_tap_pointer(res):
+    """p1. Show where ATOM taps: during a task that taps, the run overlay's pointer is aimed at each element before it
+    is tapped (and the run waits for it), and once the run is over nothing listens any more (battery rule)."""
+    before = pointer_state().get("aims", 0)
+    run = agent_task(res, TAP_PROMPT, 900)
+    if run is None:
+        return
+    taps = [c for c in tap_calls(run) if (c.get("result") or "").startswith("Outcome:")]
+    if not res.check(bool(taps), f"tapped ({len(taps)} taps that ran)"):
+        return
+    time.sleep(2)  # the overlay hears that the run ended through the same runs flow as the chat
+    after = pointer_state()
+    aimed = after.get("aims", 0) - before
+    res.check(aimed >= len(taps), f"the pointer was aimed before each tap ({aimed} aims for {len(taps)} taps)")
+    res.check(after.get("listening") is False, "the pointer listens no more once the run is over")
+
+
 def boot_receiver_enabled():
     """True when the system would deliver BOOT_COMPLETED to Atom's receiver (only enabled receivers are listed)."""
     out = sh("cmd package query-receivers --components -a android.intent.action.BOOT_COMPLETED")
@@ -1376,6 +1397,7 @@ SCENARIOS = [
     # Verify and recover (debug fault hook: dropped taps).
     ("v1", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
     ("v2", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
+    ("p1", "Show where ATOM taps: the pointer is aimed before each tap, then stops", s_tap_pointer),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
