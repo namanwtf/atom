@@ -1177,6 +1177,28 @@ def type_text(text):
     time.sleep(1.5)
 
 
+def type_steadily(text, field=None, timeout=20):
+    """Types [text] a word at a time into the composer, waiting for each word to show before the next. On the CI
+    emulator (the app runs through ARM translation on a CPU shared with the model) a key can take half a second, and
+    while a run streams the input dispatcher drops keys queued for more than 10 s ("Dropped event because it is
+    stale"), so one long `input text` loses its tail. Returns the composer text at the end."""
+    field = field or composer_field
+    words = text.split(" ")
+    shown = ""
+    for i, word in enumerate(words):
+        chunk = word + (" " if i < len(words) - 1 else "")
+        sh("input text " + shlex.quote(chunk.replace(" ", "%s")))
+        want = " ".join(words[: i + 1])
+        end = time.time() + timeout
+        while time.time() < end:
+            f = field()
+            shown = f[0] if f else ""
+            if want in shown:
+                break
+            time.sleep(0.7)
+    return shown
+
+
 def composer_field():
     """The chat composer: (text, bounds) or None. The drawer has its own search field (composed while closed, and
     shown beside the chat in landscape), so the composer is the widest on-screen EditText, then the lowest."""
@@ -1217,15 +1239,9 @@ def chat_send(res, text, known=None):
         return False
     tap_bounds(f[1])
     time.sleep(1.5)
-    type_text(text)
-    # `input text` can still be typing on a slow emulator: wait until the whole text is in the field.
-    for _ in range(20):
-        f = composer_field()
-        if f and text[-12:] in f[0]:
-            break
-        time.sleep(1)
-    else:
-        log(f"  the composer still holds {f and f[0]!r} after 20 s of typing")
+    shown = type_steadily(text)
+    if text not in shown:
+        log(f"  the composer holds {shown!r} after typing {text!r}")
     for attempt in range(2):
         send = find("^Send$") or find("^Queue message$")
         if send is None:
@@ -1923,9 +1939,9 @@ def s_queue_message(res):
     tap_bounds(f[1])
     time.sleep(1.5)
     sh("logcat -c")
-    type_text(text)
+    type_steadily(text)
     seen = []
-    for _ in range(8):
+    for _ in range(3):
         f = composer_field()
         seen.append(f[0] if f else None)
         if f and text in f[0]:
@@ -1937,7 +1953,9 @@ def s_queue_message(res):
         print("=====ZH DIAGNOSTICS=====")
         print(sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"))
         print(sh("dumpsys input_method | grep -E 'mServedView|mInputShown|mCurRootView|mCurClient'"))
-        print(sh("logcat -d -s AtomWatchdog:W InputDispatcher:* ImeTracker:* | tail -60"))
+        print(sh("logcat -d -s AtomWatchdog:W | head -60"))
+        print(sh("logcat -d -s InputDispatcher:* | grep -v stale | tail -20"))
+        print("stale key events dropped: " + sh("logcat -d -s InputDispatcher:* | grep -c stale").strip())
         print("=====END=====")
     shot(f"e2e_{res.key}_typed")
     res.check(bool(seen) and seen[-1] is not None and text in seen[-1], f"the whole text reached the composer while the task runs ({seen[-1]!r})")
