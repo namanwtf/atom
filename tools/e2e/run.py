@@ -2113,7 +2113,13 @@ def s_drawer_manage(res):
     if not res.check(tap("^Conversations$", wait=3), "the conversation list opens"):
         return
     shot(f"e2e_{res.key}_drawer")
-    if tap("^Search conversations$", wait=2):
+    # The search pill's label is not in the accessibility dump; its field is the drawer's (narrower) EditText.
+    fields = [b for c, t, d, b in ui_nodes() if b and "EditText" in c and b[0] >= 0 and b[2] > b[0] and b[2] <= 1000]
+    search = min(fields, key=lambda b: b[2] - b[0]) if fields else None
+    log(f"  drawer search field: {search}")
+    if search:
+        tap_bounds(search)
+        time.sleep(2)
         type_text("PINEAPPLE")
         time.sleep(2)
         hits = [s for s in on_screen() if "PINEAPPLE" in s.upper()]
@@ -2124,7 +2130,7 @@ def s_drawer_manage(res):
             time.sleep(1)
         tap("^Close search$", wait=2)
     else:
-        res.check(False, "search field found")
+        res.check(False, "the drawer's search field found")
     more = find("^More$")
     if not res.check(more is not None, "the open chat's row has More"):
         return
