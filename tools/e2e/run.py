@@ -1226,6 +1226,8 @@ def wake_screen():
     if "Awake" not in sh("dumpsys power | grep -E 'mWakefulness='"):
         screen_on()
     sh("wm dismiss-keyguard")
+    # ... or pulled down the shade (global_action notifications).
+    sh("cmd statusbar collapse")
 
 
 def clear_composer():
@@ -1828,7 +1830,7 @@ def s_deny_approval(res):
 
 def s_share_text(res):
     """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs."""
-    text = "What is 7 times 6? Answer with just the number."
+    text = "Without using any tools, what is 7 times 6? Answer with just the number."
     sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT " + shlex.quote(text)
        + f" -n {PKG}/atom.app.ui.chat.ShareReceiverActivity")
     time.sleep(6)
