@@ -67,7 +67,7 @@ internal class SettleDetector(
     suspend fun awaitSettle(): Boolean = awaitSettleDetailed().settled
 
     /** Also reports whether any window event arrived at all, i.e. whether the action visibly did something. */
-    suspend fun awaitSettleDetailed(): Settle {
+    suspend fun awaitSettleDetailed(initialQuietMs: Long = this.initialQuietMs): Settle {
         val start = counter.value
         var seen = start
         var window = initialQuietMs

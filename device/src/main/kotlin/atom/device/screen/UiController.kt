@@ -743,38 +743,81 @@ internal object UiController {
         /** Where the action is aimed (a tapped element), found before the screen is read; null: the app in front. */
         target: (suspend () -> Aim)? = null,
     ): ToolResult {
-        // A screen still changing on its own (an app loading) would read as the action's effect: let it settle first.
-        val quiet = Accessibility.settle.awaitQuietBefore()
-        val aim = target?.invoke()
-        val before = reading(svc, appsOnly, aim?.window)
+        // The look before must be steady: an app still coming to the front or loading (on a slow phone well after the
+        // last action reported settled) would read as this action's effect. Two looks a quiet moment apart must agree
+        // on what would count; until they do (at most STEADY_CAP_MS), the action waits.
+        val steadyBy = System.nanoTime() / 1_000_000 + STEADY_CAP_MS
+        var aim = target?.invoke()
+        var before = reading(svc, appsOnly, aim?.window)
+        var steady = false
+        while (true) {
+            Accessibility.settle.awaitSettleDetailed(initialQuietMs = STEADY_MS)
+            val nextAim = target?.invoke()
+            val next = reading(svc, appsOnly, before?.target ?: nextAim?.window)
+            steady = nextAim?.box == aim?.box && ActionCheck.steady(before, next, nextAim?.box)
+            aim = nextAim
+            before = next
+            if (steady || System.nanoTime() / 1_000_000 > steadyBy) break
+        }
         // Window events from the shade or the status bar (the shade still closing after open_app) are not the app's
         // reaction, unless the action is aimed there.
         val ignored = if (appsOnly && before?.onSystem != true) ActionCheck.SYSTEM_UI else emptySet()
         var done = action()
-        var settle = Accessibility.settle.awaitSettleDetailed()
-        var seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), settle.changedApart(ignored), aim?.box)
-        if (seen.nothing && retry != null) {
+        // A slow phone can take a second or two to show the first sign of a reaction (a new page starting).
+        var settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = REACT_MS)
+        var seen = look(svc, appsOnly, before, aim, settle.changedApart(ignored), ignored)
+        if (steady && seen.nothing && retry != null) {
             val again = retry()
             if (again != null) {
-                settle = Accessibility.settle.awaitSettleDetailed()
-                seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), settle.changedApart(ignored), aim?.box)
+                settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = REACT_MS)
+                seen = look(svc, appsOnly, before, aim, settle.changedApart(ignored), ignored)
                 done = ActionCheck.describeRetry(done, again, seen.confirmed)
             }
         }
         val fg = foreground(svc)
         val state = if (settle.settled) "screen settled" else "screen still changing after 3s"
-        val outcome = ActionCheck.outcomeOf(seen)
+        // A screen that never held still before the action: what changed cannot be told apart from what it was doing
+        // anyway, so nothing is reported done (nor tried again: the action may have worked).
+        val outcome = if (steady) ActionCheck.outcomeOf(seen) else ActionOutcome.Unconfirmed
         val result = if (outcome == ActionOutcome.Confirmed) "done" else "submitted, unconfirmed"
         val elsewhere = seen.diff?.elsewhere.orEmpty()
         val note = when {
             outcome == ActionOutcome.Confirmed -> seen.diff?.why?.let { " Seen: $it." }.orEmpty()
+            !steady -> " The screen was still changing before the action, so its effect could not be told apart; call " +
+                "read_screen to check before acting again."
             elsewhere.isNotEmpty() -> " Only other text on the screen changed (" + elsewhere.joinToString(", ") { "\"${it.take(40)}\"" } +
                 "), which the app may have updated on its own; call read_screen to check before acting again."
+            seen.diff?.other == true -> " Only other parts of the screen changed, which the app may have done on its own; call " +
+                "read_screen to check before acting again."
             else -> nothingNote
         }
-        val busy = if (quiet) "" else " The screen was already changing before the action, so this check is weaker; call read_screen if unsure."
-        return ToolResult("Outcome: $result. $done; $state; foreground: $fg.$note$busy", outcome = outcome)
+        return ToolResult("Outcome: $result. $done; $state; foreground: $fg.$note", outcome = outcome)
     }
+
+    /**
+     * The look after an action, compared with [before]. When it shows nothing at all, one more look a quiet moment
+     * later, so a reaction that is only just starting is not taken for none (and the action is not repeated over it).
+     */
+    private suspend fun look(
+        svc: AccessibilityService,
+        appsOnly: Boolean,
+        before: ActionCheck.Reading?,
+        aim: Aim?,
+        events: Boolean,
+        ignored: Set<String>,
+    ): ActionCheck.Seen {
+        val seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), events, aim?.box)
+        if (!seen.nothing) return seen
+        val more = Accessibility.settle.awaitSettleDetailed(initialQuietMs = STEADY_MS).changedApart(ignored)
+        return ActionCheck.seen(before, reading(svc, appsOnly, before?.target), events || more, aim?.box)
+    }
+
+    /** How long the screen must be quiet between the two looks before an action, and how long it may take to get so. */
+    private const val STEADY_MS = 600L
+    private const val STEADY_CAP_MS = 3_000L
+
+    /** How long an action's first visible reaction may take (a new page starting on a slow phone). */
+    private const val REACT_MS = 2_500L
 
     /**
      * What [checked] compares. With [appsOnly]: the app windows (see [ActionCheck.Reading]) and the content of window

@@ -151,6 +151,35 @@ class ActionCheckTest {
     }
 
     @Test
+    fun aLateUpdateElsewhereIsNoProof() {
+        // E2E v1 on 82dfd1d (a slow runner): open_app, then the tap the fault dropped came back "done, the screen
+        // changed". Settings was still loading after open_app reported settled. A change away from the tapped row (a
+        // card loading lower down) is not the tap's effect: not done, and not retried either.
+        val card = home() + node(5, "Suggestion", Box(40, 2000, 1040, 2100))
+        val d = ActionCheck.diff(settingsHome(home()), settingsHome(card), aim = networkRow)
+        assertEquals(false, d.changed)
+        assertTrue(d.other)
+        val seen = ActionCheck.seen(settingsHome(home()), settingsHome(card), events = false, aim = networkRow)
+        assertFalse(seen.confirmed)
+        assertFalse(seen.nothing)
+        // With no element (a scroll) it counts.
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(card)))
+    }
+
+    @Test
+    fun theLookBeforeMustHoldStill() {
+        // Two looks before the tap: a card loading elsewhere does not matter, rows moving under the element do (and a
+        // tap is then never reported done: its effect could not be told apart).
+        val card = home() + node(5, "Suggestion", Box(40, 2000, 1040, 2100))
+        assertTrue(ActionCheck.steady(settingsHome(home()), settingsHome(card), networkRow))
+        val moved = home().map { it.copy(box = Box(it.box.left, it.box.top + 150, it.box.right, it.box.bottom + 150)) }
+        assertFalse(ActionCheck.steady(settingsHome(home()), settingsHome(moved), networkRow))
+        assertFalse(ActionCheck.steady(settingsHome(home()), settingsHome(home(), 8 to dialog), networkRow), "a window came up")
+        assertTrue(ActionCheck.steady(settingsHome(null), settingsHome(null)), "unreadable both times: nothing seen moving")
+        assertFalse(ActionCheck.steady(settingsHome(home()), settingsHome(card)), "no element: any change")
+    }
+
+    @Test
     fun aWindowThatWentAwayOnItsOwnIsNoChange() {
         // Settings' starting window was still listed before the tap and is gone after: not the tap's doing.
         val before = settingsHome(home(), 9 to splash)
@@ -171,7 +200,7 @@ class ActionCheckTest {
         val page = listOf(node(9, "Internet", Box(40, 300, 1040, 380)), node(10, "AndroidWifi", Box(40, 380, 1040, 420)))
         assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(page), aim = networkRow), "the page changed")
         val toggled = home().mapIndexed { i, n -> if (i == 0) n.copy(shape = 99) else n }
-        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(toggled), aim = storageRow), "a state changed")
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(toggled), aim = networkRow), "its state changed")
         assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(home(), 8 to dialog), aim = networkRow), "a dialog opened")
         assertEquals(true, ActionCheck.changed(settingsHome(null), settingsHome(null, 8 to dialog)), "even unreadable")
         val next = ActionCheck.Reading(mapOf(8 to settings), target = 7, nodes = null)

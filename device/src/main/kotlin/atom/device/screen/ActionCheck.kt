@@ -55,19 +55,20 @@ internal object ActionCheck {
     data class Reading(val windows: Map<Int, Long>, val target: Int?, val nodes: List<Node>?, val onSystem: Boolean = false)
 
     /**
-     * What differed. [changed] as in [Seen]; [why] in a few words when it did; [elsewhere]: texts that changed outside
-     * the tapped element while nothing else did (an app refreshing a summary, a clock, a percentage on its own).
+     * What differed. [changed] as in [Seen]; [why] in a few words when it did. [other]: something changed only away from
+     * the aimed-at element (an app refreshing a summary, a card loading, a clock), which proves nothing about the
+     * action; [elsewhere] names such texts.
      */
-    data class Diff(val changed: Boolean?, val why: String? = null, val elsewhere: List<String> = emptyList())
+    data class Diff(val changed: Boolean?, val why: String? = null, val other: Boolean = false, val elsewhere: List<String> = emptyList())
 
     /**
      * Whether the apps visibly changed between [before] and [after] (read from the same [Reading.target]): a window
-     * opened (a dialog, a menu, the keyboard, another app), the target window closed or changed, or its layout or
-     * state changed (a new page, a toggle, a selection, a field taking focus). A window that went away on its own (a
-     * starting window, a toast) is not the action's doing. Changed text alone counts inside [aim], the element the
-     * action was aimed at, or anywhere when there is none (a scrolled list shows other rows in the same places); text
-     * that changed only elsewhere is no proof (Settings refreshes its summaries when it comes to the front). Null when
-     * the content could not be read on one side and no window says otherwise: an unreadable screen is never a change.
+     * opened (a dialog, a menu, the keyboard, another app), the target window closed or changed, or what is at [aim],
+     * the element the action was aimed at, changed (a new page in its place, its state, its text, its position). A
+     * window that went away on its own (a starting window, a toast) is not the action's doing, and neither is a change
+     * only elsewhere in the window (Settings refreshes its summaries and loads cards when it comes to the front, on a
+     * slow phone well after it reported settled). With no [aim] (a scroll, a swipe) any change in the window counts.
+     * Null when the content could not be read on one side and no window says otherwise: never taken for a change.
      */
     fun diff(before: Reading?, after: Reading?, aim: Box? = null): Diff {
         if (before == null || after == null) return Diff(null)
@@ -79,29 +80,39 @@ internal object ActionCheck {
         }
         val a = before.nodes ?: return Diff(null)
         val b = after.nodes ?: return Diff(null)
-        if (a.size != b.size || a.indices.any { a[it].shape != b[it].shape }) return Diff(true, "the screen changed")
-        val differ = a.indices.filter { a[it].says != b[it].says }
-        if (differ.isEmpty()) return Diff(false)
-        if (aim == null || differ.any { within(b[it].box, aim) }) return Diff(true, "the text changed")
-        return Diff(false, elsewhere = differ.map { b[it].says.replace(SEP, ' ').trim() }.filter { it.isNotEmpty() }.distinct().take(2))
+        if (a == b) return Diff(false)
+        if (aim == null) return Diff(true, "the screen changed")
+        if (a.filter { at(it, aim) } != b.filter { at(it, aim) }) return Diff(true, "the tapped element changed")
+        val texts = if (a.size == b.size) a.indices.filter { a[it].says != b[it].says }.map { b[it].says.replace(SEP, ' ').trim() } else emptyList()
+        return Diff(false, other = true, elsewhere = texts.filter { it.isNotEmpty() }.distinct().take(2))
     }
 
     fun changed(before: Reading?, after: Reading?, aim: Box? = null): Boolean? = diff(before, after, aim).changed
 
     /**
-     * [events] are window events from apps. Text that changed only outside the aimed-at element counts as an event:
-     * something happened, so nothing is tried again, and it is not reported done either.
+     * Nothing that would count as the action's effect changed between two looks taken before it ([diff] is not true):
+     * the screen is steady enough to tell the action's effect from the app's own updates.
+     */
+    fun steady(first: Reading?, second: Reading?, aim: Box? = null): Boolean = diff(first, second, aim).changed != true
+
+    /**
+     * [events] are window events from apps. A change only away from the aimed-at element counts as an event: something
+     * happened, so nothing is tried again, and it is not reported done either.
      */
     fun seen(before: Reading?, after: Reading?, events: Boolean, aim: Box? = null): Seen {
         val d = diff(before, after, aim)
-        return Seen(d.changed, events || d.elsewhere.isNotEmpty(), d)
+        return Seen(d.changed, events || d.other, d)
     }
 
     /** Separates a node's text from its description in [Node.says]. */
     const val SEP = '\u0001'
 
-    private fun within(inner: Box, outer: Box) =
-        inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
+    /**
+     * A node at [aim]: it overlaps the aimed-at element and is not one of its containers (a container also changes
+     * when anything else in it does).
+     */
+    private fun at(n: Node, aim: Box): Boolean =
+        n.box.intersects(aim) && !(n.box != aim && n.box.left <= aim.left && n.box.top <= aim.top && n.box.right >= aim.right && n.box.bottom >= aim.bottom)
 
     /** Apps whose window events are never an app's reaction to an action: the status bar and the shade. */
     val SYSTEM_UI: Set<String> = setOf("com.android.systemui")
