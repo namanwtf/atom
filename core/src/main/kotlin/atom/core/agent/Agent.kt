@@ -286,6 +286,8 @@ class Agent(
         var stuckAt: Int? = null
         // Steps in a row whose tool call the output limit cut off.
         var cutCalls = 0
+        // The final-answer request (FINAL_ANSWER) is made at most once per run, whatever path leads to it.
+        var askedForAnswer = false
 
         // Internal: kept for the model (and the prompt cache) but not a step the user sees, so no tool events.
         preloaded?.let { (call, result) ->
@@ -365,7 +367,8 @@ class Agent(
                 }
                 if (deliverSteering(state, control)) continue
                 val reason = if (turn.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
-                if (turn.text.isBlank() && config.askForAnswer && turn.finish != FinishReason.Length) {
+                if (turn.text.isBlank() && config.askForAnswer && !askedForAnswer && turn.finish != FinishReason.Length) {
+                    askedForAnswer = true
                     // No words for the user: only thinking (DeepSeek can put the whole reply in its reasoning), or
                     // nothing. Asked once, without tools, for the answer itself.
                     val nudge = ChatMessage.user(FINAL_ANSWER).copy(midTurn = true)

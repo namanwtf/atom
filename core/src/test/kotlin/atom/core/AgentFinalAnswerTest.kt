@@ -3,6 +3,7 @@ package atom.core
 import atom.core.agent.Agent
 import atom.core.agent.AgentConfig
 import atom.core.agent.AgentEvent
+import atom.core.agent.RunControl
 import atom.core.agent.StopReason
 import atom.core.llm.ChatMessage
 import atom.core.llm.EngineCapabilities
@@ -96,6 +97,36 @@ class AgentFinalAnswerTest {
         assertEquals("", done.finalText)
         assertEquals(2, engine.requests.size)
         assertTrue(done.newMessages.none { it.text == Agent.FINAL_ANSWER })
+    }
+
+    @Test
+    fun theAskHappensAtMostOncePerRunEvenAfterAMessageSentToTheRun() = runTest {
+        val engine = ScriptedEngine(
+            listOf(
+                thoughtOnly,
+                listOf(LlmEvent.TextDelta("first"), LlmEvent.Finished(FinishReason.Stop)),
+                thoughtOnly,
+                listOf(LlmEvent.TextDelta("second"), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+        )
+        var sent = false
+        // A message reaches the run right after the first answer, so the model gets another turn.
+        val control = object : RunControl {
+            override fun drainSteering(): List<ChatMessage> =
+                if (!sent && engine.requests.size == 2) {
+                    sent = true
+                    listOf(ChatMessage.user("and be careful"))
+                } else {
+                    emptyList()
+                }
+        }
+        val events = Agent(engine, ToolRegistry(listOf(EchoTool())), config())
+            .run(listOf(ChatMessage.user("change the launcher")), FixedContext(), control).toList()
+        val done = assertIs<AgentEvent.Done>(events.last())
+        assertTrue(sent)
+        assertEquals("", done.finalText)
+        assertEquals(3, engine.requests.size, "no second final-answer request")
+        assertEquals(1, engine.requests.count { r -> r.messages.lastOrNull()?.text == Agent.FINAL_ANSWER })
     }
 
     @Test
