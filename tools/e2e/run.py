@@ -2405,6 +2405,10 @@ def s_scheduled_ui(res):
         return
     tid = task["id"]
     launch("automation/tasks", wait=3)
+    # A keyboard left open by an earlier task (zh types into the chat) covers the bottom of the list.
+    if keyboard_shown():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     row = find("^E2E stretch$")
     res.check(row is not None, "the task is listed in Scheduled tasks")
     opened = False
