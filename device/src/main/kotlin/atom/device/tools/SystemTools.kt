@@ -13,6 +13,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.PowerManager
+import atom.core.tool.ActionOutcome
 import atom.core.tool.ApprovalRequest
 import atom.core.tool.PerCallRisk
 import atom.core.tool.Risk
@@ -61,12 +62,15 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
         if (expectPackage != null && shell.tier != ShellTier.App) {
             val focus = shell.run("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", 5_000).stdout
             return if (focus.contains(expectPackage)) {
-                ToolResult.ok("Outcome: done. $what; the $expectPackage window was seen (checked via ${shell.tier.name.lowercase()}).")
+                ToolResult("Outcome: done. $what; the $expectPackage window was seen (checked via ${shell.tier.name.lowercase()}).", outcome = ActionOutcome.Confirmed)
             } else {
-                ToolResult.ok("Outcome: submitted, unconfirmed. $what, but the $expectPackage window was not seen yet.")
+                ToolResult("Outcome: submitted, unconfirmed. $what, but the $expectPackage window was not seen yet.", outcome = ActionOutcome.Unconfirmed)
             }
         }
-        return ToolResult.ok("Outcome: submitted, unconfirmed. $what. (Accessibility is off, so whether the window appeared cannot be checked.)")
+        return ToolResult(
+            "Outcome: submitted, unconfirmed. $what. (Accessibility is off, so whether the window appeared cannot be checked.)",
+            outcome = ActionOutcome.Unconfirmed,
+        )
     }
 
     /** Starts [intent]; falls back to the shell's `am start` when Android blocks a background start. */
@@ -114,7 +118,16 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
         if (!start(Apps.launchIntent(target), ComponentName(target.entry.packageName, target.activity))) {
             return@SimpleTool ToolResult.error("Android would not open ${best.app.label}.")
         }
-        launched("Opened ${best.app.label} (${best.app.packageName})", best.app.packageName)
+        val pkg = best.app.packageName
+        val first = launched("Opened ${best.app.label} ($pkg)", pkg)
+        if (first.outcome != ActionOutcome.Unconfirmed || Accessibility.service == null) return@SimpleTool first
+        // Not in front after the first start (a splash that hung, another window on top): open it once more, the
+        // package's own launch intent brought to the front, and check again.
+        val again = app.packageManager.getLaunchIntentForPackage(pkg)
+            ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            ?: Apps.launchIntent(target)
+        if (!start(again, null)) return@SimpleTool first
+        launched("Opened ${best.app.label} ($pkg); it was not in front after the first start, so ATOM opened it again", pkg)
     }
 
     private fun listApps() = SimpleTool(

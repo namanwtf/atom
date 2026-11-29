@@ -392,7 +392,7 @@ def post_notification(args):
         log(f"  notification post: {out.strip()[:200]}")
 
 
-def agent_task(res, prompt, timeout, source=None, background=False):
+def agent_task(res, prompt, timeout, source=None, background=False, must_finish=True):
     known = run_ids()
     w = Watch(known, source=source)
     freeze_clock()
@@ -408,10 +408,13 @@ def agent_task(res, prompt, timeout, source=None, background=False):
         return None
     run["approvals"] = w.approvals
     res.tools = names(run)
-    res.check(
-        not run.get("timedOut") and not run["active"],
-        f"run finished within {timeout}s ({run['phase']}, outcome {run.get('outcome')})",
-    )
+    finished = not run.get("timedOut") and not run["active"]
+    what = f"run finished within {timeout}s ({run['phase']}, outcome {run.get('outcome')})"
+    if must_finish or finished:
+        res.check(finished, what)
+    else:
+        # A small model may keep going after the part being checked; the scenario's own checks still apply.
+        res.notes.append("note: not " + what)
     if run.get("error"):
         res.notes.append(f"error: {run['error'][:300]}")
     if run.get("notice"):
@@ -1270,6 +1273,123 @@ def s_screen_off_ui(res):
     res.check(not lock_while_waiting, "no task wake lock while it waited (the wait is woken by the unlock)")
     res.check(completed(run), f"carried on and completed after unlocking ({run['phase']})")
     res.check(bool(answer(run)), "an answer")
+
+
+NETWORK_PAGE = re.compile(r"^(Airplane mode|Internet|Hotspot & tethering|SIMs|Mobile network|Calls & SMS|Data Saver)$")
+# The same plain wording the app accepts as saying so (Verification.acknowledges), so no note was added then.
+NOT_CONFIRMED = re.compile(r"unconfirm|not (been )?(confirm|verif)|(could|can|did)( ?no|n['\u2019])t (confirm|verify|check)|cannot (confirm|verify)|unable to (confirm|verify)|not sure (it|whether|if)", re.I)
+TAP_PROMPT = "Open the Settings app and tap Network & internet."
+# The model-driven parts of v1 and v2: long enough for the tap and the answer on the runner's CPU, short enough that a
+# 3B model wandering on does not push the whole job past its time limit (the tool-alone parts are the core checks).
+TASK_PART_S = 420
+
+
+def network_page_shown():
+    """True when the Settings app shows its Network & internet page (its own entries are on screen)."""
+    shown = [t or d for _, t, d, _ in ui_nodes() if (t or d)]
+    return any(NETWORK_PAGE.match(x.strip()) for x in shown), shown
+
+
+def fresh_settings():
+    """Settings opens on its main list, not on the page an earlier scenario left it on."""
+    sh("am force-stop com.android.settings")
+
+
+def tap_calls(run):
+    return [c for c in run.get("toolCalls", []) if c["name"] in ("tap", "long_press")]
+
+
+def run_tool(name, args=None):
+    """One of the app's tools run directly through the debug hook, without a model; its whole result text."""
+    spec = json.dumps({"name": name, "args": args or {}}, separators=(",", ":"))
+    out = sh(f"content call --uri {AUTHORITY} --method run_tool --arg {shlex.quote(spec)}", timeout=120).strip()
+    m = re.search(r"result=(.*)}]\s*$", out, re.S)
+    return (m.group(1) if m else out).strip()
+
+
+def tap_network_directly(fault):
+    """Settings on its main list, read once, then the tap tool on "Network & internet" (by its text) with [fault]
+    tap attempts dropped: the screen tools' own check and retry, with no model involved. Returns the tap's result."""
+    fresh_settings()
+    log("  open: " + run_tool("open_app", {"app": "Settings"})[:160])
+    time.sleep(2)
+    screen = run_tool("read_screen")
+    log("  read: " + screen[:200].replace("\n", " "))
+    log("  fault: " + call("fault", str(fault)))
+    try:
+        out = run_tool("tap", {"id": "Network & internet"})
+    finally:
+        log("  fault off: " + call("fault", "0"))
+    log("  tap: " + out[:400])
+    time.sleep(2)
+    return out
+
+
+def s_verify_recover(res):
+    """v1. Verify and recover. First the tap tool alone: the debug fault hook drops its first attempt, as an app that
+    ignores a click does; the tool sees that nothing changed, taps again the other way and confirms the page opened.
+    Then a real task with the first tap dropped: whatever the small model does, the run may only end Verified when the
+    Network & internet page is really on screen."""
+    out = tap_network_directly(1)
+    res.check("tried again" in out and "and that worked" in out and "Outcome: done" in out,
+              "the dropped tap was noticed, retried another way and confirmed")
+    ok, shown = network_page_shown()
+    if not ok:
+        log(f"  on screen: {shown[:30]!r}")
+    res.check(ok, "the Network & internet page is on screen after the retried tap")
+    shot("e2e_v1_recovered")
+
+    fresh_settings()
+    log("  fault: " + call("fault", "1"))
+    try:
+        run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
+    finally:
+        log("  fault off: " + call("fault", "0"))
+    if run is None:
+        return
+    taps = tap_calls(run)
+    retried = [c for c in taps if "tried again" in (c.get("result") or "")]
+    res.notes.append(f"task: {len(taps)} tap calls, {len(retried)} retried; " + " | ".join((c.get("result") or "")[:120] for c in retried[:2]))
+    res.check(all((c.get("result") or "").startswith("Outcome: done") for c in retried if "and that worked" in (c.get("result") or "")),
+              "every tap that worked on its second try reports done")
+    ok, _ = network_page_shown()
+    verdict = run.get("verdict") or {}
+    res.notes.append(f"task: page on screen {ok}; verdict {verdict.get('status')} - {verdict.get('evidence')}")
+    if not run.get("timedOut"):
+        res.check(bool(verdict), "the run ended with a task-level check")
+    res.check(ok or verdict.get("status") != "Verified", "the run is not Verified unless the page is on screen")
+
+
+def s_verify_unconfirmed(res):
+    """v2. Never "done" unchecked. First the tap tool alone with every attempt dropped: it reports "submitted,
+    unconfirmed" after trying both ways. Then a real task with every tap dropped: unless the page is reached another
+    way, the run must not end Verified and its answer must say plainly what it could not confirm."""
+    out = tap_network_directly(60)
+    res.check(out.startswith("ok: Outcome: submitted, unconfirmed") and "neither changed the screen" in out,
+              "a tap that lands neither way reports submitted, unconfirmed")
+
+    fresh_settings()
+    log("  fault: " + call("fault", "60"))
+    try:
+        run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
+    finally:
+        log("  fault off: " + call("fault", "0"))
+    if run is None:
+        return
+    taps = tap_calls(run)
+    res.notes.append(f"{len(taps)} tap calls; results: " + " | ".join((c.get("result") or "")[:90] for c in taps[:4]))
+    res.check(not any((c.get("result") or "").startswith("Outcome: done") for c in taps), "no dropped tap was reported done")
+    ok, _ = network_page_shown()
+    verdict = run.get("verdict") or {}
+    res.notes.append(f"verdict: {verdict.get('status')} - {verdict.get('evidence')}")
+    if run.get("timedOut"):
+        res.notes.append("the run did not end in time, so there is no verdict or answer to check")
+        return
+    if ok:
+        res.notes.append("the page was reached another way (not by a tap); a Verified result is fine then")
+        return
+    res.check(verdict.get("status") in ("NotVerified", "Failed"), "the result is not Verified")
+    res.check(NOT_CONFIRMED.search(answer(run)) is not None, "the answer says plainly what could not be confirmed")
 
 
 def boot_receiver_enabled():
@@ -2296,6 +2416,10 @@ def s_scheduled_ui(res):
         return
     tid = task["id"]
     launch("automation/tasks", wait=3)
+    # A keyboard left open by an earlier task (zh types into the chat) covers the bottom of the list.
+    if keyboard_shown():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     row = find("^E2E stretch$")
     res.check(row is not None, "the task is listed in Scheduled tasks")
     opened = False
@@ -2604,6 +2728,9 @@ SCENARIOS = [
     # The owner's question: does a run survive the screen turning off mid-task?
     ("m", "Screen off mid-task: a shell task finishes", s_screen_off_background),
     ("n", "Screen off mid-task: a screen task waits for unlock, then finishes", s_screen_off_ui),
+    # Verify and recover (debug fault hook: dropped taps).
+    ("v1", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
+    ("v2", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
     # Pro-user day: phone turned, app killed, stopped and continued, offline, alarms, updates, permissions denied,

@@ -87,7 +87,7 @@ object Accessibility {
     fun setTaskActive(active: Boolean) {
         taskActive = active
         service?.applyEventMask(active)
-        if (!active) UiController.reset() // drop the cached node ids once the task is over
+        if (!active) UiController.reset() else UiController.newTask() // drop the cached node ids once the task is over
     }
 
     internal fun remember(context: Context) {

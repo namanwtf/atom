@@ -47,6 +47,8 @@ data class HostRun(
     /** User messages queued to steer this run at its next safe point. */
     val queued: List<String> = emptyList(),
     val error: String? = null,
+    /** For a finished run that acted on the phone: the task-level check, shown on the result card. */
+    val verdict: atom.core.agent.TaskVerdict? = null,
 )
 
 /**

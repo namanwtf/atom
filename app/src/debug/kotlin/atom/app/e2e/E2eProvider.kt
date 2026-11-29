@@ -39,7 +39,7 @@ import org.json.JSONObject
  *   (OpenAI-compatible, no key), selects it and finishes onboarding.
  * - `content read --uri content://<pkg>.e2e/state` prints a JSON dump of the runs (phase, tool calls, answer, errors),
  *   scheduled tasks, Linux and accessibility state.
- * - methods `clear`, `stop`, `approve`, `deny`, `linux_install`, `wake_models` (see [call]).
+ * - methods `clear`, `stop`, `approve`, `deny`, `linux_install`, `wake_models`, `fault` (see [call]).
  *
  * Only the shell (adb) and root uids, and the app itself, may use it.
  */
@@ -150,8 +150,10 @@ class E2eProvider : ContentProvider() {
             "run_tool" -> runBlocking(Dispatchers.Default) {
                 val spec = JSONObject(arg ?: "{}")
                 val name = spec.optString("name")
+                // The screen tools (read_screen, tap...) too, for checks of what they do on the emulator's screen.
                 val tool = atom.app.feature.Features.all.flatMap { f -> runCatching { f.tools(ctx) }.getOrDefault(emptyList()) }
                     .firstOrNull { it.spec.name == name }
+                    ?: atom.device.DeviceTools.create(ctx, graph.shell()).firstOrNull { it.spec.name == name }
                 if (tool == null) {
                     "no tool $name"
                 } else {
@@ -162,7 +164,7 @@ class E2eProvider : ContentProvider() {
                         override suspend fun confirm(action: String): Boolean = true
                     }
                     val r = tool.run(args, toolCtx)
-                    (if (r.isError) "error: " else "ok: ") + r.text.take(300)
+                    (if (r.isError) "error: " else "ok: ") + r.text.take(if (name == "read_screen") 3_000 else 600)
                 }
             }
             // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening stays off,
@@ -194,6 +196,12 @@ class E2eProvider : ContentProvider() {
             "state" -> {
                 result.putString("json", state().toString())
                 "ok"
+            }
+            // Fault injection for the verify-and-recover checks: the next N tap attempts are reported as made but
+            // not delivered (--arg N; 0 turns it off). See atom.device.screen.ActionFaults.
+            "fault" -> {
+                atom.device.screen.ActionFaults.missTaps = arg?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                "missTaps=${atom.device.screen.ActionFaults.missTaps}"
             }
             else -> "unknown method $method"
         }
@@ -404,6 +412,10 @@ class E2eProvider : ContentProvider() {
                 } ?: JSONObject.NULL,
             )
             put("finalText", run.finalText ?: answer?.message?.text ?: JSONObject.NULL)
+            put(
+                "verdict",
+                run.verdict?.let { JSONObject().put("status", it.status.name).put("evidence", it.evidence.take(TEXT_CAP)) } ?: JSONObject.NULL,
+            )
             put("toolCalls", calls)
             put("messages", transcript)
             put("availableTools", JSONArray(toolsByRun[run.runId].orEmpty()))

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import atom.core.agent.TaskVerdict
 import atom.overlay.Overlay
 import atom.overlay.OverlayRuntime
 import atom.overlay.assistant.AssistantController
@@ -57,6 +58,8 @@ internal data class ResultView(
     val ok: Boolean,
     val text: String,
     val usedScreen: Boolean,
+    /** The task-level check, for a run that acted on the phone. */
+    val verdict: TaskVerdict? = null,
 )
 
 /**
@@ -162,6 +165,7 @@ internal object RunOverlays {
                     ok = run.phase == RunPhase.Done,
                     text = (if (run.phase == RunPhase.Done) Markdown.plain(run.text) else run.error.orEmpty()).take(MAX_RESULT_CHARS),
                     usedScreen = onDisplay,
+                    verdict = run.verdict?.takeIf { run.phase == RunPhase.Done },
                 ),
             )
         }

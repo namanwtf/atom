@@ -101,6 +101,10 @@
     <string name="overlay_steer_hint">Add instructions; ATOM continues the current task</string>
     <string name="overlay_result_ready">Result ready</string>
     <string name="overlay_result_failed">Request failed</string>
+    <!-- The task-level check of a run that acted on the phone. -->
+    <string name="overlay_result_verified">Verified</string>
+    <string name="overlay_result_not_verified">Not verified</string>
+    <string name="overlay_result_check_failed">Failed</string>
     <string name="overlay_result_ready_locked">Result ready</string>
     <string name="overlay_unlock_to_answer">Unlock to answer</string>
     <string name="overlay_open_screen">Open screen</string>
