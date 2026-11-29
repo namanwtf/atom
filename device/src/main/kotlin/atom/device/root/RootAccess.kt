@@ -214,7 +214,7 @@ object RootAccess {
 
     const val HELP =
         "Root comes from a root manager: Magisk, KernelSU (turn on metamodule support so su is mounted for apps) or " +
-            "APatch. Atom asks once; approve the superuser prompt within 30 seconds. If you allow Atom in the root " +
-            "manager's list later, Atom notices when you come back to it. If you denied the prompt, tap Check again. Some tools need standard command-line applets (cp, chmod, iptables); " +
+            "APatch. ATOM asks once; approve the superuser prompt within 30 seconds. If you allow ATOM in the root " +
+            "manager's list later, ATOM notices when you come back to it. If you denied the prompt, tap Check again. Some tools need standard command-line applets (cp, chmod, iptables); " +
             "if any are listed as missing, install the root manager's BusyBox module."
 }

@@ -16,6 +16,7 @@ internal class OverlayPrefs private constructor(private val sp: SharedPreference
     private val _bubble = MutableStateFlow(sp.getBoolean(K_BUBBLE, true))
     private val _chips = MutableStateFlow(sp.getBoolean(K_CHIPS, true))
     private val _glow = MutableStateFlow(sp.getBoolean(K_GLOW, true))
+    private val _pointer = MutableStateFlow(sp.getBoolean(K_POINTER, true))
 
     val bubbleEnabled: StateFlow<Boolean> = _bubble.asStateFlow()
 
@@ -26,6 +27,9 @@ internal class OverlayPrefs private constructor(private val sp: SharedPreference
     val autoSpeak: StateFlow<Boolean> get() = speakFlow
     val suggestionChips: StateFlow<Boolean> = _chips.asStateFlow()
     val edgeGlow: StateFlow<Boolean> = _glow.asStateFlow()
+
+    /** "Show where ATOM taps": the pointer that moves to an element before ATOM taps it. */
+    val tapPointer: StateFlow<Boolean> = _pointer.asStateFlow()
 
     fun setBubbleEnabled(on: Boolean) = put(K_BUBBLE, on, _bubble)
     fun setAutoSpeak(on: Boolean) {
@@ -50,6 +54,7 @@ internal class OverlayPrefs private constructor(private val sp: SharedPreference
 
     fun setSuggestionChips(on: Boolean) = put(K_CHIPS, on, _chips)
     fun setEdgeGlow(on: Boolean) = put(K_GLOW, on, _glow)
+    fun setTapPointer(on: Boolean) = put(K_POINTER, on, _pointer)
 
     /** Where the bubble rests; null until it was first placed (or after a reset). */
     var dock: Docked?
@@ -96,6 +101,7 @@ internal class OverlayPrefs private constructor(private val sp: SharedPreference
         private const val K_AUTO_SPEAK = "assistant_auto_speak"
         private const val K_CHIPS = "assistant_chips"
         private const val K_GLOW = "edge_glow"
+        private const val K_POINTER = "tap_pointer"
         private const val K_SIDE = "bubble_side"
         private const val K_FRACTION = "bubble_fraction"
         private const val K_CONVERSATION = "bubble_conversation"

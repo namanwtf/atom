@@ -138,6 +138,7 @@ class RoutedEngine internal constructor(
                 // starts near 85% of that (AgentConfig.usableWindow). Tool results and images follow the window.
                 context = limits.policy(ContextPolicy(keepImages = if (vision) 1 else 0)),
                 limits = limits,
+                checkInEvery = CHECK_IN_EVERY,
             )
         }
         // On-device every prompt token is prefill on the phone's own silicon: keep it small. Tool
@@ -154,6 +155,7 @@ class RoutedEngine internal constructor(
             limits = limits,
             toolTimeoutMs = toolTimeout,
             maxRetries = 1,
+            checkInEvery = CHECK_IN_EVERY,
             context = ContextPolicy(
                 budgetTokens = plan.promptBudget,
                 keepFullToolResults = 2,
@@ -183,6 +185,12 @@ class RoutedEngine internal constructor(
          */
         const val CLOUD_MAX_STEPS = 400
         const val LOCAL_MAX_STEPS = 60
+
+        /**
+         * Steps between progress check-ins (AgentConfig.checkInEvery): the model is asked to take stock, and to stop
+         * and say so plainly when the request can't be done on this phone, instead of trying for dozens of steps.
+         */
+        const val CHECK_IN_EVERY = 25
 
         /**
          * Messages + tool descriptions + answer must fit in [window], or the runtime refuses the prompt (LiteRT-LM:

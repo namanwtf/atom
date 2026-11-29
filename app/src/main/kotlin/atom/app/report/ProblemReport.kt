@@ -75,9 +75,9 @@ object ProblemReport {
         fun at(ms: Long) = time.format(Instant.ofEpochMilli(ms))
         fun mine(s: String) = Redactor.personal(s, known)
         val head = buildString {
-            appendLine("Atom problem report")
+            appendLine("ATOM problem report")
             appendLine("Created ${at(input.createdAt)} (${input.zone.id})")
-            appendLine("Made on the phone and shared by hand: Atom sends nothing on its own. Keys, tokens and personal data are left out.")
+            appendLine("Made on the phone and shared by hand: ATOM sends nothing on its own. Keys, tokens and personal data are left out.")
 
             section("What happened")
             appendLine(input.note.trim().ifEmpty { "(not described)" }.let { Redactor.secrets(it, known) })
@@ -86,7 +86,7 @@ object ProblemReport {
         // matched there, so a build id is never mistaken for a token.
         val facts = buildString {
             section("App")
-            appendLine("Atom ${input.app.versionName} (${input.app.versionCode})${if (input.app.debugBuild) ", debug build" else ""}")
+            appendLine("ATOM ${input.app.versionName} (${input.app.versionCode})${if (input.app.debugBuild) ", debug build" else ""}")
             appendLine("Package: ${input.app.packageName}")
 
             section("Device")
@@ -133,13 +133,13 @@ object ProblemReport {
 
             val log = input.log
             if (log == null) {
-                section("Atom log")
+                section("ATOM log")
                 appendLine("Could not be read on this phone.")
                 input.logNote?.let { appendLine("(${mine(it)})") }
             } else {
                 val lines = log.takeLast(MAX_LOG_LINES)
-                section(if (lines.isEmpty()) "Atom log" else "Atom log (last ${lines.size} lines)")
-                if (lines.isEmpty()) appendLine("No lines from Atom's log tags." + (input.logNote?.let { " (${mine(it)})" } ?: ""))
+                section(if (lines.isEmpty()) "ATOM log" else "ATOM log (last ${lines.size} lines)")
+                if (lines.isEmpty()) appendLine("No lines from ATOM's log tags." + (input.logNote?.let { " (${mine(it)})" } ?: ""))
                 lines.forEach { appendLine(logLine(it, known)) }
             }
 

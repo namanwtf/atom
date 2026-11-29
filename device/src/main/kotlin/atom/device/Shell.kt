@@ -27,10 +27,10 @@ interface ShellExecutor {
 }
 
 enum class ShizukuState(val hint: String) {
-    Ready("Shizuku is running and Atom is allowed."),
+    Ready("Shizuku is running and ATOM is allowed."),
     NotRunning("Shizuku is not running. Start it in the Shizuku app (wireless debugging or root)."),
     TooOld("The installed Shizuku is too old. Update Shizuku."),
-    NoPermission("Shizuku is running but Atom is not allowed yet. Tap Authorize."),
+    NoPermission("Shizuku is running but ATOM is not allowed yet. Tap Authorize."),
 }
 
 object Shells {

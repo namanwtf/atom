@@ -29,7 +29,7 @@ enum class ToolSwitch(val key: String, val title: String, val summary: String, v
         "Freeze or stop apps, firewall, protected settings, charge limit, refresh rate and location spoofing.", true,
     ),
     TerminalFiles("terminal", "Terminal and file tools", "Shell commands, Linux and reading or writing files.", true),
-    Memory("memory", "Memory", "Let Atom read and update its long-term memory.", true),
+    Memory("memory", "Memory", "Let ATOM read and update its long-term memory.", true),
     HostedSearch("hosted_search", "Provider-hosted web search", "Let the model provider search the web itself (may cost extra).", false),
     ImageGen("image_gen", "AI image generation", "Generate and edit images with the configured image service.", true),
 }

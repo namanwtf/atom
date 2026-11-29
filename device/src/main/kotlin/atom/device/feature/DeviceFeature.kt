@@ -85,8 +85,9 @@ object DeviceFeature : AtomFeature {
     override fun promptHint(context: Context): String =
         "# Device changes\nState-changing tools report \"before → after\" and say verified or unconfirmed; repeat that " +
             "wording and never call an unconfirmed change done. Every change is journaled: undo_last_change reverts the " +
-            "latest, list_changes shows them. Screen actions report done, failed, or \"submitted, unconfirmed\": on the " +
-            "last, read_screen before trying again."
+            "latest, list_changes shows them. Screen actions check the screen afterwards (a missed tap is retried once " +
+            "another way) and report done, failed, or \"submitted, unconfirmed\": on the last, read_screen, then try a " +
+            "different way before you answer."
 
     override val entries: List<FeatureEntry> = listOf(
         FeatureEntry(FeatureSection.Tools, R.string.atom_device_tool_list, R.string.atom_device_tool_list_sub, ScreenIcons.Tune, ROUTE_TOOLS),

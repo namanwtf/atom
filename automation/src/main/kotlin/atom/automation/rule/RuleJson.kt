@@ -306,7 +306,7 @@ object RuleJson {
             "notify" -> {
                 rename(o, "title", "heading", "subject")
                 rename(o, "text", "message", "body", "content")
-                if (o["title"] == null) o["title"] = JsonPrimitive("Atom")
+                if (o["title"] == null) o["title"] = JsonPrimitive("ATOM")
             }
             "wait" -> {
                 rename(o, "seconds", "duration", "secs", "time", "delay", "value")

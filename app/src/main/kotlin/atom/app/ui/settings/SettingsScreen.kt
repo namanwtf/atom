@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
@@ -123,6 +124,7 @@ import atom.vdisplay.system.rememberFrameworkSeen
 import atom.web.WebFeature
 import androidx.compose.material3.MaterialTheme
 import atom.app.ui.chat.label
+import atom.app.ui.report.ReportRoutes
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -529,6 +531,11 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             onClick = nav.openSetup,
         )
         SettingsRows.CHECK_UPDATES -> UpdateRow(links, nav)
+        SettingsRows.REPORT_PROBLEM -> ArrowRow(
+            title = stringResource(R.string.report_title),
+            icon = Icons.Rounded.ReportProblem,
+            onClick = { nav.openRoute(ReportRoutes.REPORT) },
+        )
         SettingsRows.FEEDBACK -> links.feedback?.let { url ->
             ArrowRow(title = stringResource(R.string.set_feedback), icon = Icons.Rounded.BugReport, onClick = { context.openOr(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
         }

@@ -16,6 +16,21 @@ enum class Risk {
     Sensitive,
 }
 
+/**
+ * What a phone action is known to have done, checked after it ran (the screen or the state read again). Only
+ * [Confirmed] may be reported as done; see [atom.core.agent.ActionLedger].
+ */
+enum class ActionOutcome {
+    /** The effect was seen: the screen changed as expected, or the state reads back as asked. */
+    Confirmed,
+
+    /** The action went out but its effect could not be seen. */
+    Unconfirmed,
+
+    /** The action was tried and did not happen. */
+    Failed,
+}
+
 data class ToolResult(
     val text: String,
     val images: List<ContentPart.Image> = emptyList(),
@@ -25,6 +40,11 @@ data class ToolResult(
      * sees it for the rest of the current turn only; saved history keeps a placeholder instead.
      */
     val sensitive: Boolean = false,
+    /**
+     * For actions: whether the effect was checked and seen. Null for reads, and for tools that do not say; the
+     * agent then reads it from the result's wording ("Outcome: done", "verified", "unconfirmed").
+     */
+    val outcome: ActionOutcome? = null,
 ) {
     fun toParts(): List<ContentPart> = listOf(ContentPart.Text(text)) + images
 
@@ -75,6 +95,13 @@ interface Tool {
      * run at a time may do that; the runtime makes other runs wait for phone control before calling such a tool.
      */
     val usesPhoneUi: Boolean get() = false
+
+    /**
+     * Whether one call with [args] drives the phone UI, deciding whether the run takes phone control for it. By
+     * default [usesPhoneUi]; a tool that only sometimes looks at the screen (a plain timed wait does not) judges
+     * each call. [usesPhoneUi] stays the worst case, for scoping and listings. Must not throw.
+     */
+    fun usesPhoneUiFor(args: JsonObject): Boolean = usesPhoneUi
 
     /**
      * True when the tool needs the screen on and unlocked (reading the screen, gestures, typing). The runtime waits

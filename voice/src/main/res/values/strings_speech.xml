@@ -12,9 +12,9 @@
 
     <!-- Feature entries -->
     <string name="speech_title">Speech</string>
-    <string name="speech_subtitle">Recognition, spoken answers, Hey Atom</string>
+    <string name="speech_subtitle">Recognition, spoken answers, Hey ATOM</string>
     <string name="speech_audio_chat_title">Audio chat</string>
-    <string name="speech_audio_chat_subtitle">Talk with Atom hands-free</string>
+    <string name="speech_audio_chat_subtitle">Talk with ATOM hands-free</string>
 
     <!-- Dictation -->
     <string name="speech_dictation_cd">Voice input</string>
@@ -71,10 +71,10 @@
     <string name="speech_chat_hands_free">Hands-free</string>
     <string name="speech_chat_push_to_talk">Push to talk</string>
     <string name="speech_chat_you">You</string>
-    <string name="speech_chat_atom">Atom</string>
+    <string name="speech_chat_atom">ATOM</string>
     <string name="speech_chat_mic_needed">Audio chat needs microphone access.</string>
     <string name="speech_chat_allow_mic">Allow microphone</string>
-    <string name="speech_chat_orb_cd">Talk to Atom</string>
+    <string name="speech_chat_orb_cd">Talk to ATOM</string>
 
     <!-- Settings: overview -->
     <string name="speech_set_enable_recognition">Enable speech recognition</string>
@@ -100,10 +100,10 @@
     <string name="speech_set_open_audio_chat">Open audio chat</string>
     <string name="speech_set_chat_speak">Speak answers</string>
     <string name="speech_set_chat_barge">Interrupt by speaking</string>
-    <string name="speech_set_chat_barge_sub">Talk over Atom to cut in</string>
+    <string name="speech_set_chat_barge_sub">Talk over ATOM to cut in</string>
     <string name="speech_set_chat_barge_unsupported">This phone has no echo canceller; tap to interrupt instead</string>
-    <string name="speech_set_hey_atom">Hey Atom</string>
-    <string name="speech_set_hey_atom_switch">Listen for “Hey Atom”</string>
+    <string name="speech_set_hey_atom">Hey ATOM</string>
+    <string name="speech_set_hey_atom_switch">Listen for “Hey ATOM”</string>
     <string name="speech_set_hey_atom_screen_off">Listen with the screen off</string>
     <string name="speech_set_hey_atom_screen_off_sub">Uses more battery</string>
     <string name="speech_set_hey_atom_charging">Listen while charging</string>
@@ -159,7 +159,7 @@
     <string name="speech_tts_minimax">MiniMax</string>
     <string name="speech_tts_mimo">MiMo</string>
     <string name="speech_tts_deepseek">DeepSeek</string>
-    <string name="speech_tts_fallback_note">If a cloud voice fails, Atom quietly switches to the system voice.</string>
+    <string name="speech_tts_fallback_note">If a cloud voice fails, ATOM quietly switches to the system voice.</string>
 
     <!-- Settings: fields -->
     <string name="speech_f_language">Language</string>

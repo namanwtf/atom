@@ -43,3 +43,18 @@ object ScreenGlance {
         }
     }
 }
+
+/**
+ * The screen at the end of a run that drove the phone, for the task-level check ([atom.core.agent.RunControl.finalState]):
+ * the app in front and its outline, read once on request. Null when it cannot be read; with a password field on
+ * screen only the app is named.
+ */
+object FinalScreen {
+    suspend fun describe(maxChars: Int = 1_800): String? {
+        val svc = Accessibility.service ?: return null
+        if (!ScreenGate.usable(svc)) return null
+        val g = runCatching { UiController.glance(svc, maxChars) }.getOrNull() ?: return null
+        val app = "app in front: ${g.packageName ?: "unknown"}"
+        return if (g.passwordShown) "$app (a password field is on screen, so its content is not read)" else "$app\n${g.text}"
+    }
+}

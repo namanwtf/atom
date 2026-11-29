@@ -148,7 +148,7 @@ class ModelsViewModel(context: Context, private val graph: AppGraph) : ViewModel
 
     fun download(model: CatalogModel) {
         // Downloads run in the background with a progress notification; ask for it now, the first time.
-        PermissionAsks.notifications(app, "Atom shows download progress in a notification while the model downloads in the background.")
+        PermissionAsks.notifications(app, "ATOM shows download progress in a notification while the model downloads in the background.")
         viewModelScope.launch {
             val s = graph.settings.current()
             store.download(model, hfToken = graph.vault.hfToken(), wifiOnly = s.wifiOnlyDownloads)

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -70,6 +71,19 @@ data class AgentConfig(
     val briefReasoning: ReasoningEffort? = null,
     /** Size limits that follow the model (compaction summary, its transcript); see [ModelLimits]. */
     val limits: ModelLimits = ModelLimits.Default,
+    /** Checking phone actions before the run reports them done; see [VerifyPolicy] and [ActionLedger]. */
+    val verify: VerifyPolicy = VerifyPolicy(),
+    /**
+     * When the model ends the run with no text for the user (only tool calls before, only thinking, or nothing: some
+     * thinking models put the whole reply in their reasoning), it is asked once more, without tools, for a short final
+     * answer ([Agent.FINAL_ANSWER]).
+     */
+    val askForAnswer: Boolean = true,
+    /**
+     * Every this many steps the model gets an internal check-in ([Agent.CHECK_IN]): take stock, and stop and tell the
+     * user plainly when the request can't be done on this phone or isn't getting closer. 0 turns it off.
+     */
+    val checkInEvery: Int = 0,
 ) {
     /**
      * What one prompt may actually use: the model window minus room for the answer, or the policy's deliberate
@@ -219,6 +233,8 @@ sealed interface AgentEvent {
         val reason: StopReason,
         val steps: Int,
         val newMessages: List<ChatMessage>,
+        /** For a run that acted on the phone: whether its result was checked (the result card's status). */
+        val verdict: TaskVerdict? = null,
     ) : AgentEvent
 
     data class Failed(
@@ -239,6 +255,12 @@ interface RunControl {
 
     /** Called before a tool that drives the phone UI; suspends until this run holds phone control. */
     suspend fun acquirePhone() {}
+
+    /**
+     * What the phone shows now (the app in front and an outline of its screen), for the check at the end of a run
+     * that acted on the phone. Null when it cannot be read; called at most twice per run, never polled.
+     */
+    suspend fun finalState(): String? = null
 
     companion object {
         val None: RunControl = object : RunControl {}
@@ -272,9 +294,12 @@ class Agent(
     ): Flow<AgentEvent> = flow {
         val state = RunState(history)
         val guard = LoopGuard()
+        val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.text)
         var stuckAt: Int? = null
         // Steps in a row whose tool call the output limit cut off.
         var cutCalls = 0
+        // The final-answer request (FINAL_ANSWER) is made at most once per run, whatever path leads to it.
+        var askedForAnswer = false
 
         // Internal: kept for the model (and the prompt cache) but not a step the user sees, so no tool events.
         preloaded?.let { (call, result) ->
@@ -330,10 +355,11 @@ class Agent(
                 // The nudge joins the history only with the reply it produced. Tool calls made anyway are dropped:
                 // none were offered.
                 append(state, nudge, MessageInfo(internal = true))
-                record(state, answered.copy(calls = emptyList()))
+                val checked = finish(state, checks, answered.text, specs, control, canRetry = false, mayCheck = false) as Finish.Final
+                record(state, answered.copy(text = checked.text, calls = emptyList()))
                 if (deliverSteering(state, control)) continue
                 val reason = if (answered.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
-                emit(AgentEvent.Done(answered.text, reason, step, state.appended.toList()))
+                emit(AgentEvent.Done(checked.text, reason, step, state.appended.toList(), checked.verdict))
                 return@flow
             }
             if (cutOff) {
@@ -345,6 +371,24 @@ class Agent(
                     ?.let { more -> turn = turn.continuedBy(more) }
             }
 
+            // The model says it is finished: before that stands, the phone actions it took are checked. An unchecked
+            // "done" sends it back once to look and retry; what stays unconfirmed is said plainly in the answer.
+            var taskVerdict: TaskVerdict? = null
+            if (turn.calls.isEmpty() && !(cut.isNotEmpty() && cutCalls < MAX_CUT_CALLS)) {
+                when (val f = finish(state, checks, turn.text, specs, control, canRetry = step < config.maxSteps, mayCheck = true)) {
+                    is Finish.Again -> {
+                        // The premature answer stays with the model but is hidden from the user; the run goes on.
+                        record(state, turn, internal = true)
+                        append(state, ChatMessage.user(Verification.nudge(f.why)).copy(midTurn = true), MessageInfo(internal = true))
+                        continue
+                    }
+                    is Finish.Final -> {
+                        turn = turn.copy(text = f.text)
+                        taskVerdict = f.verdict
+                    }
+                }
+            }
+
             record(state, turn)
 
             if (turn.calls.isEmpty()) {
@@ -354,7 +398,22 @@ class Agent(
                 }
                 if (deliverSteering(state, control)) continue
                 val reason = if (turn.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
-                emit(AgentEvent.Done(turn.text, reason, step, state.appended.toList()))
+                if (turn.text.isBlank() && config.askForAnswer && !askedForAnswer && turn.finish != FinishReason.Length) {
+                    askedForAnswer = true
+                    // No words for the user: only thinking (DeepSeek can put the whole reply in its reasoning), or
+                    // nothing. Asked once, without tools, for the answer itself.
+                    val nudge = ChatMessage.user(FINAL_ANSWER).copy(midTurn = true)
+                    val answered = withoutTools(state, state.convo + nudge, config.briefReasoning)?.takeIf { it.text.isNotBlank() }
+                    if (answered != null) {
+                        append(state, nudge, MessageInfo(internal = true))
+                        record(state, answered.copy(calls = emptyList()))
+                        if (deliverSteering(state, control)) continue
+                        val answeredReason = if (answered.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
+                        emit(AgentEvent.Done(answered.text, answeredReason, step, state.appended.toList(), taskVerdict))
+                        return@flow
+                    }
+                }
+                emit(AgentEvent.Done(turn.text, reason, step, state.appended.toList(), taskVerdict))
                 return@flow
             }
 
@@ -366,6 +425,7 @@ class Agent(
                 val result = execute(call, ctx, control)
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
+                checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
                 append(
                     state,
                     ChatMessage.toolResult(call, result.toParts()),
@@ -376,32 +436,43 @@ class Agent(
             if (cut.isNotEmpty()) append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
 
             val verdict = guard.after(turn.calls, results)
-            if (verdict.stuck && config.stopWhenStuck) {
+            // The same screen action, tried both ways each time, came back with no effect again and again: it will not
+            // land. The run stops like a stuck one, and its wrap-up says what could not be confirmed.
+            val hopeless = config.verify.enabled && checks.ledger.sameUnconfirmed() >= Verification.MAX_SAME_UNCONFIRMED
+            if ((verdict.stuck || hopeless) && config.stopWhenStuck) {
                 stuckAt = step
                 break
             }
             // On the last step the wrap-up request below takes the place of a nudge.
             if (verdict.nudge != null && step < config.maxSteps) {
                 append(state, ChatMessage.user(verdict.nudge).copy(midTurn = true), MessageInfo(internal = true))
+            } else if (checkInDue(step)) {
+                append(state, ChatMessage.user(checkIn(step)).copy(midTurn = true), MessageInfo(internal = true))
             }
         }
 
         val stuck = stuckAt != null
         val steps = stuckAt ?: config.maxSteps
-        val wrapped = config.wrapUpPrompt?.let { wrapUp(state, control, (if (stuck) STUCK_REASON else STEP_LIMIT_REASON) + " " + it) }
+        val verdict = if (config.verify.enabled) checks.ledger.verdict() else null
+        val wrapped = config.wrapUpPrompt?.let { wrapUp(state, control, (if (stuck) STUCK_REASON else STEP_LIMIT_REASON) + " " + it, verdict) }
         emit(
             AgentEvent.Done(
-                finalText = wrapped ?: if (stuck) {
+                finalText = wrapped ?: ((if (stuck) {
                     "Stopped after $steps steps: the last steps repeated earlier ones without new information."
                 } else {
                     "Stopped after ${config.maxSteps} steps without finishing."
-                },
+                }) + verdict?.let(::noteFor).orEmpty()),
                 reason = if (stuck) StopReason.Stuck else StopReason.StepLimit,
                 steps = steps,
                 newMessages = state.appended.toList(),
+                verdict = verdict,
             ),
         )
     }
+
+    /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
+    private fun checkInDue(step: Int): Boolean =
+        config.checkInEvery > 0 && step % config.checkInEvery == 0 && step < config.maxSteps
 
     /**
      * The run is ending before the model finished (step budget spent, or stuck): one last request without tools, so
@@ -409,7 +480,7 @@ class Agent(
      * Returns its text, or null when the call failed or came back empty (the caller keeps its fixed notice). Any
      * tool call the model makes anyway is dropped: nothing runs after the limit.
      */
-    private suspend fun FlowCollector<AgentEvent>.wrapUp(state: RunState, control: RunControl, prompt: String): String? {
+    private suspend fun FlowCollector<AgentEvent>.wrapUp(state: RunState, control: RunControl, prompt: String, verdict: TaskVerdict?): String? {
         control.checkpoint()
         state.toolTokens = 0
         maybeCompact(state)
@@ -418,8 +489,131 @@ class Agent(
         val turn = withoutTools(state, state.convo + nudge, config.reasoning) ?: return null
         if (turn.text.isBlank()) return null
         append(state, nudge, MessageInfo(internal = true))
-        record(state, turn.copy(calls = emptyList()))
-        return turn.text
+        val text = if (verdict == null || Verification.acknowledges(turn.text)) turn.text else turn.text.trimEnd() + noteFor(verdict)
+        record(state, turn.copy(text = text, calls = emptyList()))
+        return text
+    }
+
+    /** "\n\nCould not confirm: …" for a verdict short of Verified; empty otherwise. */
+    private fun noteFor(verdict: TaskVerdict): String = Verification.note(verdict).let { if (it.isEmpty()) "" else "\n\n$it" }
+
+    /** The run's action checks: the ledger, the request they are checked against, and how much checking is left. */
+    private class Checks(val request: String?) {
+        val ledger = ActionLedger()
+        var nudges = 0
+        var finalChecks = 0
+
+        /** Ledger size when the last final check ran; a new one runs only after new actions. */
+        var checkedAt = -1
+
+        /** What that check said; it still counts while no new action came after it. */
+        var lastCheck: TaskVerdict? = null
+    }
+
+    private sealed interface Finish {
+        /** Send the model back to check and retry; [why] says what is unconfirmed. */
+        data class Again(val why: String) : Finish
+
+        /** The answer to end with (a plain note added when it claims more than was checked) and the verdict. */
+        data class Final(val text: String, val verdict: TaskVerdict?) : Finish
+    }
+
+    /**
+     * Decides how a run that wants to finish with [answer] ends. Nothing changes for a run that took no checked
+     * phone action. Otherwise the action checks give a verdict; when they all passed, one short final check compares
+     * the request with the screen now ([mayCheck]). Short of Verified, the model is sent back once ([canRetry]); after
+     * that the answer keeps a plain line saying what could not be confirmed, unless it already says so.
+     */
+    private suspend fun FlowCollector<AgentEvent>.finish(
+        state: RunState,
+        checks: Checks,
+        answer: String,
+        specs: List<ToolSpec>,
+        control: RunControl,
+        canRetry: Boolean,
+        mayCheck: Boolean,
+    ): Finish {
+        val policy = config.verify
+        if (!policy.enabled || !checks.ledger.acted) return Finish.Final(answer, null)
+        val retry = canRetry && checks.nudges < policy.maxNudges
+        var verdict = checks.ledger.verdict() ?: return Finish.Final(answer, null)
+        if (verdict.status != TaskStatus.Verified && retry) {
+            checks.nudges++
+            return Finish.Again(verdict.evidence)
+        }
+        val size = checks.ledger.all.size
+        if (checks.checkedAt == size) {
+            verdict = Verification.combine(verdict, checks.lastCheck) ?: verdict
+        } else if (verdict.status == TaskStatus.Verified && mayCheck && policy.finalCheck && checks.finalChecks < MAX_FINAL_CHECKS) {
+            checks.checkedAt = size
+            checks.finalChecks++
+            val check = finalCheck(state, checks, answer, specs, control)
+            checks.lastCheck = check
+            verdict = Verification.combine(verdict, check) ?: verdict
+            if (verdict.status != TaskStatus.Verified && retry) {
+                checks.nudges++
+                return Finish.Again("The end check found the task not done: ${verdict.evidence}")
+            }
+        }
+        val text = if (verdict.status == TaskStatus.Verified || Verification.acknowledges(answer)) answer else answer.trimEnd() + noteFor(verdict)
+        return Finish.Final(text, verdict)
+    }
+
+    /**
+     * One short request that compares the request with the final screen and state. It goes out like a normal step
+     * (same system prompt, tools and history, plus the answer and the check) so an on-device or local model reuses its
+     * prompt cache and reads only the new tail. Nothing of it is kept or streamed; null when it gave no verdict.
+     */
+    private suspend fun FlowCollector<AgentEvent>.finalCheck(
+        state: RunState,
+        checks: Checks,
+        answer: String,
+        specs: List<ToolSpec>,
+        control: RunControl,
+    ): TaskVerdict? {
+        val request = checks.request?.takeIf { it.isNotBlank() } ?: return null
+        control.checkpoint()
+        val screen = try {
+            control.finalState()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val prompt = Verification.finalCheck(request, checks.ledger, screen)
+        val convo = state.convo + ChatMessage.assistant(answer) + ChatMessage.user(prompt).copy(midTurn = true)
+        val llm = LlmRequest(
+            model = config.model,
+            messages = ContextPacker.pack(config.systemPrompt, convo, config.packingFor(specs)),
+            tools = specs,
+            maxOutputTokens = config.verify.finalCheckTokens,
+            reasoning = config.briefReasoning,
+        )
+        val text = StringBuilder()
+        var usage: LlmEvent.Usage? = null
+        val finished = try {
+            withTimeoutOrNull(FINAL_CHECK_MS) {
+                engine.stream(llm).collect { e ->
+                    when (e) {
+                        is LlmEvent.TextDelta -> text.append(e.text)
+                        is LlmEvent.Usage -> usage = e
+                        else -> Unit
+                    }
+                }
+                true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        usage?.let {
+            state.inTokens += it.inputTokens
+            state.outTokens += it.outputTokens
+            emit(AgentEvent.Usage(state.inTokens, state.outTokens))
+        }
+        if (finished == null) return null
+        return Verification.parse(text.toString())
     }
 
     /**
@@ -464,12 +658,12 @@ class Agent(
     }
 
     /** Appends the model's turn to the conversation and reports how much of the window it now uses. */
-    private suspend fun FlowCollector<AgentEvent>.record(state: RunState, turn: Turn) {
+    private suspend fun FlowCollector<AgentEvent>.record(state: RunState, turn: Turn, internal: Boolean = false) {
         // A wire that sends a tool-call turn's reasoning back gets it with the turn, so the context counts it too.
         val answer = ChatMessage.assistant(turn.text, turn.calls).let { a ->
             if (turn.calls.isNotEmpty() && engine.capabilities.replaysReasoning && turn.reasoning != null) a.copy(reasoning = turn.reasoning) else a
         }
-        append(state, answer, MessageInfo(turn.reasoning, turn.reasoningMs, searchSuggestions = turn.suggestions))
+        append(state, answer, MessageInfo(turn.reasoning, turn.reasoningMs, searchSuggestions = turn.suggestions, internal = internal))
         // The provider's prompt count already holds the system prompt and every tool schema. The answer counts by
         // what it adds to the next prompt (its text, calls and any reasoning sent back), not by output tokens.
         state.lastReported = if (turn.reportedInput > 0) turn.reportedInput + ContextPacker.estimate(answer) else 0
@@ -695,7 +889,7 @@ class Agent(
             return ToolResult.error("Arguments for '${call.name}' were not a valid JSON object: ${e.message}")
         }
 
-        if (tool.usesPhoneUi) control.acquirePhone()
+        if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
         val risk = runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
         if (risk == Risk.Sensitive) {
@@ -750,10 +944,31 @@ class Agent(
             "You used up this reply's output limit while thinking, before writing any answer. Do not think it through " +
                 "again: answer now, briefly and directly, from what you have already worked out."
 
+        /** Sent when the model ended the run with no text for the user (only thinking, or nothing). */
+        const val FINAL_ANSWER =
+            "Your last reply had no text for the user. Write your final answer now, in plain words and briefly: " +
+                "what you did, what you found, and, if it can't be done, why. Don't call tools."
+
+        /** The check-in every [AgentConfig.checkInEvery] steps; see [checkIn]. */
+        const val CHECK_IN =
+            "Check your progress. If this can't be done on this phone (for example it needs root, or changing a " +
+                "system app or another app's own settings, which an app like this can't do), or you aren't getting " +
+                "closer, stop calling tools now and tell the user plainly what you found, what isn't possible and " +
+                "what they could do instead. Otherwise carry on."
+
+        /** The check-in sent after step [step]. */
+        fun checkIn(step: Int): String = "You've taken $step steps on this request. $CHECK_IN"
+
         /** Sent when the answer itself was cut off by the output limit. */
         const val CONTINUE_CUT =
             "Your last reply was cut off by the output limit. Continue it exactly where it stopped, without repeating " +
                 "anything or starting over."
+
+        /** At most this many end-of-task checks per run (one, and one more after a retry). */
+        private const val MAX_FINAL_CHECKS = 2
+
+        /** How long the end-of-task check may take before the run ends without it. */
+        private const val FINAL_CHECK_MS = 120_000L
 
         /** Steps in a row whose only tool call was cut off before the run ends at the output limit. */
         private const val MAX_CUT_CALLS = 2

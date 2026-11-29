@@ -24,10 +24,21 @@ import atom.core.tool.optString
 import atom.core.tool.schema
 import atom.core.tool.string
 import atom.device.apps.AppResolver
-import atom.device.control.ControlError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+/** Placeholders the model tends to pass for an optional "app" filter when it means "all apps". */
+private val allAppsFilters = setOf(
+    "unknown", "any", "all", "none", "current", "any app", "all apps",
+    "all notifications", "notifications", "everything", "n/a", "null",
+)
+
+/** True when an optional app filter should be treated as "no filter" (show every notification). */
+internal fun isAllAppsFilter(raw: String?): Boolean {
+    val q = raw?.trim()?.lowercase() ?: return true
+    return q.isBlank() || q in allAppsFilters
+}
 
 internal class NotificationTools(context: Context) {
     private val app = context.applicationContext
@@ -44,10 +55,11 @@ internal class NotificationTools(context: Context) {
 
     private fun current() = CtxTool(
         name = "notifications_current",
-        description = "Notifications showing in the shade right now (app, title, text), newest first.",
+        description = "Notifications showing in the shade right now (app, title, text), newest first. " +
+            "Omit \"app\" to see every notification; only name an app to narrow to it.",
         risk = Risk.Read,
         parameters = schema {
-            string("app", "Only this app (name or package).")
+            string("app", "Optional. Only this app (name or package). Leave it out to see all notifications.")
             integer("limit", "Max entries, default 30.")
         },
     ) { args, _ ->
@@ -55,7 +67,7 @@ internal class NotificationTools(context: Context) {
             requireAccess()
             val listener = AtomNotificationListener.instance
                 ?: throw Missing("Notification access is on but the listener is not connected yet; try again in a moment.")
-            val pkg = args.optString("app")?.takeIf { it.isNotBlank() }?.let { resolve(it) }
+            val pkg = resolveFilter(args.optString("app"))
             val limit = (args.optInt("limit") ?: 30).coerceIn(1, 100)
             val active = runCatching { listener.activeNotifications }.getOrNull().orEmpty()
                 .filter { it.packageName != app.packageName && (pkg == null || it.packageName == pkg) }
@@ -71,10 +83,13 @@ internal class NotificationTools(context: Context) {
         }
     }
 
-    private suspend fun resolve(q: String): String = try {
-        AppResolver.resolve(app, q).packageName
-    } catch (e: ControlError) {
-        throw Missing(e.message ?: "No such app.")
+    // Resolve an optional "app" filter leniently. The model often fills this optional field with a
+    // placeholder ("unknown", "any", "all") or an app name that is not installed; in those cases we
+    // show every notification rather than failing the whole read, so ATOM never gives up on a plain
+    // "what was my last notification" when it simply could not name an app.
+    private suspend fun resolveFilter(raw: String?): String? {
+        if (isAllAppsFilter(raw)) return null
+        return runCatching { AppResolver.resolve(app, raw!!.trim()).packageName }.getOrNull()
     }
 
     private fun history() = CtxTool(
@@ -93,7 +108,7 @@ internal class NotificationTools(context: Context) {
         guarded {
             requireAccess()
             val h = Notifications.history(app)
-            val pkg = args.optString("app")?.takeIf { it.isNotBlank() }?.let { resolve(it) }
+            val pkg = resolveFilter(args.optString("app"))
             val since = args.optInt("hours")?.let { System.currentTimeMillis() - it.coerceIn(1, 168) * 3_600_000L }
             val limit = Slice.clampLimit(args.optInt("limit"))
             val offset = Slice.clampOffset(args.optInt("offset"))

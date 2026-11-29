@@ -61,7 +61,7 @@
     <string name="set_speech">Speech</string>
     <string name="set_backup">Data backup</string>
     <string name="set_all_permissions">All permissions</string>
-    <string name="set_all_permissions_sub">Every permission Atom can use, with its status</string>
+    <string name="set_all_permissions_sub">Every permission ATOM can use, with its status</string>
 
     <!-- General -->
     <string name="set_language">Language</string>
@@ -89,7 +89,7 @@
     <string name="set_cancel">Cancel</string>
     <string name="set_feedback">Feedback</string>
     <string name="set_source">Source code</string>
-    <string name="set_source_sub">If Atom helps you, please star it on GitHub — it means a lot to us</string>
+    <string name="set_source_sub">If ATOM helps you, please star it on GitHub — it means a lot to us</string>
 
     <!-- Auto-generate titles page -->
     <string name="set_titles_group">General &amp; Model</string>

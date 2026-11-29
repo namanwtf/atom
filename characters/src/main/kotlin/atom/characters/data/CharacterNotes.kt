@@ -10,7 +10,7 @@ object CharacterNotes {
         }
         val kept = (c.extensions?.keys.orEmpty() + c.worldbook?.extensions?.keys.orEmpty()).toSortedSet()
         if (kept.isNotEmpty()) {
-            add("Card extensions kept for export but not used by Atom (scripts and extension UIs never run): " + kept.joinToString())
+            add("Card extensions kept for export but not used by ATOM (scripts and extension UIs never run): " + kept.joinToString())
         }
     }
 }

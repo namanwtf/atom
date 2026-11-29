@@ -666,6 +666,18 @@ def hey_atom_overlay(p):
             hey_overlay("sample", stage=stage, app="Clock")
             time.sleep(1.8)
             shot(f"{p}53b_hey_clock_{stage}")
+        # Show where ATOM taps: the pointer on an element about to be tapped, with the step's one-line caption, then
+        # the same under "Remove animations" (it only appears, without moving or circling).
+        # On the Clock app's add-alarm button (1080x2400 emulator screen), the first tap of "set an alarm for 7".
+        caption = "Opening Clock \u2192 tapping Add alarm"
+        fab = "416,1836,664,2084"
+        hey_overlay("sample", stage="tap_pointer", app="Clock", detail=caption, words=fab)
+        time.sleep(1.8)
+        shot(f"{p}53c_tap_pointer")
+        sh("settings put global animator_duration_scale 0")
+        hey_overlay("sample", stage="tap_pointer", app="Clock", detail=caption, words=fab)
+        time.sleep(1.2)
+        shot(f"{p}53d_tap_pointer_no_animations")
         sh("settings put global animator_duration_scale 1")
         hey_overlay("sample", stage="hide")
         time.sleep(1.5)
@@ -782,7 +794,7 @@ def main():
         ("28_backup", "general/backup"),
         ("29_system", "vdisplay/system"),
     ]
-    EXTRA_SCROLLS = {"10_settings": 4, "16_tools": 2, "15_permissions": 1, "27_about": 1, "27b_report": 2}
+    EXTRA_SCROLLS = {"10_settings": 6, "16_tools": 2, "15_permissions": 1, "27_about": 1, "27b_report": 2}
     only = os.environ.get("SHOT_ROUTES")
     for name, route in routes:
         if only and route not in only.split(","):
@@ -881,7 +893,7 @@ def main():
         shot(p + "37b_keyboard_closed")
     back(wait=1.5)
     focus_report()
-    if find("^Ask Atom anything$|^Ask Atom"):
+    if find("^Ask ATOM anything$|^Ask ATOM"):
         print("[capture] the panel is still open after Back; closing it with its X")
         tap("^Close$", wait=1.5)
     window_frames()
@@ -907,7 +919,7 @@ def main():
         back(wait=2.5)
         shot(p + "42_keyboard_measured_closed")
     back(wait=1.5)
-    if find("^Ask Atom anything$"):
+    if find("^Ask ATOM anything$"):
         tap("^Close$", wait=1.5)
     print("=====LOGCAT AtomOverlay=====")
     print(sh("logcat -d -s AtomOverlay:I | tail -20"))

@@ -88,7 +88,7 @@
     <string name="linux_mode">Execution mode</string>
     <string name="linux_mode_standard">Standard</string>
     <string name="linux_mode_root">Root</string>
-    <string name="linux_mode_standard_body">PRoot, no root needed. Private to Atom.</string>
+    <string name="linux_mode_standard_body">PRoot, no root needed. Private to ATOM.</string>
     <string name="linux_mode_root_body">chroot in its own mount namespace: native speed. Needs root.</string>
     <string name="linux_root_lost">Root access is gone. Your Linux files are kept. Switch to Standard to keep using them, or restore root.</string>
     <string name="linux_use_standard">Use Standard (PRoot)</string>
@@ -164,7 +164,7 @@
     <string name="health_run">Run check</string>
     <string name="health_running">Checking…</string>
     <string name="health_repair">Repair</string>
-    <string name="health_repair_body">Rewrites Atom\'s settings in the system, recovers half-installed packages and reinstalls missing base tools.</string>
+    <string name="health_repair_body">Rewrites ATOM\'s settings in the system, recovers half-installed packages and reinstalls missing base tools.</string>
     <string name="health_never">Not checked yet.</string>
 
     <!-- Shared folders -->
@@ -175,7 +175,7 @@
     <string name="folders_name">Name</string>
     <string name="folders_path">Android path</string>
     <string name="folders_remove">Remove</string>
-    <string name="folders_unreadable">Atom cannot read this folder; allow file access on the Workspace page.</string>
+    <string name="folders_unreadable">ATOM cannot read this folder; allow file access on the Workspace page.</string>
     <string name="folders_empty">No shared folders</string>
     <string name="folders_empty_body">Add an Android folder to use it inside Linux.</string>
     <string name="folders_list">Mounted folders · %1$d</string>
@@ -200,7 +200,7 @@
     <!-- Workspace -->
     <string name="workspace_title">Workspace and files</string>
     <string name="workspace_private">Private workspace</string>
-    <string name="workspace_private_body">/workspace, Atom\'s own folder, always available to Linux. %1$s used.</string>
+    <string name="workspace_private_body">/workspace, ATOM\'s own folder, always available to Linux. %1$s used.</string>
     <string name="workspace_public">Public directory access</string>
     <string name="workspace_public_granted">Authorized; the terminal can access public directories</string>
     <string name="workspace_public_denied">Not allowed yet. Linux sees an empty /sdcard until you allow all-files access.</string>

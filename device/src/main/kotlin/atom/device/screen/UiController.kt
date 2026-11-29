@@ -10,11 +10,13 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityWindowInfo
+import atom.core.tool.ActionOutcome
 import atom.core.tool.ToolResult
 import atom.device.Accessibility
 import atom.device.AtomAccessibilityService
 import atom.device.ShellExecutor
 import atom.device.ShellTier
+import atom.ui.feature.TapPointer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,14 +40,32 @@ internal object UiController {
     private const val MAX_NODES = 1_500
     private const val MAX_DEPTH = 64
 
+    /** Room for the outline a lookup by name renders (only to find the element; nothing is shown). */
+    private const val LOOKUP_CHARS = 30_000
+
+    /** Half the size of the pointer's ring around a bare point, in dp. */
+    private const val POINT_AIM_DP = 22f
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ui = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + ui)
 
-    private class Ref(val node: AccessibilityNodeInfo, val fingerprint: String)
+    /** [label] is what the element's line in read_screen said, for finding it by its text ([byText]). */
+    private class Ref(val node: AccessibilityNodeInfo, val fingerprint: String, val label: String = "")
 
     /** id ("n12") to live node from the latest read. Touched only on [ui]. */
     private var registry: Map<String, Ref> = emptyMap()
+
+    /**
+     * id to the label its line showed in the latest read of this task, kept (as text only) when the live nodes are
+     * dropped, so an id the model still holds can be found again by what it said. Touched only on [ui].
+     */
+    private var lastLabels: Map<String, String> = emptyMap()
+
+    /** A new task starts: ids from an earlier task's reads mean nothing to it. */
+    fun newTask() {
+        scope.launch { lastLabels = emptyMap() }
+    }
 
     /** Used for key-event fallbacks when the accessibility API cannot submit. */
     @Volatile
@@ -96,11 +116,12 @@ internal object UiController {
             val tree = snapshot(root, raw, 0)
             val result = ScreenRenderer.render(listOf(tree), screen, maxChars)
 
-            val keep = result.ids.mapValues { (_, handle) -> raw[handle].let { Ref(it, it.fingerprint()) } }
+            val keep = result.ids.mapValues { (id, handle) -> raw[handle].let { Ref(it, it.fingerprint(), result.labels[id].orEmpty()) } }
             val kept = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<AccessibilityNodeInfo, Boolean>())
             keep.values.forEach { kept += it.node }
             raw.forEach { if (it !in kept) it.release() }
             replaceRegistry(keep)
+            lastLabels = result.labels
 
             buildString {
                 append("app: ").append(root.packageName ?: "unknown")
@@ -192,16 +213,78 @@ internal object UiController {
     // ---- node lookup ---------------------------------------------------------------------------------
 
     /** The cached node for [id], refreshed; throws a stale-id error the model can act on. */
-    private fun resolve(id: String): AccessibilityNodeInfo {
-        val key = id.trim().lowercase().removePrefix("#").let { if (it.startsWith("n")) it else "n$it" }
-        val ref = registry[key] ?: throw UiError(
-            "Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.",
-        )
-        val n = ref.node
-        if (!n.refresh() || !n.isVisibleToUser || n.fingerprint() != ref.fingerprint) {
-            throw UiError("Element $key is stale (the screen changed since the last read). Call read_screen again for fresh ids.")
+    private fun resolve(svc: AccessibilityService, id: String): AccessibilityNodeInfo {
+        val key = keyOf(id)
+        registry[key]?.let { ref ->
+            val n = ref.node
+            if (!n.refresh() || !n.isVisibleToUser || n.fingerprint() != ref.fingerprint) {
+                throw UiError("Element $key is stale (the screen changed since the last read). Call read_screen again for fresh ids.")
+            }
+            return n
         }
-        return n
+        // An id of this task's latest read whose node was dropped: the element that showed the same text, if it is on
+        // the screen now.
+        lastLabels[key]?.takeIf { ElementNames.isName(it) }?.let { label -> found(svc, label)?.let { return it } }
+        // A small model often names the element instead of giving its id ("network-internet"): the element with that
+        // text is used then, from the latest read if it is still there, else from the screen as it is now.
+        if (ElementNames.isName(id)) {
+            byText(id)?.let { ref ->
+                val n = ref.node
+                if (n.refresh() && n.isVisibleToUser && n.fingerprint() == ref.fingerprint) return n
+            }
+            found(svc, id)?.let { return it }
+        }
+        throw UiError("Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.")
+    }
+
+    /** The node [lookup] found, kept until the next lookup; touched only on [ui]. */
+    private var looseNode: AccessibilityNodeInfo? = null
+
+    /** The name [looseNode] was found for, while one tap runs (its check, its try and its retry); else null. */
+    private var looseName: String? = null
+
+    /** The element named [name]: the one this tap already found while it is still on screen, else a fresh [lookup]. */
+    private fun found(svc: AccessibilityService, name: String): AccessibilityNodeInfo? {
+        looseNode?.takeIf { looseName == name && it.refresh() && it.isVisibleToUser }?.let { return it }
+        return lookup(svc, name).also { looseName = if (it != null) name else null }
+    }
+
+    /** Where an action is aimed: the window (null: the app in front) and, for an element, its box on screen. */
+    internal class Aim(val window: Int?, val box: Box?)
+
+    /** The element [id] (see [resolve]): its window, and its box when [withBox]. */
+    private suspend fun aimAt(svc: AccessibilityService, id: String, withBox: Boolean): Aim = withContext(ui) {
+        val n = resolve(svc, id)
+        Aim(n.windowId.takeIf { it >= 0 }, if (withBox) n.box() else null)
+    }
+
+    /**
+     * The element named [name] on the screen as it is now: one walk like read_screen's, without touching the ids of
+     * the model's latest read (they stay what the model saw).
+     */
+    private fun lookup(svc: AccessibilityService, name: String): AccessibilityNodeInfo? {
+        val root = svc.rootInActiveWindow ?: return null
+        val raw = ArrayList<AccessibilityNodeInfo>()
+        val result = ScreenRenderer.render(listOf(snapshot(root, raw, 0)), screenBox(svc), LOOKUP_CHARS)
+        val ids = result.ids.keys.toList()
+        val labels = ids.map { ElementNames.Label(result.labels[it], raw[result.ids.getValue(it)].isClickable) }
+        val pick = ElementNames.match(name, labels)?.let { raw[result.ids.getValue(ids[it])] }
+        raw.forEach { if (it !== pick) it.release() }
+        looseNode?.release()
+        looseNode = pick
+        return pick
+    }
+
+    private fun keyOf(id: String): String = id.trim().lowercase().removePrefix("#").let { if (it.startsWith("n")) it else "n$it" }
+
+    /** True when [id] is not an id of the latest read but was matched to an element by its text. */
+    private fun byTextOnly(id: String): Boolean = registry[keyOf(id)] == null
+
+    /** The element of the latest read whose text or description is what [name] says ([ElementNames.match]). */
+    private fun byText(name: String): Ref? {
+        val labels = registry.values.map { ref -> ElementNames.Label(ref.label, ref.node.isClickable) }
+        val i = ElementNames.match(name, labels) ?: return null
+        return registry.values.elementAt(i)
     }
 
     /** [n] itself or its nearest ancestor matching [test]; ancestors obtained go into [bag]. */
@@ -227,57 +310,131 @@ internal object UiController {
 
     // ---- actions -------------------------------------------------------------------------------------
 
-    suspend fun tap(svc: AtomAccessibilityService, id: String?, x: Int?, y: Int?, long: Boolean): String {
+    /**
+     * Taps [id] (or the point [x],[y]) and checks that the screen reacted. When nothing at all happened, it tries the
+     * one other way once (see [ActionCheck.retryWay]) before reporting "submitted, unconfirmed".
+     */
+    suspend fun tap(svc: AtomAccessibilityService, id: String?, x: Int?, y: Int?, long: Boolean, suffix: String = ""): ToolResult {
+        val point = if (id == null) requirePoint(svc, x, y) else null
+        aim(svc, id, point)
+        var first = ActionCheck.TapWay.Click
+        withContext(ui) { looseName = null }
+        return checked(
+            svc,
+            // The element is found first, so the screen is read before the tap from the window it is in.
+            target = id?.let { { aimAt(svc, it, withBox = true) } },
+            action = {
+                val (done, way) = tapOnce(svc, id, point, long, null)
+                first = way
+                done + suffix
+            },
+            retry = {
+                // A bare point: the element of the latest read under it, by its click action; else the same touch.
+                val under = point?.let { (px, py) -> ActionCheck.elementAt(px, py, candidates(long)) }
+                if (under != null) {
+                    tapOnce(svc, under.id, null, long, ActionCheck.TapWay.Click).first.let { "by tapping the element under it ($it)" }
+                } else {
+                    val way = ActionCheck.retryWay(first, element = id != null)
+                    tapOnce(svc, id, point, long, way).first.let { "as a ${if (way == ActionCheck.TapWay.Click) "click action" else "touch"} ($it)" }
+                }
+            },
+        )
+    }
+
+    /**
+     * Shows the run overlay's pointer on what is about to be tapped and waits until it got there ([TapPointer]); a
+     * no-op while the overlay is not listening (no run on screen, overlays not allowed).
+     */
+    private suspend fun aim(svc: AtomAccessibilityService, id: String?, point: Pair<Int, Int>?) {
+        if (!TapPointer.listening) return
+        val target = if (id != null) {
+            withContext(ui) {
+                runCatching {
+                    val n = resolve(svc, id)
+                    @Suppress("DEPRECATION")
+                    val label = (n.text?.takeUnless { n.isShowingHintText } ?: n.contentDescription)?.toString()?.replace(Regex("\\s+"), " ")
+                    n.box().clampTo(screenBox(svc)) to label?.take(40)
+                }.getOrNull()
+            }
+        } else {
+            point?.let { (px, py) ->
+                val r = (POINT_AIM_DP * svc.resources.displayMetrics.density).toInt()
+                Box(px - r, py - r, px + r, py + r) to null
+            }
+        } ?: return
+        val (b, label) = target
+        TapPointer.aimAt(b.left, b.top, b.right, b.bottom, label)
+    }
+
+    /**
+     * One tap, the given [way] or (null) the usual one: an element's click action, else a touch at its centre; a point
+     * is always a touch. Returns what was done and how.
+     */
+    private suspend fun tapOnce(
+        svc: AtomAccessibilityService,
+        id: String?,
+        point: Pair<Int, Int>?,
+        long: Boolean,
+        way: ActionCheck.TapWay?,
+    ): Pair<String, ActionCheck.TapWay> {
         val verb = if (long) "Long-pressed" else "Tapped"
         if (id == null) {
-            val (px, py) = requirePoint(svc, x, y)
-            if (!tapAt(svc, px, py, long)) throw UiError("The system rejected the gesture at ($px,$py).")
-            return "$verb ($px,$py)"
+            val (px, py) = point ?: throw UiError("Give either an element id from read_screen, or both x and y.")
+            val dropped = ActionFaults.miss()
+            if (!dropped && !tapAt(svc, px, py, long)) throw UiError("The system rejected the gesture at ($px,$py).")
+            return "$verb ($px,$py)" to ActionCheck.TapWay.Gesture
         }
         val target = withContext(ui) {
             withBag { bag ->
-                val n = resolve(id)
-                val label = n.shortLabel()
+                val n = resolve(svc, id)
+                val label = n.shortLabel() + if (byTextOnly(id)) " (found by its text)" else ""
+                // Counted only for a tap that is really about to go out, never for one that failed before it.
+                val dropped = ActionFaults.miss()
                 val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
-                val actor = selfOrAncestor(n, bag) { if (long) it.isLongClickable else it.isClickable }
-                if (actor != null && actor.isEnabled && actor.performAction(action)) {
-                    TapPlan(done = "$verb $id$label")
+                val actor = if (way == ActionCheck.TapWay.Gesture) null else selfOrAncestor(n, bag) { if (long) it.isLongClickable else it.isClickable }
+                if (actor != null && actor.isEnabled && (dropped || actor.performAction(action))) {
+                    TapPlan(done = "$verb $id$label", way = ActionCheck.TapWay.Click)
                 } else {
                     val c = n.box().clampTo(screenBox(svc))
-                    TapPlan(fallback = c.centerX to c.centerY, done = "$verb $id$label by gesture at (${c.centerX},${c.centerY})")
+                    TapPlan(
+                        fallback = c.centerX to c.centerY,
+                        done = "$verb $id$label by touch at (${c.centerX},${c.centerY})",
+                        way = ActionCheck.TapWay.Gesture,
+                        dropped = dropped,
+                    )
                 }
             }
         }
         target.fallback?.let { (px, py) ->
-            if (!tapAt(svc, px, py, long)) throw UiError("Could not tap $id: neither the click action nor a gesture worked.")
+            if (!target.dropped && !tapAt(svc, px, py, long)) throw UiError("Could not tap $id: neither the click action nor a gesture worked.")
         }
-        return target.done
+        return target.done to target.way
     }
 
-    private class TapPlan(val done: String, val fallback: Pair<Int, Int>? = null)
+    private class TapPlan(val done: String, val way: ActionCheck.TapWay, val fallback: Pair<Int, Int>? = null, val dropped: Boolean = false)
+
+    /** The elements of the latest read_screen that are still on screen unchanged, for tapping by area or by point. */
+    private suspend fun candidates(long: Boolean): List<TapArea.Candidate> = withContext(ui) {
+        registry.mapNotNull { (id, ref) ->
+            val n = ref.node
+            if (!n.refresh() || !n.isVisibleToUser || n.fingerprint() != ref.fingerprint) {
+                null
+            } else {
+                TapArea.Candidate(id, n.box(), clickable = if (long) n.isLongClickable else n.isClickable)
+            }
+        }
+    }
 
     /**
      * Tap by area: the best element of the latest read_screen inside [region] (see [TapArea.best]); without one,
      * the centre of the region.
      */
-    suspend fun tapArea(svc: AtomAccessibilityService, region: Box, long: Boolean): String {
-        val verb = if (long) "Long-pressed" else "Tapped"
+    suspend fun tapArea(svc: AtomAccessibilityService, region: Box, long: Boolean): ToolResult {
         val screen = screenBox(svc)
-        val candidates = withContext(ui) {
-            registry.mapNotNull { (id, ref) ->
-                val n = ref.node
-                if (!n.refresh() || !n.isVisibleToUser || n.fingerprint() != ref.fingerprint) {
-                    null
-                } else {
-                    TapArea.Candidate(id, n.box(), clickable = if (long) n.isLongClickable else n.isClickable)
-                }
-            }
-        }
-        TapArea.best(region, candidates)?.let { return tap(svc, it.id, null, null, long) + " (best element in the area)" }
+        TapArea.best(region, candidates(long))?.let { return tap(svc, it.id, null, null, long, " (best element in the area)") }
         val (x, y) = TapArea.centre(region, screen)
             ?: throw UiError("The area is outside the screen (${screen.width}x${screen.height}).")
-        if (!tapAt(svc, x, y, long)) throw UiError("The system rejected the gesture at ($x,$y).")
-        return "$verb the centre of the area at ($x,$y)"
+        return tap(svc, null, x, y, long, " (the centre of the area)")
     }
 
     private fun requirePoint(svc: AccessibilityService, x: Int?, y: Int?): Pair<Int, Int> {
@@ -333,7 +490,7 @@ internal object UiController {
         val (summary, needsKeyEnter) = withContext(ui) {
             withBag { bag ->
                 val start = if (id != null) {
-                    resolve(id)
+                    resolve(svc, id)
                 } else {
                     bag.add(svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))
                         ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
@@ -357,7 +514,15 @@ internal object UiController {
                 }
 
                 field.refresh()
-                val shown = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+                var shown = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+                if (!field.isPassword && shown != value && how.isEmpty()) {
+                    // The field took the action but shows something else: one more way, a paste over its text.
+                    if (pasteInto(svc, field, value, shown.length)) {
+                        field.refresh()
+                        shown = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+                        how = if (shown == value) " (set-text did not take, so it was pasted)" else " (tried set-text and paste)"
+                    }
+                }
                 val check = when {
                     field.isPassword -> ""
                     shown == value -> ""
@@ -390,7 +555,7 @@ internal object UiController {
     suspend fun paste(svc: AtomAccessibilityService, id: String?): Typed = withContext(ui) {
         withBag { bag ->
             val start = if (id != null) {
-                resolve(id)
+                resolve(svc, id)
             } else {
                 bag.add(svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))
                     ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
@@ -445,11 +610,25 @@ internal object UiController {
         return field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
     }
 
-    suspend fun scroll(svc: AtomAccessibilityService, id: String?, direction: String): String {
+    /** Scrolls and checks that the content moved; a scroll action that moved nothing is tried once as a swipe. */
+    suspend fun scrollChecked(svc: AtomAccessibilityService, id: String?, direction: String): ToolResult {
+        var swiped = false
+        withContext(ui) { looseName = null }
+        return checked(
+            svc,
+            // A scrolled list shows other rows in the same places: any text that changed counts, so no box.
+            target = id?.let { { aimAt(svc, it, withBox = false) } },
+            action = { scroll(svc, id, direction, swipe = false).also { swiped = it.endsWith("by swipe") } },
+            retry = { if (swiped) null else "by swipe (${scroll(svc, id, direction, swipe = true)})" },
+            nothingNote = " Nothing moved; the list may already be at its end. Call read_screen before acting again.",
+        )
+    }
+
+    suspend fun scroll(svc: AtomAccessibilityService, id: String?, direction: String, swipe: Boolean = false): String {
         val plan = withContext(ui) {
             withBag { bag ->
                 val start = if (id != null) {
-                    resolve(id)
+                    resolve(svc, id)
                 } else {
                     val root = bag.add(svc.rootInActiveWindow) ?: throw UiError("No window to scroll. Call read_screen.")
                     largestScrollable(root, bag)
@@ -477,7 +656,7 @@ internal object UiController {
                 }
                 val label = target.shortLabel()
                 when {
-                    action == null -> ScrollPlan(gestureIn = target.box(), done = "Scrolled $direction by swipe")
+                    action == null || swipe -> ScrollPlan(gestureIn = target.box(), done = "Scrolled$label $direction by swipe")
                     target.performAction(action.id) -> ScrollPlan(done = "Scrolled$label $direction")
                     else -> throw UiError("Cannot scroll $direction any further (already at the end).")
                 }
@@ -570,7 +749,202 @@ internal object UiController {
             result != "done" -> " Nothing visibly changed; call read_screen to check before acting again."
             else -> ""
         }
-        return ToolResult.ok("Outcome: $result. $done; $state; foreground: $fg.$note")
+        return ToolResult(
+            "Outcome: $result. $done; $state; foreground: $fg.$note",
+            outcome = if (result == "done") ActionOutcome.Confirmed else ActionOutcome.Unconfirmed,
+        )
+    }
+
+    /**
+     * Runs [action] and checks it the cheap way: a reading of the apps on screen before and after ([reading]). When
+     * nothing at all happened (same content, no event from an app), [retry] gets one go (it returns what it did, or
+     * null when there is no other way) and is checked the same way. Reports "done" only for a visible change.
+     */
+    suspend fun checked(
+        svc: AtomAccessibilityService,
+        action: suspend () -> String,
+        retry: (suspend () -> String?)? = null,
+        nothingNote: String = " Nothing visibly changed; call read_screen to check before acting again.",
+        /**
+         * Only what apps show counts (their windows, a keyboard, a dialog): the status bar, the notification shade and
+         * the navigation bar change on their own. False for system actions, whose effect is exactly there.
+         */
+        appsOnly: Boolean = true,
+        /** Where the action is aimed (a tapped element), found before the screen is read; null: the app in front. */
+        target: (suspend () -> Aim)? = null,
+    ): ToolResult {
+        // The look before must be steady: an app still coming to the front or loading (on a slow phone well after the
+        // last action reported settled) would read as this action's effect. Two looks a quiet moment apart must agree
+        // on what would count; until they do (at most STEADY_CAP_MS), the action waits.
+        val steadyBy = System.nanoTime() / 1_000_000 + STEADY_CAP_MS
+        var aim = target?.invoke()
+        var before = reading(svc, appsOnly, aim?.window)
+        var steady = false
+        while (true) {
+            Accessibility.settle.awaitSettleDetailed(initialQuietMs = STEADY_MS)
+            val nextAim = target?.invoke()
+            val next = reading(svc, appsOnly, before?.target ?: nextAim?.window)
+            steady = nextAim?.box == aim?.box && ActionCheck.steady(before, next, nextAim?.box)
+            aim = nextAim
+            before = next
+            if (steady || System.nanoTime() / 1_000_000 > steadyBy) break
+        }
+        // Window events from the shade or the status bar (the shade still closing after open_app) are not the app's
+        // reaction, unless the action is aimed there.
+        val ignored = if (appsOnly && before?.onSystem != true) ActionCheck.SYSTEM_UI else emptySet()
+        var done = action()
+        // A slow phone can take a second or two to show the first sign of a reaction (a new page starting).
+        var settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = REACT_MS)
+        var seen = look(svc, appsOnly, before, aim, settle.changedApart(ignored), ignored)
+        if (steady && seen.nothing && retry != null) {
+            val again = retry()
+            if (again != null) {
+                settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = REACT_MS)
+                seen = look(svc, appsOnly, before, aim, settle.changedApart(ignored), ignored)
+                done = ActionCheck.describeRetry(done, again, seen.confirmed)
+            }
+        }
+        val fg = foreground(svc)
+        val state = if (settle.settled) "screen settled" else "screen still changing after 3s"
+        // A screen that never held still before the action: what changed cannot be told apart from what it was doing
+        // anyway, so nothing is reported done (nor tried again: the action may have worked).
+        val outcome = if (steady) ActionCheck.outcomeOf(seen) else ActionOutcome.Unconfirmed
+        val result = if (outcome == ActionOutcome.Confirmed) "done" else "submitted, unconfirmed"
+        val elsewhere = seen.diff?.elsewhere.orEmpty()
+        val note = when {
+            outcome == ActionOutcome.Confirmed -> seen.diff?.why?.let { " Seen: $it." }.orEmpty()
+            !steady -> " The screen was still changing before the action, so its effect could not be told apart; call " +
+                "read_screen to check before acting again."
+            elsewhere.isNotEmpty() -> " Only other text on the screen changed (" + elsewhere.joinToString(", ") { "\"${it.take(40)}\"" } +
+                "), which the app may have updated on its own; call read_screen to check before acting again."
+            seen.diff?.other == true -> " Only other parts of the screen changed, which the app may have done on its own; call " +
+                "read_screen to check before acting again."
+            else -> nothingNote
+        }
+        return ToolResult("Outcome: $result. $done; $state; foreground: $fg.$note", outcome = outcome)
+    }
+
+    /**
+     * The look after an action, compared with [before]. When it shows nothing at all, one more look a quiet moment
+     * later, so a reaction that is only just starting is not taken for none (and the action is not repeated over it).
+     */
+    private suspend fun look(
+        svc: AccessibilityService,
+        appsOnly: Boolean,
+        before: ActionCheck.Reading?,
+        aim: Aim?,
+        events: Boolean,
+        ignored: Set<String>,
+    ): ActionCheck.Seen {
+        val seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), events, aim?.box)
+        if (!seen.nothing) return seen
+        val more = Accessibility.settle.awaitSettleDetailed(initialQuietMs = STEADY_MS).changedApart(ignored)
+        return ActionCheck.seen(before, reading(svc, appsOnly, before?.target), events || more, aim?.box)
+    }
+
+    /** How long the screen must be quiet between the two looks before an action, and how long it may take to get so. */
+    private const val STEADY_MS = 600L
+    private const val STEADY_CAP_MS = 3_000L
+
+    /** How long an action's first visible reaction may take (a new page starting on a slow phone). */
+    private const val REACT_MS = 2_500L
+
+    /**
+     * What [checked] compares. With [appsOnly]: the app windows (see [ActionCheck.Reading]) and the content of window
+     * [target] (the window a tapped element is in, read from there even while another window is the active one: the
+     * shade closing, an app coming to the front), else of the active window, else of the topmost app window. Without:
+     * the whole screen as [screenSignature] reads it. Null when nothing can be read. Keeps no node.
+     */
+    suspend fun reading(svc: AccessibilityService, appsOnly: Boolean = true, target: Int? = null): ActionCheck.Reading? = withContext(ui) {
+        // The whole screen as one node: any change in it counts.
+        if (!appsOnly) {
+            return@withContext screenSignature(svc)?.let { ActionCheck.Reading(emptyMap(), null, listOf(ActionCheck.Node(it, "", Box(0, 0, 0, 0)))) }
+        }
+        val windows = runCatching { svc.windows }.getOrDefault(emptyList())
+        try {
+            if (windows.isEmpty()) return@withContext null
+            withBag { bag ->
+                val apps = LinkedHashMap<Int, Long>()
+                val roots = HashMap<Int, AccessibilityNodeInfo>()
+                val system = HashSet<Int>()
+                var active: Int? = null
+                var top: AccessibilityWindowInfo? = null
+                for (w in windows) {
+                    // ATOM's own windows (the run capsule, the glow, the bubble) change while it works: never counted.
+                    if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                    val root = bag.add(w.root)
+                    if (root?.packageName?.toString() == svc.packageName) continue
+                    // The system's windows (status bar, shade, navigation bar) change on their own: they are not app
+                    // windows, and their content counts only when the action is aimed there (a tile in the open shade).
+                    if (w.type == AccessibilityWindowInfo.TYPE_SYSTEM) {
+                        system += w.id
+                    } else {
+                        apps[w.id] = ActionCheck.Signature().add(w.type).add(w.title?.toString()).value
+                    }
+                    if (root != null) roots[w.id] = root
+                    if (w.isActive) active = w.id
+                    val t = top
+                    if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && (t == null || w.layer > t.layer)) top = w
+                }
+                val pick = target ?: active ?: top?.id
+                ActionCheck.Reading(apps, pick, pick?.let { roots[it] }?.let { nodesOf(it, bag) }, onSystem = pick in system)
+            }
+        } finally {
+            windows.forEach { it.release() }
+        }
+    }
+
+    /**
+     * The visible nodes under [root] in order, up to [MAX_NODES]: what places each (class, view id, state, bounds,
+     * children) and what it says. Focus counts only on text fields (a tapped field takes it); elsewhere it moves when
+     * a window gains focus, which is no reaction.
+     */
+    private fun nodesOf(root: AccessibilityNodeInfo, bag: NodeBag, focus: Boolean = false): List<ActionCheck.Node> {
+        val out = ArrayList<ActionCheck.Node>()
+        val r = android.graphics.Rect()
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        var visited = 0
+        while (queue.isNotEmpty() && visited++ < MAX_NODES) {
+            val n = queue.removeFirst()
+            if (n.isVisibleToUser) {
+                n.getBoundsInScreen(r)
+                val shape = ActionCheck.Signature().add(n.className?.toString()).add(n.viewIdResourceName)
+                    .add(n.isChecked).add(n.isSelected).add(n.isFocused && (focus || n.isEditable)).add(n.isEnabled).add(n.childCount)
+                    .add(r.left).add(r.top).add(r.right).add(r.bottom).value
+                val says = n.text?.toString().orEmpty() + ActionCheck.SEP + n.contentDescription?.toString().orEmpty()
+                out += ActionCheck.Node(shape, says, Box(r.left, r.top, r.right, r.bottom))
+                for (i in 0 until n.childCount) bag.add(n.getChild(i))?.let(queue::add)
+            }
+        }
+        return out
+    }
+
+    /**
+     * A fingerprint of the whole screen, for system actions (back, home, the shade): the windows (type, layer,
+     * bounds, title) and the visible nodes of the active window, up to [MAX_NODES]. Null when nothing can be read.
+     * Keeps no node.
+     */
+    private fun screenSignature(svc: AccessibilityService): Long? {
+        val sig = ActionCheck.Signature()
+        val windows = runCatching { svc.windows }.getOrDefault(emptyList())
+        return try {
+            val r = android.graphics.Rect()
+            withBag { bag ->
+                for (w in windows) {
+                    if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                    if (bag.add(w.root)?.packageName?.toString() == svc.packageName) continue
+                    w.getBoundsInScreen(r)
+                    sig.add(w.type).add(w.layer).add(w.isActive).add(w.title?.toString()).add(r.left).add(r.top).add(r.right).add(r.bottom)
+                }
+            }
+            withBag { bag ->
+                val root = bag.add(svc.rootInActiveWindow) ?: return@withBag if (windows.isEmpty()) null else sig.value
+                nodesOf(root, bag, focus = true).forEach { sig.add(it.shape).add(it.says) }
+                sig.value
+            }
+        } finally {
+            windows.forEach { it.release() }
+        }
     }
 
     /** Waits on window events (no polling) until [pkg] is in front; null on timeout. */

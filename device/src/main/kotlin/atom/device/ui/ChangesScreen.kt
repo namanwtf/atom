@@ -63,7 +63,7 @@ fun ChangesScreen(nav: FeatureNav) {
         AlertDialog(
             onDismissRequest = { confirmToday = false },
             title = { Text("Undo everything from today?") },
-            text = { Text("Atom puts back each setting it changed today, newest first.") },
+            text = { Text("ATOM puts back each setting it changed today, newest first.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmToday = false
@@ -85,7 +85,7 @@ fun ChangesScreen(nav: FeatureNav) {
         item {
             AtomCard {
                 Text(
-                    "Every switch, level, rule or setting Atom changes is recorded with how it was before. Undo puts it back and checks it.",
+                    "Every switch, level, rule or setting ATOM changes is recorded with how it was before. Undo puts it back and checks it.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

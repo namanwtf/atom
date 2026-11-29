@@ -78,7 +78,15 @@ object PermissionAsks {
         queue.update { list -> list.filterNot { it.key == ask.key } }
     }
 
-    /** Drops [ask] without remembering an answer (it went stale before it could be shown). */
+    /**
+     * Whether [ask] should still be shown at [now]: it is not stale, and (for runtime permissions) at least one of
+     * them is still missing. An ask queued while the app was away is dropped once the user allowed it elsewhere
+     * (Android's settings, the Permissions page) instead of asking for something already granted.
+     */
+    fun stillWanted(ask: PermissionAsk, now: Long, isGranted: (String) -> Boolean): Boolean =
+        now - ask.raisedAt <= STALE_MS && (ask.permissions.isEmpty() || ask.permissions.any { !isGranted(it) })
+
+    /** Drops [ask] without remembering an answer (it went stale, or was granted, before it could be shown). */
     fun drop(ask: PermissionAsk) = queue.update { list -> list.filterNot { it.key == ask.key } }
 
     /**

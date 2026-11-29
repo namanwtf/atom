@@ -18,6 +18,7 @@ import atom.app.agent.PendingApproval
 import atom.app.agent.RunOutcome
 import atom.app.ui.MainActivity
 import atom.app.ui.chat.ChatLinkActivity
+import atom.app.ui.report.ReportRoutes
 import atom.app.ui.common.humanizeTool
 import atom.core.llm.Role
 import atom.core.runtime.LiveUpdate
@@ -197,16 +198,18 @@ class TaskNotifications(private val context: Context) {
      * Heads-up so the user can answer while Atom is driving another app. When lock-screen notifications hide
      * sensitive content, only "Atom needs your approval" shows there (no action text, no buttons). Either way Allow
      * asks for the device credential first on Android 12+, and on Android 11 [TaskActionReceiver] ignores an Allow
-     * tapped while the device is locked.
+     * tapped while the device is locked. Tapping it, or Open to review, opens [conversationId]: the dialog is part
+     * of that conversation's chat, so the app's last screen (a settings page) would not show it.
      */
-    fun showApproval(pending: PendingApproval) {
+    fun showApproval(pending: PendingApproval, conversationId: String?) {
         if (!canPost()) return
+        val open = conversationId?.let(::openConversation) ?: openApp()
         val publicVersion = base(CH_APPROVAL)
             .setContentTitle(context.getString(R.string.notif_waiting_title))
             .setContentText(context.getString(R.string.notif_unlock_to_answer))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setContentIntent(openApp())
+            .setContentIntent(open)
             .build()
         val allow = NotificationCompat.Action.Builder(0, context.getString(R.string.confirm_allow), approvalAction(pending.id, approve = true))
             .setAuthenticationRequired(true)
@@ -224,9 +227,9 @@ class TaskNotifications(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setTimeoutAfter((pending.expiresAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000))
             .setAutoCancel(true)
-            .setContentIntent(openApp())
+            .setContentIntent(open)
             .addAction(0, context.getString(R.string.confirm_deny), approvalAction(pending.id, approve = false))
-            .apply { if (answerInApp) addAction(0, context.getString(R.string.notif_open_to_review), openApp()) else addAction(allow) }
+            .apply { if (answerInApp) addAction(0, context.getString(R.string.notif_open_to_review), open) else addAction(allow) }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
             .build()
@@ -249,6 +252,12 @@ class TaskNotifications(private val context: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text.ifBlank { title }))
             .setAutoCancel(true)
             .setContentIntent(openConversation(run.conversation.id))
+            .apply {
+                // A failed run offers the report about it, as the chat does under the failed run.
+                if (run.outcome == RunOutcome.Failed) {
+                    addAction(0, context.getString(R.string.chat_report_problem), reportProblem(run.conversation.id))
+                }
+            }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 // The lock screen gets only "Task done" (or failed): no conversation title, no answer text.
@@ -306,6 +315,13 @@ class TaskNotifications(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    private fun reportProblem(conversationId: String): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQ_REPORT + childId(conversationId),
+        MainActivity.routeIntent(context, ReportRoutes.forConversation(conversationId)),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun broadcast(action: String, conversationId: String?, requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
         requestCode,
@@ -343,6 +359,7 @@ class TaskNotifications(private val context: Context) {
         private const val REQ_PAUSE = 15
         private const val REQ_RESUME = 16
         private const val REQ_OPEN_CONVERSATION = 17
+        private const val REQ_REPORT = 18
 
         /** Black, so phones draw the emblem on a black disc like the launcher icon. */
         private const val ACCENT = 0xFF000000.toInt()

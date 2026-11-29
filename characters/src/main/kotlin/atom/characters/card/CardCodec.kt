@@ -168,7 +168,7 @@ object CardCodec {
             stPosition == 1 -> Placement.AfterDefinition
             stPosition == null || stPosition == 0 -> Placement.BeforeDefinition
             else -> {
-                notes += "Originally placed ${stPositionName(stPosition, ext?.int("depth") ?: o.int("depth"))}; Atom inserts it after the character definition instead."
+                notes += "Originally placed ${stPositionName(stPosition, ext?.int("depth") ?: o.int("depth"))}; ATOM inserts it after the character definition instead."
                 Placement.AfterDefinition
             }
         }

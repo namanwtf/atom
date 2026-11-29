@@ -1,5 +1,6 @@
 package atom.ui.components
 
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -333,7 +334,7 @@ fun AtomTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     TextButton(
         text = text,
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.defaultMinSize(minHeight = AtomSizes.ButtonMinHeight),
         enabled = enabled,
         colors = if (primary) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
     )

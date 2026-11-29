@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import atom.core.agent.TaskVerdict
 import atom.overlay.Overlay
 import atom.overlay.OverlayRuntime
 import atom.overlay.assistant.AssistantController
@@ -29,6 +30,7 @@ import atom.ui.feature.HostRun
 import atom.ui.feature.RunPhase
 import atom.ui.feature.RunSource
 import atom.ui.feature.StepState
+import atom.ui.feature.TapPointer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,6 +59,8 @@ internal data class ResultView(
     val ok: Boolean,
     val text: String,
     val usedScreen: Boolean,
+    /** The task-level check, for a run that acted on the phone. */
+    val verdict: TaskVerdict? = null,
 )
 
 /**
@@ -81,6 +85,22 @@ internal object RunOverlays {
         private set
     var steerText by mutableStateOf("")
     private var glowPaused by mutableStateOf(false)
+
+    /** The pointer's aim and caption ("Show where ATOM taps"); set only while a run operates the screen. */
+    var pointerAim by mutableStateOf<TapPointer.Aim?>(null)
+        private set
+    var pointerCaption by mutableStateOf("")
+        private set
+
+    /** False under "Remove animations": the pointer appears in place, without moving or circling. */
+    var pointerMotion by mutableStateOf(true)
+        private set
+
+    /** Debug screenshots: the sample pointer stays instead of fading after the tap. */
+    var pointerSticky by mutableStateOf(false)
+        private set
+    private var pointerWindow: OverlayWindow? = null
+    private var pointerWatch: Job? = null
 
     /** Conversation the user asked to stop; the capsule reads "Stopping" until the run ends. */
     var stoppingId by mutableStateOf<String?>(null)
@@ -154,7 +174,7 @@ internal object RunOverlays {
         val drove = driving.remove(run.conversationId)
         // Only this run's own record counts: the display state now may belong to another run, or be lost.
         val onDisplay = usedDisplay.remove(run.conversationId)
-        if (drove && !presentedElsewhere && run.phase != RunPhase.Cancelled) {
+        if (ResultCard.shows(drove, presentedElsewhere, run.phase, OverlayRuntime.appInFront)) {
             showResult(
                 ResultView(
                     conversationId = run.conversationId,
@@ -162,10 +182,16 @@ internal object RunOverlays {
                     ok = run.phase == RunPhase.Done,
                     text = (if (run.phase == RunPhase.Done) Markdown.plain(run.text) else run.error.orEmpty()).take(MAX_RESULT_CHARS),
                     usedScreen = onDisplay,
+                    verdict = run.verdict?.takeIf { run.phase == RunPhase.Done },
                 ),
             )
         }
         refresh()
+    }
+
+    /** One of ATOM's own screens started: the chat shows the answer, so the result card must not cover the app. */
+    fun onAppOpened() {
+        if (ResultCard.closesOnAppOpened(result != null)) dismissResult()
     }
 
     fun onWindowSourceChanged() {
@@ -359,6 +385,7 @@ internal object RunOverlays {
         }
         glowPaused = next?.phase == RunPhase.Paused
         if (next != null) ensureCapsule() else removeCapsule()
+        updatePointer(next)
         if (result != null) ensureResultWindow() else removeResultWindow()
         if (next != null || result != null) watchLock() else unwatchLock()
         Bubble.setPassThrough(next != null && next.phase != RunPhase.Paused)
@@ -433,6 +460,89 @@ internal object RunOverlays {
         val w = OverlayWindow(slot.context, params) { EdgeGlow(glowPaused, fadeIn) }
         if (w.show()) glow = w
     }
+
+    /**
+     * The pointer listens for taps only while a run is working on the user's own screen (not paused, not on the
+     * background display, not over the lock screen) and the setting is on. Otherwise nothing is collected, drawn or
+     * waited for.
+     */
+    private fun updatePointer(next: CapsuleView?) {
+        val on = samplePointer || next != null && prefs.tapPointer.value && !next.viewfinder && !locked &&
+            (next.phase == RunPhase.Running || next.phase == RunPhase.Starting)
+        if (!on) {
+            stopPointer()
+            return
+        }
+        if (pointerWatch != null) return
+        pointerMotion = animationsOn()
+        if (samplePointer) return
+        TapPointer.listen(if (pointerMotion) PointerTiming.LEAD_MS else PointerTiming.STILL_LEAD_MS)
+        pointerWatch = OverlayRuntime.scope.launch {
+            TapPointer.aim.collect { a ->
+                if (a == null) return@collect
+                pointerCaption = captionFor(a)
+                pointerAim = a
+                ensurePointer()
+            }
+        }
+    }
+
+    private fun stopPointer() {
+        if (pointerWatch == null && pointerWindow == null && pointerAim == null) return
+        TapPointer.listen(0)
+        pointerWatch?.cancel()
+        pointerWatch = null
+        pointerAim = null
+        removePointer()
+    }
+
+    private fun captionFor(a: TapPointer.Aim): String {
+        val run = lastRuns.firstOrNull { it.phase.active && it.conversationId in driving } ?: return a.label.orEmpty()
+        return StepCaption.of(run.steps, a.label)
+    }
+
+    private fun ensurePointer() {
+        if (pointerWindow != null) return
+        val slot = Windows.runOverlay() ?: return
+        val params = OverlayWindow.params(slot.type, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, OverlayWindow.PASS_THROUGH).apply {
+            alpha = OverlayWindow.MAX_PASS_THROUGH_ALPHA
+        }
+        val w = OverlayWindow(slot.context, params) { TapPointerLayer() }
+        if (w.show()) pointerWindow = w
+    }
+
+    private fun removePointer() {
+        pointerWindow?.remove()
+        pointerWindow = null
+    }
+
+    /** Debug screenshots only: the pointer on a sample element with [caption], without a run. */
+    private var samplePointer = false
+
+    fun showSamplePointer(on: Boolean, caption: String? = null, box: String? = null) {
+        if (!on && !samplePointer) return
+        samplePointer = on
+        pointerSticky = on
+        if (on) {
+            val m = OverlayRuntime.app.resources.displayMetrics
+            val w = m.widthPixels
+            val h = m.heightPixels
+            pointerMotion = animationsOn()
+            pointerCaption = caption ?: "Opening Clock \u2192 tapping 7:00"
+            // [box] is "left,top,right,bottom" in screen pixels (an element of the app behind); else a sample row.
+            val b = box?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 4 }
+                ?: listOf((w * 0.14f).toInt(), (h * 0.36f).toInt(), (w * 0.86f).toInt(), (h * 0.43f).toInt())
+            pointerAim = TapPointer.Aim(b[0], b[1], b[2], b[3], null, System.nanoTime())
+            ensurePointer()
+        } else {
+            pointerAim = null
+            removePointer()
+        }
+        refresh()
+    }
+
+    /** False when "Remove animations" (animator duration scale 0) is on. */
+    private fun animationsOn(): Boolean = runCatching { android.animation.ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
 
     private fun ensureResultWindow() {
         if (resultWindow != null) return
