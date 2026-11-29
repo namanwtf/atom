@@ -15,8 +15,10 @@ import atom.app.data.vaultDataStore
 import atom.app.data.ModelRoles
 import atom.app.engine.EngineRouter
 import atom.app.engine.ModelInfo
+import atom.app.integration.NavRequests
 import atom.app.service.RunPower
 import atom.app.service.TaskNotifications
+import atom.app.ui.Routes
 import atom.device.ShellExecutor
 import atom.device.ShellTier
 import atom.device.Shells
@@ -43,6 +45,24 @@ sealed interface ChatRequest {
 
     /** Items shared to Atom: start a new conversation with them in the composer. */
     data class Share(val text: String, val attachments: List<Attachment>, val rejected: Int = 0) : ChatRequest
+}
+
+/**
+ * Requests for the chat from other entry points (a notification, the share sheet, a voice command). Each one also
+ * brings the chat screen forward through [NavRequests]: the chat's view model takes a request the moment it is
+ * posted (it collects on Dispatchers.Main.immediate), so a second observer of [pending] may never see it, and the
+ * app would stay on whatever screen was open (a settings page) while the chat behind it switched conversations.
+ */
+class ChatRequestQueue(private val showChat: () -> Unit = { NavRequests.open(Routes.CHAT) }) {
+    private val _pending = MutableStateFlow<List<ChatRequest>>(emptyList())
+    val pending: StateFlow<List<ChatRequest>> = _pending.asStateFlow()
+
+    fun post(request: ChatRequest) {
+        showChat()
+        _pending.update { it + request }
+    }
+
+    fun consume(request: ChatRequest) = _pending.update { it - request }
 }
 
 /**
@@ -90,14 +110,15 @@ class AppGraph(private val app: Application) {
     /** Per-role model choices (titles, assistant, schedules...). */
     val modelRoles: ModelRoles by lazy { ModelRoles.get(app) }
 
-    private val _chatRequests = MutableStateFlow<List<ChatRequest>>(emptyList())
+    private val chatQueue = ChatRequestQueue()
 
     /** Pending requests for the chat, consumed with [consumeChatRequest]. */
-    val chatRequests: StateFlow<List<ChatRequest>> = _chatRequests.asStateFlow()
+    val chatRequests: StateFlow<List<ChatRequest>> get() = chatQueue.pending
 
-    fun postChatRequest(request: ChatRequest) = _chatRequests.update { it + request }
+    /** Hands [request] to the chat and brings the chat screen forward. */
+    fun postChatRequest(request: ChatRequest) = chatQueue.post(request)
 
-    fun consumeChatRequest(request: ChatRequest) = _chatRequests.update { it - request }
+    fun consumeChatRequest(request: ChatRequest) = chatQueue.consume(request)
 
     /**
      * The conversation the chat screen currently shows (null on a new, empty chat). The chat screen sets it; smart

@@ -129,7 +129,7 @@ fun AtomRoot(settings: AppSettings) {
     }
 
     // Deep links (overlay settings links, after an import) and chat requests (notifications, shares, the
-    // overlay's "open in app") bring the right screen forward.
+    // overlay's "open in app", which post NavRequests.open(Routes.CHAT) too) bring the right screen forward.
     LaunchedEffect(Unit) {
         NavRequests.pending.collect { request ->
             when (request) {
@@ -139,9 +139,6 @@ fun AtomRoot(settings: AppSettings) {
             }
             if (request != null) NavRequests.consume(request)
         }
-    }
-    LaunchedEffect(Unit) {
-        graph.chatRequests.collect { requests -> if (requests.isNotEmpty()) stack = listOf(Routes.CHAT) }
     }
 
     val chatVm = graphViewModel { ChatViewModel(it) }
