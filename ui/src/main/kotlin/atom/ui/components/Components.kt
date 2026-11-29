@@ -396,7 +396,7 @@ fun ListGap(height: Dp = 12.dp) = Spacer(Modifier.height(height))
 /** Shared sizes so buttons and tiles line up across screens. */
 object AtomSizes {
     /** Width of an action button that sits at the end of a row; stacked ones share it so right edges align. */
-    val RowButtonWidth = 144.dp
+    val RowButtonWidth = 164.dp
     /** Minimum height of every text button. */
     val ButtonMinHeight = 40.dp
     /** Width of a tile in a horizontal strip of cards. */
