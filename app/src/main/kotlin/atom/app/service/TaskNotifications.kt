@@ -198,16 +198,18 @@ class TaskNotifications(private val context: Context) {
      * Heads-up so the user can answer while Atom is driving another app. When lock-screen notifications hide
      * sensitive content, only "Atom needs your approval" shows there (no action text, no buttons). Either way Allow
      * asks for the device credential first on Android 12+, and on Android 11 [TaskActionReceiver] ignores an Allow
-     * tapped while the device is locked.
+     * tapped while the device is locked. Tapping it, or Open to review, opens [conversationId]: the dialog is part
+     * of that conversation's chat, so the app's last screen (a settings page) would not show it.
      */
-    fun showApproval(pending: PendingApproval) {
+    fun showApproval(pending: PendingApproval, conversationId: String?) {
         if (!canPost()) return
+        val open = conversationId?.let(::openConversation) ?: openApp()
         val publicVersion = base(CH_APPROVAL)
             .setContentTitle(context.getString(R.string.notif_waiting_title))
             .setContentText(context.getString(R.string.notif_unlock_to_answer))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setContentIntent(openApp())
+            .setContentIntent(open)
             .build()
         val allow = NotificationCompat.Action.Builder(0, context.getString(R.string.confirm_allow), approvalAction(pending.id, approve = true))
             .setAuthenticationRequired(true)
@@ -225,9 +227,9 @@ class TaskNotifications(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setTimeoutAfter((pending.expiresAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000))
             .setAutoCancel(true)
-            .setContentIntent(openApp())
+            .setContentIntent(open)
             .addAction(0, context.getString(R.string.confirm_deny), approvalAction(pending.id, approve = false))
-            .apply { if (answerInApp) addAction(0, context.getString(R.string.notif_open_to_review), openApp()) else addAction(allow) }
+            .apply { if (answerInApp) addAction(0, context.getString(R.string.notif_open_to_review), open) else addAction(allow) }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
             .build()

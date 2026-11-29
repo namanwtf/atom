@@ -1476,6 +1476,24 @@ def composer_field():
     return max(fields, key=lambda f: (f[1][2] - f[1][0], f[1][3])) if fields else None
 
 
+def open_home_chat(tries=4):
+    """Opens ATOM on its chat, as a user does. ATOM is one task (singleTask): opened again it comes back on the
+    screen it last showed, such as the Floating assistant page scenario h opened or the site preview p left, so Back
+    is pressed until the chat (its Conversations button and composer) shows. Returns the composer, or None."""
+    launch(wait=4)
+    for _ in range(tries):
+        f = composer_field()
+        if f is not None and find("^Conversations$"):
+            return f
+        if PKG not in resumed_activity():
+            launch(wait=3)
+            continue
+        log(f"  not on the chat ({on_screen()[:4]!r}); pressing Back")
+        capture.back(wait=2)
+    f = composer_field()
+    return f if f is not None and find("^Conversations$") else None
+
+
 def wake_screen():
     """An agent may have locked the phone (global_action lock_screen); a user wakes it before typing."""
     if "Awake" not in sh("dumpsys power | grep -E 'mWakefulness='"):
@@ -1594,8 +1612,7 @@ def s_rotate_theme(res):
     """t. Turning the phone and switching dark mode: a typed draft survives, the app stays up, and a task that is
     running while the phone turns and the theme flips still finishes, with its answer on screen."""
     try:
-        launch(wait=4)
-        f = composer_field()
+        f = open_home_chat()
         if not res.check(f is not None, "chat composer on screen"):
             shot(f"{res.key}_no_composer")
             return
@@ -2142,11 +2159,37 @@ def s_result_notification(res):
     """zf. A task finished in the background leaves a result notification; tapping it opens ATOM on that
     conversation."""
     sh("cmd notification set_dnd off")
-    run = agent_task(res, "Reply with just the word OK.", 480, background=True)
-    if run is None:
+    run = prompt = None
+    # ATOM posts a result only for a task that ends while it is not in front (in front, the chat shows the answer).
+    # With the prompt cached, the small model can answer within seconds, before Home: then no notification is due,
+    # and the task is given once more with another word (so the notification and the chat are this run's).
+    for word in ("KIWI", "MANGO"):
+        prompt = f"Reply with just the word {word}."
+        known = run_ids()
+        w = Watch(known)
+        freeze_clock()
+        send_prompt(prompt)
+        time.sleep(1.5)
+        sh("input keyevent KEYCODE_HOME")
+        end = time.time() + 6
+        while time.time() < end and PKG in resumed_activity():
+            time.sleep(0.5)
+        time.sleep(1)  # ATOM counts as gone once its activity has stopped, a moment after the launcher is up
+        first = w.poll()
+        hidden_before_end = first is None or first["active"]
+        run = w.wait(480, res.key)
+        if run is None:
+            res.check(False, "no run started")
+            return
+        if hidden_before_end:
+            break
+        log(f"  {prompt!r} finished before ATOM left the screen; no result notification is due, asking again")
+        res.notes.append(f"{prompt!r} finished while ATOM was in front; asked again")
+    else:
+        res.check(False, "a task that finishes after ATOM left the screen (both finished while it was in front)")
         return
     res.tools = names(run)
-    if not res.check(completed(run), f"the background task finished ({run['phase']})"):
+    if not res.check(completed(run), f"the background task finished ({run['phase']}, {run.get('outcome')})"):
         return
     time.sleep(3)
     texts = notification_texts()
@@ -2154,7 +2197,8 @@ def s_result_notification(res):
     sh("cmd statusbar expand-notifications")
     time.sleep(3)
     shot(f"e2e_{res.key}_shade")
-    target = find(r"^Reply with just the word OK") or find(r"Task done|^Done$")
+    title = "^" + re.escape(prompt[:-1])
+    target = find(title)
     if not res.check(target is not None, "the result notification is in the shade"):
         sh("cmd statusbar collapse")
         return
@@ -2164,7 +2208,28 @@ def s_result_notification(res):
     res.check(PKG in top, f"tapping it opens ATOM ({top[:120]})")
     shown = on_screen()
     shot(f"e2e_{res.key}_opened")
-    res.check(any("Reply with just the word OK" in s for s in shown), "on that conversation")
+    res.check(any(prompt[:-1] in s for s in shown) and find("^Conversations$") is not None,
+              f"on that conversation ({shown[:6]!r})")
+
+
+def expand_notification(title_rx):
+    """In the open shade, expands the notification whose title matches, with its chevron as a user does (or a swipe
+    down on it). Its action buttons show only while it is expanded, and the system collapses it when another
+    notification sits above it (a ringing timer, say). False when the notification is not in the dump."""
+    nodes = ui_nodes()
+    rx = re.compile(title_rx)
+    row = next((b for c, t, d, b in nodes if b and rx.search(t or "")), None)
+    if row is None:
+        return False
+    cy = (row[1] + row[3]) // 2
+    chevrons = [b for c, t, d, b in nodes if b and d == "Expand" and abs((b[1] + b[3]) // 2 - cy) < 120]
+    if chevrons:
+        tap_bounds(min(chevrons, key=lambda b: abs((b[1] + b[3]) // 2 - cy)))
+    else:
+        x = (row[0] + row[2]) // 2
+        sh(f"input swipe {x} {cy} {x} {cy + 300} 300")
+    time.sleep(2)
+    return True
 
 
 def s_approve_from_shade(res):
@@ -2173,7 +2238,10 @@ def s_approve_from_shade(res):
     known = run_ids()
     w = Watch(known, approve=False)
     freeze_clock()
-    send_prompt("Run the shell command 'echo shade-ok-77' and tell me what it printed.")
+    # The command is only the payload: Android's own shell, as in m (PRoot runs no guest command on the CI emulator,
+    # #62, and Linux may still be installing). Any shell command is answered in the app (Open to review).
+    send_prompt("Using Android's own shell (the shell tool, or terminal_run with env \"android\"), not the Linux "
+                "terminal, run the shell command 'echo shade-ok-77' and tell me what it printed.")
     time.sleep(5)
     sh("input keyevent KEYCODE_HOME")
     run = w.wait(600, res.key, until=lambda r: bool(r.get("pending")))
@@ -2184,9 +2252,17 @@ def s_approve_from_shade(res):
     res.check("shade-ok-77" in texts, f"the approval notification shows the command ({texts[:160]!r})")
     sh("cmd statusbar expand-notifications")
     time.sleep(3)
+    deny = review = None
+    for _ in range(3):
+        deny, review = find("^Deny$|^DENY$"), find("^Open to review$|^OPEN TO REVIEW$")
+        if deny and review:
+            break
+        # Collapsed under another notification, or the dump still had the screen from before the shade opened.
+        log(f"  Deny {deny}, Open to review {review}: expanding the approval notification")
+        if not expand_notification(r"shade-ok-77"):
+            time.sleep(2)
     shot(f"e2e_{res.key}_shade")
-    res.check(find("^Deny$|^DENY$") is not None, "the notification offers Deny")
-    review = find("^Open to review$|^OPEN TO REVIEW$")
+    res.check(deny is not None, "the notification offers Deny")
     if not res.check(review is not None, "and Open to review (a shell command is answered in the app)"):
         sh("cmd statusbar collapse")
         call("approve", run["pending"]["id"])
@@ -2725,6 +2801,10 @@ def run_one(res, fn):
     sh("input keyevent KEYCODE_WAKEUP")
     sh("wm dismiss-keyguard")
     sh("cmd statusbar collapse")
+    # A timer an earlier task set (x) rings until dismissed, and its heads-up covers the top of every screen.
+    if re.search(r"Time.s up", notification_texts()):
+        log("  a timer is ringing; dismissing it: " + call("run_tool", json.dumps({"name": "change_alarm", "args": {"action": "dismiss_timer"}}))[:120])
+        time.sleep(2)
     sh("input keyevent KEYCODE_HOME")
     if not ensure_accessibility(wait_s=10):
         res.notes.append("accessibility service not connected")
