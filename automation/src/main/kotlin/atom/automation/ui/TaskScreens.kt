@@ -67,7 +67,6 @@ import atom.automation.task.ScheduledTask
 import atom.automation.task.TaskRun
 import atom.core.llm.ReasoningEffort
 import atom.ui.components.AtomCard
-import atom.ui.components.AtomSizes
 import atom.ui.components.TileCard
 import atom.ui.components.TileRow
 import androidx.compose.foundation.layout.RowScope
@@ -139,13 +138,11 @@ internal fun HealthCard(items: List<HealthItem>) {
     if (failing.isEmpty()) return
     Group(Modifier.padding(top = 12.dp)) {
         failing.forEach { (h, copy) ->
-            AtomRow(
-                title = copy.first,
-                summary = h.detail,
-                titleColor = MaterialTheme.extras.warning,
-                end = {
-                    Box(Modifier.align(Alignment.CenterVertically)) { AtomTextButton(copy.second, { context.launch(h.fix) }, Modifier.width(AtomSizes.RowButtonWidth), primary = true) }
-                },
+            AtomRow(title = copy.first, summary = h.detail, titleColor = MaterialTheme.extras.warning)
+            AtomTextButton(
+                copy.second, { context.launch(h.fix) },
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                primary = true,
             )
         }
     }
