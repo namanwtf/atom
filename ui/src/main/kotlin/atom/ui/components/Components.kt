@@ -2,7 +2,13 @@ package atom.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -386,3 +392,37 @@ fun StatusLine(dot: Color, text: String, modifier: Modifier = Modifier) {
 /** Vertical gap helper for list pages. */
 @Composable
 fun ListGap(height: Dp = 12.dp) = Spacer(Modifier.height(height))
+
+/** Shared sizes so buttons and tiles line up across screens. */
+object AtomSizes {
+    /** Width of an action button that sits at the end of a row; stacked ones share it so right edges align. */
+    val RowButtonWidth = 144.dp
+    /** Minimum height of every text button. */
+    val ButtonMinHeight = 40.dp
+    /** Width of a tile in a horizontal strip of cards. */
+    val TileWidth = 220.dp
+    val TileGap = 10.dp
+}
+
+/** Horizontal strip of [TileCard]s; every tile in the strip takes the height of the tallest one. */
+@Composable
+fun TileRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Max).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(AtomSizes.TileGap),
+        content = content,
+    )
+}
+
+/** Fixed-width card for a [TileRow]: same width, padding and corner radius everywhere. */
+@Composable
+fun RowScope.TileCard(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.width(AtomSizes.TileWidth).fillMaxHeight(),
+        insideMargin = PaddingValues(16.dp),
+        showIndication = true,
+        onClick = onClick,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+    }
+}
