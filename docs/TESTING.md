@@ -102,6 +102,7 @@ Confirmations the agent asks for are approved, as the person at the phone would.
 | zk | Character chat: Lumen in the library, Start chat, then a message | The chat opens with Lumen's greeting, she replies, and the chat is saved |
 | zl | Conversation list: a chat, then the drawer | Search finds it by a word in it, Rename is saved, Delete removes the file and the row |
 | zm | Theme setting: Appearance > Theme mode Dark with the phone in light mode, the app killed and reopened, the phone turned; then Follow system | The chat turns dark (screen brightness), stays dark after the kill and the rotation, and Follow system brings the light theme back |
+| zn | Stopped mid-task: a multi-step task stopped after its first finished step | The run ends Cancelled and the chat ends with visible text before the Stopped notice: ATOM's summary of the steps ("Stopped after N steps… Done: …"), or the model's own answer if it landed first |
 
 Bubble send (h): the mini chat moves up for the on-screen keyboard, and the accessibility bounds of its nodes can still
 be those from before the move, so a tap on Send landed on the keyboard's Enter key. The runner therefore closes the

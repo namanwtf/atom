@@ -1420,7 +1420,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             if (partial.isNotEmpty() || partialReasoning.isNotEmpty()) {
                 stored += StoredMessage(ChatMessage.assistant(partial), reasoning = partialReasoning.ifEmpty { null }, createdAt = System.currentTimeMillis())
             }
+            // No words for the user at the end (stopped, failed, a limit, or only thinking and tool calls): a short
+            // summary from the run's own steps. Built before open calls are closed, so a call still running counts as
+            // unfinished; stored after them, so each call keeps its result right after it.
+            val summary = if (request.regenerate == null && !RunSummary.answerShown(stored)) RunSummary.build(stored, turnStart, outcome, stuck) else null
             stored += ModelHistory.closeOpenCalls(stored, if (outcome == RunOutcome.Cancelled) STOPPED_RESULT else INTERRUPTED_RESULT)
+            if (summary != null) {
+                stored += StoredMessage(ChatMessage.assistant(summary), createdAt = System.currentTimeMillis())
+                if (finalText.isNullOrBlank()) finalText = summary
+            }
             if (live?.compacting == true && outcome == RunOutcome.Cancelled) {
                 stored += StoredMessage.notice(app.getString(atom.app.R.string.run_compaction_stopped))
             }
@@ -1434,7 +1442,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 )
             }
             when (outcome) {
-                RunOutcome.Completed -> if (request.regenerate == null && finalText.isNullOrBlank() && !answeredThisTurn()) {
+                RunOutcome.Completed -> if (request.regenerate == null && !RunSummary.answerShown(stored)) {
                     stored += StoredMessage.notice(app.getString(atom.app.R.string.run_no_text))
                 }
                 RunOutcome.Cancelled -> stored += StoredMessage.notice(app.getString(atom.app.R.string.run_stopped))
@@ -1486,10 +1494,6 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         }
 
         private fun turnStartOfRegenerate(r: Regenerate): Int = r.answerIndex.coerceAtMost(stored.size)
-
-        /** Whether this turn stored any visible assistant text (an answer, or text before a tool call). */
-        private fun answeredThisTurn(): Boolean =
-            stored.drop(turnStart).any { it.message.role == Role.Assistant && it.message.text.isNotBlank() }
 
         private suspend fun generateTitle(final: Conversation) {
             if (final.titleSource != TitleSource.Placeholder) return
