@@ -61,9 +61,14 @@ class AgentService : LifecycleService() {
                         announced += finished.runId
                         if (!graph.uiVisible) graph.notifications.showResult(finished)
                     }
-                    val pending = active.firstOrNull { it.pending != null }?.pending
+                    val asking = active.firstOrNull { it.pending != null }
+                    val pending = asking?.pending
                     // In-app, the dialog asks; the heads-up is for when Atom is driving another app.
-                    if (pending == null) graph.notifications.cancelApproval() else if (!graph.uiVisible) graph.notifications.showApproval(pending)
+                    if (asking == null || pending == null) {
+                        graph.notifications.cancelApproval()
+                    } else if (!graph.uiVisible) {
+                        graph.notifications.showApproval(pending, asking.conversation.id)
+                    }
                     if (active.isEmpty()) {
                         stop()
                         return@collect
