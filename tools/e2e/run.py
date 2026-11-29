@@ -239,8 +239,19 @@ def names(run):
     return [c["name"] for c in run.get("toolCalls", [])]
 
 
+# ATOM's own summary of a run that ended without the model's answer (RunSummary in the app): a head line about the
+# steps, then a list. It is no answer from the model, so the scenarios' answer checks do not count it.
+SUMMARY = re.compile(r"^(Stopped|The run failed|The model ran out of room|Finished) .*\b\d+ steps?\b.*\n\n- ")
+
+
+def run_summary(run):
+    text = (run.get("finalText") or "").strip()
+    return text if SUMMARY.match(text) else ""
+
+
 def answer(run):
-    return (run.get("finalText") or "").strip()
+    text = (run.get("finalText") or "").strip()
+    return "" if SUMMARY.match(text) else text
 
 
 class Watch:
@@ -2386,6 +2397,57 @@ def s_drawer_manage(res):
     capture.back()
 
 
+def s_stop_summary(res):
+    """zn. A stopped run still ends with words. On a real phone runs of 12, 65 and 36 steps ended with only
+    "Completed N steps" and no sentence at all. After a stop mid-task the chat must show a short summary of the steps
+    (what was done, what wasn't) under them, before the Stopped notice."""
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send_prompt(
+        "Check the device status, then list my installed apps, then read the screen, then write a long, detailed "
+        "report about all of it."
+    )
+    # Stop once a step has finished, so there is something to sum up.
+    run = w.wait(480, res.key, until=lambda r: any(c.get("result") is not None for c in r.get("toolCalls", [])))
+    if run is not None and not run["active"]:
+        res.tools = names(run)
+        res.skip(f"the run ended before it could be stopped ({run['phase']}, answer {answer(run)[:80]!r})")
+        return
+    if not res.check(run is not None, "run started and finished a step"):
+        return
+    conv = run["conversationId"]
+    log("  a step finished; stopping")
+    call("stop", conv)
+    run = w.wait(120, res.key)
+    res.tools = names(run)
+    res.check(not run["active"], f"run ended ({run['phase']})")
+    res.check(run["phase"] == "Cancelled" or run.get("outcome") == "Cancelled", f"marked stopped ({run['phase']}, {run.get('outcome')})")
+    final = (run.get("finalText") or "").strip()
+    log(f"  final text: {final[:300]!r}")
+    msgs = [m for m in run.get("messages", []) if not m.get("hidden")]
+    last_answer = next(
+        (i for i in range(len(msgs) - 1, -1, -1) if msgs[i]["role"] == "Assistant" and msgs[i]["kind"] == "Message"
+         and not msgs[i].get("toolCalls") and msgs[i]["text"].strip()),
+        None,
+    )
+    stopped = next((i for i in range(len(msgs) - 1, -1, -1) if msgs[i]["kind"] == "Notice" and msgs[i]["text"] == "Stopped"), None)
+    res.check(last_answer is not None, "the run ends with visible text, not only steps")
+    res.check(stopped is not None and last_answer is not None and last_answer < stopped, "the text comes before the Stopped notice")
+    if last_answer is not None and not run_summary(run):
+        # The model's own answer streamed in before the stop landed: that is an answer too.
+        log("  the model answered before the stop landed; no summary needed")
+    elif last_answer is not None:
+        text = msgs[last_answer]["text"]
+        res.check(text.startswith("Stopped after") and "Done:" in text, f"a summary of the steps: {text[:200]!r}")
+    wake_screen()
+    open_conversation(conv, wait=4)
+    shown = on_screen()
+    shot(f"e2e_{res.key}_summary")
+    res.check(any(final[:40] in s for s in shown) if final else False, "the chat shows it")
+    res.check(app_alive(), "app process alive")
+
+
 def screen_luma():
     """Mean brightness (0-255) of the screen's middle band, from a screencap."""
     import io
@@ -2490,6 +2552,7 @@ SCENARIOS = [
     ("zk", "Character chat: Lumen greets and replies", s_character_chat),
     ("zl", "Conversation list: search, rename, delete", s_drawer_manage),
     ("zm", "Theme setting: Dark kept across a kill and a rotation", s_theme_setting),
+    ("zn", "Stopped mid-task: the chat ends with a summary of the steps", s_stop_summary),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 

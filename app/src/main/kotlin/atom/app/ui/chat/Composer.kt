@@ -56,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -376,19 +375,23 @@ internal fun effortLabel(e: ReasoningEffort): String = stringResource(
     },
 )
 
-/** Context usage as a 16dp ring: neutral, amber from 75%, red from 92%. Tapping opens the session stats. */
+/**
+ * Context usage as a 16dp gauge: a full outline circle with the used share filled in as a wedge from the top. A thin
+ * open arc on a faint track looked exactly like a loading spinner, so a finished run seemed to still be working.
+ * Neutral, amber from 75%, red from 92%. Tapping opens the session stats.
+ */
 @Composable
 private fun ContextRing(ctx: ContextInfo, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val ink = homeInk()
     val fraction = ctx.fraction ?: 0f
-    val arc = when {
-        fraction >= 0.92f -> colors.error
-        fraction >= 0.75f -> MaterialTheme.extras.warning
-        else -> ink.ink(0.48f, 0.42f)
+    val fill = when (ContextGauge.level(fraction)) {
+        ContextGauge.Level.Full -> colors.error
+        ContextGauge.Level.High -> MaterialTheme.extras.warning
+        ContextGauge.Level.Normal -> ink.ink(0.48f, 0.42f)
     }
-    val track = ink.ink(0.12f, 0.08f)
-    val mark = ink.ink(0.40f, 0.34f)
+    val outline = ink.ink(0.40f, 0.34f)
+    val mark = ink.ink(0.70f, 0.62f)
     val description = stringResource(R.string.context_ring_cd, (fraction * 100).toInt())
     Box(
         Modifier
@@ -399,13 +402,18 @@ private fun ContextRing(ctx: ContextInfo, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(16.dp)) {
-            val stroke = 1.8.dp.toPx()
+            val stroke = 1.4.dp.toPx()
             val inset = stroke / 2
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+            val ringSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(outline, 0f, 360f, false, Offset(inset, inset), ringSize, style = Stroke(stroke))
+            // The used share, filled from the centre: a pie, never a moving-looking arc.
+            val gap = stroke * 1.6f
+            val pieSize = Size(size.width - 2 * gap, size.height - 2 * gap)
+            drawArc(fill, ContextGauge.START_ANGLE, ContextGauge.sweep(fraction), true, Offset(gap, gap), pieSize)
             // Where automatic compaction starts.
-            ctx.compactMark?.let { m -> drawArc(mark, -90f + 360f * m - 5f, 10f, false, Offset(inset, inset), arcSize, style = Stroke(stroke)) }
-            drawArc(arc, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            ctx.compactMark?.let { m ->
+                drawArc(mark, ContextGauge.START_ANGLE + ContextGauge.sweep(m) - 5f, 10f, false, Offset(inset, inset), ringSize, style = Stroke(stroke))
+            }
         }
     }
 }

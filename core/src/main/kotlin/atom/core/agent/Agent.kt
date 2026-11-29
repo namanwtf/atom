@@ -70,6 +70,17 @@ data class AgentConfig(
     val briefReasoning: ReasoningEffort? = null,
     /** Size limits that follow the model (compaction summary, its transcript); see [ModelLimits]. */
     val limits: ModelLimits = ModelLimits.Default,
+    /**
+     * When the model ends the run with no text for the user (only tool calls before, only thinking, or nothing: some
+     * thinking models put the whole reply in their reasoning), it is asked once more, without tools, for a short final
+     * answer ([Agent.FINAL_ANSWER]).
+     */
+    val askForAnswer: Boolean = true,
+    /**
+     * Every this many steps the model gets an internal check-in ([Agent.CHECK_IN]): take stock, and stop and tell the
+     * user plainly when the request can't be done on this phone or isn't getting closer. 0 turns it off.
+     */
+    val checkInEvery: Int = 0,
 ) {
     /**
      * What one prompt may actually use: the model window minus room for the answer, or the policy's deliberate
@@ -354,6 +365,20 @@ class Agent(
                 }
                 if (deliverSteering(state, control)) continue
                 val reason = if (turn.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
+                if (turn.text.isBlank() && config.askForAnswer && turn.finish != FinishReason.Length) {
+                    // No words for the user: only thinking (DeepSeek can put the whole reply in its reasoning), or
+                    // nothing. Asked once, without tools, for the answer itself.
+                    val nudge = ChatMessage.user(FINAL_ANSWER).copy(midTurn = true)
+                    val answered = withoutTools(state, state.convo + nudge, config.briefReasoning)?.takeIf { it.text.isNotBlank() }
+                    if (answered != null) {
+                        append(state, nudge, MessageInfo(internal = true))
+                        record(state, answered.copy(calls = emptyList()))
+                        if (deliverSteering(state, control)) continue
+                        val answeredReason = if (answered.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
+                        emit(AgentEvent.Done(answered.text, answeredReason, step, state.appended.toList()))
+                        return@flow
+                    }
+                }
                 emit(AgentEvent.Done(turn.text, reason, step, state.appended.toList()))
                 return@flow
             }
@@ -383,6 +408,8 @@ class Agent(
             // On the last step the wrap-up request below takes the place of a nudge.
             if (verdict.nudge != null && step < config.maxSteps) {
                 append(state, ChatMessage.user(verdict.nudge).copy(midTurn = true), MessageInfo(internal = true))
+            } else if (checkInDue(step)) {
+                append(state, ChatMessage.user(checkIn(step)).copy(midTurn = true), MessageInfo(internal = true))
             }
         }
 
@@ -402,6 +429,10 @@ class Agent(
             ),
         )
     }
+
+    /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
+    private fun checkInDue(step: Int): Boolean =
+        config.checkInEvery > 0 && step % config.checkInEvery == 0 && step < config.maxSteps
 
     /**
      * The run is ending before the model finished (step budget spent, or stuck): one last request without tools, so
@@ -749,6 +780,21 @@ class Agent(
         const val ANSWER_NOW =
             "You used up this reply's output limit while thinking, before writing any answer. Do not think it through " +
                 "again: answer now, briefly and directly, from what you have already worked out."
+
+        /** Sent when the model ended the run with no text for the user (only thinking, or nothing). */
+        const val FINAL_ANSWER =
+            "Your last reply had no text for the user. Write your final answer now, in plain words and briefly: " +
+                "what you did, what you found, and, if it can't be done, why. Don't call tools."
+
+        /** The check-in every [AgentConfig.checkInEvery] steps; see [checkIn]. */
+        const val CHECK_IN =
+            "Check your progress. If this can't be done on this phone (for example it needs root, or changing a " +
+                "system app or another app's own settings, which an app like this can't do), or you aren't getting " +
+                "closer, stop calling tools now and tell the user plainly what you found, what isn't possible and " +
+                "what they could do instead. Otherwise carry on."
+
+        /** The check-in sent after step [step]. */
+        fun checkIn(step: Int): String = "You've taken $step steps on this request. $CHECK_IN"
 
         /** Sent when the answer itself was cut off by the output limit. */
         const val CONTINUE_CUT =
