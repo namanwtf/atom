@@ -85,12 +85,39 @@ Confirmations the agent asks for are approved, as the person at the phone would.
 | p1 | Show where ATOM taps: "Open the Settings app and tap Network & internet." | The run overlay's pointer was aimed at least once per tap that ran (each tap waits for it), and once the run is over the pointer no longer listens |
 | p | Make a website: "Make a one-page site that says hello." (optional) | Site tools are called, `files/sites/<site>/index.html` says hello, `site_preview` returns the site's own address (`https://<id>-<tag>.invalid/`, its tag matching the site's stored `.origin`), and the app's preview screen for that site is open, shows that address and shows the page saying hello. Nothing listens on a port, so the page is checked through the app and the files, not over the network |
 | l | Battery fix: the emulator reboots | The receiver is still enabled and Atom's alarm is armed again |
+| t | Rotation and dark mode: a draft is typed, the phone is turned to landscape and back and dark mode is switched on and off, then "Reply with just the word OK." runs while the phone turns and the theme flips | The draft stays in the composer through every turn and theme switch, the app stays up, the task finishes and its answer is on screen |
+| u | Killed mid-task: a longer task is started in a task of its own, the app is force-stopped after its first tool call and opened again from Recents (or the launcher) | Nothing runs after reopening (the request is not sent again), the conversation file holds the request and the "Interrupted" notice, no run journal is left, the composer is not stuck on "working", and a follow-up typed into the composer runs in the same conversation |
+| v | Stop from the chat: a longer task is stopped with the chat's own Stop button, then "Reply with just the word OK." is typed into the composer | The run is marked stopped, the running-task notification and foreground service are gone, and the next message runs in the same conversation and finishes |
+| w | Offline: Wi-Fi and mobile data off, then a task | The run ends on its own within 4 minutes, marked failed with a reason that names the network; About says it could not check ("No connection"); with the network back, the same conversation answers |
+| x | Alarms and timers: "Set an alarm for 7:30 am." and "Set a timer for 5 minutes." | `set_alarm` is called for 07:30 and 07:30 is the phone's next alarm (`alarms_and_timers`); `set_timer` is called for 300 s and the clock app takes it |
+| y | About: opened, Check for updates tapped again, the phone turned | The app is named ATOM, the update check answers (up to date or an update, not "Couldn't check") both times, an available update offers Download or Update, and About survives the rotation |
+| z | Permissions denied: ATOM's accessibility service off, then "Read my screen and tell me which app is open right now."; then notifications revoked and an Android shell task left in the background, then notifications allowed again | The screen task ends and its tools or answer name the missing accessibility service; with notifications denied the background task still finishes and the command runs; once notifications are allowed again, ATOM does not show its "Allow Notifications?" prompt (#68) |
+| za | "Hey ATOM" panel mid-run, over the Clock app: Back while a command works; the X (Stop) while a longer command works; a result left open, then the screen turns off | Back closes the panel and the run goes on to the end with an answer; the X closes the panel and stops the run (Cancelled); the screen turning off closes the result and removes the windows |
+| zb | Long chat: a fact ("my locker code is 4817"), then four more turns typed into the composer | Every turn runs in the same conversation, the last answer recalls 4817, every turn is saved, scrolling up shows the first message, and the conversation is whole after the app is killed and reopened |
+| zc | Deny: "Run the shell command 'echo denied-marker-42' ...", every approval denied | An approval was asked, the run ends on its own, and the command's output never appears in a tool result |
+| zd | Share: text shared to ATOM from another app (`ACTION_SEND`) | ATOM comes to the front with the text in the composer; Send runs it and the answer is 42 |
+| ze | Memory: "Remember for the future: my cat is named Miso.", then "What is my cat's name?" in a new conversation | A memory tool is called, MEMORY.md holds Miso, and the new conversation answers Miso |
+| zf | Result notification: a task finished in the background | Its result notification is in the shade, and tapping it opens ATOM on that conversation |
+| zg | Approval in the background: a shell command's approval while ATOM is behind the home screen | The heads-up notification shows the command with Deny and Open to review; Open to review brings ATOM up with the approval, and Allow there runs the command |
+| zh | Queue: while a task runs, "Now reply with just the word QUEUED." is typed into the composer | The whole text reaches the composer, Send reads Queue message, the queue shows the message, and it runs on its own after the first turn, in the same conversation |
+| zi | Two tasks at once: two requests in a row, then home | Two runs in two conversations, both finish, each with its own answer (the notification's "2 tasks are running" is noted) |
+| zj | Scheduled task screen: a task made with the tool, then Settings > Scheduled tasks | Tapping it in the list opens it, Run now starts a scheduled run that finishes, switching the schedule off is saved, and Delete removes the task |
+| zk | Character chat: Lumen in the library, Start chat, then a message | The chat opens with Lumen's greeting, she replies, and the chat is saved |
+| zl | Conversation list: a chat, then the drawer | Search finds it by a word in it, Rename is saved, Delete removes the file and the row |
+| zm | Theme setting: Appearance > Theme mode Dark with the phone in light mode, the app killed and reopened, the phone turned; then Follow system | The chat turns dark (screen brightness), stays dark after the kill and the rotation, and Follow system brings the light theme back |
+| zn | Stopped mid-task: a multi-step task stopped after its first finished step | The run ends Cancelled and the chat ends with visible text before the Stopped notice: ATOM's summary of the steps ("Stopped after N steps… Done: …"), or the model's own answer if it landed first |
 
 Bubble send (h): the mini chat moves up for the on-screen keyboard, and the accessibility bounds of its nodes can still
 be those from before the move, so a tap on Send landed on the keyboard's Enter key. The runner therefore closes the
 keyboard first (the first Back closes only the keyboard; the panel stays), finds Send again from a fresh dump and taps
 it on the composer field's row; if the message is still in the composer, it finds Send and taps once more. The log
 shows the bounds each tap used.
+
+Typing into the chat (t to zm): on the CI emulator the app runs through ARM translation on a CPU it shares with the
+model, so a key can take half a second, and while a run streams Android's input dispatcher drops keys that waited more
+than 10 s ("Dropped event because it is stale"). One long `input text` then loses its tail. The scenarios type a word
+a few characters at a time and wait for each piece to show in the composer, and a follow-up's Send is tapped again only while no run has
+started (a second tap on a running chat would be its Stop).
 
 All of them are core except the warm-up (0) and p: the job fails if any core scenario fails. p is marked optional because the 3B test
 model may not manage a whole site; its result is still printed and shown as "FAIL (optional)" in the scorecard. Every scenario also fails on any entry in the crash buffer

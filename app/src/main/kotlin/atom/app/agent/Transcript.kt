@@ -120,8 +120,8 @@ object Transcript {
     fun of(messages: List<StoredMessage>, live: StreamState? = null, now: Long = System.currentTimeMillis()): List<ChatItem> {
         val out = ArrayList<ChatItem>()
         var turn: TurnBuilder? = null
-        fun close() {
-            turn?.let { out += it.build(live = false, stream = null, now) }
+        fun close(continued: Boolean = false) {
+            turn?.let { out += it.build(live = false, stream = null, now, continued) }
             turn = null
         }
         for ((i, s) in messages.withIndex()) {
@@ -136,7 +136,8 @@ object Transcript {
                     out += ChatItem.Compacted("c$i", i, msg.text.substringAfter('\n').trim())
                 }
                 s.isVisibleUser -> {
-                    close()
+                    // A message sent to the running task: the run went on after it, so the part before it did not end.
+                    close(continued = s.steering)
                     out += ChatItem.User("u$i", i, msg.text, s.attachments, s.steering, s.edited)
                     turn = TurnBuilder("t$i", i)
                 }
@@ -248,7 +249,11 @@ object Transcript {
             }
         }
 
-        fun build(live: Boolean, stream: StreamState?, now: Long): ChatItem.Turn {
+        /**
+         * [continued]: a message sent to the running task follows, so the run went on. Without an answer this part
+         * gets no actions (retry, delete), so it does not look like a run that ended without a reply.
+         */
+        fun build(live: Boolean, stream: StreamState?, now: Long, continued: Boolean = false): ChatItem.Turn {
             if (live) {
                 for (w in work.indices) {
                     val entry = work[w]
@@ -292,7 +297,7 @@ object Transcript {
                 answerReasoning = answerReasoning,
                 live = live,
                 streaming = streaming,
-                finished = !live,
+                finished = !live && !(continued && answer == null),
                 answerSuggestions = answerSuggestions.takeIf { !streaming },
             )
         }

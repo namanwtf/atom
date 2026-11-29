@@ -28,6 +28,7 @@ class VerificationTest {
     private val readScreen = T("read_screen", Risk.Read, usesPhoneUi = true)
     private val webSearch = T("web_search", Risk.Read)
     private val setToggle = T("set_toggle", Risk.Act)
+    private val scroll = T("scroll", Risk.Act, usesPhoneUi = true)
 
     private val missed = ToolResult.ok("Outcome: submitted, unconfirmed. Tapped n12 \"Save\"; screen settled; foreground: com.x. Nothing visibly changed.")
     private val landed = ToolResult.ok("Outcome: done. Tapped n14 \"Save\"; screen settled; foreground: com.x.")
@@ -78,7 +79,11 @@ class VerificationTest {
         // Errors of tools that do not drive the screen say nothing about it.
         val other = ActionLedger().apply { record("set_toggle", setToggle, ToolResult.error("bad arguments")) }
         assertNull(other.verdict())
-        // Any confirmed action after it: the model found another way.
+        // A scroll that worked only moved the list (E2E v1: tap n58 failed, a scroll, then the answer): still open.
+        ledger.record("scroll", scroll, ToolResult("Outcome: done. Scrolled down; screen settled; foreground: com.android.settings.", outcome = ActionOutcome.Confirmed))
+        assertEquals(listOf("tap did not work (Unknown element id 'network-internet')"), ledger.open().map { it.label })
+        assertEquals(TaskStatus.NotVerified, ledger.verdict()!!.status)
+        // Any other confirmed action after it: the model found another way.
         ledger.record("set_toggle", setToggle, ToolResult("Wi-Fi: off → on (verified)", outcome = ActionOutcome.Confirmed))
         assertTrue(ledger.open().isEmpty())
         assertEquals(TaskStatus.Verified, ledger.verdict()!!.status)

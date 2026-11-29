@@ -4,10 +4,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
-internal data class Settle(val settled: Boolean, val changed: Boolean)
+/** [packages]: the apps whose windows sent the events ("" for an event without one). */
+internal data class Settle(val settled: Boolean, val changed: Boolean, val packages: Set<String> = emptySet()) {
+    /**
+     * True when an event came from an app other than [ignored]: the notification shade closing or the status bar
+     * updating is not an app's reaction to a tap. Events whose app is not known count.
+     */
+    fun changedApart(ignored: Set<String>): Boolean = changed && (packages.isEmpty() || packages.any { it !in ignored })
+}
 
 /**
  * Event-driven "wait until the screen stops changing". The accessibility service calls [signal] for each
@@ -30,9 +38,12 @@ internal class SettleDetector(
     /** Increments on every window event while a task is active; collectors wake only on real changes. */
     val events: StateFlow<Long> = counter.asStateFlow()
 
-    fun signal() {
+    /** App to the number of its latest event, for [Settle.packages]. */
+    private val lastByPackage = ConcurrentHashMap<String, Long>()
+
+    fun signal(packageName: String? = null) {
         lastSignalAt = clock()
-        counter.update { it + 1 }
+        lastByPackage[packageName.orEmpty()] = counter.updateAndGet { it + 1 }
     }
 
     /**
@@ -56,7 +67,7 @@ internal class SettleDetector(
     suspend fun awaitSettle(): Boolean = awaitSettleDetailed().settled
 
     /** Also reports whether any window event arrived at all, i.e. whether the action visibly did something. */
-    suspend fun awaitSettleDetailed(): Settle {
+    suspend fun awaitSettleDetailed(initialQuietMs: Long = this.initialQuietMs): Settle {
         val start = counter.value
         var seen = start
         var window = initialQuietMs
@@ -69,6 +80,7 @@ internal class SettleDetector(
             }
             true
         }
-        return Settle(settled ?: false, counter.value != start)
+        val packages = lastByPackage.filterValues { it > start }.keys
+        return Settle(settled ?: false, counter.value != start, packages)
     }
 }

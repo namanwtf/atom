@@ -31,7 +31,8 @@ data class VerifyPolicy(
  * it is settled only by a later confirmed call of the same tool (a retry that worked). Reading the screen again does
  * not settle it: an action that changed nothing on screen is not shown done by a second look. A screen action that
  * failed with an error (an element id that does not exist, a refused gesture) is open too, until any later action is
- * confirmed: the model found another way.
+ * confirmed: the model found another way. Scrolling or swiping the view is no other way: it only moves what is shown,
+ * often to look for the element the failed tap was after ([Verification.MOVES_ONLY]).
  */
 class ActionLedger {
     /** [key] is the call itself (tool and arguments), to tell the same action tried again from a different one. */
@@ -56,7 +57,9 @@ class ActionLedger {
             return
         }
         val outcome = result.outcome ?: Verification.infer(result) ?: return
-        if (outcome == ActionOutcome.Confirmed) steps.filter { it.tool == name || it.error }.forEach { it.settled = true }
+        if (outcome == ActionOutcome.Confirmed) {
+            steps.filter { it.tool == name || (it.error && name !in Verification.MOVES_ONLY) }.forEach { it.settled = true }
+        }
         steps += Step(name, Verification.label(result, name), outcome, key = key)
     }
 
@@ -84,6 +87,9 @@ class ActionLedger {
 
 /** Wording and parsing for checking phone actions; plain functions so they are easy to test. */
 object Verification {
+    /** Screen tools that only move what is shown: a confirmed one does not settle a failed action ([ActionLedger]). */
+    val MOVES_ONLY: Set<String> = setOf("scroll", "swipe")
+
     private val DONE = Regex("""^\s*Outcome:\s*done\b""", RegexOption.IGNORE_CASE)
     private val UNCONFIRMED = Regex("""\bunconfirmed\b""", RegexOption.IGNORE_CASE)
     private val VERIFIED = Regex("""\(verified\b|\bverified:""", RegexOption.IGNORE_CASE)

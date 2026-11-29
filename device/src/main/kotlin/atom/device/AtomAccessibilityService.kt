@@ -29,7 +29,7 @@ class AtomAccessibilityService : AccessibilityService() {
         if (event.packageName == packageName) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> Accessibility.settle.signal()
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> Accessibility.settle.signal(event.packageName?.toString())
         }
     }
 
