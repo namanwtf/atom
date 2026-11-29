@@ -104,16 +104,29 @@ class ActionCheckTest {
     private val splash = ActionCheck.Signature().add(1).add("Splash Screen com.android.settings").value
     private val dialog = ActionCheck.Signature().add(1).add("Dialog").value
 
-    /** Settings in front, window 7, with the home page's content [content]; [more] windows next to it. */
-    private fun settingsHome(content: Long?, vararg more: Pair<Int, Long>) =
-        ActionCheck.Reading(mapOf(7 to settings) + more, target = 7, content = content)
+    private fun node(shape: Long, text: String, box: Box) = ActionCheck.Node(shape, text + ActionCheck.SEP, box)
+
+    private val networkRow = Box(0, 820, 1080, 950)
+    private val storageRow = Box(0, 1700, 1080, 1830)
+
+    /** Settings' main list: the Network & internet row and the Storage row with its summary [storage]. */
+    private fun home(storage: String = "41% used - 4.72 GB free") = listOf(
+        node(1, "Network & internet", Box(40, 840, 1040, 890)),
+        node(2, "Mobile, Wi-Fi, hotspot", Box(40, 890, 1040, 930)),
+        node(3, "Storage", Box(40, 1720, 1040, 1770)),
+        node(4, storage, Box(40, 1770, 1040, 1810)),
+    )
+
+    /** Settings in front, window 7, showing [nodes]; [more] windows next to it. */
+    private fun settingsHome(nodes: List<ActionCheck.Node>?, vararg more: Pair<Int, Long>) =
+        ActionCheck.Reading(mapOf(7 to settings) + more, target = 7, nodes = nodes)
 
     @Test
     fun aTapThatChangedNothingInItsWindowIsNeverDone() {
         // The E2E v1/v2 case: notifications, then open_app Settings, then a tap that the fault dropped. Before the fix
         // the shade closing and Settings coming to the front made the two looks differ; now both read the window the
         // element is in, and only app windows by what they are, so a dropped tap reads the same before and after.
-        val seen = ActionCheck.seen(settingsHome(42L), settingsHome(42L), events = false)
+        val seen = ActionCheck.seen(settingsHome(home()), settingsHome(home()), events = false, aim = networkRow)
         assertEquals(false, seen.changed)
         assertFalse(seen.confirmed)
         assertTrue(seen.nothing, "nothing happened in the app: the other way is tried")
@@ -121,39 +134,62 @@ class ActionCheckTest {
     }
 
     @Test
+    fun textTheAppRefreshedOnItsOwnIsNoProof() {
+        // E2E v2 on 42e1435: Settings came back to the front and refreshed its Storage summary while the dropped tap
+        // on Network & internet was checked. Only text outside the tapped row changed: not done, and not retried
+        // (something did happen).
+        val d = ActionCheck.diff(settingsHome(home()), settingsHome(home("40% used - 4.78 GB free")), aim = networkRow)
+        assertEquals(false, d.changed)
+        assertEquals(listOf("40% used - 4.78 GB free"), d.elsewhere)
+        val seen = ActionCheck.seen(settingsHome(home()), settingsHome(home("40% used - 4.78 GB free")), events = false, aim = networkRow)
+        assertFalse(seen.confirmed)
+        assertFalse(seen.nothing)
+        // The same text change inside the element that was tapped is its reaction.
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(home("40% used - 4.78 GB free")), aim = storageRow))
+        // With no element (a scroll, a swipe) any text counts: a scrolled list shows other rows in the same places.
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(home("40% used - 4.78 GB free"))))
+    }
+
+    @Test
     fun aWindowThatWentAwayOnItsOwnIsNoChange() {
         // Settings' starting window was still listed before the tap and is gone after: not the tap's doing.
-        val before = settingsHome(42L, 9 to splash)
-        assertEquals(false, ActionCheck.changed(before, settingsHome(42L)))
+        val before = settingsHome(home(), 9 to splash)
+        assertEquals(false, ActionCheck.changed(before, settingsHome(home()), aim = networkRow))
     }
 
     @Test
     fun anUnreadableLookIsNeverTakenForAChange() {
         // The window could not be read on one side (still coming up): unknown, not changed. Before the fix the windows
         // alone were hashed on that side, so it always differed from the full look on the other.
-        assertNull(ActionCheck.changed(settingsHome(null), settingsHome(42L)))
-        assertNull(ActionCheck.changed(settingsHome(42L), settingsHome(null)))
-        assertNull(ActionCheck.changed(null, settingsHome(42L)))
+        assertNull(ActionCheck.changed(settingsHome(null), settingsHome(home())))
+        assertNull(ActionCheck.changed(settingsHome(home()), settingsHome(null)))
+        assertNull(ActionCheck.changed(null, settingsHome(home())))
     }
 
     @Test
     fun whatAnAppDoesOnATapIsAChange() {
-        assertEquals(true, ActionCheck.changed(settingsHome(42L), settingsHome(43L)), "the page changed")
-        assertEquals(true, ActionCheck.changed(settingsHome(42L), settingsHome(42L, 8 to dialog)), "a dialog opened")
+        val page = listOf(node(9, "Internet", Box(40, 300, 1040, 380)), node(10, "AndroidWifi", Box(40, 380, 1040, 420)))
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(page), aim = networkRow), "the page changed")
+        val toggled = home().mapIndexed { i, n -> if (i == 0) n.copy(shape = 99) else n }
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(toggled), aim = storageRow), "a state changed")
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), settingsHome(home(), 8 to dialog), aim = networkRow), "a dialog opened")
         assertEquals(true, ActionCheck.changed(settingsHome(null), settingsHome(null, 8 to dialog)), "even unreadable")
-        val next = ActionCheck.Reading(mapOf(8 to settings), target = 7, content = null)
-        assertEquals(true, ActionCheck.changed(settingsHome(42L), next), "a new page in a new window, the old one closed")
-        val renamed = ActionCheck.Reading(mapOf(7 to dialog), target = 7, content = 42L)
-        assertEquals(true, ActionCheck.changed(settingsHome(42L), renamed), "the window itself changed")
+        val next = ActionCheck.Reading(mapOf(8 to settings), target = 7, nodes = null)
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), next), "a new page in a new window, the old one closed")
+        val renamed = ActionCheck.Reading(mapOf(7 to dialog), target = 7, nodes = home())
+        assertEquals(true, ActionCheck.changed(settingsHome(home()), renamed), "the window itself changed")
+        assertEquals("a new window opened", ActionCheck.diff(settingsHome(home()), settingsHome(home(), 8 to dialog)).why)
     }
 
     @Test
     fun aTapInTheOpenShadeIsComparedThere() {
         // A quick-settings tile: the target is the shade (a system window, so not among the app windows); its content
         // is what is compared.
-        val before = ActionCheck.Reading(mapOf(7 to settings), target = 3, content = 10L, onSystem = true)
-        assertEquals(true, ActionCheck.changed(before, before.copy(content = 11L)))
-        assertEquals(false, ActionCheck.changed(before, before))
+        val tile = Box(0, 200, 270, 400)
+        val before = ActionCheck.Reading(mapOf(7 to settings), target = 3, nodes = listOf(node(5, "Wi-Fi", tile)), onSystem = true)
+        val after = before.copy(nodes = listOf(node(6, "Wi-Fi", tile)))
+        assertEquals(true, ActionCheck.changed(before, after, aim = tile))
+        assertEquals(false, ActionCheck.changed(before, before, aim = tile))
     }
 
     @Test
@@ -166,7 +202,7 @@ class ActionCheckTest {
         assertFalse(atom.device.Settle(true, false, emptySet()).changedApart(emptySet()))
 
         // So a dropped tap with only the shade's events is retried the other way instead of left unconfirmed.
-        val seen = ActionCheck.seen(settingsHome(42L), settingsHome(42L), shadeOnly.changedApart(ActionCheck.SYSTEM_UI))
+        val seen = ActionCheck.seen(settingsHome(home()), settingsHome(home()), shadeOnly.changedApart(ActionCheck.SYSTEM_UI), networkRow)
         assertTrue(seen.nothing)
     }
 }

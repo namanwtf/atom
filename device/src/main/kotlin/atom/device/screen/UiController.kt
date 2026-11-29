@@ -245,9 +245,13 @@ internal object UiController {
         return lookup(svc, name).also { looseName = if (it != null) name else null }
     }
 
-    /** The window the element [id] is in (see [resolve]); null when it is not known. */
-    private suspend fun windowOf(svc: AccessibilityService, id: String): Int? = withContext(ui) {
-        resolve(svc, id).windowId.takeIf { it >= 0 }
+    /** Where an action is aimed: the window (null: the app in front) and, for an element, its box on screen. */
+    internal class Aim(val window: Int?, val box: Box?)
+
+    /** The element [id] (see [resolve]): its window, and its box when [withBox]. */
+    private suspend fun aimAt(svc: AccessibilityService, id: String, withBox: Boolean): Aim = withContext(ui) {
+        val n = resolve(svc, id)
+        Aim(n.windowId.takeIf { it >= 0 }, if (withBox) n.box() else null)
     }
 
     /**
@@ -313,7 +317,7 @@ internal object UiController {
         return checked(
             svc,
             // The element is found first, so the screen is read before the tap from the window it is in.
-            target = id?.let { { windowOf(svc, it) } },
+            target = id?.let { { aimAt(svc, it, withBox = true) } },
             action = {
                 val (done, way) = tapOnce(svc, id, point, long, null)
                 first = way
@@ -582,7 +586,8 @@ internal object UiController {
         withContext(ui) { looseName = null }
         return checked(
             svc,
-            target = id?.let { { windowOf(svc, it) } },
+            // A scrolled list shows other rows in the same places: any text that changed counts, so no box.
+            target = id?.let { { aimAt(svc, it, withBox = false) } },
             action = { scroll(svc, id, direction, swipe = false).also { swiped = it.endsWith("by swipe") } },
             retry = { if (swiped) null else "by swipe (${scroll(svc, id, direction, swipe = true)})" },
             nothingNote = " Nothing moved; the list may already be at its end. Call read_screen before acting again.",
@@ -735,24 +740,24 @@ internal object UiController {
          * the navigation bar change on their own. False for system actions, whose effect is exactly there.
          */
         appsOnly: Boolean = true,
-        /** The window the action is aimed at (a tapped element's), found before the screen is read; null: the app in front. */
-        target: (suspend () -> Int?)? = null,
+        /** Where the action is aimed (a tapped element), found before the screen is read; null: the app in front. */
+        target: (suspend () -> Aim)? = null,
     ): ToolResult {
         // A screen still changing on its own (an app loading) would read as the action's effect: let it settle first.
         val quiet = Accessibility.settle.awaitQuietBefore()
-        val window = target?.invoke()
-        val before = reading(svc, appsOnly, window)
+        val aim = target?.invoke()
+        val before = reading(svc, appsOnly, aim?.window)
         // Window events from the shade or the status bar (the shade still closing after open_app) are not the app's
         // reaction, unless the action is aimed there.
         val ignored = if (appsOnly && before?.onSystem != true) ActionCheck.SYSTEM_UI else emptySet()
         var done = action()
         var settle = Accessibility.settle.awaitSettleDetailed()
-        var seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), settle.changedApart(ignored))
+        var seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), settle.changedApart(ignored), aim?.box)
         if (seen.nothing && retry != null) {
             val again = retry()
             if (again != null) {
                 settle = Accessibility.settle.awaitSettleDetailed()
-                seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), settle.changedApart(ignored))
+                seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), settle.changedApart(ignored), aim?.box)
                 done = ActionCheck.describeRetry(done, again, seen.confirmed)
             }
         }
@@ -760,7 +765,13 @@ internal object UiController {
         val state = if (settle.settled) "screen settled" else "screen still changing after 3s"
         val outcome = ActionCheck.outcomeOf(seen)
         val result = if (outcome == ActionOutcome.Confirmed) "done" else "submitted, unconfirmed"
-        val note = if (outcome == ActionOutcome.Confirmed) "" else nothingNote
+        val elsewhere = seen.diff?.elsewhere.orEmpty()
+        val note = when {
+            outcome == ActionOutcome.Confirmed -> seen.diff?.why?.let { " Seen: $it." }.orEmpty()
+            elsewhere.isNotEmpty() -> " Only other text on the screen changed (" + elsewhere.joinToString(", ") { "\"${it.take(40)}\"" } +
+                "), which the app may have updated on its own; call read_screen to check before acting again."
+            else -> nothingNote
+        }
         val busy = if (quiet) "" else " The screen was already changing before the action, so this check is weaker; call read_screen if unsure."
         return ToolResult("Outcome: $result. $done; $state; foreground: $fg.$note$busy", outcome = outcome)
     }
@@ -772,7 +783,10 @@ internal object UiController {
      * the whole screen as [screenSignature] reads it. Null when nothing can be read. Keeps no node.
      */
     suspend fun reading(svc: AccessibilityService, appsOnly: Boolean = true, target: Int? = null): ActionCheck.Reading? = withContext(ui) {
-        if (!appsOnly) return@withContext screenSignature(svc)?.let { ActionCheck.Reading(emptyMap(), null, it) }
+        // The whole screen as one node: any change in it counts.
+        if (!appsOnly) {
+            return@withContext screenSignature(svc)?.let { ActionCheck.Reading(emptyMap(), null, listOf(ActionCheck.Node(it, "", Box(0, 0, 0, 0)))) }
+        }
         val windows = runCatching { svc.windows }.getOrDefault(emptyList())
         try {
             if (windows.isEmpty()) return@withContext null
@@ -800,7 +814,7 @@ internal object UiController {
                     if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && (t == null || w.layer > t.layer)) top = w
                 }
                 val pick = target ?: active ?: top?.id
-                ActionCheck.Reading(apps, pick, pick?.let { roots[it] }?.let { contentOf(it, bag) }, onSystem = pick in system)
+                ActionCheck.Reading(apps, pick, pick?.let { roots[it] }?.let { nodesOf(it, bag) }, onSystem = pick in system)
             }
         } finally {
             windows.forEach { it.release() }
@@ -808,11 +822,12 @@ internal object UiController {
     }
 
     /**
-     * Hash of the visible nodes under [root] (class, text, description, state, bounds), up to [MAX_NODES]. Focus counts
-     * only on text fields (a tapped field takes it); elsewhere it moves when a window gains focus, which is no reaction.
+     * The visible nodes under [root] in order, up to [MAX_NODES]: what places each (class, view id, state, bounds,
+     * children) and what it says. Focus counts only on text fields (a tapped field takes it); elsewhere it moves when
+     * a window gains focus, which is no reaction.
      */
-    private fun contentOf(root: AccessibilityNodeInfo, bag: NodeBag, focus: Boolean = false): Long {
-        val sig = ActionCheck.Signature()
+    private fun nodesOf(root: AccessibilityNodeInfo, bag: NodeBag, focus: Boolean = false): List<ActionCheck.Node> {
+        val out = ArrayList<ActionCheck.Node>()
         val r = android.graphics.Rect()
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         var visited = 0
@@ -820,13 +835,15 @@ internal object UiController {
             val n = queue.removeFirst()
             if (n.isVisibleToUser) {
                 n.getBoundsInScreen(r)
-                sig.add(n.className?.toString()).add(n.text?.toString()).add(n.contentDescription?.toString())
+                val shape = ActionCheck.Signature().add(n.className?.toString()).add(n.viewIdResourceName)
                     .add(n.isChecked).add(n.isSelected).add(n.isFocused && (focus || n.isEditable)).add(n.isEnabled).add(n.childCount)
-                    .add(r.left).add(r.top).add(r.right).add(r.bottom)
+                    .add(r.left).add(r.top).add(r.right).add(r.bottom).value
+                val says = n.text?.toString().orEmpty() + ActionCheck.SEP + n.contentDescription?.toString().orEmpty()
+                out += ActionCheck.Node(shape, says, Box(r.left, r.top, r.right, r.bottom))
                 for (i in 0 until n.childCount) bag.add(n.getChild(i))?.let(queue::add)
             }
         }
-        return sig.value
+        return out
     }
 
     /**
@@ -849,7 +866,7 @@ internal object UiController {
             }
             withBag { bag ->
                 val root = bag.add(svc.rootInActiveWindow) ?: return@withBag if (windows.isEmpty()) null else sig.value
-                sig.add(contentOf(root, bag, focus = true))
+                nodesOf(root, bag, focus = true).forEach { sig.add(it.shape).add(it.says) }
                 sig.value
             }
         } finally {

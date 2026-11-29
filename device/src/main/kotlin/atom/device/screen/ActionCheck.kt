@@ -23,8 +23,11 @@ internal object ActionCheck {
         val value: Long get() = h
     }
 
-    /** What the check found. [changed] null: the screen could not be read before or after. */
-    data class Seen(val changed: Boolean?, val events: Boolean) {
+    /**
+     * What the check found. [changed] null: the screen could not be read before or after. [diff]: what differed, for
+     * the words of the outcome.
+     */
+    data class Seen(val changed: Boolean?, val events: Boolean, val diff: Diff? = null) {
         /** The screen visibly reacted: its content changed, or (when it could not be read) events arrived. */
         val confirmed: Boolean get() = changed ?: events
 
@@ -38,36 +41,67 @@ internal object ActionCheck {
     fun seen(before: Long?, after: Long?, events: Boolean): Seen =
         Seen(if (before == null || after == null) null else before != after, events)
 
+    /** One visible node: [shape] is what places it (class, view id, state, bounds, children), [says] its text. */
+    data class Node(val shape: Long, val says: String, val box: Box)
+
     /**
      * One look at the apps on screen, for comparing before and after an action. [windows]: each app window by id
      * (not the status bar, the notification shade or ATOM's own), with what identifies it (type, title), never its
      * focus, layer or bounds, which change on their own while the shade closes or an app comes to the front.
      * [target]: the window whose content is compared, the one the tapped element is in (else the app in front), and
-     * [content] the hash of its visible nodes; null when it could not be read. [onSystem]: the target is a system
-     * window (the open shade), so the system's own events count for it.
+     * [nodes] its visible nodes in order; null when it could not be read. [onSystem]: the target is a system window
+     * (the open shade), so the system's own events count for it.
      */
-    data class Reading(val windows: Map<Int, Long>, val target: Int?, val content: Long?, val onSystem: Boolean = false)
+    data class Reading(val windows: Map<Int, Long>, val target: Int?, val nodes: List<Node>?, val onSystem: Boolean = false)
+
+    /**
+     * What differed. [changed] as in [Seen]; [why] in a few words when it did; [elsewhere]: texts that changed outside
+     * the tapped element while nothing else did (an app refreshing a summary, a clock, a percentage on its own).
+     */
+    data class Diff(val changed: Boolean?, val why: String? = null, val elsewhere: List<String> = emptyList())
 
     /**
      * Whether the apps visibly changed between [before] and [after] (read from the same [Reading.target]): a window
-     * opened (a dialog, a menu, the keyboard, another app), the target window closed or changed, or its content
-     * changed. A window that went away on its own (a starting window, a toast) is not the action's doing. Null when
-     * the content could not be read on one side and no window says otherwise: an unreadable screen is never taken
-     * for a change.
+     * opened (a dialog, a menu, the keyboard, another app), the target window closed or changed, or its layout or
+     * state changed (a new page, a toggle, a selection, a field taking focus). A window that went away on its own (a
+     * starting window, a toast) is not the action's doing. Changed text alone counts inside [aim], the element the
+     * action was aimed at, or anywhere when there is none (a scrolled list shows other rows in the same places); text
+     * that changed only elsewhere is no proof (Settings refreshes its summaries when it comes to the front). Null when
+     * the content could not be read on one side and no window says otherwise: an unreadable screen is never a change.
      */
-    fun changed(before: Reading?, after: Reading?): Boolean? {
-        if (before == null || after == null) return null
-        if (after.windows.keys.any { it !in before.windows }) return true
+    fun diff(before: Reading?, after: Reading?, aim: Box? = null): Diff {
+        if (before == null || after == null) return Diff(null)
+        if (after.windows.keys.any { it !in before.windows }) return Diff(true, "a new window opened")
         val target = before.target
         if (target != null && target in before.windows) {
-            val now = after.windows[target] ?: return true
-            if (now != before.windows[target]) return true
+            val now = after.windows[target] ?: return Diff(true, "the window closed")
+            if (now != before.windows[target]) return Diff(true, "the window changed")
         }
-        if (before.content == null || after.content == null) return null
-        return before.content != after.content
+        val a = before.nodes ?: return Diff(null)
+        val b = after.nodes ?: return Diff(null)
+        if (a.size != b.size || a.indices.any { a[it].shape != b[it].shape }) return Diff(true, "the screen changed")
+        val differ = a.indices.filter { a[it].says != b[it].says }
+        if (differ.isEmpty()) return Diff(false)
+        if (aim == null || differ.any { within(b[it].box, aim) }) return Diff(true, "the text changed")
+        return Diff(false, elsewhere = differ.map { b[it].says.replace(SEP, ' ').trim() }.filter { it.isNotEmpty() }.distinct().take(2))
     }
 
-    fun seen(before: Reading?, after: Reading?, events: Boolean): Seen = Seen(changed(before, after), events)
+    fun changed(before: Reading?, after: Reading?, aim: Box? = null): Boolean? = diff(before, after, aim).changed
+
+    /**
+     * [events] are window events from apps. Text that changed only outside the aimed-at element counts as an event:
+     * something happened, so nothing is tried again, and it is not reported done either.
+     */
+    fun seen(before: Reading?, after: Reading?, events: Boolean, aim: Box? = null): Seen {
+        val d = diff(before, after, aim)
+        return Seen(d.changed, events || d.elsewhere.isNotEmpty(), d)
+    }
+
+    /** Separates a node's text from its description in [Node.says]. */
+    const val SEP = '\u0001'
+
+    private fun within(inner: Box, outer: Box) =
+        inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
 
     /** Apps whose window events are never an app's reaction to an action: the status bar and the shade. */
     val SYSTEM_UI: Set<String> = setOf("com.android.systemui")
