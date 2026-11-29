@@ -99,4 +99,74 @@ class ActionCheckTest {
         assertEquals(2, ElementNames.match("networkAndInternet", labels))
         assertFalse(ElementNames.isName("n5 "))
     }
+
+    private val settings = ActionCheck.Signature().add(1).add("Settings").value
+    private val splash = ActionCheck.Signature().add(1).add("Splash Screen com.android.settings").value
+    private val dialog = ActionCheck.Signature().add(1).add("Dialog").value
+
+    /** Settings in front, window 7, with the home page's content [content]; [more] windows next to it. */
+    private fun settingsHome(content: Long?, vararg more: Pair<Int, Long>) =
+        ActionCheck.Reading(mapOf(7 to settings) + more, target = 7, content = content)
+
+    @Test
+    fun aTapThatChangedNothingInItsWindowIsNeverDone() {
+        // The E2E v1/v2 case: notifications, then open_app Settings, then a tap that the fault dropped. Before the fix
+        // the shade closing and Settings coming to the front made the two looks differ; now both read the window the
+        // element is in, and only app windows by what they are, so a dropped tap reads the same before and after.
+        val seen = ActionCheck.seen(settingsHome(42L), settingsHome(42L), events = false)
+        assertEquals(false, seen.changed)
+        assertFalse(seen.confirmed)
+        assertTrue(seen.nothing, "nothing happened in the app: the other way is tried")
+        assertEquals(ActionOutcome.Unconfirmed, ActionCheck.outcomeOf(seen))
+    }
+
+    @Test
+    fun aWindowThatWentAwayOnItsOwnIsNoChange() {
+        // Settings' starting window was still listed before the tap and is gone after: not the tap's doing.
+        val before = settingsHome(42L, 9 to splash)
+        assertEquals(false, ActionCheck.changed(before, settingsHome(42L)))
+    }
+
+    @Test
+    fun anUnreadableLookIsNeverTakenForAChange() {
+        // The window could not be read on one side (still coming up): unknown, not changed. Before the fix the windows
+        // alone were hashed on that side, so it always differed from the full look on the other.
+        assertNull(ActionCheck.changed(settingsHome(null), settingsHome(42L)))
+        assertNull(ActionCheck.changed(settingsHome(42L), settingsHome(null)))
+        assertNull(ActionCheck.changed(null, settingsHome(42L)))
+    }
+
+    @Test
+    fun whatAnAppDoesOnATapIsAChange() {
+        assertEquals(true, ActionCheck.changed(settingsHome(42L), settingsHome(43L)), "the page changed")
+        assertEquals(true, ActionCheck.changed(settingsHome(42L), settingsHome(42L, 8 to dialog)), "a dialog opened")
+        assertEquals(true, ActionCheck.changed(settingsHome(null), settingsHome(null, 8 to dialog)), "even unreadable")
+        val next = ActionCheck.Reading(mapOf(8 to settings), target = 7, content = null)
+        assertEquals(true, ActionCheck.changed(settingsHome(42L), next), "a new page in a new window, the old one closed")
+        val renamed = ActionCheck.Reading(mapOf(7 to dialog), target = 7, content = 42L)
+        assertEquals(true, ActionCheck.changed(settingsHome(42L), renamed), "the window itself changed")
+    }
+
+    @Test
+    fun aTapInTheOpenShadeIsComparedThere() {
+        // A quick-settings tile: the target is the shade (a system window, so not among the app windows); its content
+        // is what is compared.
+        val before = ActionCheck.Reading(mapOf(7 to settings), target = 3, content = 10L, onSystem = true)
+        assertEquals(true, ActionCheck.changed(before, before.copy(content = 11L)))
+        assertEquals(false, ActionCheck.changed(before, before))
+    }
+
+    @Test
+    fun theShadeClosingIsNotTheAppsReaction() {
+        val shadeOnly = atom.device.Settle(settled = true, changed = true, packages = setOf("com.android.systemui"))
+        assertFalse(shadeOnly.changedApart(ActionCheck.SYSTEM_UI))
+        assertTrue(shadeOnly.changedApart(emptySet()), "aimed at the shade, its events count")
+        assertTrue(atom.device.Settle(true, true, setOf("com.android.systemui", "com.android.settings")).changedApart(ActionCheck.SYSTEM_UI))
+        assertTrue(atom.device.Settle(true, true, emptySet()).changedApart(ActionCheck.SYSTEM_UI), "an app not known counts")
+        assertFalse(atom.device.Settle(true, false, emptySet()).changedApart(emptySet()))
+
+        // So a dropped tap with only the shade's events is retried the other way instead of left unconfirmed.
+        val seen = ActionCheck.seen(settingsHome(42L), settingsHome(42L), shadeOnly.changedApart(ActionCheck.SYSTEM_UI))
+        assertTrue(seen.nothing)
+    }
 }

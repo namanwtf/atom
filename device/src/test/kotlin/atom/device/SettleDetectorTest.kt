@@ -77,4 +77,18 @@ class SettleDetectorTest {
         assertEquals(1_000, currentTime)
         job.cancel()
     }
+
+    @Test
+    fun theSettleSaysWhichAppsSentEvents() = runTest {
+        val d = SettleDetector()
+        d.signal("com.android.settings") // before the wait: not counted
+        launch { delay(100); d.signal("com.android.systemui"); delay(100); d.signal("com.android.systemui") }
+        val s = d.awaitSettleDetailed()
+        assertTrue(s.changed)
+        assertEquals(setOf("com.android.systemui"), s.packages)
+        assertFalse(s.changedApart(setOf("com.android.systemui")))
+
+        launch { delay(100); d.signal("com.android.settings") }
+        assertEquals(setOf("com.android.settings"), d.awaitSettleDetailed().packages)
+    }
 }

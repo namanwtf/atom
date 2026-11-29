@@ -39,6 +39,40 @@ internal object ActionCheck {
         Seen(if (before == null || after == null) null else before != after, events)
 
     /**
+     * One look at the apps on screen, for comparing before and after an action. [windows]: each app window by id
+     * (not the status bar, the notification shade or ATOM's own), with what identifies it (type, title), never its
+     * focus, layer or bounds, which change on their own while the shade closes or an app comes to the front.
+     * [target]: the window whose content is compared, the one the tapped element is in (else the app in front), and
+     * [content] the hash of its visible nodes; null when it could not be read. [onSystem]: the target is a system
+     * window (the open shade), so the system's own events count for it.
+     */
+    data class Reading(val windows: Map<Int, Long>, val target: Int?, val content: Long?, val onSystem: Boolean = false)
+
+    /**
+     * Whether the apps visibly changed between [before] and [after] (read from the same [Reading.target]): a window
+     * opened (a dialog, a menu, the keyboard, another app), the target window closed or changed, or its content
+     * changed. A window that went away on its own (a starting window, a toast) is not the action's doing. Null when
+     * the content could not be read on one side and no window says otherwise: an unreadable screen is never taken
+     * for a change.
+     */
+    fun changed(before: Reading?, after: Reading?): Boolean? {
+        if (before == null || after == null) return null
+        if (after.windows.keys.any { it !in before.windows }) return true
+        val target = before.target
+        if (target != null && target in before.windows) {
+            val now = after.windows[target] ?: return true
+            if (now != before.windows[target]) return true
+        }
+        if (before.content == null || after.content == null) return null
+        return before.content != after.content
+    }
+
+    fun seen(before: Reading?, after: Reading?, events: Boolean): Seen = Seen(changed(before, after), events)
+
+    /** Apps whose window events are never an app's reaction to an action: the status bar and the shade. */
+    val SYSTEM_UI: Set<String> = setOf("com.android.systemui")
+
+    /**
      * The second way to tap after [first] had no effect. An element is tapped the other way (a click action that an
      * app ignores often works as a real touch, and the reverse); a bare point is tapped again as a touch.
      */
