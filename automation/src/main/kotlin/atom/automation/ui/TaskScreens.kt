@@ -67,6 +67,9 @@ import atom.automation.task.ScheduledTask
 import atom.automation.task.TaskRun
 import atom.core.llm.ReasoningEffort
 import atom.ui.components.AtomCard
+import atom.ui.components.TileCard
+import atom.ui.components.TileRow
+import androidx.compose.foundation.layout.RowScope
 import atom.ui.components.AtomSwitch
 import atom.ui.components.BottomActionBar
 import atom.ui.components.CircleIconButton
@@ -135,13 +138,11 @@ internal fun HealthCard(items: List<HealthItem>) {
     if (failing.isEmpty()) return
     Group(Modifier.padding(top = 12.dp)) {
         failing.forEach { (h, copy) ->
-            AtomRow(
-                title = copy.first,
-                summary = h.detail,
-                titleColor = MaterialTheme.extras.warning,
-                end = {
-                    Box(Modifier.align(Alignment.CenterVertically)) { AtomTextButton(copy.second, { context.launch(h.fix) }, primary = true) }
-                },
+            AtomRow(title = copy.first, summary = h.detail, titleColor = MaterialTheme.extras.warning)
+            AtomTextButton(
+                copy.second, { context.launch(h.fix) },
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                primary = true,
             )
         }
     }
@@ -178,7 +179,7 @@ internal fun TasksScreen(nav: FeatureNav) {
         }
         item { SectionLabel("Quick start") }
         item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TileRow {
                 Presets.all.forEachIndexed { i, p -> PresetCard(p.title, p.blurb) { nav.open(R_TASK + "new/$i") } }
             }
         }
@@ -213,12 +214,10 @@ internal fun TasksScreen(nav: FeatureNav) {
 }
 
 @Composable
-private fun PresetCard(title: String, blurb: String, onClick: () -> Unit) {
-    Card(modifier = Modifier.width(220.dp), insideMargin = PaddingValues(16.dp), showIndication = true, onClick = onClick) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface, maxLines = 2)
-            Text(blurb, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 3)
-        }
+private fun RowScope.PresetCard(title: String, blurb: String, onClick: () -> Unit) {
+    TileCard(onClick) {
+        Text(title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface, maxLines = 2)
+        Text(blurb, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 3)
     }
 }
 
