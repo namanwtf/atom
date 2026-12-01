@@ -1,5 +1,7 @@
 package atom.automation.ui
 
+import atom.ui.components.TileCard
+import atom.ui.components.TileRow
 import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -70,15 +72,13 @@ internal class RoutineLauncher(private val ask: (Routine) -> Unit, private val o
 /** The routines as one-tap cards in a row, for a list that already has tasks. */
 @Composable
 internal fun RoutineCards(launcher: RoutineLauncher) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    TileRow {
         Routine.entries.forEach { r ->
             val t = r.texts
-            Card(modifier = Modifier.width(220.dp), insideMargin = PaddingValues(16.dp), showIndication = true, onClick = { launcher.open(r) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(t.title), style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface, maxLines = 1)
-                    Text(stringResource(t.whenText), style = MiuixTheme.textStyles.footnote1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.primary, maxLines = 1)
-                    Text(stringResource(t.blurb), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 2)
-                }
+            TileCard({ launcher.open(r) }) {
+                Text(stringResource(t.title), style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface, maxLines = 1)
+                Text(stringResource(t.whenText), style = MiuixTheme.textStyles.footnote1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.primary, maxLines = 1)
+                Text(stringResource(t.blurb), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 3)
             }
         }
     }

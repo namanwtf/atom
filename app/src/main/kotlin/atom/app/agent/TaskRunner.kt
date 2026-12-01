@@ -24,6 +24,7 @@ import atom.core.agent.MessageInfo
 import atom.core.agent.RunControl
 import atom.core.agent.Scrubber
 import atom.core.agent.StopReason
+import atom.core.agent.TinyModel
 import atom.core.agent.TitleGenerator
 import atom.core.llm.ChatMessage
 import atom.core.llm.ContentPart
@@ -39,12 +40,14 @@ import atom.core.runtime.SteerQueue
 import atom.core.tool.Risk
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
+import atom.core.tool.ToolExposure
 import atom.core.tool.ToolRegistry
 import atom.core.tool.ToolResult
 import atom.core.tool.schema
 import atom.device.Accessibility
 import atom.device.DeviceTools
 import atom.automation.CapabilityTools
+import atom.automation.ToolGroups
 import atom.automation.ToolOrigin
 import atom.linux.LinuxTools
 import atom.ui.feature.AgentHost
@@ -102,6 +105,10 @@ data class PendingApproval(
     val expiresAtMillis: Long,
     val reason: String? = null,
     val taskGrantable: Boolean = false,
+    /** When nobody answers by [expiresAtMillis] the run pauses (true) or the action is declined (false). */
+    val pausesOnTimeout: Boolean = false,
+    /** Nobody answered in time and the run paused; the question stays open until the user answers. */
+    val parked: Boolean = false,
 )
 
 enum class RunOutcome { Completed, StepLimit, OutputLimit, Failed, Cancelled }
@@ -137,6 +144,8 @@ data class LiveRun(
     val replyingLabel: String? = null,
     /** This run produces an alternative character reply (no tools) instead of a new turn. */
     val regenerating: Boolean = false,
+    /** For a finished run that acted on the phone: whether its result was checked (Verified, Not verified, Failed). */
+    val verdict: atom.core.agent.TaskVerdict? = null,
 ) {
     val active: Boolean get() = phase.active
 }
@@ -197,6 +206,13 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     override fun start(prompt: String, conversationId: String?, source: RunSource, attachments: List<String>): String? =
         start(prompt, conversationId, source, attachments, capabilities = null)
+
+    /**
+     * A new conversation whose first turn also shows the model [context] ("Hey ATOM": what was on screen). The
+     * context lives only in this run's request; the conversation stores the prompt and the context's short note.
+     */
+    override fun start(prompt: String, source: RunSource, context: atom.ui.feature.TurnContext): String? =
+        launchTurn(TurnRequest(Conversation.newId(), base = null, prompt = prompt, attachments = emptyList(), source = source, context = context))
 
     /**
      * Starts a run whose tool set is limited to [capabilities] (scheduled tasks, automation agent steps). Null keeps
@@ -315,6 +331,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         val regenerate: Regenerate? = null,
         /** Tool families this run may use; null = all tools, empty = none. */
         val capabilities: Set<atom.automation.Capability>? = null,
+        /** Shown to the model with this turn only, never stored (see [start] with a TurnContext). */
+        val context: atom.ui.feature.TurnContext? = null,
     )
 
     private fun launchTurn(request: TurnRequest): String? {
@@ -327,7 +345,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             }
         }
         val placeholder = (request.base ?: Conversation.empty(request.conversationId, now)).let { base ->
-            if (request.prompt == null) base else base.copy(messages = base.messages + userEntry(request, now))
+            if (request.prompt == null) base else base.copy(messages = base.messages + turnEntries(request, now))
         }
         _live.update {
             it + (request.conversationId to LiveRun(
@@ -355,10 +373,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         scope.launch {
             delay(NOTIFY_ASK_AFTER_MS)
             if (isRunning(conversationId)) {
-                PermissionAsks.notifications(app, "Atom shows a running task in a notification, so you can follow it or stop it after you leave the app.")
+                PermissionAsks.notifications(app, "ATOM shows a running task in a notification, so you can follow it or stop it after you leave the app.")
             }
         }
     }
+
+    /** The user's message, plus a notice when the turn carries context the conversation does not keep. */
+    private fun turnEntries(request: TurnRequest, now: Long): List<StoredMessage> =
+        listOfNotNull(userEntry(request, now), request.context?.let { StoredMessage.notice(it.note, now) })
 
     private fun userEntry(request: TurnRequest, now: Long) =
         StoredMessage(ChatMessage.user(request.prompt.orEmpty()), attachments = request.attachments, createdAt = now)
@@ -446,7 +468,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     suspend fun editConversation(conversationId: String, change: (Conversation) -> Conversation): Conversation? {
         val e = synchronized(lock) { executions[conversationId] }
         e?.applyMeta(change)
-        return graph.conversations.update(conversationId, change)
+        val saved = graph.conversations.update(conversationId, change)
+        // A finished run's snapshot stays on show (chat header, drawer); give it the same title, pin and settings.
+        if (saved != null && !isRunning(conversationId)) {
+            updateRun(conversationId) {
+                if (active) this else copy(conversation = conversation.withMetaOf(saved))
+            }
+        }
+        return saved
     }
 
     /** Drops the finished state of [conversationId] (its conversation is saved). */
@@ -524,14 +553,24 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             // A summary needs no web: no provider-hosted search on this call.
             val engine = graph.router.acquire(selectionFor(conversation).first, hostedSearch = false).also { routed = it }
             val known = engine.contextWindow ?: runCatching { graph.modelInfo.contextWindow(engine.selection ?: selectionFor(conversation).first) }.getOrNull()
-            val config = engine.agentConfig("", emptyList(), slowApprovals = false).copy(contextWindow = known)
+            val limits = engine.modelLimits(graph.settings.current().limits, known)
+            val config = engine.agentConfig("", emptyList(), slowApprovals = false, limits = limits).copy(contextWindow = known)
             val window = config.usableWindow ?: config.packing.budgetTokens ?: atom.core.agent.ContextPolicy.UNKNOWN_WINDOW_BUDGET
             val cut = Compactor.cutIndex(view.messages, keepRecentTokens = (window * 0.3).toInt())
             if (cut <= 0) return CompactResult.NothingToCompact
             val before = ContextPacker.measure("", view.messages, config.context)
             val result = Compactor.summarize(
                 engine.engine,
-                Compactor.request(engine.model, view.messages.subList(0, cut), maxOutputTokens = (window / 8).coerceIn(400, 2_000), transcriptBudgetChars = window * 3),
+                Compactor.request(
+                    engine.model,
+                    view.messages.subList(0, cut),
+                    maxOutputTokens = limits.compactionSummaryTokens(window),
+                    transcriptBudgetChars = limits.compactionTranscriptChars(window),
+                    // Thinking off or brief: the summary needs room, not deep thought.
+                    reasoning = engine.briefReasoning(),
+                    toolResultChars = limits.compactionToolResultChars,
+                    argumentChars = limits.compactionArgumentChars,
+                ),
             )
             val summary = Compactor.summaryMessage(result.summary)
             val at = view.storedIndex.getOrElse(cut) { conversation.messages.size }
@@ -594,7 +633,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             holdsMutex.withLock {
                 // A run waiting for the screen to be unlocked is parked: no wake lock while it waits (the screen-on and
                 // user-present broadcasts wake it).
-                val now = synchronized(lock) { executions.values.count { !it.paused.value && !atom.ui.feature.ScreenWait.waiting(it.runId) } }
+                // Waiting for an approval is parked the same way.
+                val now = synchronized(lock) {
+                    executions.values.count { !it.paused.value && !it.awaitingApproval && !atom.ui.feature.ScreenWait.waiting(it.runId) }
+                }
                 graph.runPower.update(now, graph.settings.current().keepScreenOn)
             }
         }
@@ -603,6 +645,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     private val holdsMutex = Mutex()
 
     init {
+        // The Advanced limits for the places that read them outside a run's start (subagent budget, new tasks).
+        scope.launch { graph.settings.settings.map { it.limits }.distinctUntilChanged().collect { AdvancedLimits.apply(it) } }
         // "Keep screen on while running" applies at once, also to a run already going.
         scope.launch { graph.settings.settings.map { it.keepScreenOn }.distinctUntilChanged().collect { refreshHolds() } }
         // A run starting or ending a wait for the screen to be unlocked changes what holds the wake lock.
@@ -666,6 +710,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             pending = run.pending?.let { HostApproval(it.id, it.action, it.expiresAtMillis, it.reason) },
             queued = queues[run.conversation.id]?.items?.value?.map { it.text }.orEmpty(),
             error = run.error,
+            verdict = run.verdict,
         )
     }
 
@@ -696,6 +741,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         /** The run ended at the step limit because the loop guard found it repeating itself. */
         private var stuck = false
+
+        /** The task-level check the agent ended with; null for a run that did nothing on the phone. */
+        private var verdict: atom.core.agent.TaskVerdict? = null
         private var routed: RoutedEngine? = null
         private var support = ReasoningSupport.None
         private var journalOpen = false
@@ -705,10 +753,19 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private var flushJob: Job? = null
 
         private val myApprovals = ConcurrentHashMap.newKeySet<Long>()
+
+        /** A tool waits for the user's approval; the run holds no wake lock meanwhile. */
+        @Volatile
+        var awaitingApproval = false
         private var titleCandidate: Conversation? = null
+
+        /** This run's size limits ([ModelLimits]), set once the engine is known. */
+        @Volatile
+        private var runLimits: atom.core.agent.ModelLimits = atom.core.agent.ModelLimits.Default
 
         private val toolContext = object : ToolContext {
             override val taskId: String = runId
+            override val limits: atom.core.agent.ModelLimits get() = runLimits
             override suspend fun confirm(action: String): Boolean = requestApproval(atom.core.tool.ApprovalRequest(action))
             override suspend fun approve(request: atom.core.tool.ApprovalRequest): Boolean = requestApproval(request)
         }
@@ -763,6 +820,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 lease.acquire(runId)
                 updateRun(id) { if (phase == RunPhase.WaitingForControl) copy(phase = RunPhase.Running) else this }
             }
+
+            // Only a run that holds phone control (it drove the screen) has the screen read for its end check.
+            override suspend fun finalState(): String? = if (lease.holds(runId)) atom.device.screen.FinalScreen.describe() else null
         }
 
         /**
@@ -799,6 +859,11 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 selectionInUse = engine.selection ?: selection
                 val window = engine.contextWindow ?: runCatching { graph.modelInfo.contextWindow(selectionInUse) }.getOrNull()
                 windowInUse = window
+                val limits = engine.modelLimits(settings.limits, window).also { runLimits = it }
+                AdvancedLimits.apply(settings.limits)
+                // Tool descriptions and the scheduled-task memo are sized for the model this run uses.
+                atom.extend.mcp.McpTools.maxDescription = limits.mcpDescriptionChars
+                atom.automation.task.TaskEngine.promptMemoChars = limits.taskMemoChars
                 support = ReasoningSupport.of(engine.reasoning.supported, engine.reasoning.levels)
                 val conversationEffort = conversation.reasoningEffort ?: settings.defaultReasoning
                 val wantedEffort = if (role != null && roleSelection != null) {
@@ -811,8 +876,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     effort = engine.snapReasoning(wantedEffort),
                 )
 
-                val images = loadTurnImages()
+                val images = loadTurnImages(limits.imagesKept)
                 val history = ModelHistory.build(stored, images, replaysReasoning = engine.engine.capabilities.replaysReasoning)
+                    .let { built -> withTurnContext(built, engine.engine.capabilities.vision) }
                 view.clear()
                 view.addAll(history.storedIndex)
 
@@ -838,49 +904,70 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         .associate { it.key to it.value },
                 )
                 loadout.preload(history.messages)
-                val registry = ToolRegistry(loadout.all)
+                // The groups the request most likely needs: phrase rules over the request and the recent tool calls.
+                val routedGroups = atom.automation.ToolRouter.route(
+                    request = request.prompt ?: history.messages.lastOrNull { it.role == Role.User }?.text.orEmpty(),
+                    recentTools = history.messages.takeLast(RECENT_FOR_ROUTING).flatMap { m -> m.toolCalls.map { it.name } },
+                )
+                // A tiny on-device model (TinyModel) gets a short prompt of its own and at most one group of one-step
+                // tools, offered directly: no core set, no enable_tools catalog, no preload. The full prompt drowns it.
+                val tiny = engine.onDevice && engine.tinyModel
+                val tinyTools = if (!tiny) emptyList<Tool>() else TinyModel.toolsFor(tools, TinyModel.groupFor(routedGroups)) { t ->
+                    ToolGroups.groupsOf(t.spec.name, t.spec.description)
+                }
+                val registry = ToolRegistry(if (tiny) tinyTools else loadout.all)
+                val exposure: ToolExposure = if (tiny) ToolExposure.All(registry) else loadout
                 val autoCompact = settings.autoCompaction
-                val baseConfig = engine.agentConfig(systemPrompt = "", tools = registry.specs, slowApprovals = settings.confirmActTools)
-                    .let { c -> if (request.regenerate != null) c.copy(maxSteps = 1, wrapUpPrompt = null) else c }
-                    .copy(reasoning = reasoningSetting, contextWindow = window, autoCompact = autoCompact)
+                // A thinking request gets room for its reasoning as well as the answer (RoutedEngine.cloudOutputTokens).
+                val baseConfig = engine.agentConfig(systemPrompt = "", tools = registry.specs, slowApprovals = settings.confirmActTools, effort = reasoningSetting, limits = limits)
+                    // A regenerated reply is one model call, unless the original turn used tools: then the new one may
+                    // use them again (only its final reply replaces the old one).
+                    .let { c -> if (request.regenerate != null && !regenerateUsesTools()) c.copy(maxSteps = 1, wrapUpPrompt = null) else c }
+                    .let { c -> if (request.regenerate != null) c.copy(maxSteps = minOf(c.maxSteps, REGENERATE_MAX_STEPS)) else c }
+                    // A tiny model is no judge of its own work and has no room for one more request: its phone actions
+                    // are still checked, without the end-of-task check.
+                    .let { c -> if (tiny) c.copy(maxSteps = minOf(c.maxSteps, TinyModel.MAX_STEPS), verify = c.verify.copy(finalCheck = false)) else c }
+                    .copy(contextWindow = window, autoCompact = autoCompact)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
                 // enable_tools call with its result (and the groups' notes): it persists with the conversation and
                 // the system prompt, the cached prefix, stays the same from turn to turn.
-                val preloaded = if (request.regenerate != null) null else atom.core.agent.ToolPreload.apply(
+                val preloaded = if (request.regenerate != null || tiny) null else atom.core.agent.ToolPreload.apply(
                     loadout,
-                    atom.automation.ToolRouter.route(
-                        request = request.prompt ?: history.messages.lastOrNull { it.role == Role.User }?.text.orEmpty(),
-                        recentTools = history.messages.takeLast(RECENT_FOR_ROUTING).flatMap { m -> m.toolCalls.map { it.name } },
-                    ),
+                    routedGroups,
                     baseConfig,
                 ).asExchange(loadout, takenIds = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet())
-                val basePrompt = SystemPrompt.build(
-                    tier = shell.tier,
-                    onDevice = engine.onDevice,
-                    hints = hints.filter { it.first !in ToolFamilies.DEFERRED_HINTS }.map { it.second },
-                    onDemandTools = loadout.loader != null,
-                )
+                val basePrompt = if (tiny) {
+                    TinyModel.systemPrompt(withTools = tinyTools.isNotEmpty(), today = SystemPrompt.today())
+                } else {
+                    SystemPrompt.build(
+                        tier = shell.tier,
+                        onDevice = engine.onDevice,
+                        hints = hints.filter { it.first !in ToolFamilies.DEFERRED_HINTS }.map { it.second },
+                        onDemandTools = loadout.loader != null,
+                    )
+                }
                 val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() } ?: basePrompt
                 // The clock time rides on the latest user message, so the system prompt (and the cached prefix) stays
                 // the same all day. Character chats keep their own framing.
                 val messages = if (character == null) SystemPrompt.withTime(history.messages) else history.messages
                 val config = baseConfig.copy(systemPrompt = systemPrompt)
-                if (debuggable) logRequestSize(systemPrompt, messages, loadout.specs(), registry.specs, config)
+                if (debuggable) logRequestSize(systemPrompt, messages, exposure.specs(), registry.specs, config)
                 val notice = listOfNotNull(
                     fallbackNotice?.takeIf { roleSelection == null },
                     engine.notice,
                     if (window == null && autoCompact) app.getString(atom.app.R.string.run_window_unknown) else null,
                 ).joinToString("\n").ifEmpty { null }
                 if (fallbackNotice != null && roleSelection == null && request.regenerate == null) commit(StoredMessage.notice(fallbackNotice), modelVisible = false)
-                // A tiny on-device model asked for browser or phone work: say plainly, once per conversation, that it
-                // will probably not manage it. The run goes ahead anyway.
+                // A small on-device model asked for browser or phone work: say plainly, once per conversation, that it
+                // will probably not manage it. The run goes ahead anyway. A tiny one that got its one-step tools for
+                // the request (an alarm, a setting) is not warned; one that got none is told what it can do.
                 if (request.regenerate == null) {
-                    val warning = app.getString(atom.app.R.string.run_small_model_agent)
+                    val warning = app.getString(if (tiny) atom.app.R.string.run_tiny_model_task else atom.app.R.string.run_small_model_agent)
                     val warned = stored.any { it.kind == EntryKind.Notice && it.message.text == warning }
-                    if (atom.core.agent.SmallModel.shouldWarn(engine.onDevice, engine.smallModel, request.prompt.orEmpty(), warned)) {
-                        commit(StoredMessage.notice(warning), modelVisible = false)
-                    }
+                    val warn = atom.core.agent.SmallModel.shouldWarn(engine.onDevice, engine.smallModel || tiny, request.prompt.orEmpty(), warned) &&
+                        (!tiny || tinyTools.isEmpty())
+                    if (warn) commit(StoredMessage.notice(warning), modelVisible = false)
                 }
                 contextWindow = config.usableWindow
                 updateRun(id) { copy(phase = if (paused.value) RunPhase.Paused else RunPhase.Running, engineLabel = engine.label, onDevice = engine.onDevice, notice = notice) }
@@ -896,7 +983,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 }
 
                 stats = stats.withTurn()
-                Agent(engine.engine, registry, config, loadout).run(messages, toolContext, control, preloaded).collect { handle(it) }
+                Agent(engine.engine, registry, config, exposure).run(messages, toolContext, control, preloaded).collect { handle(it) }
                 settle(RunOutcome.Completed)
             } catch (e: CancellationException) {
                 withContext(NonCancellable) {
@@ -925,7 +1012,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             val base = loaded ?: Conversation.empty(id, now)
             val withUser = if (request.prompt != null) {
                 base.copy(
-                    messages = base.messages + userEntry(request, now),
+                    messages = base.messages + turnEntries(request, now),
                     title = base.title.ifBlank { Conversation.titleFrom(request.prompt.ifBlank { request.attachments.firstOrNull()?.name.orEmpty() }) },
                     updatedAt = now,
                 )
@@ -945,12 +1032,62 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             journalOpen = true
         }
 
-        private suspend fun loadTurnImages(): Map<Int, List<ContentPart.Image>> {
+        /**
+         * Adds the request's [atom.ui.feature.TurnContext] to this turn's user message in what the model sees: its
+         * text, and its picture when the model can see images. The stored record never holds either.
+         */
+        private fun withTurnContext(built: ModelHistory.View, vision: Boolean): ModelHistory.View {
+            val context = request.context ?: return built
             val at = stored.indexOfLast { it.isVisibleUser }
-            if (at < 0) return emptyMap()
-            val paths = stored[at].attachments.filter { it.kind == AttachmentKind.Image }.take(Attachments.MAX_IMAGES)
-            if (paths.isEmpty()) return emptyMap()
-            return mapOf(at to paths.mapNotNull { Attachments.loadImage(it.path) })
+            val pos = built.storedIndex.indexOf(at)
+            if (pos < 0) return built
+            val image = context.imageJpeg?.takeIf { vision && it.isNotEmpty() }
+            val note = if (image != null) "\nThe attached screenshot is from the same moment." else ""
+            val messages = built.messages.toMutableList()
+            val msg = messages[pos]
+            val text = msg.parts.filterIsInstance<ContentPart.Text>().joinToString("\n") { it.text }
+            val parts = buildList<ContentPart> {
+                add(ContentPart.Text(text + "\n\n" + context.text + note))
+                addAll(msg.parts.filterIsInstance<ContentPart.Image>())
+                if (image != null) add(ContentPart.Image("image/jpeg", java.util.Base64.getEncoder().encodeToString(image)))
+            }
+            messages[pos] = msg.copy(parts = parts)
+            return ModelHistory.View(messages, built.storedIndex)
+        }
+
+        /**
+         * Images the user attached, newest first, up to [keep] in all ([atom.core.agent.ModelLimits.imagesKept]): the
+         * latest message's always (as before), and for a model with a large window those of earlier messages too, so
+         * a follow-up question about an earlier photo still has it.
+         */
+        private suspend fun loadTurnImages(keep: Int): Map<Int, List<ContentPart.Image>> {
+            val latest = stored.indexOfLast { it.isVisibleUser }
+            if (latest < 0) return emptyMap()
+            val out = LinkedHashMap<Int, List<ContentPart.Image>>()
+            var left = maxOf(keep, 1)
+            for (at in latest downTo 0) {
+                if (left <= 0 || (keep <= 1 && at != latest)) break
+                val s = stored[at]
+                if (!s.isVisibleUser) continue
+                // The latest message keeps all its images (up to the attachment cap); earlier ones fill what is left.
+                val cap = if (at == latest) Attachments.MAX_IMAGES else minOf(left, Attachments.MAX_IMAGES)
+                val paths = s.attachments.filter { it.kind == AttachmentKind.Image }.take(cap)
+                if (paths.isEmpty()) continue
+                val images = paths.mapNotNull { Attachments.loadImage(it.path) }
+                if (images.isEmpty()) continue
+                out[at] = images
+                left -= images.size
+            }
+            return out
+        }
+
+        /** Whether the turn of the reply being regenerated called tools before it answered. */
+        private fun regenerateUsesTools(): Boolean {
+            val r = request.regenerate ?: return false
+            val messages = r.original.messages
+            val start = messages.subList(0, r.answerIndex.coerceAtMost(messages.size)).indexOfLast { it.isVisibleUser }
+            if (start < 0) return false
+            return (start until r.answerIndex.coerceAtMost(messages.size)).any { messages[it].message.toolCalls.isNotEmpty() }
         }
 
         /** Tool name -> id of the feature that gave it, for routing feature hints to on-demand tool groups. */
@@ -1088,6 +1225,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         StopReason.OutputLimit -> RunOutcome.OutputLimit
                     }
                     stuck = event.reason == StopReason.Stuck
+                    verdict = event.verdict
                 }
                 is AgentEvent.Failed -> {
                     if (event.failure == atom.core.llm.LlmFailure.Unreadable) {
@@ -1164,15 +1302,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         suspend fun applyMeta(change: (Conversation) -> Conversation) = withContext(dispatcher) {
             if (!::conversation.isInitialized) return@withContext
-            val changed = change(conversation)
-            conversation = conversation.copy(
-                title = changed.title,
-                titleSource = changed.titleSource,
-                pinned = changed.pinned,
-                selection = changed.selection,
-                reasoningEnabled = changed.reasoningEnabled,
-                reasoningEffort = changed.reasoningEffort,
-            )
+            conversation = conversation.withMetaOf(change(conversation))
             publish()
         }
 
@@ -1224,17 +1354,36 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             val deferred = CompletableDeferred<Boolean>()
             approvals[approvalId] = deferred
             myApprovals += approvalId
+            val limits = runLimits
+            val wait = limits.approvalWaitMs
+            val pauses = limits.overrides.approvalPausesRun
             val pending = PendingApproval(
                 approvalId,
                 ask.action,
-                System.currentTimeMillis() + APPROVAL_TIMEOUT_MS,
+                System.currentTimeMillis() + wait,
                 reason = ask.reason,
                 taskGrantable = grantable,
+                pausesOnTimeout = pauses,
             )
             updateRun(id) { copy(pending = pending, phase = RunPhase.WaitingForApproval, stream = stream.copy(awaitingApproval = true)) }
+            // Nothing runs while the user decides: the wake lock is let go until the answer comes.
+            awaitingApproval = true
+            refreshHolds()
+            var parkedRun = false
             val approved = try {
-                withTimeoutOrNull(APPROVAL_TIMEOUT_MS) { deferred.await() } ?: false
+                ApprovalWait.await(deferred, wait, pauses) {
+                    parkedRun = true
+                    // Nobody answered in time: the run pauses (no tool runs, no model call) and the question stays
+                    // open, so the user can answer whenever they come back. The approval notification says so.
+                    val parked = pending.copy(expiresAtMillis = System.currentTimeMillis() + ApprovalWait.PARKED_MS, parked = true)
+                    pause(id)
+                    updateRun(id) { copy(pending = parked, phase = RunPhase.Paused) }
+                }
             } finally {
+                awaitingApproval = false
+                // The run paused only because nobody answered: the answer picks it up again.
+                if (parkedRun && paused.value) resume(id)
+                refreshHolds()
                 approvals.remove(approvalId)
                 myApprovals -= approvalId
                 updateRun(id) {
@@ -1270,7 +1419,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             flushJob?.cancel()
             if (!::conversation.isInitialized) {
                 saved = false
-                updateRun(id) { copy(phase = if (outcome == RunOutcome.Cancelled) RunPhase.Cancelled else RunPhase.Failed, outcome = outcome, error = error) }
+                // Read here, not inside the lambda, where outcome and error would be the old LiveRun's own.
+                val end = RunEnd(outcome, error, finalText)
+                updateRun(id) { end.applyEarly(this) }
                 return
             }
             val live = _live.value[id]
@@ -1281,7 +1432,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             if (partial.isNotEmpty() || partialReasoning.isNotEmpty()) {
                 stored += StoredMessage(ChatMessage.assistant(partial), reasoning = partialReasoning.ifEmpty { null }, createdAt = System.currentTimeMillis())
             }
+            // No words for the user at the end (stopped, failed, a limit, or only thinking and tool calls): a short
+            // summary from the run's own steps. Built before open calls are closed, so a call still running counts as
+            // unfinished; stored after them, so each call keeps its result right after it.
+            val summary = if (request.regenerate == null && !RunSummary.answerShown(stored)) RunSummary.build(stored, turnStart, outcome, stuck) else null
             stored += ModelHistory.closeOpenCalls(stored, if (outcome == RunOutcome.Cancelled) STOPPED_RESULT else INTERRUPTED_RESULT)
+            if (summary != null) {
+                stored += StoredMessage(ChatMessage.assistant(summary), createdAt = System.currentTimeMillis())
+                if (finalText.isNullOrBlank()) finalText = summary
+            }
             if (live?.compacting == true && outcome == RunOutcome.Cancelled) {
                 stored += StoredMessage.notice(app.getString(atom.app.R.string.run_compaction_stopped))
             }
@@ -1295,14 +1454,23 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 )
             }
             when (outcome) {
-                RunOutcome.Completed -> if (request.regenerate == null && finalText.isNullOrBlank() && !answeredThisTurn()) {
+                RunOutcome.Completed -> if (request.regenerate == null && !RunSummary.answerShown(stored)) {
                     stored += StoredMessage.notice(app.getString(atom.app.R.string.run_no_text))
                 }
                 RunOutcome.Cancelled -> stored += StoredMessage.notice(app.getString(atom.app.R.string.run_stopped))
                 RunOutcome.Failed -> stored += StoredMessage.notice(error ?: app.getString(atom.app.R.string.run_failed)).copy(isError = true)
                 RunOutcome.StepLimit -> stored += StoredMessage.notice(app.getString(if (stuck) atom.app.R.string.run_stuck else atom.app.R.string.run_step_limit))
-                RunOutcome.OutputLimit -> stored += StoredMessage.notice(LlmErrors.explain(atom.core.llm.LlmFailure.OutputLimit))
+                // Reached only after the agent's own retry also ran out of room; the chat offers Continue for it.
+                RunOutcome.OutputLimit -> stored += StoredMessage.notice(app.getString(atom.app.R.string.run_output_limit))
                 else -> Unit
+            }
+            if (outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit) verdict?.let { v ->
+                val res = when (v.status) {
+                    atom.core.agent.TaskStatus.Verified -> atom.app.R.string.run_verified
+                    atom.core.agent.TaskStatus.NotVerified -> atom.app.R.string.run_not_verified
+                    atom.core.agent.TaskStatus.Failed -> atom.app.R.string.run_check_failed
+                }
+                stored += StoredMessage.notice(app.getString(res, v.evidence)).copy(isError = v.status == atom.core.agent.TaskStatus.Failed)
             }
             val final = request.regenerate?.let { regenerated(it) } ?: snapshot()
             saved = runCatching { graph.conversations.save(final) }.isSuccess
@@ -1310,28 +1478,12 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 graph.journal.finish(id)
                 journalOpen = false
             }
-            val phase = when (outcome) {
-                RunOutcome.Failed -> RunPhase.Failed
-                RunOutcome.Cancelled -> RunPhase.Cancelled
-                else -> RunPhase.Done
-            }
             // A failed save keeps the turn on screen with a notice; nothing pretends it was stored.
             val shown = if (saved) final else final.copy(messages = final.messages + StoredMessage.notice(app.getString(atom.app.R.string.run_save_failed)).copy(isError = true))
-            updateRun(id) {
-                copy(
-                    conversation = shown,
-                    stream = StreamState(),
-                    phase = phase,
-                    outcome = outcome,
-                    error = error,
-                    finalText = finalText,
-                    pending = null,
-                    currentTool = null,
-                    hostedTool = null,
-                    retry = null,
-                    compacting = false,
-                )
-            }
+            // Read here, not inside the lambda, where outcome, error, finalText and verdict would be the old LiveRun's own.
+            val end = RunEnd(outcome, error, finalText)
+            val checked = verdict?.takeIf { outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit }
+            updateRun(id) { end.applyTo(this, shown).copy(verdict = checked) }
             if (outcome == RunOutcome.Completed && request.regenerate == null) titleCandidate = final
             if (outcome == RunOutcome.Completed && request.source == RunSource.Chat) autoReadAloud(final, finalText, request.regenerate?.answerIndex)
             pruneFinished()
@@ -1364,10 +1516,6 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         private fun turnStartOfRegenerate(r: Regenerate): Int = r.answerIndex.coerceAtMost(stored.size)
 
-        /** Whether this turn stored any visible assistant text (an answer, or text before a tool call). */
-        private fun answeredThisTurn(): Boolean =
-            stored.drop(turnStart).any { it.message.role == Role.Assistant && it.message.text.isNotBlank() }
-
         private suspend fun generateTitle(final: Conversation) {
             if (final.titleSource != TitleSource.Placeholder) return
             val user = final.messages.firstOrNull { it.isVisibleUser }?.message?.text ?: return
@@ -1383,7 +1531,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     choice.reasoning
                 }
                 val title = withTimeoutOrNull(TITLE_TIMEOUT_MS) {
-                    runCatching { TitleGenerator.generate(engine.engine, TitleGenerator.request(engine.model, user, answer, reasoning)) }.getOrNull()
+                    // A model that thinks (it cannot be switched off, or a level was chosen) gets room to think first.
+                    val thinks = reasoning != ReasoningEffort.Off && engine.reasoning.supported
+                    runCatching { TitleGenerator.generate(engine.engine, TitleGenerator.request(engine.model, user, answer, reasoning, thinks)) }.getOrNull()
                 } ?: return
                 // Through editConversation, so a turn that started meanwhile keeps the title when it saves.
                 val updated = editConversation(id) { c ->
@@ -1422,7 +1572,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     }
 
     private companion object {
-        const val APPROVAL_TIMEOUT_MS = 60_000L
+        /** Model calls a regenerated reply that uses tools may take. */
+        const val REGENERATE_MAX_STEPS = 30
         const val NOTIFY_ASK_AFTER_MS = 8_000L
         const val TITLE_TIMEOUT_MS = 20_000L
         const val KEEP_FINISHED = 6
@@ -1435,6 +1586,16 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         const val TEXT_FLUSH_MS = 32L
 
         const val STOPPED_RESULT = "[Stopped by the user before this finished. Outcome unknown.]"
-        const val INTERRUPTED_RESULT = "[Interrupted: Atom was closed before this finished. Outcome unknown.]"
+        const val INTERRUPTED_RESULT = "[Interrupted: ATOM was closed before this finished. Outcome unknown.]"
     }
 }
+
+/** This conversation with [other]'s own settings (title, pin, model, reasoning); its messages stay as they are. */
+internal fun Conversation.withMetaOf(other: Conversation): Conversation = copy(
+    title = other.title,
+    titleSource = other.titleSource,
+    pinned = other.pinned,
+    selection = other.selection,
+    reasoningEnabled = other.reasoningEnabled,
+    reasoningEffort = other.reasoningEffort,
+)

@@ -67,6 +67,9 @@ import atom.automation.task.ScheduledTask
 import atom.automation.task.TaskRun
 import atom.core.llm.ReasoningEffort
 import atom.ui.components.AtomCard
+import atom.ui.components.TileCard
+import atom.ui.components.TileRow
+import androidx.compose.foundation.layout.RowScope
 import atom.ui.components.AtomSwitch
 import atom.ui.components.BottomActionBar
 import atom.ui.components.CircleIconButton
@@ -117,7 +120,7 @@ internal fun Context.launch(intent: Intent?) {
  * the user turns one on, Atom asks once, with the reason.
  */
 internal fun Context.askNotificationsForResults() =
-    PermissionAsks.notifications(this, "Atom sends each scheduled task's result, and any failure, as a notification.")
+    PermissionAsks.notifications(this, "ATOM sends each scheduled task's result, and any failure, as a notification.")
 
 /** The health banner copy and button for one failing check; null when the check passes. */
 private fun banner(h: HealthItem): Pair<String, String>? = if (h.ok) null else when (h.key) {
@@ -135,13 +138,11 @@ internal fun HealthCard(items: List<HealthItem>) {
     if (failing.isEmpty()) return
     Group(Modifier.padding(top = 12.dp)) {
         failing.forEach { (h, copy) ->
-            AtomRow(
-                title = copy.first,
-                summary = h.detail,
-                titleColor = MaterialTheme.extras.warning,
-                end = {
-                    Box(Modifier.align(Alignment.CenterVertically)) { AtomTextButton(copy.second, { context.launch(h.fix) }, primary = true) }
-                },
+            AtomRow(title = copy.first, summary = h.detail, titleColor = MaterialTheme.extras.warning)
+            AtomTextButton(
+                copy.second, { context.launch(h.fix) },
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                primary = true,
             )
         }
     }
@@ -178,13 +179,13 @@ internal fun TasksScreen(nav: FeatureNav) {
         }
         item { SectionLabel("Quick start") }
         item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TileRow {
                 Presets.all.forEachIndexed { i, p -> PresetCard(p.title, p.blurb) { nav.open(R_TASK + "new/$i") } }
             }
         }
         item {
             Text(
-                "Atom runs these in the background at the times you set, using the tools you allow, and sends you the result. " +
+                "ATOM runs these in the background at the times you set, using the tools you allow, and sends you the result. " +
                     "Each run is kept in its own conversation so you can follow up.",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -213,12 +214,10 @@ internal fun TasksScreen(nav: FeatureNav) {
 }
 
 @Composable
-private fun PresetCard(title: String, blurb: String, onClick: () -> Unit) {
-    Card(modifier = Modifier.width(220.dp), insideMargin = PaddingValues(16.dp), showIndication = true, onClick = onClick) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface, maxLines = 2)
-            Text(blurb, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 3)
-        }
+private fun RowScope.PresetCard(title: String, blurb: String, onClick: () -> Unit) {
+    TileCard(onClick) {
+        Text(title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface, maxLines = 2)
+        Text(blurb, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 3)
     }
 }
 
@@ -261,7 +260,7 @@ internal fun TaskEditorScreen(taskId: String?, presetIndex: Int?, nav: FeatureNa
         taskId?.let { rt.state.task(it) }
             ?: presetIndex?.let { Presets.all.getOrNull(it)?.build?.invoke(now) }
             ?: routine?.let { (r, what, where) -> routineDraft(context, r, what, where, now) }
-            ?: ScheduledTask("", "", "", Schedule.Daily(9 * 60), createdAt = now)
+            ?: ScheduledTask("", "", "", Schedule.Daily(9 * 60), maxMinutes = ScheduledTask.newTaskMinutes, createdAt = now)
     }
     var t by remember { mutableStateOf(initial) }
     var cronText by remember { mutableStateOf((initial.schedule as? Schedule.CronSchedule)?.expression ?: "0 9 * * 1-5") }
@@ -294,7 +293,7 @@ internal fun TaskEditorScreen(taskId: String?, presetIndex: Int?, nav: FeatureNa
             Group {
                 AtomField(t.name, { t = t.copy(name = it) }, "Name")
                 GroupDivider(18.dp)
-                AtomField(t.prompt, { t = t.copy(prompt = it) }, "What should Atom do", singleLine = false, minLines = 3)
+                AtomField(t.prompt, { t = t.copy(prompt = it) }, "What should ATOM do", singleLine = false, minLines = 3)
             }
         }
         item { SectionLabel("Schedule") }
@@ -435,14 +434,16 @@ internal fun TaskEditorScreen(taskId: String?, presetIndex: Int?, nav: FeatureNa
                     }
                 }
             }
-            item { SectionLabel("Max duration") }
+            item { SectionLabel("Max duration (minutes)") }
             item {
                 Group {
                     Box(Modifier.padding(12.dp)) {
+                        // A value set by the agent that is not one of the options shows as the nearest one.
+                        val options = ScheduledTask.MAX_MINUTES_OPTIONS
                         SegmentedControl(
-                            ScheduledTask.MAX_MINUTES_OPTIONS.map { "$it min" to null },
-                            ScheduledTask.MAX_MINUTES_OPTIONS.indexOf(t.maxMinutes).coerceAtLeast(0),
-                            { t = t.copy(maxMinutes = ScheduledTask.MAX_MINUTES_OPTIONS[it]) },
+                            options.map { "$it" to null },
+                            options.indexOf(options.minBy { o -> kotlin.math.abs(o - t.maxMinutes) }),
+                            { t = t.copy(maxMinutes = options[it]) },
                         )
                     }
                 }
@@ -536,7 +537,7 @@ internal fun TaskDetailScreen(taskId: String, nav: FeatureNav) {
                         if (it) context.askNotificationsForResults()
                     },
                     summary = if (task.enabled) {
-                        "Automatically wakes Atom to run " + ScheduleText.describe(task.schedule).replaceFirstChar { it.lowercase() }
+                        "Automatically wakes ATOM to run " + ScheduleText.describe(task.schedule).replaceFirstChar { it.lowercase() }
                     } else {
                         "Automatic triggers paused; you can still run manually anytime"
                     },

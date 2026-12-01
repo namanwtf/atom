@@ -15,13 +15,16 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import atom.voice.R
 import atom.voice.VoiceCommand
 import atom.voice.Wake
+import atom.voice.WakePresenter
 import atom.voice.WakeState
 import atom.voice.assist.AssistLaunch
 import atom.voice.audio.TriggerDebouncer
 import atom.voice.engine.WakeListener
+import atom.voice.engine.WakeModelCache
 import atom.voice.policy.ListenDecision
 import atom.voice.policy.ListeningPolicy
 
@@ -30,8 +33,9 @@ import atom.voice.policy.ListeningPolicy
  *
  * The service stays in the foreground while enabled, even when paused: Android grants microphone access to a
  * background app only through a microphone FGS that was started while the app was visible, so stopping it on
- * pause would make resuming impossible. While paused it holds no AudioRecord, no thread, no interpreter and no
- * wake lock; it only has system callbacks registered.
+ * pause would make resuming impossible. While paused it holds no AudioRecord, no thread and no wake lock; it only
+ * has system callbacks registered. The wake-word models are loaded by the first listening session and kept (in
+ * memory only, nothing runs) until the service ends, so resuming does not read and prepare them again.
  */
 class WakeWordService : Service() {
 
@@ -39,15 +43,20 @@ class WakeWordService : Service() {
         const val ACTION_STOP = "atom.voice.action.STOP_WAKE_WORD"
         private const val CHANNEL_ID = "atom_wake_word"
         private const val NOTIFICATION_ID = 0x41704d // "ApM"
+        private const val TAG = "AtomWake"
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private val debouncer = TriggerDebouncer()
+    private val models = WakeModelCache(load = { Wake.loadModels() }, onLoaded = { Log.i(TAG, "Wake-word models loaded") })
     private lateinit var monitor: DeviceMonitor
     private lateinit var capture: CommandCapture
     private var listener: WakeListener? = null
     private var inForeground = false
     private var shownState: WakeState? = null
+
+    /** The presenter showing the capture that runs now, if it took it. */
+    private var shownBy: WakePresenter? = null
 
     private val listenerCallback = object : WakeListener.Callback {
         override fun onWakeWord() = onTriggered()
@@ -94,6 +103,8 @@ class WakeWordService : Service() {
 
     override fun onDestroy() {
         stopListening()
+        models.close()
+        endShownCapture()
         capture.cancel()
         if (::monitor.isInitialized) monitor.stop()
         if (Wake.service === this) Wake.service = null
@@ -108,6 +119,7 @@ class WakeWordService : Service() {
 
     internal fun shutdown() {
         stopListening()
+        endShownCapture()
         capture.cancel()
         monitor.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -128,7 +140,7 @@ class WakeWordService : Service() {
         when (val decision = ListeningPolicy.decide(conditions, Wake.policy)) {
             ListenDecision.Listen -> {
                 if (listener == null) {
-                    listener = WakeListener(applicationContext, debouncer, handler, listenerCallback).also { it.start() }
+                    listener = WakeListener(applicationContext, debouncer, models, handler, listenerCallback).also { it.start() }
                 }
                 setState(WakeState.Listening)
             }
@@ -148,10 +160,58 @@ class WakeWordService : Service() {
         listener = null // the listener already released the mic and the models before posting this
         if (!inForeground) return
         haptic()
-        capture.start { text ->
-            if (text != null) Wake.emit(VoiceCommand(text, fromWakeWord = true))
+        // The overlay shows the capture when it can (permission granted, phone unlocked); otherwise the command
+        // opens the app as before.
+        val presenter = Wake.presenter?.takeIf { p -> runCatching { p.onWake() }.getOrDefault(false) }
+        startCapture(presenter)
+    }
+
+    /** The presenter's mic button: a new capture without the wake word, shown by the presenter. */
+    internal fun listenAgain(): Boolean {
+        if (!inForeground || capture.isActive) return false
+        val presenter = Wake.presenter ?: return false
+        stopListening() // the wake-word listener gives the microphone to the capture, as after the wake word
+        startCapture(presenter)
+        return true
+    }
+
+    private fun startCapture(presenter: WakePresenter?) {
+        shownBy = presenter
+        val progress = presenter?.let { p ->
+            object : CommandCapture.Progress {
+                override fun onLevel(level: Float) {
+                    runCatching { p.onLevel(level) }
+                }
+
+                override fun onPartial(text: String) {
+                    runCatching { p.onPartial(text) }
+                }
+            }
+        }
+        capture.start(progress) { text ->
+            shownBy = null
+            when {
+                text == null -> if (presenter != null) runCatching { presenter.onMissed() }
+                presenter != null && runCatching { presenter.onCommand(text) }.getOrDefault(false) -> Unit
+                else -> Wake.emit(VoiceCommand(text, fromWakeWord = true))
+            }
             evaluate()
         }
+    }
+
+    /** The presenter's cancel (its X, Back or a tap outside): no command, back to listening for the wake word. */
+    internal fun cancelCapture() {
+        if (!capture.isActive) return
+        shownBy = null
+        capture.cancel()
+        evaluate()
+    }
+
+    /** Tells the presenter that the capture it shows ends now without a result (service stopping). */
+    private fun endShownCapture() {
+        val presenter = shownBy ?: return
+        shownBy = null
+        runCatching { presenter.onStopped() }
     }
 
     private fun haptic() {
@@ -193,6 +253,7 @@ class WakeWordService : Service() {
         )
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(atom.ui.R.drawable.ic_stat_atom)
+            .setLargeIcon(atom.ui.theme.NotificationArt.largeIcon(this))
             .setColor(android.graphics.Color.BLACK)
             .setContentTitle(getString(R.string.atom_voice_title))
             .setContentText(text)

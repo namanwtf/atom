@@ -838,8 +838,7 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
             run.stream.text.isNotEmpty() -> DrawerActivity.Answering(run.stream.text.takeLast(80).replace('\n', ' '))
             else -> DrawerActivity.Reasoning
         }
-        val title = run?.conversation?.title?.takeIf { it.isNotBlank() } ?: s.title
-        return DrawerRow(s.copy(title = title), active, activity, character = character)
+        return DrawerRow(s.copy(title = drawerTitle(s.title, run)), active, activity, character = character)
     }
 
     override fun onCleared() {
@@ -847,4 +846,14 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
         selectedId.value?.let { runner.clearFinished(it) }
         super.onCleared()
     }
+}
+
+/**
+ * The name a conversation row shows. A running task's own record wins (a new chat is not saved yet, and a title
+ * generated mid-run lands there first). Once the task has finished, the saved summary wins: a rename or a pin
+ * after the run is saved there, while the finished run's snapshot keeps the name it ended with.
+ */
+internal fun drawerTitle(savedTitle: String, run: LiveRun?): String {
+    val live = run?.conversation?.title?.takeIf { it.isNotBlank() }
+    return if (run?.active == true) live ?: savedTitle else savedTitle.ifBlank { live ?: savedTitle }
 }

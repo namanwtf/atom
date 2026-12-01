@@ -100,9 +100,9 @@ object CloudEngines {
             else -> null
         }
         val inputs = row.obj("architecture")?.arr("input_modalities")?.mapNotNull { (it as? JsonPrimitive)?.content }
-        val output = row.obj("top_provider")?.int("max_completion_tokens") ?: row.int("max_completion_tokens") ?: row.int("max_output_tokens")
-        val caps = if (context != null || reasoning != null || inputs != null || output != null) {
-            DetectedCapabilities(reasoning, context, inputs?.contains("image"), CapabilitySource.Remote, output)
+        val maxOutput = row.obj("top_provider")?.int("max_completion_tokens")?.takeIf { it > 0 }
+        val caps = if (context != null || reasoning != null || inputs != null) {
+            DetectedCapabilities(reasoning, context, inputs?.contains("image"), CapabilitySource.Remote, maxOutput)
         } else {
             null
         }
@@ -136,14 +136,11 @@ object CloudEngines {
                 val row = element.asObject() ?: return@mapNotNullTo null
                 val id = row.str("id") ?: return@mapNotNullTo null
                 val context = row.int("max_input_tokens")
-                val output = row.int("max_tokens")
                 RemoteModel(
                     id,
                     row.str("display_name"),
-                    if (context != null || output != null) {
-                        DetectedCapabilities(contextWindow = context, source = CapabilitySource.Remote, maxOutputTokens = output)
-                    } else {
-                        null
+                    context?.let {
+                        DetectedCapabilities(contextWindow = it, source = CapabilitySource.Remote, maxOutput = row.int("max_tokens")?.takeIf { n -> n > 0 })
                     },
                 )
             }
@@ -185,7 +182,7 @@ object CloudEngines {
                         reasoning = thinking?.let { if (it) CapabilityDetector.byFamily(id).reasoning ?: ReasoningInfo.forced() else ReasoningInfo.None },
                         contextWindow = model.int("inputTokenLimit"),
                         source = CapabilitySource.Remote,
-                        maxOutputTokens = model.int("outputTokenLimit"),
+                        maxOutput = model.int("outputTokenLimit")?.takeIf { it > 0 },
                     ),
                 )
             }

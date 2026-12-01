@@ -9,7 +9,7 @@ Atom is built and tested only on GitHub's disposable runners, never on a persona
 | **Screenshots** (`screenshots.yml`) | Walks the debug build's screens on an emulator and prints each screenshot into the log | Pull requests that touch UI modules |
 | **E2E** (`e2e.yml`) | Real agent tasks on an emulator, end to end | On demand, weekly, and on labelled or release pull requests |
 | **Compare** (`compare.yml`) | The previous Atom (latest 3.4.x) and the new one, side by side on one emulator and model | On demand, and on the release pull request |
-| **On-device model** (`ondevice-model.yml`) | The catalog's Qwen3 0.6B (`.litertlm`) on the runner's CPU with the app's LiteRT-LM version | On demand, and on pull requests that touch the LiteRT-LM engine or the probe |
+| **On-device model** (`ondevice-model.yml`) | The catalog's Qwen3 0.6B (`.litertlm`) on the runner's CPU with the app's LiteRT-LM version, and the "Hey Atom" models with the pack's LiteRT version | On demand, and on pull requests that touch the LiteRT-LM engine, the on-device AI pack or the probes |
 
 ## End-to-end tasks
 
@@ -74,17 +74,50 @@ Confirmations the agent asks for are approved, as the person at the phone would.
 | h | Bubble: open the floating bubble, type into the mini chat and send | The message leaves the composer, the run comes from the bubble, and the bubble's conversation gets a reply |
 | i | Battery fix: the boot / clock receiver, after e created a task | The receiver is enabled while an enabled task exists |
 | j | Battery fix: an ordinary notification is posted | It is in the searchable notification history (only progress updates are skipped) |
+| q | "Hey Atom" models: the melspectrogram, embedding and classifier models are loaded from the installed on-device AI pack the way a listening session loads them, and each runs once on silence | All three load (no tensor allocation error) and give finite outputs with a score between 0 and 1 |
 | k | Battery fix: "Hey Atom" on (needs the on-device pack, which the job installs), screen off, then plugged in | Listening with the screen on, paused with the screen off on battery, listening again when plugged in |
+| r | The "Hey ATOM" overlay over the Clock app (the Settings app hides other apps' overlays), driven through the debug hook's `hey_overlay` the way the wake-word service drives it (wake, voice level, partial words, final words, a miss, a cancel; no microphone) | The light and the panel windows appear, the app in front is read once and goes with the command, the live words show, the command runs in place as a Voice run (ATOM does not come to the front), the result stays open until the panel is closed (Back), then the overlay is gone; the conversation keeps only a note about the screen; a miss stays until closed; a cancel closes it |
+| s | The "Hey ATOM" chat bar over the Clock app, driven through `hey_overlay` (wake, partial words, "type", keyboard input with `input text`, "send") | Typing stops listening and keeps the words heard so far in the field, the panel takes the keyboard only now, the keyboard types into the field, the typed command runs in place as a Voice run, and a follow-up typed under the result continues the same conversation |
 | m | Screen off mid-task: a shell command task, screen turned off after its first step | It completes with the screen off; the task wake lock and foreground service are held during it and the wake lock is released after; the command's approval prompt shows the command ("Run in ...") and offers "Allow all commands for this task" (also checked in a) |
 | n | Screen off mid-task: a task operating Settings, screen turned off after its first step | It neither fails nor spins (at most 2 tool calls while off), waits with "Waiting for the screen to be unlocked" in its notification without holding the task wake lock, and completes after unlocking |
+| v1 | Verify and recover. The tap tool alone (debug hook `run_tool`, no model) on "Network & internet" in Settings, with the hook's `fault` dropping its first attempt the way an app that ignores a click does; then the task "Open the Settings app and tap Network & internet." with the first tap dropped | The tool reports that the first try had no visible effect, that it tried again the other way and that worked ("Outcome: done"), and the Network & internet page is on screen. In the task, every tap that worked on its second try reports done, a run that ends has a task-level check, and it is not Verified unless the page is on screen (a small model that keeps going past the tap is noted, not failed) |
+| v2 | Never "done" unchecked: the same two parts with every tap attempt dropped | The tool reports "submitted, unconfirmed" after trying both ways. In the task no tap reports done; unless the page was reached another way, the check is Not verified (or Failed) and the answer says plainly what could not be confirmed. The same unconfirmed tap three times ends the run. The task parts of v1 and v2 get 7 minutes; a run that does not end by then is noted |
+| p1 | Show where ATOM taps: "Open the Settings app and tap Network & internet." | The run overlay's pointer was aimed at least once per tap that ran (each tap waits for it), and once the run is over the pointer no longer listens |
 | p | Make a website: "Make a one-page site that says hello." (optional) | Site tools are called, `files/sites/<site>/index.html` says hello, `site_preview` returns the site's own address (`https://<id>-<tag>.invalid/`, its tag matching the site's stored `.origin`), and the app's preview screen for that site is open, shows that address and shows the page saying hello. Nothing listens on a port, so the page is checked through the app and the files, not over the network |
 | l | Battery fix: the emulator reboots | The receiver is still enabled and Atom's alarm is armed again |
+| t | Rotation and dark mode: a draft is typed, the phone is turned to landscape and back and dark mode is switched on and off, then "Reply with just the word OK." runs while the phone turns and the theme flips | The draft stays in the composer through every turn and theme switch, the app stays up, the task finishes and its answer is on screen |
+| u | Killed mid-task: a longer task is started in a task of its own, the app is force-stopped after its first tool call and opened again from Recents (or the launcher) | Nothing runs after reopening (the request is not sent again), the conversation file holds the request and the "Interrupted" notice, no run journal is left, the composer is not stuck on "working", and a follow-up typed into the composer runs in the same conversation |
+| v | Stop from the chat: a longer task is stopped with the chat's own Stop button, then "Reply with just the word OK." is typed into the composer | The run is marked stopped, the running-task notification and foreground service are gone, and the next message runs in the same conversation and finishes |
+| w | Offline: Wi-Fi and mobile data off, then a task | The run ends on its own within 4 minutes, marked failed with a reason that names the network; About says it could not check ("No connection"); with the network back, the same conversation answers |
+| x | Alarms and timers: "Set an alarm for 7:30 am." and "Set a timer for 5 minutes." | `set_alarm` is called for 07:30 and 07:30 is the phone's next alarm (`alarms_and_timers`); `set_timer` is called for 300 s and the clock app takes it |
+| y | About: opened, Check for updates tapped again, the phone turned | The app is named ATOM, the update check answers (up to date or an update, not "Couldn't check") both times, an available update offers Download or Update, and About survives the rotation |
+| z | Permissions denied: ATOM's accessibility service off, then "Read my screen and tell me which app is open right now."; then notifications revoked and an Android shell task left in the background, then notifications allowed again | The screen task ends and its tools or answer name the missing accessibility service; with notifications denied the background task still finishes and the command runs; once notifications are allowed again, ATOM does not show its "Allow Notifications?" prompt (#68) |
+| za | "Hey ATOM" panel mid-run, over the Clock app: Back while a command works; the X (Stop) while a longer command works; a result left open, then the screen turns off | Back closes the panel and the run goes on to the end with an answer; the X closes the panel and stops the run (Cancelled); the screen turning off closes the result and removes the windows |
+| zb | Long chat: a fact ("my locker code is 4817"), then four more turns typed into the composer | Every turn runs in the same conversation, the last answer recalls 4817, every turn is saved, scrolling up shows the first message, and the conversation is whole after the app is killed and reopened |
+| zc | Deny: "Run the shell command 'echo denied-marker-42' ...", every approval denied | An approval was asked, the run ends on its own, and the command's output never appears in a tool result |
+| zd | Share: text shared to ATOM from another app (`ACTION_SEND`) | ATOM comes to the front with the text in the composer; Send runs it and the answer is 42 |
+| ze | Memory: "Remember for the future: my cat is named Miso.", then "What is my cat's name?" in a new conversation | A memory tool is called, MEMORY.md holds Miso, and the new conversation answers Miso |
+| zf | Result notification: a task finished in the background | Its result notification is in the shade, and tapping it opens ATOM on that conversation |
+| zg | Approval in the background: a shell command's approval while ATOM is behind the home screen | The heads-up notification shows the command with Deny and Open to review; Open to review brings ATOM up with the approval, and Allow there runs the command |
+| zh | Queue: while a task runs, "Now reply with just the word QUEUED." is typed into the composer | The whole text reaches the composer, Send reads Queue message, the queue shows the message, and it runs on its own after the first turn, in the same conversation |
+| zi | Two tasks at once: two requests in a row, then home | Two runs in two conversations, both finish, each with its own answer (the notification's "2 tasks are running" is noted) |
+| zj | Scheduled task screen: a task made with the tool, then Settings > Scheduled tasks | Tapping it in the list opens it, Run now starts a scheduled run that finishes, switching the schedule off is saved, and Delete removes the task |
+| zk | Character chat: Lumen in the library, Start chat, then a message | The chat opens with Lumen's greeting, she replies, and the chat is saved |
+| zl | Conversation list: a chat, then the drawer | Search finds it by a word in it, Rename is saved, Delete removes the file and the row |
+| zm | Theme setting: Appearance > Theme mode Dark with the phone in light mode, the app killed and reopened, the phone turned; then Follow system | The chat turns dark (screen brightness), stays dark after the kill and the rotation, and Follow system brings the light theme back |
+| zn | Stopped mid-task: a multi-step task stopped after its first finished step | The run ends Cancelled and the chat ends with visible text before the Stopped notice: ATOM's summary of the steps ("Stopped after N steps… Done: …"), or the model's own answer if it landed first |
 
 Bubble send (h): the mini chat moves up for the on-screen keyboard, and the accessibility bounds of its nodes can still
 be those from before the move, so a tap on Send landed on the keyboard's Enter key. The runner therefore closes the
 keyboard first (the first Back closes only the keyboard; the panel stays), finds Send again from a fresh dump and taps
 it on the composer field's row; if the message is still in the composer, it finds Send and taps once more. The log
 shows the bounds each tap used.
+
+Typing into the chat (t to zm): on the CI emulator the app runs through ARM translation on a CPU it shares with the
+model, so a key can take half a second, and while a run streams Android's input dispatcher drops keys that waited more
+than 10 s ("Dropped event because it is stale"). One long `input text` then loses its tail. The scenarios type a word
+a few characters at a time and wait for each piece to show in the composer, and a follow-up's Send is tapped again only while no run has
+started (a second tap on a running chat would be its Stop).
 
 All of them are core except the warm-up (0) and p: the job fails if any core scenario fails. p is marked optional because the 3B test
 model may not manage a whole site; its result is still printed and shown as "FAIL (optional)" in the scorecard. Every scenario also fails on any entry in the crash buffer
@@ -134,7 +167,8 @@ adb shell content read --uri content://io.github.namanwtf.atom.debug.e2e/state  
 ```
 
 Other methods: `clear` (forget finished runs), `stop` (the same broadcast the notification's Stop button sends),
-`approve` / `deny` (a pending confirmation), `linux_install` and `run_tool` (one of the app's tools, run directly the
+`approve` / `deny` (a pending confirmation), `linux_install` (`--arg Alpine`, or `Alpine:minimal` for core utilities and
+python3 only, which the E2E setup uses because the emulator runs PRoot through arm64 translation) and `run_tool` (one of the app's tools, run directly the
 way the agent would; the Screenshots workflow makes its demo website with it). Runner: `tools/e2e/run.py` (scenario keys can be passed
 as arguments, e.g. `run.py c d`).
 
@@ -151,7 +185,17 @@ then prints:
 - the prompt the runtime renders from Atom's messages (the compact system prompt plus `PromptedToolEngine`'s tool
   block) and the streamed answer, with the model's default sampler and thinking, and with thinking off and Qwen's
   non-thinking sampler; for a chat question, the first step of a browser task, and prompts sized just under and over
-  the model's window.
+  the model's window;
+- the bubble's "set an alarm for 8:00" with 4.0.6's prompt and with the tiny-model plan (`core/.../agent/TinyModel.kt`:
+  a short prompt and only the clock tools), the plan's second step after the tool result, plain chat, and a task the
+  plan has no tools for. Each answer's count of stray `<think>` / `</think>` tags is printed too.
+
+The `wake-word` job runs `tools/ondevice/wake_probe.py` with the LiteRT Python runtime at the version the pack ships
+(`com.google.ai.edge.litert:litert` in `ondevice-pack/build.gradle.kts`, the `ai-edge-litert` wheel). It opens the
+pack's three "Hey Atom" models the way the pack does (the input shape the pipeline feeds written into the model's
+stored shape, then allocated, as LiteRT's Java constructor allocates) with and without XNNPack, runs each once on
+silence, and fails when one does not load or gives non-finite output. It also lists where the pack's Java
+interpreter allocates tensors (`javap` of `NativeInterpreterWrapper`).
 
 It also lists the Kotlin API of the app's LiteRT-LM AAR (`javap`), so a runtime upgrade shows what changed. The
 runner has no GPU, so the phone's GPU and NPU paths and their speed are not covered.

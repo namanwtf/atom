@@ -29,8 +29,74 @@ object ReleaseFiles {
         when (code) {
             200 -> Releases.parseRelease(body).takeIf { !it.draft }
             404 -> null
-            403, 429 -> throw ReleaseFileException("GitHub rate limit reached, try again later")
+            403, 429 -> webRelease(slug.trim(), tag) ?: throw ReleaseFileException("GitHub rate limit reached, try again later")
             else -> throw ReleaseFileException("GitHub answered HTTP $code")
+        }
+    }
+
+    /**
+     * The release from github.com's own pages instead of the API, for when the API's hourly limit for this address
+     * is used up (shared addresses such as a VPN reach it quickly; the website has no such limit). [tag] null means
+     * the latest release, read from the redirect of `/releases/latest`. Only the files the release workflow publishes
+     * are looked for, under this repository's download links, with their sizes read from the download host; every
+     * download is still checked against its SHA-256 file and the app's signing key. Null when nothing is found.
+     * Blocking: call on an I/O thread.
+     */
+    fun webRelease(slug: String, tag: String? = null): GithubRelease? = try {
+        val resolved = tag ?: tagFromLocation(slug, redirectOf("https://github.com/$slug/releases/latest"))
+        resolved?.let { buildWebRelease(slug, it, ::sizeOf) }
+    } catch (e: java.io.IOException) {
+        null
+    }
+
+    private val TAG = Regex("[0-9A-Za-z][0-9A-Za-z._+-]*")
+
+    /** The tag in `/releases/latest`'s redirect, `https://github.com/<slug>/releases/tag/<tag>`; null otherwise. */
+    internal fun tagFromLocation(slug: String, location: String?): String? {
+        val prefix = "https://github.com/$slug/releases/tag/"
+        if (location == null || !location.startsWith(prefix)) return null
+        return location.removePrefix(prefix).takeIf { TAG.matches(it) }
+    }
+
+    /**
+     * A release made of the published file names for [tag], each kept only when [sizeOf] finds it (a positive size).
+     * Pure apart from [sizeOf], so it is unit tested.
+     */
+    internal fun buildWebRelease(slug: String, tag: String, sizeOf: (String) -> Long?): GithubRelease? {
+        if (!TAG.matches(tag)) return null
+        val version = SemVer.parse(tag)?.toString() ?: return null
+        val base = "https://github.com/$slug/releases/download/$tag/"
+        val names = listOf("atom-$version.apk", Releases.packAssetName(version))
+        val assets = names.flatMap { name ->
+            val size = sizeOf(base + name)?.takeIf { it > 0 } ?: return@flatMap emptyList()
+            listOf(GithubAsset(name, base + name, size), GithubAsset("$name.sha256", base + "$name.sha256", 1))
+        }
+        if (assets.isEmpty()) return null
+        return GithubRelease(tagName = tag, htmlUrl = "https://github.com/$slug/releases/tag/$tag", assets = assets)
+    }
+
+    private fun redirectOf(url: String): String? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.instanceFollowRedirects = false
+            conn.setRequestProperty("User-Agent", "Atom-Android")
+            return if (conn.responseCode in 300..399) conn.getHeaderField("Location") else null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** The size of a release file, following github.com's redirect to its download host (https only). */
+    private fun sizeOf(url: String): Long? {
+        val conn = open(url)
+        try {
+            conn.requestMethod = "HEAD"
+            if (conn.responseCode != 200 || conn.url.protocol != "https") return null
+            return conn.contentLengthLong.takeIf { it > 0 }
+        } finally {
+            conn.disconnect()
         }
     }
 

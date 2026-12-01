@@ -115,15 +115,15 @@
     <string name="mdl_google_search_sub">Gemini grounds answers in Google Search and cites its sources</string>
     <string name="mdl_system_prompt">System prompt</string>
     <string name="mdl_system_prompt_hint">Instructions sent before every conversation with this provider</string>
-    <string name="mdl_system_prompt_note">Placed before Atom\'s own instructions. Leave it empty to send none.</string>
+    <string name="mdl_system_prompt_note">Placed before ATOM\'s own instructions. Leave it empty to send none.</string>
     <string name="mdl_headers">Custom headers</string>
     <string name="mdl_header_name">Header name</string>
     <string name="mdl_header_value">Value</string>
-    <string name="mdl_header_protected">Authentication headers are managed by Atom and cannot be overridden.</string>
+    <string name="mdl_header_protected">Authentication headers are managed by ATOM and cannot be overridden.</string>
     <string name="mdl_add_header">Add header</string>
     <string name="mdl_headers_note">Sent with every request, for example a custom User-Agent.</string>
     <string name="mdl_extra_body">Extra request body</string>
-    <string name="mdl_extra_body_note">A JSON object merged into every request. The model, messages and streaming fields are always Atom\'s.</string>
+    <string name="mdl_extra_body_note">A JSON object merged into every request. The model, messages and streaming fields are always ATOM\'s.</string>
     <string name="mdl_extra_body_invalid">Not a JSON object yet. The last valid value is kept.</string>
     <string name="mdl_test_needs_model">Add a model first to test the connection.</string>
 
@@ -215,7 +215,7 @@
 
     <!-- models.dev -->
     <string name="mdl_catalog_title">models.dev catalog</string>
-    <string name="mdl_catalog_intro">A community catalog of providers and models. It ships with Atom, refreshes online once a day, and your keys are never sent.</string>
+    <string name="mdl_catalog_intro">A community catalog of providers and models. It ships with ATOM, refreshes online once a day, and your keys are never sent.</string>
     <string name="mdl_catalog_loading">Loading the catalog…</string>
     <string name="mdl_catalog_import_note">The provider is added turned off and without a key. Add your key, then turn it on.</string>
     <string name="mdl_catalog_no_url">This provider has no public endpoint in the catalog. Add its base URL after importing.</string>

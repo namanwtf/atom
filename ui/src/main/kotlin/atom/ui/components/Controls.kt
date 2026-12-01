@@ -169,7 +169,7 @@ fun CompactButton(
         enabled = enabled,
         colors = colors,
         cornerRadius = 14.dp,
-        minHeight = 38.dp,
+        minHeight = AtomSizes.ButtonMinHeight,
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
     ) {
         if (icon != null) {

@@ -91,7 +91,7 @@ internal fun GalleryScreen(nav: FeatureNav) {
                 Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No generated images yet", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "Enable AI image generation and ask Atom to draw something in any chat. The images are kept here.",
+                        "Enable AI image generation and ask ATOM to draw something in any chat. The images are kept here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -166,7 +166,7 @@ internal fun GalleryScreen(nav: FeatureNav) {
     )
     ConfirmDialog(
         "Clear all images?",
-        "Deletes ${items.size} generated images from Atom. They can no longer be loaded in chat history. Copies saved to Pictures stay.",
+        "Deletes ${items.size} generated images from ATOM. They can no longer be loaded in chat history. Copies saved to Pictures stay.",
         "Clear all",
         onConfirm = { scope.launch { ImageGallery.clear(context) } },
         onDismiss = { confirmClear = false },

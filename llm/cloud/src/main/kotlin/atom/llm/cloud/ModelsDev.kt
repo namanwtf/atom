@@ -248,11 +248,16 @@ object ModelsDev {
         }
         val vision = m.modalities?.input?.contains("image") ?: m.attachment
         val context = m.limit?.context?.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
-        val output = m.limit?.output?.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
         return CatalogModelEntry(
             id = id,
             name = m.name?.takeIf { it.isNotBlank() } ?: id,
-            capabilities = DetectedCapabilities(reasoning, context, vision, CapabilitySource.Catalog, output),
+            capabilities = DetectedCapabilities(
+                reasoning,
+                context,
+                vision,
+                CapabilitySource.Catalog,
+                maxOutput = m.limit?.output?.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
+            ),
             toolCall = m.toolCall ?: true,
         )
     }

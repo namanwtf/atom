@@ -64,7 +64,7 @@ class ModelDownloadWorker(
 
         const val TOKEN_REQUIRED_MESSAGE =
             "This model needs a Hugging Face token. Create a read token at huggingface.co/settings/tokens, " +
-                "accept the model's license on its page, add the token in Atom, then tap download again."
+                "accept the model's license on its page, add the token in ATOM, then tap download again."
 
         /** Everything the worker needs, minus the token (which never enters WorkManager's database). */
         internal fun inputFor(model: CatalogModel): Data = workDataOf(

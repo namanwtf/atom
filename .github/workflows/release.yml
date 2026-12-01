@@ -265,12 +265,12 @@ jobs:
             echo
             git log --no-merges --max-count=200 --format='- %s' "$range"
             echo
-            echo "Install \`atom-$VERSION.apk\`. It updates an existing Atom install in place and keeps its data."
+            echo "Install \`atom-$VERSION.apk\`. It updates an existing ATOM install in place and keeps its data."
             echo
             echo "SHA-256 \`$(cut -d' ' -f1 "dist/atom-$VERSION.apk.sha256")\`"
             echo
-            echo "\`atom-ondevice-$VERSION.apk\` is the optional on-device AI pack (offline models and \"Hey Atom\")."
-            echo "Do not install it: Atom downloads it from this release when you tap Download in Settings > LLM providers >"
+            echo "\`atom-ondevice-$VERSION.apk\` is the optional on-device AI pack (offline models and \"Hey ATOM\")."
+            echo "Do not install it: ATOM downloads it from this release when you tap Download in Settings > LLM providers >"
             echo "On-device models, and checks it before use. SHA-256 \`$(cut -d' ' -f1 "dist/atom-ondevice-$VERSION.apk.sha256")\`"
             echo
             # Read back by the next release; keep it the last line, alone.
@@ -296,7 +296,7 @@ jobs:
             "dist/atom-ondevice-$VERSION.apk" "dist/atom-ondevice-$VERSION.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SHA" \
-            --title "Atom $VERSION" \
+            --title "ATOM $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest
           ok=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \

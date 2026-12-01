@@ -73,6 +73,9 @@ object Routes {
     /** The Auto-generate titles page (part of the Models flow). */
     const val TITLES = "settings-titles"
 
+    /** Settings > Advanced: limits for power users. */
+    const val ADVANCED = atom.app.ui.settings.ADVANCED_ROUTE
+
     /** One provider's page in the Models flow, where its key goes ("models-provider/<id>"). */
     const val PROVIDER = "models-provider/"
 }
@@ -126,7 +129,7 @@ fun AtomRoot(settings: AppSettings) {
     }
 
     // Deep links (overlay settings links, after an import) and chat requests (notifications, shares, the
-    // overlay's "open in app") bring the right screen forward.
+    // overlay's "open in app", which post NavRequests.open(Routes.CHAT) too) bring the right screen forward.
     LaunchedEffect(Unit) {
         NavRequests.pending.collect { request ->
             when (request) {
@@ -136,9 +139,6 @@ fun AtomRoot(settings: AppSettings) {
             }
             if (request != null) NavRequests.consume(request)
         }
-    }
-    LaunchedEffect(Unit) {
-        graph.chatRequests.collect { requests -> if (requests.isNotEmpty()) stack = listOf(Routes.CHAT) }
     }
 
     val chatVm = graphViewModel { ChatViewModel(it) }
@@ -226,6 +226,10 @@ fun AtomRoot(settings: AppSettings) {
                     },
                 )
                 Routes.LICENSES -> LicensesScreen(onBack = ::pop)
+                Routes.ADVANCED -> atom.app.ui.settings.AdvancedScreen(
+                    vm = graphViewModel { atom.app.ui.settings.SettingsViewModel(context.applicationContext, it) },
+                    onBack = ::pop,
+                )
                 else -> if (route.startsWith(Routes.PROVIDER)) {
                     ModelsScreen(
                         vm = graphViewModel { ModelsViewModel(context.applicationContext, it) },

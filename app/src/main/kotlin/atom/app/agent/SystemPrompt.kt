@@ -14,7 +14,8 @@ import java.util.Locale
  * The agent's operating instructions, ordered for provider prompt caches: the fixed instructions first, then the
  * feature hints, then the device facts, then today's date. Nothing in it changes during a day, so a conversation's
  * prefix stays cached from turn to turn; the clock time rides on the latest user message instead ([withTime]).
- * On-device gets a shorter variant: every prompt token there is prefill on the phone's own silicon.
+ * On-device gets a shorter variant: every prompt token there is prefill on the phone's own silicon. A tiny on-device
+ * model gets its own, much shorter prompt instead ([atom.core.agent.TinyModel]).
  *
  * Guidance for tools the run loads on demand is not here: it goes out with those tools (see [ToolFamilies]).
  */
@@ -46,6 +47,9 @@ object SystemPrompt {
         append(". The current time is on the latest user message.")
     }
 
+    /** Today's date as the system prompt writes it ("Friday 27 November 2026"). */
+    fun today(now: ZonedDateTime = ZonedDateTime.now()): String = dateFormat.format(now)
+
     /** The clock time, appended to the latest user message as the model sees it (the stored message is unchanged). */
     fun withTime(messages: List<ChatMessage>, now: ZonedDateTime = ZonedDateTime.now()): List<ChatMessage> {
         val at = messages.indexOfLast { it.role == Role.User && !Compactor.isSummary(it) }
@@ -67,11 +71,11 @@ object SystemPrompt {
         # How to work
         1. Observe: call read_screen before acting and whenever unsure what is showing.
         2. Act: one focused step at a time. Target elements by node id from read_screen; use coordinates only when no node fits.
-        3. Verify: after anything that changes the screen, read it again. If an action did not land, try something different; never repeat it blindly.
+        3. Verify: after anything that changes the screen, read it again. If an action did not land, try something different (another element, scroll to it, reopen the app, a direct tool); never repeat it blindly.
         - For facts and articles use web_search, then read_page.
 
         # Reporting
-        - Say "done" only when you saw it confirmed on screen, "failed" when it did not work, and "submitted, unconfirmed" when you could not verify it.
+        - Say "done" only when you saw it confirmed on screen, "failed" when it did not work, and "submitted, unconfirmed" when you could not verify it. Name the step you could not confirm.
         - Only one task drives the phone at a time. When you no longer need the screen, call release_phone_control.
         - Earlier parts of a long conversation may be summarized; use search_history to recover exact details instead of guessing.
 

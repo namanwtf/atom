@@ -14,6 +14,7 @@ object SettingsRows {
     const val ON_DEVICE = "row:on_device"
     const val HARDWARE = "row:hardware"
     const val CLOUD_FALLBACK = "row:cloud_fallback"
+    const val ADVANCED = "row:advanced"
     const val AUTO_COMPACTION = "row:auto_compaction"
     const val AUTO_TITLES = "row:auto_titles"
     const val BACKGROUND_DISPLAY = "row:background_display"
@@ -34,6 +35,7 @@ object SettingsRows {
     const val VERSION = "row:version"
     const val CHECK_UPDATES = "row:check_updates"
     const val FEEDBACK = "row:feedback"
+    const val REPORT_PROBLEM = "row:report_problem"
     const val SOURCE_CODE = "row:source_code"
     const val LICENSES = "row:licenses"
 
@@ -61,6 +63,8 @@ object SettingsTree {
             SettingsRows.ON_DEVICE,
             SettingsRows.HARDWARE,
             SettingsRows.CLOUD_FALLBACK,
+            // Newer: limits for power users (output room, steps, tool results, waits).
+            SettingsRows.ADVANCED,
         ),
         SettingsGroup.Context to listOf(
             SettingsRows.AUTO_COMPACTION,
@@ -126,6 +130,8 @@ object SettingsTree {
         SettingsGroup.About to listOf(
             SettingsRows.VERSION,
             SettingsRows.CHECK_UPDATES,
+            // Newer: Report a problem (also in the side pane, in About and under a failed run).
+            SettingsRows.REPORT_PROBLEM,
             SettingsRows.FEEDBACK,
             SettingsRows.SOURCE_CODE,
             // Newer: the open-source notices.

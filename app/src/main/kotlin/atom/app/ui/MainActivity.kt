@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         graph.uiVisible = false
         // Re-post the approval prompt as a notification if one is still pending once we leave.
-        graph.tasks.live.value?.pending?.let { graph.notifications.showApproval(it) }
+        graph.tasks.live.value?.let { run -> run.pending?.let { graph.notifications.showApproval(it, run.conversation.id) } }
         super.onStop()
     }
 }

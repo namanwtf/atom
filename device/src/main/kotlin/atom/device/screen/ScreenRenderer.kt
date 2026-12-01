@@ -48,6 +48,8 @@ internal class RenderResult(
     val ids: Map<String, Int>,
     val shown: Int,
     val total: Int,
+    /** Short id to the label its line shows (its own text, or what an unlabeled row absorbed); "" for none. */
+    val labels: Map<String, String> = emptyMap(),
 ) {
     val truncated get() = shown < total
 }
@@ -66,7 +68,11 @@ internal object ScreenRenderer {
     private const val ABSORB_MAX = 160
     private const val INDENT_MAX = 6
 
-    private class Line(val body: String, val depth: Int, val handle: Int)
+    private class Line(val body: String, val depth: Int, val handle: Int, val label: String = "")
+
+    /** True when a visible password field is anywhere in [node]'s tree. */
+    fun showsPassword(node: UiNode): Boolean =
+        node.visible && (node.password || node.children.any { showsPassword(it) })
 
     fun render(roots: List<UiNode>, screen: Box, maxChars: Int = 6_000): RenderResult {
         val lines = mutableListOf<Line>()
@@ -75,6 +81,7 @@ internal object ScreenRenderer {
 
         val out = StringBuilder()
         val ids = LinkedHashMap<String, Int>()
+        val labels = HashMap<String, String>()
         var shown = 0
         for (line in lines) {
             val id = "n${shown + 1}"
@@ -82,13 +89,14 @@ internal object ScreenRenderer {
             if (out.length + rendered.length + 1 > maxChars) break
             out.append(rendered).append('\n')
             ids[id] = line.handle
+            labels[id] = line.label
             shown++
         }
         if (shown < lines.size) {
             out.append("… truncated: ${lines.size - shown} more elements not shown. Scroll, or read a narrower area.\n")
         }
         if (lines.isEmpty()) out.append("(no readable elements; the app may draw its own UI. Try screenshot=true.)\n")
-        return RenderResult(out.toString().trimEnd(), ids, shown, lines.size)
+        return RenderResult(out.toString().trimEnd(), ids, shown, lines.size, labels)
     }
 
     private fun walk(node: UiNode, depth: Int, screen: Box, lines: MutableList<Line>, absorbed: MutableSet<Int>) {
@@ -108,7 +116,7 @@ internal object ScreenRenderer {
             label = parts.joinToString(" · ").let { if (it.length > ABSORB_MAX) it.take(ABSORB_MAX - 1) + "…" else it }
             if (label.isNotEmpty()) label = quote(label)
         }
-        lines += Line(describe(node, label, screen), depth, node.handle)
+        lines += Line(describe(node, label, screen), depth, node.handle, label)
         for (c in node.children) walk(c, depth + 1, screen, lines, absorbed)
     }
 

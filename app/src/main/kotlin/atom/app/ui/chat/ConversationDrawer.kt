@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dashboard
@@ -113,6 +114,7 @@ internal class DrawerCallbacks(
     val onTools: (() -> Unit)?,
     val onSkills: (() -> Unit)?,
     val onScheduled: (() -> Unit)?,
+    val onReportProblem: (() -> Unit)?,
     val onPermissions: () -> Unit,
     val onSettings: () -> Unit,
 )
@@ -306,7 +308,7 @@ private fun AttentionRow(onClick: () -> Unit) {
     }
 }
 
-/** The workbench card: Models (with the active model), Characters, Tools, Skills, Scheduled Tasks. */
+/** The workbench card: Models (with the active model), Characters, Tools, Skills, Scheduled Tasks, Report a problem. */
 @Composable
 private fun Workbench(activeModel: String?, callbacks: DrawerCallbacks) {
     val colors = MaterialTheme.colorScheme
@@ -317,6 +319,7 @@ private fun Workbench(activeModel: String?, callbacks: DrawerCallbacks) {
         callbacks.onTools?.let { add(Triple(Icons.Rounded.Dashboard, R.string.drawer_tools, it)) }
         callbacks.onSkills?.let { add(Triple(Icons.Rounded.ImportContacts, R.string.drawer_skills, it)) }
         callbacks.onScheduled?.let { add(Triple(Icons.Rounded.Schedule, R.string.drawer_scheduled, it)) }
+        callbacks.onReportProblem?.let { add(Triple(Icons.Rounded.BugReport, R.string.report_title, it)) }
     }
     // The foundation's Miuix card and arrow rows (icon, title, end value, arrow).
     Group(Modifier.padding(horizontal = 16.dp)) {

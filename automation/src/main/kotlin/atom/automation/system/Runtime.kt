@@ -153,12 +153,13 @@ internal class AutomationRuntime private constructor(context: Context) {
         }
         override fun notifyResult(task: ScheduledTask, run: TaskRun, text: String) =
             notifier.result("task:${task.id}", task.name, TaskNotices.resultBody(text), run.conversationId)
-        override fun notifyAlert(task: ScheduledTask, message: String) =
-            notifier.alert("task:${task.id}", TaskNotices.failedTitle(task.name), TaskNotices.failedBody(message))
+        override fun notifyAlert(task: ScheduledTask, message: String, conversationId: String?) =
+            notifier.alert("task:${task.id}", TaskNotices.failedTitle(task.name), TaskNotices.failedBody(message), conversationId, report = true)
         override fun notifyPaused(task: ScheduledTask, message: String) =
             notifier.alert("task:${task.id}", TaskNotices.pausedTitle(task.name), message)
         override fun notifyReadyToRun(task: ScheduledTask) = notifier.readyToRun(task.id, task.name)
         override fun wakeupsChanged() = rearm()
+        override fun memoChars(): Int = atom.automation.task.TaskEngine.promptMemoChars
     }
 
     private inner class RuleBridge : RulePorts {

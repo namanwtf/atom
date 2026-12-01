@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
@@ -123,6 +124,7 @@ import atom.vdisplay.system.rememberFrameworkSeen
 import atom.web.WebFeature
 import androidx.compose.material3.MaterialTheme
 import atom.app.ui.chat.label
+import atom.app.ui.report.ReportRoutes
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -198,6 +200,10 @@ class SettingsViewModel(app: Context, private val graph: AppGraph) : ViewModel()
 
     fun setKeepScreenOn(value: Boolean) {
         viewModelScope.launch { graph.settings.setKeepScreenOn(value) }
+    }
+
+    fun setLimits(value: atom.core.agent.LimitOverrides) {
+        viewModelScope.launch { graph.settings.setLimits(value) }
     }
 }
 
@@ -401,6 +407,12 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             }
         }
         SettingsRows.CLOUD_FALLBACK -> FallbackRow(vm, s, nav)
+        SettingsRows.ADVANCED -> ArrowRow(
+            title = stringResource(R.string.adv_title),
+            summary = stringResource(R.string.adv_row_sub),
+            icon = Icons.Rounded.Tune,
+            onClick = { nav.openRoute(ADVANCED_ROUTE) },
+        )
         SettingsRows.AUTO_COMPACTION -> SwitchRow(
             title = stringResource(R.string.settings_auto_compaction),
             checked = s.autoCompaction,
@@ -519,6 +531,11 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             onClick = nav.openSetup,
         )
         SettingsRows.CHECK_UPDATES -> UpdateRow(links, nav)
+        SettingsRows.REPORT_PROBLEM -> ArrowRow(
+            title = stringResource(R.string.report_title),
+            icon = Icons.Rounded.ReportProblem,
+            onClick = { nav.openRoute(ReportRoutes.REPORT) },
+        )
         SettingsRows.FEEDBACK -> links.feedback?.let { url ->
             ArrowRow(title = stringResource(R.string.set_feedback), icon = Icons.Rounded.BugReport, onClick = { context.openOr(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
         }
@@ -629,6 +646,9 @@ private fun UpdateRow(links: ProjectLinks, nav: SettingsNav) {
 }
 
 private const val ABOUT_ROUTE = "general/about"
+
+/** The Advanced page's route (also opened by the screenshot workflow). */
+const val ADVANCED_ROUTE = "settings-advanced"
 
 /** Where Check for updates, Feedback and Source code point; null hides or disables the row. */
 private class ProjectLinks(val updateRepo: String?, val source: String?, val feedback: String?) {

@@ -178,6 +178,37 @@ class RuntimeTest {
     }
 
     @Test
+    fun aToolJudgesPerCallWhetherItTakesTheLease() = runTest {
+        val lease = PhoneLease()
+        lease.acquire("other")
+        val engine = ProgrammableEngine { _, n ->
+            when (n) {
+                0 -> listOf(LlmEvent.ToolCallReady(ToolCall("c1", "wait", """{"seconds":5}""")), LlmEvent.Finished(FinishReason.ToolCalls))
+                1 -> listOf(LlmEvent.ToolCallReady(ToolCall("c2", "wait", """{"text":"Sent"}""")), LlmEvent.Finished(FinishReason.ToolCalls))
+                else -> answer("done")
+            }
+        }
+        // Like the device's wait: a plain timed wait looks at nothing, a wait for text watches the screen.
+        val wait = object : Tool {
+            override val spec = spec("wait")
+            override val risk = Risk.Read
+            override val usesPhoneUi = true
+            override fun usesPhoneUiFor(args: JsonObject) = "text" in args
+            override suspend fun run(args: JsonObject, ctx: ToolContext) = ToolResult.ok("waited")
+        }
+        val control = object : RunControl {
+            override suspend fun acquirePhone() = lease.acquire("me")
+        }
+        val run = async { Agent(engine, ToolRegistry(listOf(wait)), AgentConfig("m", "sys")).run(listOf(ChatMessage.user("go")), FixedContext(), control).toList() }
+        advanceUntilIdle()
+        assertEquals(2, engine.requests.size, "the timed wait ran without phone control")
+        assertEquals(listOf("me"), lease.state.value.waiting, "the wait for text waits for phone control")
+        lease.release("other")
+        assertIs<AgentEvent.Done>(run.await().last())
+        assertTrue(lease.holds("me"))
+    }
+
+    @Test
     fun leaseIsFifoAndPauseGivesTheUserControl() = runTest {
         val lease = PhoneLease()
         lease.acquire("a")

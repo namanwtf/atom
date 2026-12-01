@@ -16,6 +16,8 @@ import atom.app.data.EntryKind
 import atom.app.graph
 import atom.app.service.TaskActionReceiver
 import atom.core.llm.Role
+import atom.core.ondevice.WakeModelsLoad
+import atom.core.ondevice.WakeShapes
 import atom.llm.cloud.DetectedCapabilities
 import atom.llm.cloud.ModelConfig
 import atom.llm.cloud.ProviderConfig
@@ -37,7 +39,7 @@ import org.json.JSONObject
  *   (OpenAI-compatible, no key), selects it and finishes onboarding.
  * - `content read --uri content://<pkg>.e2e/state` prints a JSON dump of the runs (phase, tool calls, answer, errors),
  *   scheduled tasks, Linux and accessibility state.
- * - methods `clear`, `stop`, `approve`, `deny`, `linux_install` (see [call]).
+ * - methods `clear`, `stop`, `approve`, `deny`, `linux_install`, `wake_models`, `fault` (see [call]).
  *
  * Only the shell (adb) and root uids, and the app itself, may use it.
  */
@@ -132,11 +134,15 @@ class E2eProvider : ContentProvider() {
                     "$method $id"
                 }
             }
+            // --arg Alpine | Debian, optionally ":minimal": the first base-tools group plus python3 instead of all
+            // base tools (enough for the terminal scenarios; the emulator runs PRoot through arm64 translation).
             "linux_install" -> {
                 val env = atom.linux.LinuxEnv.get(ctx)
-                val distro = atom.linux.Distro.entries.firstOrNull { it.name.equals(arg ?: "Alpine", ignoreCase = true) } ?: atom.linux.Distro.Alpine
-                env.install(distro)
-                "linux install queued: $distro"
+                val (name, option) = (arg ?: "Alpine").split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                val distro = atom.linux.Distro.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: atom.linux.Distro.Alpine
+                val minimal = option.equals("minimal", ignoreCase = true)
+                env.install(distro, toolBatches = if (minimal) setOf("core", "python3") else null)
+                "linux install queued: $distro" + if (minimal) " (minimal tools)" else ""
             }
             // Runs one of the app's tools directly, the way the agent would, without a model: for checks that must
             // not depend on what a small test model decides (e.g. creating a scheduled task for the battery checks).
@@ -144,8 +150,10 @@ class E2eProvider : ContentProvider() {
             "run_tool" -> runBlocking(Dispatchers.Default) {
                 val spec = JSONObject(arg ?: "{}")
                 val name = spec.optString("name")
+                // The screen tools (read_screen, tap...) too, for checks of what they do on the emulator's screen.
                 val tool = atom.app.feature.Features.all.flatMap { f -> runCatching { f.tools(ctx) }.getOrDefault(emptyList()) }
                     .firstOrNull { it.spec.name == name }
+                    ?: atom.device.DeviceTools.create(ctx, graph.shell()).firstOrNull { it.spec.name == name }
                 if (tool == null) {
                     "no tool $name"
                 } else {
@@ -156,7 +164,7 @@ class E2eProvider : ContentProvider() {
                         override suspend fun confirm(action: String): Boolean = true
                     }
                     val r = tool.run(args, toolCtx)
-                    (if (r.isError) "error: " else "ok: ") + r.text.take(300)
+                    (if (r.isError) "error: " else "ok: ") + r.text.take(if (name == "read_screen") 3_000 else 600)
                 }
             }
             // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening stays off,
@@ -167,14 +175,142 @@ class E2eProvider : ContentProvider() {
                 atom.voice.Wake.setEnabled(ctx, on, atom.voice.WakePolicy(screenOffListening = false, listenWhileCharging = true))
                 "hey atom ${if (on) "on" else "off"}"
             }
+            // The "Hey ATOM" overlay, driven the way the wake-word service drives it but without a microphone:
+            // --arg '{"event": "wake"}', then "level" (value 0..1), "partial" / "final" (text), "missed" or "cancel".
+            // "final" runs the command in place as a real one does. "sample" shows one stage with sample content
+            // for screenshots ({"event": "sample", "stage": "working", "words": "...", "detail": "..."}).
+            "hey_overlay" -> runBlocking(Dispatchers.Main) { heyOverlay(JSONObject(arg?.takeIf { it.isNotBlank() } ?: "{}")) }
+            // A busy, colourful wallpaper ("busy") for the overlay's glass shots, or the default one again ("clear").
+            "wallpaper" -> {
+                val wm = android.app.WallpaperManager.getInstance(ctx)
+                if (arg == "clear") {
+                    runCatching { wm.clear() }.fold({ "wallpaper cleared" }, { "error: ${it.message}" })
+                } else {
+                    runCatching { wm.setBitmap(busyWallpaper(ctx)) }.fold({ "wallpaper set" }, { "error: ${it.message}" })
+                }
+            }
+            // Loads every "Hey Atom" model stage from the installed on-device AI pack the way a listening session
+            // does, runs each once on silence and closes them again: "ok: ..." with the output sizes and the score,
+            // or the load or inference error.
+            "wake_models" -> runBlocking(Dispatchers.IO) { wakeModelsCheck() }
             "state" -> {
                 result.putString("json", state().toString())
                 "ok"
+            }
+            // Fault injection for the verify-and-recover checks: the next N tap attempts are reported as made but
+            // not delivered (--arg N; 0 turns it off). See atom.device.screen.ActionFaults.
+            "fault" -> {
+                atom.device.screen.ActionFaults.missTaps = arg?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                "missTaps=${atom.device.screen.ActionFaults.missTaps}"
             }
             else -> "unknown method $method"
         }
         result.putString("result", message)
         return result
+    }
+
+    /** A loud red pattern of circles and stripes, the kind of wallpaper the glass must stay readable over. */
+    private fun busyWallpaper(ctx: android.content.Context): android.graphics.Bitmap {
+        val m = ctx.resources.displayMetrics
+        val w = m.widthPixels.coerceAtLeast(1)
+        val h = m.heightPixels.coerceAtLeast(1)
+        val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(0xFFC2185B.toInt())
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val colors = intArrayOf(0xFFFFEB3B.toInt(), 0xFFFFFFFF.toInt(), 0xFF00BCD4.toInt(), 0xFF8E0000.toInt(), 0xFFFF6F00.toInt(), 0xFF111111.toInt())
+        for (i in 0 until 14) {
+            paint.color = colors[i % colors.size]
+            canvas.save()
+            canvas.rotate(i * 17f, w / 2f, h / 2f)
+            canvas.drawRect(-w.toFloat(), h * (i / 14f), 2f * w, h * (i / 14f) + h / 40f, paint)
+            canvas.restore()
+        }
+        for (i in 0 until 26) {
+            paint.color = colors[(i * 5) % colors.size]
+            paint.alpha = 220
+            val r = (w / 14f) * (1 + (i * 37) % 5)
+            canvas.drawCircle(((i * 197) % w).toFloat(), ((i * 331) % h).toFloat(), r, paint)
+        }
+        return bitmap
+    }
+
+    private fun heyOverlay(spec: JSONObject): String {
+        val overlay = atom.overlay.hey.HeyAtomOverlay
+        val presenter = atom.voice.Wake.presenter ?: return "error: no presenter installed"
+        val text = spec.optString("text")
+        return when (val event = spec.optString("event")) {
+            "wake" -> "wake shown=${presenter.onWake()}"
+            "level" -> {
+                presenter.onLevel(spec.optDouble("value", 0.5).toFloat())
+                "level"
+            }
+            "partial" -> {
+                presenter.onPartial(text)
+                "partial"
+            }
+            "final" -> "final taken=${presenter.onCommand(text)}"
+            "missed" -> {
+                presenter.onMissed()
+                "missed"
+            }
+            "cancel" -> {
+                overlay.cancel()
+                "cancelled"
+            }
+            // Back, a swipe down or a tap outside the panel.
+            "close" -> {
+                overlay.close()
+                "closed"
+            }
+            // The chat bar: "type" taps its field, "send" its Send (with "text", or what was typed), "listen" its mic.
+            "type" -> {
+                overlay.startTyping()
+                "typing"
+            }
+            "send" -> "send taken=${overlay.send(text.ifBlank { overlay.describe()["draft"] as? String ?: "" })}"
+            "listen" -> "listen started=${overlay.listenAgain()}"
+            "sample" -> {
+                val shown = overlay.showSample(
+                    spec.optString("stage"),
+                    words = spec.optString("words").takeIf { it.isNotBlank() },
+                    detail = spec.optString("detail").takeIf { it.isNotBlank() },
+                    level = spec.optDouble("level", 0.55).toFloat(),
+                    app = spec.optString("app").takeIf { it.isNotBlank() },
+                )
+                "sample ${spec.optString("stage")} shown=$shown"
+            }
+            else -> "unknown event $event"
+        } + " stage=${overlay.stageName}"
+    }
+
+    private fun heyOverlayState(): JSONObject {
+        val described = runCatching { runBlocking(Dispatchers.Main) { atom.overlay.hey.HeyAtomOverlay.describe() } }.getOrNull()
+        return JSONObject().apply { described?.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }
+    }
+
+    private fun wakeModelsCheck(): String {
+        val engines = atom.app.ondevice.OnDevicePack.engines() ?: return "error: the on-device AI pack is not loaded"
+        val path = atom.app.ondevice.OnDevicePack.loadedPath() ?: return "error: the on-device AI pack is not loaded"
+        val models = when (val load = engines.wakeModels(path)) {
+            is WakeModelsLoad.Failed -> return "error: ${load.reason}"
+            is WakeModelsLoad.Ok -> load.models
+        }
+        return try {
+            val mel = FloatArray(WakeShapes.MEL_FRAMES_PER_CHUNK * WakeShapes.MEL_BINS)
+            models.melspectrogram(FloatArray(WakeShapes.MEL_INPUT_SAMPLES), mel)
+            val embedding = FloatArray(WakeShapes.EMBEDDING_DIM)
+            models.embedding(FloatArray(WakeShapes.MEL_WINDOW_FRAMES * WakeShapes.MEL_BINS), embedding)
+            val score = models.classify(FloatArray(models.classifierFrames * WakeShapes.EMBEDDING_DIM))
+            val finite = mel.all { it.isFinite() } && embedding.all { it.isFinite() } && score.isFinite()
+            val summary = "melspectrogram ${mel.size} values; embedding ${embedding.size} values; " +
+                "classifier ${models.classifierFrames} frames; score on silence $score"
+            if (finite && score in 0f..1f) "ok: $summary" else "error: output out of range: $summary"
+        } catch (e: Throwable) {
+            "error: inference failed: ${e.message ?: e.javaClass.simpleName}"
+        } finally {
+            models.close()
+        }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
@@ -202,6 +338,8 @@ class E2eProvider : ContentProvider() {
         val settings = runBlocking(Dispatchers.IO) { graph.settings.current() }
         return JSONObject().apply {
             put("now", System.currentTimeMillis())
+            // "Show where ATOM taps": whether the run overlay listens for taps now, and how many it was shown.
+            put("tapPointer", JSONObject().put("listening", atom.ui.feature.TapPointer.listening).put("aims", atom.ui.feature.TapPointer.aims))
             put("selection", settings.selection?.toString() ?: JSONObject.NULL)
             put("onboarded", settings.onboarded)
             put("accessibility", runCatching { atom.device.Accessibility.connected.value }.getOrDefault(false))
@@ -209,6 +347,7 @@ class E2eProvider : ContentProvider() {
             put("runs", JSONArray().apply { runs.forEach { put(runJson(it)) } })
             put("scheduledTasks", scheduledTasks())
             put("wake", runCatching { atom.voice.Wake.state.value.toString() }.getOrDefault("unknown"))
+            put("heyOverlay", heyOverlayState())
             put("screenWait", atom.ui.feature.ScreenWait.tasks.value.isNotEmpty())
             put("packReady", runCatching { atom.app.ondevice.OnDevicePack.ready.value }.getOrDefault(false))
             put("systemEventReceiver", componentState("atom.automation.system.SystemEventReceiver"))
@@ -275,6 +414,10 @@ class E2eProvider : ContentProvider() {
                 } ?: JSONObject.NULL,
             )
             put("finalText", run.finalText ?: answer?.message?.text ?: JSONObject.NULL)
+            put(
+                "verdict",
+                run.verdict?.let { JSONObject().put("status", it.status.name).put("evidence", it.evidence.take(TEXT_CAP)) } ?: JSONObject.NULL,
+            )
             put("toolCalls", calls)
             put("messages", transcript)
             put("availableTools", JSONArray(toolsByRun[run.runId].orEmpty()))
