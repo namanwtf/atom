@@ -50,6 +50,19 @@ sealed interface EngineSelection {
     ) : EngineSelection
 }
 
+/**
+ * Smart model routing: easy tasks start on [light], hard ones on [strong]. Opt-in, so [enabled] is false until the
+ * user turns it on; nothing reads it for routing yet. A missing selection means "not chosen yet".
+ */
+data class SmartConfig(
+    val enabled: Boolean = false,
+    val light: EngineSelection? = null,
+    val strong: EngineSelection? = null,
+) {
+    /** True when Smart mode is on and both models are chosen. */
+    val ready: Boolean get() = enabled && light != null && strong != null
+}
+
 data class AppSettings(
     /** The global default model. A fresh install starts on [DEFAULT_SELECTION] (the user still adds a key). */
     val selection: EngineSelection? = DEFAULT_SELECTION,
@@ -79,6 +92,8 @@ data class AppSettings(
     val liveUpdates: Boolean = true,
     /** Settings > Advanced: limits the user raised or lowered; everything else follows the model. */
     val limits: LimitOverrides = LimitOverrides(),
+    /** Smart model routing (off by default). */
+    val smart: SmartConfig = SmartConfig(),
 ) {
     companion object {
         val DEFAULT_SELECTION = EngineSelection.Cloud(PresetCatalog.DEFAULT_PROVIDER, PresetCatalog.DEFAULT_MODEL)
@@ -159,6 +174,21 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setSmartEnabled(enabled: Boolean) {
+        store.edit { it[SMART_ENABLED] = enabled }
+    }
+
+    suspend fun setSmartLight(selection: EngineSelection?) = putSelection(SMART_LIGHT, selection)
+
+    suspend fun setSmartStrong(selection: EngineSelection?) = putSelection(SMART_STRONG, selection)
+
+    private suspend fun putSelection(key: Preferences.Key<String>, selection: EngineSelection?) {
+        store.edit {
+            if (selection == null) it.remove(key)
+            else it[key] = json.encodeToString(EngineSelection.serializer(), selection)
+        }
+    }
+
     suspend fun setConfirmActTools(value: Boolean) {
         store.edit { it[CONFIRM_ACT] = value }
     }
@@ -205,6 +235,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             taskMinutes = p[ADV_TASK_MIN],
             imagesKept = p[ADV_IMAGES],
         ),
+        smart = SmartConfig(
+            enabled = p[SMART_ENABLED] ?: false,
+            light = p[SMART_LIGHT]?.let { decode(EngineSelection.serializer(), it) },
+            strong = p[SMART_STRONG]?.let { decode(EngineSelection.serializer(), it) },
+        ),
     )
 
     private fun <T> decode(serializer: KSerializer<T>, raw: String): T? =
@@ -233,5 +268,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val ADV_APPROVAL_PAUSES = booleanPreferencesKey("adv_approval_pauses_run")
         val ADV_TASK_MIN = intPreferencesKey("adv_task_minutes")
         val ADV_IMAGES = intPreferencesKey("adv_images_kept")
+        val SMART_ENABLED = booleanPreferencesKey("smart_enabled")
+        val SMART_LIGHT = stringPreferencesKey("smart_light")
+        val SMART_STRONG = stringPreferencesKey("smart_strong")
     }
 }
