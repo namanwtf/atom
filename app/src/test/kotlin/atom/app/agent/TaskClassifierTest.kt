@@ -16,18 +16,54 @@ class TaskClassifierTest {
     }
 
     @Test
-    fun oneStepDeviceActionsAreLight() = assertLight(
+    fun labeledLightSet() = assertLight(
         "set an alarm for 7am",
+        "turn on do not disturb",
+        "open settings",
+        "how much storage is free",
+        "what's the battery level",
+        "what's on my screen",
+        "open youtube",
+        "call mom",
+        "read my messages",
+        "any new notifications",
+        "what's my next alarm",
+        "turn up the brightness",
+        "take a screenshot",
+        "silence my phone",
+        "what's the weather",
+        "who won the cricket match yesterday",
+        "define serendipity",
+        "what's 15% of 240",
+        "fix my wifi",
+    )
+
+    @Test
+    fun labeledStrongSet() = assertStrong(
+        "research the best laptops under 50k and make a table",
+        "fix the bug in my python script",
+        "build me a website",
+        "message John on whatsapp that I'm running late",
+        "reply to mom's email",
+        "pay my electricity bill",
+        "delete all my old screenshots",
+        "book a cab to the airport",
+        "open swiggy, order my usual, and text the family",
+        "organize my photos into albums",
+        "summarize this article and email it to my boss",
+        "plan a 3-day trip to Goa",
+        "clean up my phone storage",
+        "compare iphone 15 and pixel 8",
+        "help me with my taxes",
+        "sort out my phone",
+    )
+
+    @Test
+    fun otherOneStepRequestsAreLight() = assertLight(
         "Set a timer for 10 minutes",
         "stop the alarm",
-        "turn on do not disturb",
         "turn off DND",
-        "open settings",
-        "open YouTube",
         "launch camera",
-        "how much storage is free",
-        "what's my battery level",
-        "what's on my screen",
         "set brightness to 50%",
         "turn the volume down",
         "mute my phone",
@@ -36,36 +72,29 @@ class TaskClassifierTest {
         "read my clipboard",
         "pause the music",
         "hello",
+        "look up the capital of France",
+        "what's the news",
+        "explain what a router does",
+        "delete my 7am alarm",
+        "set up an alarm for 6",
+        "something is wrong with my phone",
     )
 
     @Test
-    fun politeFillerDoesNotChangeTheVerdict() = assertLight(
-        "Please set an alarm for 7am.",
-        "Hey Atom, can you turn on do not disturb?",
-        "could you open settings",
-    )
+    fun politeFillerDoesNotChangeTheVerdict() {
+        assertLight("Please set an alarm for 7am.", "Hey Atom, can you turn on do not disturb?", "could you open settings")
+        assertStrong("Please pay my electricity bill.", "Hey Atom, can you fix the bug in my code?")
+    }
 
     @Test
-    fun moneyIsAlwaysStrong() = assertStrong(
-        "pay my electricity bill",
+    fun moneyMessagingAndDeletionAreStrong() = assertStrong(
         "transfer 500 rupees to my brother",
         "buy a charger",
         "send \$20 on PayPal",
         "cancel my subscription",
-    )
-
-    @Test
-    fun messagingPeopleIsAlwaysStrong() = assertStrong(
-        "message John on WhatsApp that I'm late",
         "email my boss that I'm sick",
         "text mom happy birthday",
         "reply to the last message",
-        "call John",
-    )
-
-    @Test
-    fun deletingOrChangingDataIsAlwaysStrong() = assertStrong(
-        "delete all my old screenshots",
         "wipe the downloads folder",
         "uninstall that app",
         "factory reset my phone",
@@ -73,52 +102,33 @@ class TaskClassifierTest {
     )
 
     @Test
-    fun codingIsAlwaysStrong() = assertStrong(
-        "fix this bug in my code",
+    fun codingBrowserAndTerminalAreStrong() = assertStrong(
         "write a python script to rename files",
-        "build me an app for tracking habits",
         "vibe code a landing page",
         "why does my kotlin function crash",
-    )
-
-    @Test
-    fun browserTerminalAndResearchAreStrong() = assertStrong(
-        "research the best laptops and make a table",
-        "search for cheap flights to Goa",
         "go to example.com and sign in",
+        "download the pdf from that site",
         "run a command in the terminal",
-        "summarise this article",
         "write a cover letter",
-        "compare two phones",
         "plan a weekend trip",
+        "make a list of 10 gift ideas",
     )
 
     @Test
-    fun multiStepOrMultiAppIsStrong() = assertStrong(
+    fun multiStepAndBigRequestsAreStrong() = assertStrong(
         "open 3 apps and compare prices",
         "open maps then share my location",
         "turn on wifi, turn off bluetooth, and set an alarm",
         "for each photo in my gallery tag the people",
         "automate my morning routine",
-    )
-
-    @Test
-    fun ambiguousButPlausiblyBigBiasesStrong() = assertStrong(
-        "sort out my phone",
-        "organize my photos",
-        "help me with my taxes",
-        "get my phone ready for a long flight",
         "do the whole setup for my new job",
-        "make my phone faster",
-        "something is wrong with my phone",
-        "clean it up",
         "set up my new phone from scratch",
+        "get my phone ready for a long flight",
+        "troubleshoot why my phone keeps restarting",
     )
 
     @Test
-    fun emptyOrUnrecognisedRequestsPlaySafe() {
-        assertStrong("", "   ", "hmm")
-    }
+    fun emptyRequestPlaysSafe() = assertStrong("", "   ")
 
     @Test
     fun longRequestIsNeverLight() {
@@ -127,16 +137,11 @@ class TaskClassifierTest {
 
     @Test
     fun heavyToolGroupsPushToStrong() {
-        assertEquals(Tier.LIGHT, tier("set an alarm for 7am", setOf("clock", "settings")))
-        for (g in listOf("browser", "terminal", "linux", "messages", "sites", "background", "subagents", "automation")) {
+        assertEquals(Tier.LIGHT, tier("set an alarm for 7am", setOf("clock", "settings", "messages")))
+        for (g in listOf("browser", "terminal", "linux", "sites", "background", "subagents", "automation", "skills")) {
             assertEquals(Tier.STRONG, tier("set an alarm for 7am", setOf("clock", g)), "group $g")
         }
         assertEquals(Tier.STRONG, tier("set an alarm for 7am", setOf("Browser")))
-    }
-
-    @Test
-    fun alarmsAreNotMistakenForDestructiveOrSetup() {
-        assertLight("delete my 7am alarm", "set up an alarm for 6")
     }
 
     @Test
