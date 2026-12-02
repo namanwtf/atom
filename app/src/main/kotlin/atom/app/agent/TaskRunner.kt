@@ -662,6 +662,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         return default to notice
     }
 
+    /** The light or strong model for [prompt] when Smart mode is on and both are set and installed; else null. */
+    private fun smartSelection(smart: atom.app.data.SmartConfig, prompt: String): EngineSelection? {
+        if (!smart.ready) return null
+        // No tool groups are known before the run starts: the prompt is the signal.
+        val tier = atom.app.agent.TaskClassifier.classify(prompt, enabledToolGroups = emptySet())
+        val pick = if (tier == Tier.LIGHT) smart.light else smart.strong
+        return pick?.takeIf(::available)
+    }
+
     private fun available(selection: EngineSelection): Boolean = runCatching { graph.modelInfo.exists(selection) }.getOrDefault(true)
 
     private fun describe(selection: EngineSelection): String = runCatching { graph.modelInfo.label(selection) }.getOrDefault(
@@ -840,6 +849,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         /** Provider-hosted calls running in the current model call. */
         private val hostedCalls = atom.core.agent.HostedCalls()
 
+        /** The text of this turn's request: the new prompt, or the last user message when resuming. */
+        private fun smartPrompt(): String =
+            request.prompt ?: stored.lastOrNull { it.message.role == Role.User }?.message?.text.orEmpty()
+
         suspend fun run() {
             var character: CharacterRun? = null
             var subagentWatch: Job? = null
@@ -852,7 +865,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // conversation has its own.
                 val role = roleFor(request.source)?.takeIf { conversation.selection == null }
                 val roleSelection = role?.let { r -> runCatching { graph.modelRoles.resolve(r, null) }.getOrNull() }
-                val selection = roleSelection ?: saved
+                // Smart model: an opt-in per-task pick between the light and strong models. A model the user chose
+                // for this conversation, or a role model, still wins.
+                val smartPick = if (roleSelection == null && conversation.selection == null) smartSelection(settings.smart, smartPrompt()) else null
+                val selection = roleSelection ?: smartPick ?: saved
                 // Capability-limited runs without the web get no provider-hosted search either.
                 val hostedSearch = hostedSearchAllowed()
                 val engine = graph.router.acquire(selection, hostedSearch = hostedSearch).also { routed = it }
