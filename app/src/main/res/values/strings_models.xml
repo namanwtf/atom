@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Smart model -->
+    <string name="smart_title">Smart model</string>
+    <string name="smart_row_sub">Easy tasks on a light model, hard ones on a strong one</string>
+    <string name="smart_on">On</string>
+    <string name="smart_desc">ATOM picks a light model for easy tasks and a strong model for hard ones, before the task starts. A model you pick for a chat always wins.</string>
+    <string name="smart_light">Light model</string>
+    <string name="smart_strong">Strong model</string>
+    <string name="smart_incomplete">Choose both models for Smart model to take effect.</string>
     <!-- Models root -->
     <string name="mdl_section_default">Default model</string>
     <string name="mdl_default_model_sub">Used for new conversations</string>

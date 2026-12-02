@@ -49,6 +49,7 @@ import atom.app.R
 import atom.app.data.AppSettings
 import atom.app.data.EngineSelection
 import atom.app.data.ModelRole
+import atom.app.data.SmartConfig
 import atom.app.data.RoleReasoning
 import atom.app.data.RoleSetting
 import atom.app.ui.common.ProviderMark
@@ -89,6 +90,7 @@ internal sealed interface ModelsPage {
     data class Role(val role: ModelRole) : ModelsPage
     data object OnDevice : ModelsPage
     data object Titles : ModelsPage
+    data object Smart : ModelsPage
 
     fun encode(): String = when (this) {
         Root -> "root"
@@ -100,6 +102,7 @@ internal sealed interface ModelsPage {
         is Role -> "role$SEP${role.name}"
         OnDevice -> "onDevice"
         Titles -> "titles"
+        Smart -> "smart"
     }
 
     companion object {
@@ -116,6 +119,7 @@ internal sealed interface ModelsPage {
                 "role" -> Role(ModelRole.valueOf(parts[1]))
                 "onDevice" -> OnDevice
                 "titles" -> Titles
+                "smart" -> Smart
                 else -> Root
             }
         }
@@ -167,6 +171,7 @@ fun ModelsScreen(vm: ModelsViewModel, onBack: () -> Unit, start: ModelsStart = M
             is ModelsPage.Role -> RoleScreen(vm, page.role, pageBack)
             ModelsPage.OnDevice -> OnDeviceScreen(vm, pageBack)
             ModelsPage.Titles -> TitlesScreen(vm, pageBack)
+            ModelsPage.Smart -> SmartScreen(vm, pageBack)
         }
     }
 }
@@ -258,6 +263,16 @@ private fun ModelsRoot(vm: ModelsViewModel, nav: ModelsNav, onBack: () -> Unit) 
                     summary = (settings?.selection as? EngineSelection.Local)?.let(vm.info::label) ?: stringResource(R.string.set_on_device_sub),
                     icon = Icons.Rounded.Memory,
                     onClick = { nav.open(ModelsPage.OnDevice) },
+                )
+            }
+        }
+        item(key = "h-smart") { SectionLabel(stringResource(R.string.smart_title)) }
+        item(key = "g-smart") {
+            Group {
+                ArrowRow(
+                    title = stringResource(R.string.smart_title),
+                    summary = stringResource(if (settings?.smart?.enabled == true) R.string.smart_on else R.string.smart_row_sub),
+                    onClick = { nav.open(ModelsPage.Smart) },
                 )
             }
         }
@@ -571,6 +586,62 @@ private fun LazyListScope.fallbackItems(vm: ModelsViewModel, s: AppSettings, pro
         }
     }
 }
+
+// ================================================================ Smart model
+
+@Composable
+private fun SmartScreen(vm: ModelsViewModel, onBack: () -> Unit) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val smart = settings?.smart ?: SmartConfig()
+    var picking by remember { mutableStateOf<Int?>(null) }
+
+    LargeTitleScreen(title = stringResource(R.string.smart_title), onBack = onBack) {
+        item(key = "intro") { Note(stringResource(R.string.smart_desc), Modifier.padding(top = 6.dp)) }
+        item(key = "g-on") {
+            Group(Modifier.padding(top = 18.dp)) {
+                GroupRow(
+                    title = stringResource(R.string.smart_title),
+                    onClick = { vm.setSmartEnabled(!smart.enabled) },
+                    trailing = { AtomSwitch(checked = smart.enabled, onCheckedChange = vm::setSmartEnabled) },
+                )
+            }
+        }
+        item(key = "g-models") {
+            Group(Modifier.padding(top = 18.dp)) {
+                GroupRow(
+                    title = stringResource(R.string.smart_light),
+                    subtitle = smart.light?.let(vm.info::label) ?: stringResource(R.string.mdl_choose_model),
+                    onClick = { picking = LIGHT_PICK },
+                    trailing = { RowChevron() },
+                )
+                GroupDivider(inset = 18.dp)
+                GroupRow(
+                    title = stringResource(R.string.smart_strong),
+                    subtitle = smart.strong?.let(vm.info::label) ?: stringResource(R.string.mdl_choose_model),
+                    onClick = { picking = STRONG_PICK },
+                    trailing = { RowChevron() },
+                )
+            }
+        }
+        if (smart.enabled && !smart.ready) item(key = "n-incomplete") { Note(stringResource(R.string.smart_incomplete)) }
+    }
+
+    picking?.let { which ->
+        ModelPickerSheet(
+            selected = if (which == LIGHT_PICK) smart.light else smart.strong,
+            onSelect = {
+                if (which == LIGHT_PICK) vm.setSmartLight(it) else vm.setSmartStrong(it)
+                picking = null
+            },
+            onDismiss = { picking = null },
+            onManage = { picking = null },
+            compact = false,
+        )
+    }
+}
+
+private const val LIGHT_PICK = 0
+private const val STRONG_PICK = 1
 
 // ================================================================ Roles
 
