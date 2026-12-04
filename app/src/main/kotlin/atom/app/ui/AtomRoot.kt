@@ -70,6 +70,9 @@ object Routes {
     /** Model providers opened straight on the on-device models page. */
     const val ON_DEVICE = "models-on-device"
 
+    /** The Smart model page (part of the Models flow). */
+    const val SMART = "models-smart"
+
     /** The Auto-generate titles page (part of the Models flow). */
     const val TITLES = "settings-titles"
 
@@ -191,12 +194,13 @@ fun AtomRoot(settings: AppSettings) {
                     onOpenRoute = ::push,
                     onOpenProviderKey = { id -> push(Routes.PROVIDER + id) },
                 )
-                Routes.MODELS, Routes.ON_DEVICE, Routes.TITLES -> ModelsScreen(
+                Routes.MODELS, Routes.ON_DEVICE, Routes.TITLES, Routes.SMART -> ModelsScreen(
                     vm = graphViewModel { ModelsViewModel(context.applicationContext, it) },
                     onBack = ::pop,
                     start = when (route) {
                         Routes.ON_DEVICE -> ModelsStart.OnDevice
                         Routes.TITLES -> ModelsStart.Titles
+                        Routes.SMART -> ModelsStart.Smart
                         else -> ModelsStart.Providers
                     },
                 )

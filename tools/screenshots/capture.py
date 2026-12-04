@@ -773,6 +773,8 @@ def main():
         ("11_models", "models"),
         # With the debug on-device AI pack installed (tools/screenshots/install_pack.py): "Ready" and its engines.
         ("11b_on_device", "models-on-device"),
+        # Models > Smart model: the opt-in toggle and the light and strong model rows.
+        ("11c_smart_model", "models-smart"),
         ("12_overlay_settings", "overlay/settings"),
         ("13_appearance", "general/appearance"),
         ("14_voice_settings", "voice/settings"),

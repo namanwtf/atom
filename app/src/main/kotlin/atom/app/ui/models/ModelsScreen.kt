@@ -133,7 +133,7 @@ internal class ModelsNav(private val push: (ModelsPage) -> Unit, private val pop
 }
 
 /** Which page the Models flow opens on (Settings links straight to on-device models and to Auto-generate titles). */
-enum class ModelsStart { Providers, OnDevice, Titles }
+enum class ModelsStart { Providers, OnDevice, Titles, Smart }
 
 @Composable
 fun ModelsScreen(vm: ModelsViewModel, onBack: () -> Unit, start: ModelsStart = ModelsStart.Providers, provider: String? = null) {
@@ -142,6 +142,7 @@ fun ModelsScreen(vm: ModelsViewModel, onBack: () -> Unit, start: ModelsStart = M
         ModelsStart.Providers -> ModelsPage.Root
         ModelsStart.OnDevice -> ModelsPage.OnDevice
         ModelsStart.Titles -> ModelsPage.Titles
+        ModelsStart.Smart -> ModelsPage.Smart
     }
     var stack by rememberSaveable { mutableStateOf(listOf(first.encode())) }
     val nav = remember {

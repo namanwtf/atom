@@ -113,6 +113,39 @@ class E2eProvider : ContentProvider() {
                 if (options.has("titles")) graph.settings.setAutoTitles(options.optBoolean("titles"))
                 "configured provider=$id model=$model window=$window base=$baseUrl"
             }
+            // Smart model routing: --arg '{"enabled": true, "light_name": "Smart light"}' adds a second model to the
+            // test provider (the same server, so the run works) and sets it as LIGHT and the provider's default
+            // model as STRONG. {"enabled": false} turns Smart mode off again. No on-device language model is
+            // installed on the CI emulator (the pack only carries the wake-word models), so LIGHT is a cloud model.
+            "smart" -> runBlocking(Dispatchers.IO) {
+                val options = JSONObject(arg?.takeIf { it.isNotBlank() } ?: "{}")
+                val enabled = options.optBoolean("enabled", true)
+                val provider = graph.providers.get(PROVIDER_ID) ?: return@runBlocking "error: call configure first"
+                if (!enabled) {
+                    graph.settings.setSmartEnabled(false)
+                    return@runBlocking "smart off"
+                }
+                val lightName = options.optString("light_name").ifBlank { LIGHT_MODEL_NAME }
+                val strongModel = provider.defaultModel ?: return@runBlocking "error: no default model"
+                val strongConfig = provider.models.firstOrNull { it.id == strongModel }
+                if (provider.models.none { it.id == LIGHT_MODEL_ID }) {
+                    graph.providers.update(PROVIDER_ID) {
+                        it.copy(
+                            models = it.models + ModelConfig(
+                                id = LIGHT_MODEL_ID,
+                                displayName = lightName,
+                                contextWindow = strongConfig?.contextWindow,
+                                reasoningMode = ReasoningMode.Off,
+                                detected = DetectedCapabilities(contextWindow = strongConfig?.contextWindow, vision = false),
+                            ),
+                        )
+                    }
+                }
+                graph.settings.setSmartLight(EngineSelection.Cloud(PROVIDER_ID, LIGHT_MODEL_ID))
+                graph.settings.setSmartStrong(EngineSelection.Cloud(PROVIDER_ID, strongModel))
+                graph.settings.setSmartEnabled(true)
+                "smart on light=$LIGHT_MODEL_ID strong=$strongModel"
+            }
             "clear" -> {
                 graph.tasks.liveRuns.value.values.filter { !it.active }.forEach { graph.tasks.clearFinished(it.conversation.id) }
                 "cleared"
@@ -342,6 +375,12 @@ class E2eProvider : ContentProvider() {
             put("tapPointer", JSONObject().put("listening", atom.ui.feature.TapPointer.listening).put("aims", atom.ui.feature.TapPointer.aims))
             put("selection", settings.selection?.toString() ?: JSONObject.NULL)
             put("onboarded", settings.onboarded)
+            put(
+                "smart",
+                JSONObject().put("enabled", settings.smart.enabled).put("ready", settings.smart.ready)
+                    .put("light", settings.smart.light?.toString() ?: JSONObject.NULL)
+                    .put("strong", settings.smart.strong?.toString() ?: JSONObject.NULL),
+            )
             put("accessibility", runCatching { atom.device.Accessibility.connected.value }.getOrDefault(false))
             put("linux", runCatching { atom.linux.LinuxEnv.get(ctx).state.value.toString() }.getOrDefault("unknown"))
             put("runs", JSONArray().apply { runs.forEach { put(runJson(it)) } })
@@ -480,6 +519,8 @@ class E2eProvider : ContentProvider() {
         const val ROOT_UID = 0
         const val PROVIDER_ID = "local-test-model"
         const val PROVIDER_NAME = "Local test model"
+        const val LIGHT_MODEL_ID = "smart-light"
+        const val LIGHT_MODEL_NAME = "Smart light"
         const val TEXT_CAP = 2_000
         const val ARGS_CAP = 400
         const val RESULT_CAP = 800
