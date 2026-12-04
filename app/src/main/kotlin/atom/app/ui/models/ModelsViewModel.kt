@@ -216,6 +216,26 @@ class ModelsViewModel(context: Context, private val graph: AppGraph) : ViewModel
         }
     }
 
+    /** Turning Smart mode on suggests an installed on-device Qwen (else any on-device model) as LIGHT when none is set. */
+    fun setSmartEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            graph.settings.setSmartEnabled(enabled)
+            if (enabled && graph.settings.current().smart.light == null) {
+                val models = installed.value
+                val pick = models.firstOrNull { it.name.contains("qwen", ignoreCase = true) } ?: models.firstOrNull()
+                if (pick != null) graph.settings.setSmartLight(EngineSelection.Local(pick.id))
+            }
+        }
+    }
+
+    fun setSmartLight(selection: EngineSelection?) {
+        viewModelScope.launch { graph.settings.setSmartLight(selection) }
+    }
+
+    fun setSmartStrong(selection: EngineSelection?) {
+        viewModelScope.launch { graph.settings.setSmartStrong(selection) }
+    }
+
     fun setFallback(selection: EngineSelection.Cloud?) {
         viewModelScope.launch { graph.settings.setFallback(selection) }
     }
