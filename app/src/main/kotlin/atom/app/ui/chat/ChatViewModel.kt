@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -221,6 +222,21 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
 
     private val summaries: StateFlow<List<ConversationSummary>> =
         graph.conversations.summaries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _home = MutableStateFlow<HomeState?>(null)
+
+    /** The home chips; null until the first load finishes (the screen shows nothing rather than a guess). */
+    val home: StateFlow<HomeState?> = _home.asStateFlow()
+
+    /** Rebuilds the home chips from installed apps, app usage, recent conversations and the clock. */
+    fun refreshHome(context: Context) {
+        viewModelScope.launch {
+            val recent = runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(1_500) { graph.conversations.summaries.first() }
+            }.getOrNull().orEmpty()
+            runCatching { HomeSuggestionsSource.load(context, recent) }.getOrNull()?.let { _home.value = it }
+        }
+    }
 
     private val matches: StateFlow<List<ConversationMatch>?> = search
         .debounce(220)
