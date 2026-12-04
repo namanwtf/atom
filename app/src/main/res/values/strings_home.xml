@@ -15,6 +15,22 @@
     <string name="menu_auto_read_on">Enable auto read-aloud</string>
     <string name="menu_auto_read_off">Disable auto read-aloud</string>
 
+    <!-- Home suggestions, built from the apps and conversations the user really has -->
+    <string name="home_suggest_open">Open %1$s</string>
+    <string name="home_suggest_open_prompt">Open %1$s</string>
+    <string name="home_suggest_catch_up">Catch up in %1$s</string>
+    <string name="home_suggest_catch_up_prompt">Open %1$s and tell me what is new there</string>
+    <string name="home_suggest_continue">Continue: %1$s</string>
+    <string name="home_suggest_continue_prompt">Let\'s pick up my earlier chat \"%1$s\". What is a good next step?</string>
+    <string name="home_suggest_morning">Morning catch-up</string>
+    <string name="home_suggest_morning_prompt">Give me a short morning catch-up: today\'s calendar and any notifications I missed</string>
+    <string name="home_suggest_evening">Tomorrow at a glance</string>
+    <string name="home_suggest_evening_prompt">Check my calendar for tomorrow and give me a short rundown</string>
+    <string name="home_suggest_storage">Check free storage</string>
+    <string name="home_suggest_storage_prompt">How much storage is free on this phone, and what takes up the most space?</string>
+    <string name="home_usage_hint">Allow usage access so ATOM can suggest the apps you use.</string>
+    <string name="home_usage_enable">Enable</string>
+
     <!-- Home empty state -->
     <string name="home_story_begins">The story begins here</string>
 

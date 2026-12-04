@@ -5,6 +5,7 @@ package atom.app.ui.chat
 import atom.app.report.ReportCollector
 import atom.app.report.findActivity
 import atom.app.ui.report.ReportRoutes
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -73,6 +74,10 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -126,6 +131,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.app.R
 import atom.app.agent.CompactResult
@@ -693,6 +699,8 @@ private fun ChatPane(
     var topPx by remember { mutableIntStateOf(0) }
     var bottomPx by remember { mutableIntStateOf(0) }
     val bars = with(density) { PaddingValues(top = topPx.toDp(), bottom = bottomPx.toDp()) }
+    val context = LocalContext.current
+    val home by vm.home.collectAsStateWithLifecycle()
     // The transcript is the glass source; the bands blur it only while it actually sits under them.
     val glass = rememberGlassState()
     val cover = remember { BarCover() }
@@ -703,6 +711,15 @@ private fun ChatPane(
                 bars = bars,
                 character = state.character.takeIf { state.characterChat },
                 accessibilityOff = accessibilityOff,
+                home = home,
+                onRefreshHome = { vm.refreshHome(context) },
+                onOpenUsageAccess = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                        )
+                    }
+                },
                 onSuggestion = onSuggestion,
                 onOpenSetup = onOpenSetup,
             )
@@ -1130,25 +1147,36 @@ private fun QuietBanner(
 
 // ---------------------------------------------------------------- Empty state
 
-private class Suggestion(val icon: ImageVector, val title: Int, val prompt: Int)
-
-private val SUGGESTIONS = listOf(
-    Suggestion(Icons.Rounded.DocumentScanner, R.string.chat_suggest_screen, R.string.chat_suggest_screen_prompt),
-    Suggestion(Icons.Rounded.RocketLaunch, R.string.chat_suggest_message, R.string.chat_suggest_message_prompt),
-    Suggestion(Icons.Rounded.Language, R.string.chat_suggest_web, R.string.chat_suggest_web_prompt),
-    Suggestion(Icons.Rounded.Terminal, R.string.chat_suggest_memory, R.string.chat_suggest_memory_prompt),
-)
+/** The icon for each kind of home chip. */
+private fun HomeKind.icon(): ImageVector = when (this) {
+    HomeKind.App -> Icons.Rounded.RocketLaunch
+    HomeKind.Continue -> Icons.Rounded.History
+    HomeKind.Morning -> Icons.Rounded.WbSunny
+    HomeKind.Evening -> Icons.Rounded.NightsStay
+    HomeKind.Screen -> Icons.Rounded.DocumentScanner
+    HomeKind.Storage -> Icons.Rounded.Storage
+    HomeKind.Web -> Icons.Rounded.Language
+    HomeKind.Memory -> Icons.Rounded.Terminal
+}
 
 @Composable
 private fun EmptyState(
     bars: PaddingValues,
     character: Character?,
     accessibilityOff: Boolean,
+    home: HomeState?,
+    onRefreshHome: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
     onSuggestion: (String) -> Unit,
     onOpenSetup: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val keyboardOpen = WindowInsets.isImeVisible
+    // Rebuilt whenever the home is shown again, so coming back from the usage-access screen picks up the grant.
+    LifecycleResumeEffect(Unit) {
+        onRefreshHome()
+        onPauseOrDispose {}
+    }
     // Centred between the top bar and the composer, raised a little (56dp) like the old home.
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding())) {
         Column(
@@ -1163,7 +1191,7 @@ private fun EmptyState(
             if (character != null) {
                 CharacterEmpty(character)
             } else {
-                HomeEmpty(keyboardOpen, accessibilityOff, onSuggestion, onOpenSetup)
+                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess)
             }
         }
     }
@@ -1189,7 +1217,14 @@ private fun CharacterEmpty(character: Character) {
 }
 
 @Composable
-private fun HomeEmpty(keyboardOpen: Boolean, accessibilityOff: Boolean, onSuggestion: (String) -> Unit, onOpenSetup: () -> Unit) {
+private fun HomeEmpty(
+    keyboardOpen: Boolean,
+    accessibilityOff: Boolean,
+    home: HomeState?,
+    onSuggestion: (String) -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // The emblem stays out of the way while typing, when vertical space is short.
@@ -1214,15 +1249,18 @@ private fun HomeEmpty(keyboardOpen: Boolean, accessibilityOff: Boolean, onSugges
                 Column {
                     Spacer(Modifier.height(26.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SUGGESTIONS.chunked(2).forEach { row ->
+                        home?.suggestions.orEmpty().chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { s ->
-                                    val prompt = stringResource(s.prompt)
-                                    SuggestionCard(s.icon, stringResource(s.title), Modifier.weight(1f)) { onSuggestion(prompt) }
+                                    SuggestionCard(s.kind.icon(), s.title, Modifier.weight(1f)) { onSuggestion(s.prompt) }
                                 }
                             }
                         }
-                        if (accessibilityOff) AccessibilityNudge(onOpenSetup)
+                        if (accessibilityOff) {
+                            AccessibilityNudge(onOpenSetup)
+                        } else if (home != null && !home.usageAccessGranted) {
+                            SetupNudge(AtomIcons.Eye, stringResource(R.string.home_usage_hint), stringResource(R.string.home_usage_enable), onOpenUsageAccess)
+                        }
                     }
                 }
             }
@@ -1264,6 +1302,12 @@ private fun SuggestionCard(icon: ImageVector, title: String, modifier: Modifier,
 /** Shown under the cards only while the accessibility service is off; opens setup. */
 @Composable
 private fun AccessibilityNudge(onOpenSetup: () -> Unit) {
+    SetupNudge(AtomIcons.Eye, stringResource(R.string.empty_no_accessibility), stringResource(R.string.empty_open_setup), onOpenSetup)
+}
+
+/** A quiet one-line card under the chips with an action: the shared look of the setup nudges. */
+@Composable
+private fun SetupNudge(icon: ImageVector, text: String, action: String, onClick: () -> Unit) {
     val ink = homeInk()
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(15.dp)
@@ -1273,23 +1317,23 @@ private fun AccessibilityNudge(onOpenSetup: () -> Unit) {
             .clip(shape)
             .background(ink.cardFill)
             .border(0.5.dp, ink.cardBorder, shape)
-            .clickable(onClick = onOpenSetup)
+            .clickable(onClick = onClick)
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(28.dp).background(ink.accent(0.16f, 0.10f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(AtomIcons.Eye, null, Modifier.size(15.dp), tint = colors.primary)
+            Icon(icon, null, Modifier.size(15.dp), tint = colors.primary)
         }
         Spacer(Modifier.width(10.dp))
         Text(
-            stringResource(R.string.empty_no_accessibility),
+            text,
             fontSize = 13.5.sp,
             lineHeight = 18.sp,
             color = colors.onSurface.copy(alpha = 0.88f),
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onOpenSetup) {
-            Text(stringResource(R.string.empty_open_setup), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
+        TextButton(onClick = onClick) {
+            Text(action, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
         }
     }
 }
