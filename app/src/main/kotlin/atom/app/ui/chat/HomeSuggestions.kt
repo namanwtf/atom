@@ -1,10 +1,10 @@
 package atom.app.ui.chat
 
 /** What a home chip is about; the screen picks its icon from this. */
-internal enum class HomeKind { App, Continue, Morning, Evening, Screen, Storage, Web, Memory }
+enum class HomeKind { App, Continue, Morning, Evening, Screen, Storage, Web, Memory }
 
 /** One home chip: the short [title] shown on the card and the [prompt] sent when it is tapped. */
-internal data class HomeSuggestion(val kind: HomeKind, val title: String, val prompt: String)
+data class HomeSuggestion(val kind: HomeKind, val title: String, val prompt: String)
 
 /** An app that is installed and launchable on this phone. */
 internal data class InstalledApp(val packageName: String, val label: String)

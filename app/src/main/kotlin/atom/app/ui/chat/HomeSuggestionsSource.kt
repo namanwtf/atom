@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The chips for the empty home, and whether usage access is on (so the screen can offer to enable it). */
-internal data class HomeState(val suggestions: List<HomeSuggestion>, val usageAccessGranted: Boolean)
+data class HomeState(val suggestions: List<HomeSuggestion>, val usageAccessGranted: Boolean)
 
 /** Reads the real signals off the main thread and hands them to [HomeSuggestions]. */
 internal object HomeSuggestionsSource {
