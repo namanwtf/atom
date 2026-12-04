@@ -133,7 +133,13 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.10, the current release**
+**4.0.11, the current release**
+
+- **Smart model routing (you turn it on):** pick a light model for easy work (your free, offline on-device Qwen) and a strong one for hard work, in Settings > Models > Smart model. ATOM reads each request up front and sends it to the right one — a quick alarm, a weather question or reading your messages goes to the light model; coding, sending a message or email, payments, deleting things, or anything big and multi-step goes to the strong one. It stays off until you switch it on.
+- **A personal home:** the welcome screen is no longer a fixed list. It builds its suggestions from your own phone — your most-used app, the chat you were last in, the time of day — and never suggests an app you don't have or a task you never do.
+
+<details>
+<summary><b>Earlier: 4.0.10</b></summary>
 
 - **ATOM checks its own work:** after each tap, scroll or swipe, ATOM checks the screen really changed. If a tap does nothing, it quietly tries another way, and it only says "done" when something actually happened. At the end it checks the result matches what you asked and says Verified, Not verified or Failed.
 - **Every task ends with an answer:** ATOM always tells you how a task went. If it is stopped or cannot finish, it says what it did and what it could not confirm, instead of going silent.
@@ -142,6 +148,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Evener look:** buttons and cards share one size across the app, so screens line up neatly.
 - **The right chat opens:** when ATOM needs you or finishes in the background, tapping the notification opens the conversation it is about, not the last screen you were on.
 - **"What was my last notification" just works:** ATOM reads all your notifications when you don't name an app, instead of giving up.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.9</b></summary>
