@@ -126,7 +126,7 @@ class E2eProvider : ContentProvider() {
                     return@runBlocking "smart off"
                 }
                 val lightName = options.optString("light_name").ifBlank { LIGHT_MODEL_NAME }
-                val strongModel = provider.defaultModel
+                val strongModel = provider.defaultModel ?: return@runBlocking "error: no default model"
                 val strongConfig = provider.models.firstOrNull { it.id == strongModel }
                 if (provider.models.none { it.id == LIGHT_MODEL_ID }) {
                     graph.providers.update(PROVIDER_ID) {
