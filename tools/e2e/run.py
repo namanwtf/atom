@@ -2725,6 +2725,44 @@ def s_theme_setting(res):
         res.check(ok and back_light > light - 30, f"Follow system brings the light theme back ({back_light:.0f})")
 
 
+def s_smart_routing(res):
+    """sm. Smart model routing: with Smart mode on, an easy prompt starts on the LIGHT model and a hard one on the
+    STRONG model. Both are models of the test provider on the same server, told apart by their names in the run's
+    engine label. Only the pick matters, so each run is stopped once it has started."""
+    out = call("smart", json.dumps({"enabled": True, "light_name": "Smart light"}))
+    log("smart: " + out)
+    st = state().get("smart") or {}
+    if not res.check(bool(st.get("ready")), f"Smart mode is on with both models set ({st})"):
+        return
+    strong_name = server_info()[0]
+    try:
+        for prompt, want, other in (
+            ("How much storage is free?", "Smart light", strong_name),
+            ("Write a short poem about the sea.", strong_name, "Smart light"),
+        ):
+            known = run_ids()
+            w = Watch(known)
+            freeze_clock()
+            send_prompt(prompt)
+            run = w.wait(300, res.key, until=lambda r: bool(r.get("engine")))
+            if run is None or not run.get("engine"):
+                res.check(False, f"no engine reported for {prompt!r}")
+                continue
+            engine = run["engine"]
+            log(f"  {prompt!r} ran on: {engine}")
+            res.check(want in engine and other not in engine.replace(want, ""), f"{prompt!r} ran on {want!r} ({engine})")
+            shot(f"e2e_{res.key}_{'light' if want == 'Smart light' else 'strong'}")
+            if run["active"]:
+                call("stop", run["conversationId"])
+                for _ in range(20):
+                    time.sleep(3)
+                    cur = [r for r in state().get("runs", []) if r["runId"] == run["runId"]]
+                    if not cur or not cur[0]["active"]:
+                        break
+    finally:
+        log("smart: " + call("smart", json.dumps({"enabled": False})))
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2780,6 +2818,7 @@ SCENARIOS = [
     ("zl", "Conversation list: search, rename, delete", s_drawer_manage),
     ("zm", "Theme setting: Dark kept across a kill and a rotation", s_theme_setting),
     ("zn", "Stopped mid-task: the chat ends with a summary of the steps", s_stop_summary),
+    ("sm", "Smart model: easy prompt on the light model, hard prompt on the strong one", s_smart_routing),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
