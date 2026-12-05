@@ -3,6 +3,7 @@ package atom.context
 import atom.context.notifications.NotificationHistory
 import atom.context.notifications.NotificationRecord
 import atom.context.notifications.NotificationStore
+import atom.context.notifications.RepostFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,5 +77,17 @@ class NotificationHistoryTest {
         val (rows, total) = history.search("budget", null, null, 0, 10)
         assertEquals(1, total)
         assertEquals("new", rows.single().key)
+    }
+
+    @Test
+    fun repostFilterPassesOnlyNewContent() {
+        val f = RepostFilter(maxKeys = 2)
+        assertTrue(f.isNew(rec("k1", "hi")))
+        assertFalse(f.isNew(rec("k1", "hi")), "unchanged repost")
+        assertTrue(f.isNew(rec("k1", "hi again")), "changed text")
+        assertTrue(f.isNew(rec("k1", "hi again", title = "Bob")), "changed title")
+        assertTrue(f.isNew(rec("k2", "x")))
+        assertTrue(f.isNew(rec("k3", "y")))
+        assertTrue(f.isNew(rec("k1", "hi again", title = "Bob")), "oldest key was dropped")
     }
 }

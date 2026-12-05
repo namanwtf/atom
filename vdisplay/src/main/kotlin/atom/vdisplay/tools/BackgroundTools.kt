@@ -91,7 +91,7 @@ internal class BackgroundTools(private val context: Context) {
         val uri = args.optString("uri")
         val err = if (uri != null) DisplayRouter.openUri(lease, uri, pkg) else DisplayRouter.launch(lease, pkg)
         if (err != null) {
-            DisplayRouter.release()
+            DisplayRouter.release(lease)
             return@T ToolResult.error("$err The background display was closed; use the normal screen tools.")
         }
         delay(900) // first frame of a cold start
@@ -105,20 +105,29 @@ internal class BackgroundTools(private val context: Context) {
 
     private fun look() = T(
         "background_look",
-        "See the background display: a screenshot (and the element outline when available). Coordinates for " +
-            "background_act are pixels of this screenshot.",
+        "See the background display: a screenshot (and the element outline when available, in the same pixels). " +
+            "Coordinates for background_act are pixels of this screenshot.",
         Risk.Read,
         schema {},
     ) { _, ctx ->
         val lease = lease()
+        val display = Size(lease.width, lease.height)
         val tree = DisplayRouter.readTree(lease, ctx.limits.screenTreeChars)
         val bmp = DisplayRouter.screenshot(lease)
-            ?: return@T if (tree != null) ToolResult.ok(tree) else ToolResult.error("Nothing has been drawn on the background display yet; wait a moment and look again.")
+        if (bmp == null) {
+            if (tree == null) return@T ToolResult.error("Nothing has been drawn on the background display yet; wait a moment and look again.")
+            // No screenshot: the outline's display pixels are what background_act takes.
+            lastShot = null
+            return@T ToolResult.ok("$tree\nNo screenshot this time; give background_act coordinates as in this outline.")
+        }
         val shot = withContext(Dispatchers.Default) { encode(bmp) }
         lastShot = lease.generation to shot.second
-        val note = "Background display screenshot ${shot.second.width}x${shot.second.height}; give background_act " +
-            "coordinates in these pixels. Protected screens appear black."
-        ToolResult(listOfNotNull(tree, note).joinToString("\n"), images = listOf(shot.first))
+        // The outline is read in display pixels; express it in the screenshot's pixels so both agree with background_act.
+        val outline = tree?.let { Coords.rescaleOutline(it, display, shot.second) }
+        val note = "Background display screenshot ${shot.second.width}x${shot.second.height}" +
+            (if (outline != null) " (the outline above uses the same pixels)" else "") +
+            "; give background_act coordinates in these pixels. Protected screens appear black."
+        ToolResult(listOfNotNull(outline, note).joinToString("\n"), images = listOf(shot.first))
     }
 
     private fun act() = T(

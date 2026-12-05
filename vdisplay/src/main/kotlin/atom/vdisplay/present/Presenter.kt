@@ -38,7 +38,7 @@ object Presenter {
         val task = TaskList.pick(io.tasks(), lease.displayId, lease.targetPackage)
             ?: return Outcome.Failed("no app is open on the background display")
         val outcome = tryMove(io, task) ?: relaunch(io, task)
-        if (outcome !is Outcome.Failed) DisplayRouter.release()
+        if (outcome !is Outcome.Failed) DisplayRouter.release(lease)
         return outcome
     }
 
