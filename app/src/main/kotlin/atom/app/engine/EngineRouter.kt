@@ -242,6 +242,11 @@ class EngineRouter(
     private val mutex = Mutex()
     private var cached: CachedLocal? = null
     private var inUse = 0
+    /**
+     * Acquisitions of [cached] not yet released. While any is held, the cached engine is never freed or replaced:
+     * its holder would otherwise load the model again on its own, outside the cache, and never free it.
+     */
+    private val localLeases = HashSet<RoutedEngine>()
     private var idleJob: Job? = null
 
     private val providers: ProviderStore by lazy { ProviderStore.get(context) }
@@ -281,11 +286,13 @@ class EngineRouter(
             }
         }
         inUse++
+        if (routed.onDevice) localLeases += routed
         routed
     }
 
     suspend fun release(routed: RoutedEngine) {
         mutex.withLock {
+            localLeases -= routed
             inUse = (inUse - 1).coerceAtLeast(0)
             if (inUse == 0 && cached != null) scheduleIdleReleaseLocked()
         }
@@ -295,7 +302,7 @@ class EngineRouter(
     fun onTrimMemory() {
         scope.launch {
             mutex.withLock {
-                if (inUse == 0) {
+                if (inUse == 0 && localLeases.isEmpty()) {
                     idleJob?.cancel()
                     idleJob = null
                     releaseLocalLocked()
@@ -308,7 +315,7 @@ class EngineRouter(
         idleJob?.cancel()
         idleJob = scope.launch {
             delay(IDLE_RELEASE_MS)
-            mutex.withLock { if (inUse == 0) releaseLocalLocked() }
+            mutex.withLock { if (inUse == 0 && localLeases.isEmpty()) releaseLocalLocked() }
         }
     }
 
@@ -406,6 +413,8 @@ class EngineRouter(
         val engine = if (existing != null && existing.key == key) {
             existing.engine
         } else {
+            // Another task still uses the loaded on-device model; it is not swapped out from under it.
+            if (existing != null && localLeases.isNotEmpty()) throw RouteException(context.getString(R.string.route_local_busy))
             releaseLocalLocked()
             val raw = try {
                 // Reading capabilities once here, off the main thread, lets the engine read its model file's header.

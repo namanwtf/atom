@@ -56,3 +56,19 @@ class NotificationHistory(
 
     fun clear() = store.clear()
 }
+
+/**
+ * Remembers the last title and text per notification key (at most [maxKeys] keys, least recently seen dropped
+ * first) so an unchanged repost is not reported as a new notification.
+ */
+class RepostFilter(private val maxKeys: Int = 256) {
+    private val last = object : LinkedHashMap<String, Pair<String, String>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, String>>?) = size > maxKeys
+    }
+
+    /** True when [r] differs from the last notification seen with its key. */
+    fun isNew(r: NotificationRecord): Boolean = synchronized(last) {
+        val content = r.title to r.text
+        last.put(r.key, content) != content
+    }
+}

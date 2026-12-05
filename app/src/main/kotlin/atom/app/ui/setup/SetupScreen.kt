@@ -81,6 +81,7 @@ import atom.voice.AssistantRole
 import atom.voice.Wake
 import atom.voice.WakePolicy
 import atom.voice.WakeState
+import atom.voice.speech.Speech
 import kotlinx.coroutines.launch
 
 @Composable
@@ -294,7 +295,7 @@ private fun VoiceGroup() {
     }
 
     fun apply(enabled: Boolean, screenOffListening: Boolean) {
-        Wake.setEnabled(context, enabled, WakePolicy(screenOffListening = screenOffListening))
+        Wake.setEnabled(context, enabled, WakePolicy(screenOffListening = screenOffListening, listenWhileCharging = Speech.config.value.wakeWhileCharging))
     }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -379,14 +380,17 @@ private fun OfflineAiGroup() {
     val offer by OnDevicePack.offer.collectAsStateWithLifecycle()
     var offerChecked by remember { mutableStateOf(false) }
 
-    // Ask GitHub once for this version's pack size, so the one-time download size is shown before the user commits.
     LaunchedEffect(state is PackState.Ready) {
-        if (state is PackState.Ready) {
-            OnDevicePack.describe()
-        } else {
+        if (state is PackState.Ready) OnDevicePack.describe()
+    }
+    // Ask GitHub for this version's pack size, so the one-time download size is shown before the user commits.
+    // Asked again on every return to the screen, so one failed lookup (no internet) is not final.
+    LifecycleResumeEffect(state is PackState.Ready) {
+        val lookup = if (state is PackState.Ready) null else scope.launch {
             OnDevicePack.refreshOffer()
             offerChecked = true
         }
+        onPauseOrDispose { lookup?.cancel() }
     }
 
     fun download() {
@@ -402,8 +406,9 @@ private fun OfflineAiGroup() {
     val missing = s is PackState.Missing
     // Still waiting on the one GitHub lookup; show a neutral "checking…" until it resolves.
     val offerPending = missing && offer == PackOffer.Unknown && !offerChecked
-    // No pack for this version, or the lookup failed (for example no internet): offer nothing to download.
-    val unavailable = missing && (offer == PackOffer.NotPublished || (offerChecked && offer == PackOffer.Unknown))
+    // No pack for this version: offer nothing to download. A failed lookup (for example no internet) still offers
+    // Download, which reports the real error and doubles as a retry.
+    val unavailable = missing && offer == PackOffer.NotPublished
 
     val busy = s is PackState.Checking || s is PackState.Downloading || s is PackState.Verifying || offerPending
     val dot: Color? = when {
@@ -460,6 +465,8 @@ private fun OfflineAiGroup() {
                 Actions { CompactButton(stringResource(R.string.pack_retry), onClick = ::download) }
             }
             unavailable -> Body(stringResource(R.string.setup_offline_unavailable))
+            // Still finding out whether the pack is installed: nothing to act on yet.
+            s is PackState.Checking -> Body(bodyText)
             else -> {
                 // Missing, size known or still resolving: offer the one-time download, never required.
                 Body(bodyText)

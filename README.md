@@ -133,10 +133,25 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.12, the current release**
+**4.0.13, the current release**
+
+A fresh review of the whole app found and fixed about 30 bugs. The ones you'd notice:
+
+- **Privacy and voice:** "Hey ATOM" on a locked phone no longer runs the command. It keeps your words and asks you to unlock, and nothing runs until you press send. "Turn off" on the listening notification now stays off. A spoken answer stops when you close the panel or start talking again.
+- **Nothing you typed gets lost:** a half-written chat message survives going to Settings or Models and back, and a scheduled task you're editing survives turning the phone.
+- **Saved keys are safer:** a brief phone glitch can no longer wipe your saved API keys and sign-ins.
+- **Smart routing behaves:** "Continue" or "yes" stays on the strong model for a big task, easy tasks no longer fail when the offline AI needs downloading again after an update, and voice, bubble and scheduled tasks use Smart routing too.
+- **The AI stays out of your terminals:** it can only see and close terminals it opened itself.
+- **Phone control:** taps on the background screen land where they should, a busy timed automation no longer wakes the phone over and over, and an automation no longer fires twice when an app re-posts the same notification.
+- **Updates when GitHub is busy:** the backup way to check for updates and fetch the offline AI now works when GitHub limits requests.
+
+<details>
+<summary><b>Earlier: 4.0.12</b></summary>
 
 - **Offline AI, offered up front:** first-run setup now asks, in plain words, whether you want ATOM to run fully offline and answer "Hey ATOM" — a one-time download with the size shown. Say yes and it fetches right there; skip and the app stays light, and you can still turn it on later in Models. It never blocks finishing setup.
 - **One app on the downloads page:** the offline AI is no longer a second file sitting next to the app. The app fetches it by itself when you want it, so the downloads page shows only ATOM. Nothing changes on phones that already have it.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.11</b></summary>

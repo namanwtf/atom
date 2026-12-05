@@ -1,5 +1,6 @@
 package atom.voice.assist
 
+import android.app.KeyguardManager
 import android.app.assist.AssistContent
 import android.app.assist.AssistStructure
 import android.content.Context
@@ -61,10 +62,14 @@ object AssistOverlay {
 
     /**
      * Shows the assistant session again without capturing new screen context, e.g. to present a result after the
-     * overlay hid itself so the agent could use the screen. False when Atom is not the active assistant.
+     * overlay hid itself so the agent could use the screen. False when Atom is not the active assistant, and for a
+     * result while the phone is locked: the session drops it there ([AssistLockPolicy]), so nothing is shown.
      */
     fun reshow(args: Bundle): Boolean {
         val service = AtomVoiceInteractionService.active ?: return false
+        val locked = runCatching { service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
+        val resuming = args.containsKey(EXTRA_RESUME_CONVERSATION)
+        if (AssistLockPolicy.decide(locked = locked, hasOverlay = true, resumingResult = resuming) == AssistLockPolicy.Decision.Drop) return false
         return runCatching { service.showSession(args, 0) }.isSuccess
     }
 

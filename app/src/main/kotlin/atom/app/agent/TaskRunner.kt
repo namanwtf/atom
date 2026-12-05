@@ -662,16 +662,29 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         return default to notice
     }
 
-    /** The light or strong model for [prompt] when Smart mode is on and both are set and installed; else null. */
-    private fun smartSelection(smart: atom.app.data.SmartConfig, prompt: String): EngineSelection? {
+    /**
+     * The light or strong model for [prompt] when Smart mode is on and both are set; else null. [earlier] holds the
+     * conversation's earlier user requests, newest first, so a bare "continue" or "yes" stays on the task's tier. A
+     * pick that cannot run right now (removed, or on-device while the pack is missing or local runs are paused with
+     * no cloud fallback) gives way to the other one rather than failing the task.
+     */
+    private suspend fun smartSelection(settings: atom.app.data.AppSettings, prompt: String, earlier: List<String>): EngineSelection? {
+        val smart = settings.smart
         if (!smart.ready) return null
         // No tool groups are known before the run starts: the prompt is the signal.
-        val tier = atom.app.agent.TaskClassifier.classify(prompt, enabledToolGroups = emptySet())
-        val pick = if (tier == Tier.LIGHT) smart.light else smart.strong
-        return pick?.takeIf(::available)
+        val tier = TaskClassifier.decideFollowUp(prompt, earlier).tier
+        val (first, second) = if (tier == Tier.LIGHT) smart.light to smart.strong else smart.strong to smart.light
+        return listOfNotNull(first, second).firstOrNull { available(it) && runnableNow(it, settings) }
     }
 
-    private fun available(selection: EngineSelection): Boolean = runCatching { graph.modelInfo.exists(selection) }.getOrDefault(true)
+    /** False for an on-device model the router would refuse right now; cloud models are always runnable here. */
+    private fun runnableNow(selection: EngineSelection, settings: atom.app.data.AppSettings): Boolean = when (selection) {
+        is EngineSelection.Cloud -> true
+        is EngineSelection.Local -> atom.app.ondevice.OnDevicePack.ready.value &&
+            (settings.cloudFallback != null || runCatching { graph.power.localInferenceAllowed }.getOrDefault(true))
+    }
+
+    private suspend fun available(selection: EngineSelection): Boolean = runCatching { graph.modelInfo.existsLoaded(selection) }.getOrDefault(true)
 
     private fun describe(selection: EngineSelection): String = runCatching { graph.modelInfo.label(selection) }.getOrDefault(
         when (selection) {
@@ -853,6 +866,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private fun smartPrompt(): String =
             request.prompt ?: stored.lastOrNull { it.message.role == Role.User }?.message?.text.orEmpty()
 
+        /** The user's requests before this turn's, newest first (this turn's own message is already stored). */
+        private fun earlierRequests(): List<String> =
+            stored.filter { it.message.role == Role.User }.map { it.message.text.orEmpty() }.dropLast(1).asReversed()
+
         suspend fun run() {
             var character: CharacterRun? = null
             var subagentWatch: Job? = null
@@ -863,11 +880,16 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 val (saved, fallbackNotice) = selectionFor(conversation)
                 // Runs from the bubble, the assistant, voice or schedules use their role's model unless the
                 // conversation has its own.
+                // Only a model the user set for the role counts: a role left on "follows primary" lets Smart pick.
                 val role = roleFor(request.source)?.takeIf { conversation.selection == null }
-                val roleSelection = role?.let { r -> runCatching { graph.modelRoles.resolve(r, null) }.getOrNull() }
+                val roleSelection = role?.let { r -> runCatching { graph.modelRoles.get(r).selection }.getOrNull() }?.takeIf { available(it) }
                 // Smart model: an opt-in per-task pick between the light and strong models. A model the user chose
-                // for this conversation, or a role model, still wins.
-                val smartPick = if (roleSelection == null && conversation.selection == null) smartSelection(settings.smart, smartPrompt()) else null
+                // for this conversation, or for the role, still wins.
+                val smartPick = if (roleSelection == null && conversation.selection == null) {
+                    smartSelection(settings, smartPrompt(), earlierRequests())
+                } else {
+                    null
+                }
                 val selection = roleSelection ?: smartPick ?: saved
                 // Capability-limited runs without the web get no provider-hosted search either.
                 val hostedSearch = hostedSearchAllowed()
@@ -1564,14 +1586,17 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private suspend fun cleanup() {
             myApprovals.forEach { approvals.remove(it)?.cancel() }
             selectionUsed = routed?.selection
-            routed?.let { graph.router.release(it) }
+            val engine = routed
             routed = null
             lease.release(runId)
             byRunId.remove(runId)
+            // The run already shows as finished, so the conversation is freed before the engine is handed back:
+            // release can wait on the router's lock, and an edit or regenerate in that gap must not be refused.
             val next = synchronized(lock) {
                 executions.remove(id)
                 if (outcome == RunOutcome.Completed) queue(id).pollNext() else null
             }
+            engine?.let { graph.router.release(it) }
             refreshHolds()
             if (next != null) {
                 val base = _live.value[id]?.conversation

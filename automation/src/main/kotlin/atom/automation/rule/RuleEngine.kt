@@ -127,8 +127,11 @@ class RuleEngine(
     }
 
     private fun fire(rule: Rule, event: TriggerEvent) {
-        if (!claim(rule.id)) return
+        val claimed = claim(rule.id)
+        // A time slot is handled even when it is skipped because the previous run is still going, so the next
+        // alarm is the next slot rather than the same one again.
         if (rule.trigger is Trigger.Time) state.updateRule(rule.id) { it.copy(lastFiredAt = ports.device().now.toEpochMilli()) }
+        if (!claimed) return
         scope.launch {
             try {
                 execute(rule, event)
