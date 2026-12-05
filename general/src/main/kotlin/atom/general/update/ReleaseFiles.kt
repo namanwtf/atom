@@ -91,17 +91,34 @@ object ReleaseFiles {
         }
     }
 
-    /** The size of a release file, following github.com's redirect to its download host (https only). */
+    /**
+     * The size of a release file, following github.com's redirect to its download host (https only). The download
+     * host refuses HEAD (401, no length), so this asks for the first byte and reads the total from `Content-Range`;
+     * a host that ignores the range answers 200 with the full length. The body is never read.
+     */
     private fun sizeOf(url: String): Long? {
         val conn = open(url)
         try {
-            conn.requestMethod = "HEAD"
-            if (conn.responseCode != 200 || conn.url.protocol != "https") return null
-            return conn.contentLengthLong.takeIf { it > 0 }
+            conn.setRequestProperty("Range", "bytes=0-0")
+            val code = conn.responseCode
+            if (conn.url.protocol != "https") return null
+            return when (code) {
+                206 -> totalFromContentRange(conn.getHeaderField("Content-Range"))
+                200 -> conn.contentLengthLong.takeIf { it > 0 }
+                else -> null
+            }
         } finally {
             conn.disconnect()
         }
     }
+
+    /** The total size in a `Content-Range` header such as `bytes 0-0/12345`; null when unknown (`*`) or malformed. */
+    internal fun totalFromContentRange(header: String?): Long? {
+        val match = CONTENT_RANGE.matchEntire(header?.trim() ?: return null) ?: return null
+        return match.groupValues[1].toLongOrNull()?.takeIf { it > 0 }
+    }
+
+    private val CONTENT_RANGE = Regex("bytes \\d+-\\d+/(\\d+)", RegexOption.IGNORE_CASE)
 
     /** The file [name] of [release] and its `<name>.sha256`, both complete uploads of this repository. */
     fun asset(slug: String, release: GithubRelease, name: String, maxBytes: Long = Releases.MAX_APK_BYTES): ReleaseApk? {

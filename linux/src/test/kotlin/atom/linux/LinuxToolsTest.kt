@@ -1,5 +1,8 @@
 package atom.linux
 
+import atom.linux.term.SessionEntry
+import atom.linux.term.SessionMode
+import atom.linux.term.SessionOwner
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +43,18 @@ class LinuxToolsTest {
         assertTrue(out.startsWith("compiling unit 1\n"))
         assertTrue(out.endsWith("linking part 400"))
         assertTrue(out.length <= 4_200)
+    }
+
+    @Test
+    fun theAgentUsesOnlyItsOwnSessions() {
+        val agents = SessionEntry("s1", SessionMode.Simple, ShellEnv.Linux, SessionOwner.Agent, 1)
+        assertNull(LinuxTools.agentSessionProblem("s1", agents))
+        // The user's terminals, console or simple, are not the agent's to send to, read or close.
+        for (mode in SessionMode.entries) {
+            val users = SessionEntry("s2", mode, ShellEnv.Linux, SessionOwner.User, 1)
+            val problem = LinuxTools.agentSessionProblem("s2", users)
+            assertTrue(problem != null && "belongs to the user" in problem, problem)
+        }
     }
 
     @Test
