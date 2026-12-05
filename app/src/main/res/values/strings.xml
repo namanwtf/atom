@@ -186,6 +186,16 @@
     <string name="setup_model_title">Model</string>
     <string name="setup_model_text">Download a model to run on this phone, or add a cloud API key.</string>
     <string name="setup_continue">Continue</string>
+    <string name="setup_offline_title">Offline AI &amp; Hey ATOM</string>
+    <string name="setup_offline_text">Run models offline and answer “Hey ATOM”. A one-time download of about %1$s; the app itself stays small.</string>
+    <string name="setup_offline_text_nosize">Run models offline and answer “Hey ATOM”. A one-time download; the app itself stays small.</string>
+    <string name="setup_offline_later">Optional. Skip it and ATOM stays light — you can still get it later in Models.</string>
+    <string name="setup_offline_unavailable">Offline AI isn’t available right now. Check your connection, or add it later in Models.</string>
+    <string name="setup_offline_progress">%1$s of %2$s</string>
+    <string name="setup_offline_status_optional">Optional</string>
+    <string name="setup_offline_status_on">On</string>
+    <string name="setup_offline_status_update">Update needed</string>
+    <string name="setup_offline_status_unavailable">Unavailable</string>
     <string name="status_connected">Connected</string>
     <string name="status_enabled_not_connected">Enabled, waiting to connect</string>
     <string name="setup_restricted_hint">Installed outside a store? Android blocks this switch until you open ATOM\'s App info, tap ⋮ and choose \"Allow restricted settings\".</string>
