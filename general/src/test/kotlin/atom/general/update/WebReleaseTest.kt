@@ -53,6 +53,20 @@ class WebReleaseTest {
     }
 
     @Test
+    fun theSizeComesFromTheContentRangeTotal() {
+        // The download host refuses HEAD, so the size is read from a one-byte range request.
+        assertEquals(123L, ReleaseFiles.totalFromContentRange("bytes 0-0/123"))
+        assertEquals(400_000_000L, ReleaseFiles.totalFromContentRange(" bytes 0-0/400000000 "))
+        assertNull(ReleaseFiles.totalFromContentRange("bytes 0-0/*"), "unknown total")
+        assertNull(ReleaseFiles.totalFromContentRange("bytes */123"), "unsatisfied range")
+        assertNull(ReleaseFiles.totalFromContentRange("bytes 0-0/"))
+        assertNull(ReleaseFiles.totalFromContentRange("bytes 0-0/12x"))
+        assertNull(ReleaseFiles.totalFromContentRange("bytes 0-0/0"))
+        assertNull(ReleaseFiles.totalFromContentRange(""))
+        assertNull(ReleaseFiles.totalFromContentRange(null))
+    }
+
+    @Test
     fun nothingFoundIsNoRelease() {
         assertNull(ReleaseFiles.buildWebRelease(slug, "v4.0.9") { null })
         assertNull(ReleaseFiles.buildWebRelease(slug, "v4.0.9") { 0L })
