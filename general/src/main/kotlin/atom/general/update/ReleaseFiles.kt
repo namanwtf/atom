@@ -60,13 +60,16 @@ object ReleaseFiles {
 
     /**
      * A release made of the published file names for [tag], each kept only when [sizeOf] finds it (a positive size).
-     * Pure apart from [sizeOf], so it is unit tested.
+     * A plain "v<version>" tag holds the app (and, for older releases, the pack alongside it); a "pack-v<version>"
+     * tag holds only the on-device AI pack, published on its own prerelease. Pure apart from [sizeOf], so it is
+     * unit tested.
      */
     internal fun buildWebRelease(slug: String, tag: String, sizeOf: (String) -> Long?): GithubRelease? {
         if (!TAG.matches(tag)) return null
-        val version = SemVer.parse(tag)?.toString() ?: return null
+        val packOnly = tag.startsWith(Releases.PACK_TAG_PREFIX)
+        val version = SemVer.parse(tag.removePrefix(Releases.PACK_TAG_PREFIX))?.toString() ?: return null
         val base = "https://github.com/$slug/releases/download/$tag/"
-        val names = listOf("atom-$version.apk", Releases.packAssetName(version))
+        val names = if (packOnly) listOf(Releases.packAssetName(version)) else listOf("atom-$version.apk", Releases.packAssetName(version))
         val assets = names.flatMap { name ->
             val size = sizeOf(base + name)?.takeIf { it > 0 } ?: return@flatMap emptyList()
             listOf(GithubAsset(name, base + name, size), GithubAsset("$name.sha256", base + "$name.sha256", 1))

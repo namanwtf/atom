@@ -142,7 +142,7 @@ object OnDevicePack {
         if (_offer.value != PackOffer.Unknown) return@withContext
         val version = appVersionName()
         try {
-            val release = ReleaseFiles.releaseByTag(GeneralConfig.updateRepo, "v$version")
+            val release = ReleaseFiles.releaseByTag(GeneralConfig.updateRepo, "pack-v$version")
             val asset = release?.let { ReleaseFiles.asset(GeneralConfig.updateRepo, it, Releases.packAssetName(version)) }
             _offer.value = if (asset != null) PackOffer.Available(asset.size) else PackOffer.NotPublished
         } catch (e: Exception) {
@@ -158,7 +158,7 @@ object OnDevicePack {
             try {
                 val version = appVersionName()
                 val repo = GeneralConfig.updateRepo.trim()
-                val release = ReleaseFiles.releaseByTag(repo, "v$version")
+                val release = ReleaseFiles.releaseByTag(repo, "pack-v$version")
                     ?: throw ReleaseFileException("ATOM $version has no release on GitHub")
                 val asset = ReleaseFiles.asset(repo, release, Releases.packAssetName(version))
                     ?: throw ReleaseFileException("ATOM $version has no on-device AI pack")

@@ -103,6 +103,13 @@ object Releases {
 
     fun packAssetName(version: String): String = "$PACK_PREFIX$version.apk"
 
+    /**
+     * The pack is published on its own prerelease tagged `pack-v<version>` (the app stays on `v<version>`), so the
+     * main downloads page lists only the app. The app resolves it by this exact tag; a prerelease is never offered
+     * as an app update ([parseLatestFromList] and GitHub's `releases/latest` both skip prereleases).
+     */
+    const val PACK_TAG_PREFIX = "pack-v"
+
     /** Largest APK the updater will download. Atom with its native engines is far below this. */
     const val MAX_APK_BYTES = 2L * 1024 * 1024 * 1024
 
