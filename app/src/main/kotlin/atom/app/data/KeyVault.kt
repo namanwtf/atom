@@ -2,8 +2,10 @@ package atom.app.data
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -12,6 +14,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
 import java.security.KeyStore
+import java.security.KeyStoreException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -29,7 +33,7 @@ internal val Context.vaultDataStore: DataStore<Preferences> by preferencesDataSt
 /**
  * Secrets (provider API keys, account sign-in tokens, Hugging Face token) encrypted with a non-exportable AES-256-GCM key in the
  * Android Keystore. Ciphertext lives in DataStore; plaintext only exists transiently in memory.
- * Nothing in this class logs, and callers must never log what it returns.
+ * Nothing in this class logs a value (only why a decrypt failed), and callers must never log what it returns.
  */
 class KeyVault(private val store: DataStore<Preferences>) {
 
@@ -102,15 +106,17 @@ class KeyVault(private val store: DataStore<Preferences>) {
         val key = moduleName(namespace, name)
         val prefs = data.first()
         val blob = prefs[key] ?: return if (prefs[staleName(key)] != null) SecretRead.Unreadable else SecretRead.Missing
-        val plain = withContext(Dispatchers.Default) { runCatching { decrypt(blob) }.getOrNull() }
-        if (plain == null) {
+        val result = withContext(Dispatchers.Default) { runCatching { decrypt(blob) } }
+        val error = result.exceptionOrNull() ?: return SecretRead.Value(result.getOrThrow())
+        if (isPermanentDecryptFailure(error)) {
             store.edit {
                 it.remove(key)
                 it[staleName(key)] = "1"
             }
-            return SecretRead.Unreadable
+        } else {
+            Log.w(TAG, "vault value not readable right now; kept", error)
         }
-        return SecretRead.Value(plain)
+        return SecretRead.Unreadable
     }
 
     /** Blank or null removes the secret (and its unreadable marker). */
@@ -155,16 +161,21 @@ class KeyVault(private val store: DataStore<Preferences>) {
 
     private suspend fun read(key: Preferences.Key<String>): String? {
         val blob = data.first()[key] ?: return null
-        val plain = withContext(Dispatchers.Default) { runCatching { decrypt(blob) }.getOrNull() }
-        if (plain == null) {
-            // The keystore key was invalidated (e.g. device restored); the ciphertext is unrecoverable, so it is
-            // dropped and a marker asks the user to enter the secret again.
+        val result = withContext(Dispatchers.Default) { runCatching { decrypt(blob) } }
+        val error = result.exceptionOrNull() ?: return result.getOrThrow()
+        if (isPermanentDecryptFailure(error)) {
+            // The keystore key was invalidated or is gone (e.g. device restored); the ciphertext is unrecoverable, so
+            // it is dropped and a marker asks the user to enter the secret again.
             store.edit {
                 it.remove(key)
                 it[staleName(key)] = "1"
             }
+        } else {
+            // A passing keystore error (e.g. "System error" while the keystore daemon restarts): the value is kept
+            // and the next read tries again.
+            Log.w(TAG, "vault value not readable right now; kept", error)
         }
-        return plain
+        return null
     }
 
     private suspend fun write(key: Preferences.Key<String>, value: String?) {
@@ -185,7 +196,7 @@ class KeyVault(private val store: DataStore<Preferences>) {
 
     private fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        cipher.init(Cipher.ENCRYPT_MODE, secretKeyOrCreate())
         val iv = cipher.iv
         val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         val out = ByteArray(1 + iv.size + sealed.size)
@@ -201,14 +212,28 @@ class KeyVault(private val store: DataStore<Preferences>) {
         val iv = bytes.copyOfRange(1, 1 + ivLen)
         val sealed = bytes.copyOfRange(1 + ivLen, bytes.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_BITS, iv))
+        cipher.init(Cipher.DECRYPT_MODE, existingKey(), GCMParameterSpec(TAG_BITS, iv))
         return String(cipher.doFinal(sealed), Charsets.UTF_8)
     }
 
+    /**
+     * The vault key for decrypting. Never creates one: a new key could not open anything already stored, and creating
+     * it on a passing lookup failure would replace the real key and lose every secret.
+     */
     @Synchronized
-    private fun secretKey(): SecretKey {
+    private fun existingKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        if (keyStore.containsAlias(ALIAS)) throw KeyStoreException("vault key present but not returned")
+        throw VaultKeyMissingException()
+    }
+
+    /** The vault key for encrypting, created only when the keystore truly has none under its alias. */
+    @Synchronized
+    private fun secretKeyOrCreate(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        if (keyStore.containsAlias(ALIAS)) throw KeyStoreException("vault key present but not returned")
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -221,7 +246,27 @@ class KeyVault(private val store: DataStore<Preferences>) {
         return generator.generateKey()
     }
 
+    /** The vault key does not exist, so nothing stored under it can ever be decrypted again. */
+    internal class VaultKeyMissingException : KeyStoreException("vault key missing")
+
     companion object {
+        /**
+         * Whether a decrypt failure means the stored value can never be read again: the key was invalidated or is
+         * gone, or the ciphertext does not match the key. Anything else (keystore busy or restarting, a "System error")
+         * may pass, so the value must be kept.
+         */
+        internal fun isPermanentDecryptFailure(t: Throwable): Boolean {
+            var cause: Throwable? = t
+            var depth = 0
+            while (cause != null && depth++ < 16) {
+                if (cause is KeyPermanentlyInvalidatedException || cause is AEADBadTagException || cause is VaultKeyMissingException) return true
+                val next = cause.cause
+                cause = if (next === cause) null else next
+            }
+            return false
+        }
+
+        private const val TAG = "AtomVault"
         /** The vault entries that hold a value: all of them but the markers of values that could not be decrypted. */
         internal fun storedNames(names: Collection<String>): List<String> = names.filter { !it.startsWith(STALE_PREFIX) }
 

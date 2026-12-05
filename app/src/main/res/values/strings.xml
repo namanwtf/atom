@@ -90,6 +90,7 @@
     <string name="route_missing_key">Add an API key for %1$s in Models.</string>
     <string name="route_model_missing">The selected on-device model is no longer installed.</string>
     <string name="route_engine_failed">Could not start the model: %1$s</string>
+    <string name="route_local_busy">Another task is using the on-device model. Try again when it finishes.</string>
     <string name="route_local_paused">On-device model paused: %1$s. Set a cloud fallback in Settings to keep going.</string>
     <string name="route_fallback_notice">Using your cloud fallback: %1$s.</string>
     <string name="power_reason_hot">the phone is hot</string>
