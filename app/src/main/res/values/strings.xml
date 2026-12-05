@@ -241,6 +241,7 @@
     <string name="settings_fallback_none">None</string>
     <string name="settings_fallback_desc">Used when on-device inference is paused</string>
     <string name="settings_fallback_add_key">Add a cloud key in Models…</string>
+    <string name="settings_fallback_needs_key">%1$s · needs a key</string>
     <string name="settings_safety">Safety</string>
     <string name="settings_confirm_act">Ask before taps and typing</string>
     <string name="settings_confirm_act_desc">Sensitive actions (shell, sending, deleting) always ask. Turn this on to approve every step.</string>

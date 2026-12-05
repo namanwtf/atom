@@ -41,6 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +66,7 @@ import atom.automation.R
 import androidx.compose.ui.res.stringResource
 import atom.automation.task.RunStatus
 import atom.automation.task.ScheduledTask
+import atom.automation.rule.RuleJson
 import atom.automation.task.TaskRun
 import atom.core.llm.ReasoningEffort
 import atom.ui.components.AtomCard
@@ -251,21 +254,27 @@ private fun convert(s: Schedule, k: Kind, now: Long): Schedule = when (k) {
 private val INTERVALS = listOf(15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080)
 private val DELAYS = listOf(15, 30, 60, 120, 240, 480, 1440)
 
+/** Keeps an unsaved task across rotation and theme changes. */
+private val TaskSaver = Saver<ScheduledTask, String>(
+    save = { RuleJson.json.encodeToString(ScheduledTask.serializer(), it) },
+    restore = { RuleJson.json.decodeFromString(ScheduledTask.serializer(), it) },
+)
+
 @Composable
 internal fun TaskEditorScreen(taskId: String?, presetIndex: Int?, nav: FeatureNav, routine: Triple<Routine, String, String>? = null) {
     val rt = rememberRuntime()
     val context = LocalContext.current
-    val initial = remember {
+    val initial = rememberSaveable(saver = TaskSaver) {
         val now = System.currentTimeMillis()
         taskId?.let { rt.state.task(it) }
             ?: presetIndex?.let { Presets.all.getOrNull(it)?.build?.invoke(now) }
             ?: routine?.let { (r, what, where) -> routineDraft(context, r, what, where, now) }
             ?: ScheduledTask("", "", "", Schedule.Daily(9 * 60), maxMinutes = ScheduledTask.newTaskMinutes, createdAt = now)
     }
-    var t by remember { mutableStateOf(initial) }
-    var cronText by remember { mutableStateOf((initial.schedule as? Schedule.CronSchedule)?.expression ?: "0 9 * * 1-5") }
-    var customMinutes by remember { mutableStateOf("") }
-    var advanced by remember { mutableStateOf(false) }
+    var t by rememberSaveable(stateSaver = TaskSaver) { mutableStateOf(initial) }
+    var cronText by rememberSaveable { mutableStateOf((initial.schedule as? Schedule.CronSchedule)?.expression ?: "0 9 * * 1-5") }
+    var customMinutes by rememberSaveable { mutableStateOf("") }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     val now = Instant.now()
     val zone = ZoneId.systemDefault()
     val problem = t.schedule.problem(now)
