@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +57,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.app.R
 import atom.app.graph
+import atom.app.ondevice.OnDevicePack
+import atom.app.ondevice.PackOffer
+import atom.app.ondevice.PackState
+import atom.app.ui.common.formatBytes
 import atom.ui.components.AtomSwitch
 import atom.ui.components.BottomActionBar
 import atom.ui.components.Group
@@ -168,6 +173,8 @@ fun SetupScreen(
         }
 
         item(key = "voice") { VoiceGroup() }
+
+        item(key = "offline-ai") { OfflineAiGroup() }
 
         item(key = "notifications") {
             CapabilityGroup(
@@ -355,6 +362,111 @@ private fun VoiceGroup() {
                     onClick = { toggleScreenOff(!screenOff) },
                     trailing = { AtomSwitch(checked = screenOff, onCheckedChange = ::toggleScreenOff) },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The optional on-device AI pack, offered up front in setup: a one-time download that lets ATOM run models offline
+ * and answer "Hey ATOM". It never blocks finishing setup — the Continue/Done button works whatever the pack's state.
+ * State handling mirrors the pack card in On-device models.
+ */
+@Composable
+private fun OfflineAiGroup() {
+    val scope = rememberCoroutineScope()
+    val state by OnDevicePack.state.collectAsStateWithLifecycle()
+    val offer by OnDevicePack.offer.collectAsStateWithLifecycle()
+    var offerChecked by remember { mutableStateOf(false) }
+
+    // Ask GitHub once for this version's pack size, so the one-time download size is shown before the user commits.
+    LaunchedEffect(state is PackState.Ready) {
+        if (state is PackState.Ready) {
+            OnDevicePack.describe()
+        } else {
+            OnDevicePack.refreshOffer()
+            offerChecked = true
+        }
+    }
+
+    fun download() {
+        scope.launch { OnDevicePack.download() }
+    }
+
+    val colors = MaterialTheme.colorScheme
+    val ok = MaterialTheme.extras.success
+    val warn = MaterialTheme.extras.warning
+
+    val s = state
+    val available = offer as? PackOffer.Available
+    val missing = s is PackState.Missing
+    // Still waiting on the one GitHub lookup; show a neutral "checking…" until it resolves.
+    val offerPending = missing && offer == PackOffer.Unknown && !offerChecked
+    // No pack for this version, or the lookup failed (for example no internet): offer nothing to download.
+    val unavailable = missing && (offer == PackOffer.NotPublished || (offerChecked && offer == PackOffer.Unknown))
+
+    val busy = s is PackState.Checking || s is PackState.Downloading || s is PackState.Verifying || offerPending
+    val dot: Color? = when {
+        busy -> null
+        s is PackState.Ready -> ok
+        s is PackState.Outdated -> warn
+        s is PackState.Failed -> colors.error
+        else -> colors.outline
+    }
+    val status = when {
+        s is PackState.Checking || offerPending -> stringResource(R.string.shell_detecting)
+        s is PackState.Downloading -> stringResource(R.string.pack_downloading, s.percent)
+        s is PackState.Verifying -> stringResource(R.string.pack_verifying)
+        s is PackState.Ready -> stringResource(R.string.setup_offline_status_on)
+        s is PackState.Outdated -> stringResource(R.string.setup_offline_status_update)
+        s is PackState.Failed -> stringResource(R.string.status_off)
+        unavailable -> stringResource(R.string.setup_offline_status_unavailable)
+        else -> stringResource(R.string.setup_offline_status_optional)
+    }
+
+    val bodyText = if (available != null) {
+        stringResource(R.string.setup_offline_text, formatBytes(available.bytes))
+    } else {
+        stringResource(R.string.setup_offline_text_nosize)
+    }
+
+    CapabilityGroup(
+        icon = AtomIcons.Bolt,
+        title = stringResource(R.string.setup_offline_title),
+        dot = dot,
+        status = status,
+        busy = busy,
+    ) {
+        when {
+            s is PackState.Ready -> Body(stringResource(R.string.pack_loading_engines, formatBytes(s.bytes)))
+            s is PackState.Downloading -> {
+                Body(bodyText)
+                LinearProgressIndicator(
+                    progress = { s.percent / 100f },
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 2.dp),
+                )
+                Hint(stringResource(R.string.setup_offline_progress, formatBytes(s.done), formatBytes(s.total)))
+            }
+            s is PackState.Verifying -> {
+                Body(bodyText)
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 2.dp))
+            }
+            s is PackState.Outdated -> {
+                Body(stringResource(R.string.pack_outdated_text))
+                Actions { CompactButton(stringResource(R.string.pack_update), onClick = ::download) }
+            }
+            s is PackState.Failed -> {
+                Body(stringResource(R.string.pack_failed, s.reason))
+                Actions { CompactButton(stringResource(R.string.pack_retry), onClick = ::download) }
+            }
+            unavailable -> Body(stringResource(R.string.setup_offline_unavailable))
+            else -> {
+                // Missing, size known or still resolving: offer the one-time download, never required.
+                Body(bodyText)
+                if (!offerPending) {
+                    Actions { CompactButton(stringResource(R.string.pack_download), onClick = ::download) }
+                    Hint(stringResource(R.string.setup_offline_later))
+                }
             }
         }
     }
