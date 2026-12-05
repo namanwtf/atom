@@ -1,58 +1,56 @@
-# ATOM 4.0.12 release scorecard
+# ATOM 4.0.13 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
 plus a small AI model running on the same machine), never on a personal computer. Links go to the runs.
 
-## What 4.0.12 brings
+## What 4.0.13 brings
 
-ATOM now offers offline AI clearly at the start instead of leaving it to be found, and the downloads page shows only
-the one app. (#89, #90)
+A bug-fix release. Five separate reviews read the whole app fresh: the agent and models, the screens, phone control
+and automations, voice and overlays, and the browser, terminal and updater. About 30 real bugs were found, and each
+was checked against the code before it was fixed. (#92 to #97)
 
-- **Offline AI is offered up front.** First-run setup now has a step that asks, in plain words, whether you want ATOM
-  to run fully offline and answer "Hey ATOM" — a one-time download, with the size shown. Yes fetches it right there;
-  skip and the app stays light, and you can still turn it on later in Models. It never blocks finishing setup. (#89)
-- **Only one app on the downloads page.** The offline AI used to sit next to the app on the releases page as a second
-  file, which read like a second app. It now publishes to its own tucked-away release that the app fetches by itself
-  when needed, so the main downloads page shows only ATOM and its checksum. Nothing changes on phones that already
-  have it, and no one ever needs to touch that file by hand. (#90)
+- **Privacy and voice (#97).** "Hey ATOM" on a locked phone keeps the words and asks you to unlock instead of running
+  the command. "Turn off" on the listening notification stays off, and the Settings switch shows it. Spoken answers
+  stop when the panel closes or a new command starts. The talk-over mic in audio chat closes when ATOM stops speaking.
+  On a locked phone, a finished assistant answer is no longer read aloud over the lock screen.
+- **Nothing typed is lost (#93).** Chat drafts survive leaving the chat; scheduled-task edits survive rotation. Setup
+  respects "listen while charging", doesn't offer a download while it is still checking, and offers a retry when the
+  size lookup fails. The cloud-fallback row no longer reads "None" when one is set.
+- **Saved keys (#94).** A passing keystore error no longer deletes saved keys, and the vault never replaces its own
+  encryption key by mistake. Two on-device models can no longer both be loaded at once (that leaked memory); the
+  second one asks to wait instead. Edit and regenerate right after a run ends now always start.
+- **Smart routing (#95).** Follow-ups ("Continue", "yes") keep the task's model; an on-device pick that can't run now
+  gives way to the other model instead of failing; voice, bubble and scheduled runs use Smart unless their role has a
+  model set; sending isn't blocked by the default model when Smart picks.
+- **Phone control (#96).** Background-screen taps use one coordinate space; a busy timed rule moves to its next slot
+  instead of waking the phone every half second; unchanged notification reposts don't fire rules twice; stale element
+  ids are refused; one run can't release another's background screen; firewall changes are verified per network.
+- **Terminals and updates (#92).** The agent can only use its own terminal sessions. The update and offline-AI backup
+  path (used when GitHub limits requests) now measures files with a method GitHub answers.
 
 ## Checks on the release branch
 
 | Check | Result |
 |---|---|
-| Unit tests, debug and release builds, release-hygiene checks (CI) | the CI run on the last commit of the release pull request (the merged code plus this file) must pass before the merge; both parts (#89, #90) passed CI `build` on their own pull requests before going in |
-| Unit tests for the release change | #90 added and passed a test that the app finds the on-device AI pack at its new separate location and never mistakes it for an app update (the update tests in `general`, including `WebReleaseTest`) |
-| Screenshots, dark and light | the first-run setup screen with the new offline-AI step renders in dark and light on the screenshots run for #89 |
-| Side-by-side comparison | not a release gate |
-| End-to-end tasks | #89 is setup-screen UI and #90 is release plumbing; neither changes how a task runs, so the agent task suite is unaffected. Both were exercised by the full build and the update unit tests rather than a task run |
-
-## End-to-end tasks that did not pass
-
-| | Task | Why |
-|---|---|---|
-| a | Write and run a small script in the terminal | the emulator cannot run Linux-under-translation on its chip; skipped every release since 4.0.5 |
-
-No task regressed from these changes. (Slow-machine task flakes seen in recent runs — a tap task that runs out of
-time, the browser or bubble tasks cut off at the job time limit — are machine-speed, not these changes, and are
-unrelated to setup UI or release plumbing.)
+| Unit tests, debug and release builds, release-hygiene checks (CI) | each of #92 to #97 passed CI `build` on its own pull request; the release pull request's CI run checks them all together and must pass before the merge |
+| New unit tests | follow-up routing (#95), keystore error handling (#94), size probe header parsing (#92), agent-only terminal sessions (#92), outline coordinates, busy time rules, notification reposts, display leases, firewall scopes (#96) |
+| Screenshots, dark and light | on the release pull request run |
+| End-to-end tasks | on the release pull request run |
 
 ## What was not tested, and what an emulator cannot tell
 
-- **The offline-AI download from the setup step.** The test machine cannot install the on-device AI, so the new step's
-  Download button was built and its states checked, but the actual fetch-and-run needs a real phone with internet. The
-  engine it installs is the same one 4.0.7 already ships.
-- **The live release layout (the main new thing in #90).** The split — app on the `v4.0.12` release, AI pack on a
-  separate `pack-v4.0.12` prerelease — can only run on a real publish, which happens when this merges to main. The
-  release workflow checks itself at publish time (it fails loudly unless the pack release is a prerelease holding
-  exactly the two pack files), and the coordinator confirms the finished layout after publish before this is called
-  done.
-- Smoothness and battery on a physical phone, and real glass blur — as in earlier releases.
+- **Voice on a locked phone.** The emulator has no microphone or lock-screen voice path. The "unlock to continue" flow
+  was built and compiled; whether the unlock prompt appears at once with the screen off needs a real phone. Your
+  words are kept either way, and nothing runs until you send.
+- **Keystore glitches.** These are rare platform errors that an emulator doesn't produce; the handling is covered by
+  unit tests.
+- **The GitHub-busy backup path.** Checked by hand against the live 4.0.12 files (GitHub answered with the size), and
+  by unit tests; a real rate limit wasn't forced.
+- Smoothness and battery on a physical phone, and real glass blur, as in earlier releases.
 
 ## Verdict
 
-Everything new in 4.0.12 builds and passes its unit tests, including the new test for finding the on-device AI pack at
-its separate location. The first-run offline-AI step is optional and never blocks setup; the downloads page will show
-only the one app. Not proven on the test machines: the offline download running on a real phone, and the live release
-layout, which is validated at publish time by the workflow's own checks and confirmed by the coordinator afterward.
+Every fix passed its own build and unit tests. The release run checks them together, plus the screenshots and
+end-to-end tasks, and the merge waits for it.
 
 Result: ready
