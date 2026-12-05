@@ -176,7 +176,7 @@ object ReadAloud {
         if (speech.isBlank()) return true
         val engine = TtsEngines.create(config.tts)
         val chunks = SpeechChunker.split(speech, engine?.maxChars ?: 1_000)
-        val session = AudioSession(context, source)
+        val session = AudioSession(context, source, myGeneration)
         val system = SystemVoice(context)
         val pcm = PcmPlayer { mutableLevel.value = it }
         player = pcm
@@ -260,8 +260,12 @@ object ReadAloud {
 
     // ------------------------------------------------------------------ audio session
 
-    /** Audio focus, headphone-unplug receiver, background service and wake lock for one spoken answer. */
-    private class AudioSession(private val context: Context, private val source: ReadAloudSource) {
+    /**
+     * Audio focus, headphone-unplug receiver, background service and wake lock for one spoken answer. Focus changes
+     * count only while [owner] is still the current request: a late one for an earlier answer (whose focus is let go
+     * only as it winds down) never stops the next.
+     */
+    private class AudioSession(private val context: Context, private val source: ReadAloudSource, private val owner: Long) {
         private val audio = context.getSystemService(AudioManager::class.java)
         private var focus: AudioFocusRequest? = null
         private var wakeLock: PowerManager.WakeLock? = null
@@ -278,6 +282,7 @@ object ReadAloud {
                 .setWillPauseWhenDucked(false)
                 .setOnAudioFocusChangeListener { change ->
                     scope.launch {
+                        if (generation != owner) return@launch
                         when (change) {
                             AudioManager.AUDIOFOCUS_LOSS -> onEvent(PlaybackEvent.FocusLost(transient = false, canDuck = false))
                             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> onEvent(PlaybackEvent.FocusLost(transient = true, canDuck = false))

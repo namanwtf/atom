@@ -110,6 +110,8 @@ object HeyAtomOverlay : WakePresenter {
     private var sample = false
     private var glow: OverlayWindow? = null
     private var panel: CardWindow? = null
+    private var cardHeight = 0
+    private var removeConfigListener: (() -> Unit)? = null
     private var screenReceiver: BroadcastReceiver? = null
 
     /** The card follows the system theme: a light or a dark glass. */
@@ -130,11 +132,15 @@ object HeyAtomOverlay : WakePresenter {
     private var timer: Job? = null
     private var exit: Job? = null
 
+    /** True while this overlay's answer may still be read aloud; it stops when the panel goes or a new capture starts. */
+    private var reading = false
+
     // ------------------------------------------------------------------ WakePresenter (the "Hey ATOM" service)
 
     override fun onWake(): Boolean {
         if (!OverlayRuntime.ready || !Windows.canDrawOverlays() || keyguardLocked()) return false
         if (Windows.appOverlay() == null) return false
+        stopReading()
         sample = false
         motion = animationsOn()
         level = 0f
@@ -275,6 +281,7 @@ object HeyAtomOverlay : WakePresenter {
                 canSpeak = Overlay.readAloud.available,
             )
         ) {
+            reading = true
             Overlay.readAloud.speak(Markdown.plain(answer))
         }
         return run.phase != RunPhase.Cancelled
@@ -342,6 +349,7 @@ object HeyAtomOverlay : WakePresenter {
         val s = stage
         if (s !is HeyStage.Typing && s !is HeyStage.Done && s != HeyStage.Missed) return false
         if (!sample && !Wake.listenAgain()) return false
+        stopReading()
         apply(HeyEvent.Listen)
         draft = ""
         return true
@@ -600,6 +608,7 @@ object HeyAtomOverlay : WakePresenter {
     }
 
     private fun leave() {
+        stopReading()
         timer?.cancel()
         timer = null
         level = 0f
@@ -629,6 +638,7 @@ object HeyAtomOverlay : WakePresenter {
     }
 
     private fun reset() {
+        stopReading()
         timer?.cancel()
         timer = null
         captureJob?.cancel()
@@ -637,6 +647,12 @@ object HeyAtomOverlay : WakePresenter {
         screen = null
         removeWindows()
         stage = HeyStage.Hidden
+    }
+
+    private fun stopReading() {
+        if (!reading) return
+        reading = false
+        runCatching { Overlay.readAloud.stop() }
     }
 
     private fun ensureGlow() {
@@ -656,16 +672,8 @@ object HeyAtomOverlay : WakePresenter {
         if (panel != null) return
         val slot = Windows.appOverlay() ?: return
         val ctx = slot.context
-        val area = Windows.area(ctx)
-        bottomInset = area.bottom
-        dark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
-        val d = ctx.resources.displayMetrics.density
-        screenHeight = area.height
         val w = CardWindow(ctx, PANEL_TITLE, onBack = { close() }, onOutsideTouch = { close() }) { HeyCardWindow() }
-        w.place(
-            widthPx = minOf(area.width - 24 * d, 560 * d).roundToInt(),
-            bottomPx = (area.bottom + 10 * d).roundToInt(),
-        )
+        placePanel(w, ctx)
         w.onBlurChanged = { enabled ->
             blurred = enabled
             applyGlass()
@@ -675,6 +683,27 @@ object HeyAtomOverlay : WakePresenter {
         panel = w
         blurred = w.blurEnabled() && !Windows.powerSave()
         applyGlass()
+        // Rotation, a new resolution or a theme change: the card is sized and placed again for the new screen.
+        removeConfigListener = Windows.onConfigurationChanged {
+            val card = panel ?: return@onConfigurationChanged
+            val now = Windows.appOverlay()?.context ?: return@onConfigurationChanged
+            placePanel(card, now)
+            if (cardHeight > 0) card.setHeight(cardHeight)
+            applyGlass()
+        }
+    }
+
+    /** The card's width, bottom gap, height cap and theme for the screen as it is now. */
+    private fun placePanel(w: CardWindow, ctx: Context) {
+        val area = Windows.area(ctx)
+        bottomInset = area.bottom
+        dark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
+        val d = ctx.resources.displayMetrics.density
+        screenHeight = area.height
+        w.place(
+            widthPx = minOf(area.width - 24 * d, 560 * d).roundToInt(),
+            bottomPx = (area.bottom + 10 * d).roundToInt(),
+        )
     }
 
     /** The card's frosted glass: ATOM's glass tint for the theme, over a blur of what is behind when available. */
@@ -697,10 +726,15 @@ object HeyAtomOverlay : WakePresenter {
 
     /** The card follows its content's height. */
     internal fun onCardHeight(px: Int) {
-        if (px > 0) panel?.setHeight(px)
+        if (px <= 0) return
+        cardHeight = px
+        panel?.setHeight(px)
     }
 
     private fun removePanel() {
+        removeConfigListener?.invoke()
+        removeConfigListener = null
+        cardHeight = 0
         panel?.remove()
         panel = null
         panelMode = HeyPanel.None

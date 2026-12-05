@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import atom.core.ondevice.WakeModelsLoad
 import atom.voice.service.WakeWordService
+import atom.voice.speech.Speech
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +82,13 @@ object Wake {
      */
     @Volatile
     var presenter: WakePresenter? = null
+
+    /**
+     * Saves "Hey Atom" as off when the user turns it off from the notification; set by the app. Null: the speech
+     * settings' own switch is saved instead.
+     */
+    @Volatile
+    var turnedOffByUser: (() -> Unit)? = null
 
     /** Whether the wake-word models can load, kept current (the pack can be downloaded or removed at any time). */
     val modelAvailable: StateFlow<Boolean> get() = modelSource?.available ?: noSource
@@ -195,6 +203,11 @@ object Wake {
         val info = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(info)
         return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+    }
+
+    internal fun onUserTurnedOff() {
+        val save = turnedOffByUser
+        runCatching { if (save != null) save() else Speech.update { it.copy(wakeEnabled = false) } }
     }
 
     internal fun publish(state: WakeState) {

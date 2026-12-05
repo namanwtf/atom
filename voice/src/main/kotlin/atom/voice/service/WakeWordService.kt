@@ -84,6 +84,8 @@ class WakeWordService : Service() {
         if (intent?.action == ACTION_STOP) {
             shutdown()
             Wake.publish(WakeState.Off)
+            // The notification's "Turn off" is the user's choice: saved, so opening ATOM does not turn it back on.
+            Wake.onUserTurnedOff()
             return START_NOT_STICKY
         }
         if (!inForeground) {
