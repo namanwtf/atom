@@ -1564,14 +1564,17 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private suspend fun cleanup() {
             myApprovals.forEach { approvals.remove(it)?.cancel() }
             selectionUsed = routed?.selection
-            routed?.let { graph.router.release(it) }
+            val engine = routed
             routed = null
             lease.release(runId)
             byRunId.remove(runId)
+            // The run already shows as finished, so the conversation is freed before the engine is handed back:
+            // release can wait on the router's lock, and an edit or regenerate in that gap must not be refused.
             val next = synchronized(lock) {
                 executions.remove(id)
                 if (outcome == RunOutcome.Completed) queue(id).pollNext() else null
             }
+            engine?.let { graph.router.release(it) }
             refreshHolds()
             if (next != null) {
                 val base = _live.value[id]?.conversation
