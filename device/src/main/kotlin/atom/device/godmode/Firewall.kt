@@ -80,6 +80,27 @@ object FirewallRules {
     /** UIDs that have a REJECT rule in an `iptables -S` listing. */
     fun blockedUids(listing: String): Set<Int> =
         Regex("--uid-owner (\\d+)").findAll(listing).map { it.groupValues[1].toInt() }.toSet()
+
+    private val uidOwner = Regex("--uid-owner (\\d+)")
+    private val outIface = Regex("(?:^|\\s)-o (\\S+)")
+
+    /**
+     * UIDs that have a REJECT rule for [scope] in an `iptables -S` listing: no interface for [NetScope.All], a
+     * cellular or Wi-Fi interface for [NetScope.Mobile] / [NetScope.Wifi]. Lets a change be verified on its own rule
+     * while another rule for the same app stays in place.
+     */
+    fun blockedUids(listing: String, scope: NetScope): Set<Int> {
+        val ifaces = when (scope) {
+            NetScope.Mobile -> mobileInterfaces
+            NetScope.Wifi -> wifiInterfaces
+            else -> emptyList()
+        }
+        return listing.lines().mapNotNull { line ->
+            val uid = uidOwner.find(line)?.groupValues?.get(1)?.toInt() ?: return@mapNotNull null
+            val iface = outIface.find(line)?.groupValues?.get(1)
+            uid.takeIf { if (iface == null) scope == NetScope.All else iface in ifaces }
+        }.toSet()
+    }
 }
 
 /** Saved rules plus applying them through the root shell. */
@@ -127,6 +148,10 @@ class Firewall(context: Context) {
 
     /** UIDs the kernel currently blocks, for verification. */
     suspend fun liveBlocked(sh: ShellExecutor): Set<Int> = FirewallRules.blockedUids(sh.run(FirewallRules.listCommand(), 10_000).stdout)
+
+    /** UIDs the kernel currently blocks through a rule of [scope]. */
+    suspend fun liveBlocked(sh: ShellExecutor, scope: NetScope): Set<Int> =
+        FirewallRules.blockedUids(sh.run(FirewallRules.listCommand(), 10_000).stdout, scope)
 
     suspend fun backgroundRestricted(sh: ShellExecutor, uid: Int): Boolean? {
         for (list in listOf("restrict-background-denylist", "restrict-background-blacklist")) {

@@ -108,6 +108,20 @@ class LeaseManager(private val backend: DisplayBackend, private val mainDisplayI
     /** Releases whatever is held. */
     fun releaseAll() = synchronized(lock) { releaseLocked() }
 
+    /**
+     * Releases the hidden display (live or lost) only while it is leased to [owner]; a display another run has
+     * taken over since is left alone.
+     */
+    fun releaseHiddenOf(owner: String?) = synchronized(lock) {
+        val lease = when (val s = _state.value) {
+            is LeaseState.Active -> s.lease.takeIf { !it.main }
+            is LeaseState.Lost -> s.lease
+            LeaseState.Idle -> null
+        } ?: return@synchronized
+        if (lease.conversationId != owner) return@synchronized
+        releaseLocked()
+    }
+
     /** The system removed display [id]. */
     fun onDisplayRemoved(id: Int, why: String = "the background display was removed by the system") = synchronized(lock) {
         if (hidden?.id != id) return@synchronized

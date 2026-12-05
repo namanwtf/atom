@@ -63,6 +63,12 @@ internal object ShellUi {
         }
     }
 
+    /** Drops the latest dump's ids; an accessibility read has handed out its own, so these are stale. */
+    fun forget() {
+        boxes = emptyMap()
+        actionable = emptySet()
+    }
+
     fun boxFor(id: String): Box? {
         val key = id.trim().lowercase().removePrefix("#").let { if (it.startsWith("n")) it else "n$it" }
         return boxes[key]

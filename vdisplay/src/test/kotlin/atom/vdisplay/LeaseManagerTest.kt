@@ -110,4 +110,17 @@ class LeaseManagerTest {
         assertEquals(2, b.created)
         assertEquals(8, second.displayId)
     }
+
+    @Test fun runEndReleasesOnlyItsOwnLease() {
+        val b = FakeBackend()
+        val m = LeaseManager(b)
+        m.acquireHidden("com.a", "run1")
+        val second = m.acquireHidden("com.b", "run2")
+        m.releaseHiddenOf("run1")
+        assertSame(second, m.current, "run2 took the display over; run1 ending leaves it alone")
+        assertTrue(b.destroyed.isEmpty())
+        m.releaseHiddenOf("run2")
+        assertIs<LeaseState.Idle>(m.state.value)
+        assertEquals(listOf(7), b.destroyed)
+    }
 }

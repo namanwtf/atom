@@ -41,6 +41,8 @@ class AtomNotificationListener : NotificationListenerService() {
         val record = toRecord(this, sbn) ?: return
         val app = applicationContext
         writer.execute { runCatching { Notifications.history(app).record(record) } }
+        // Apps repost the same notification (re-alerts, group updates); only new or changed content triggers automations.
+        if (!reposts.isNew(record)) return
         postedHook?.let { runCatching { it.onPosted(record) } }
     }
 
@@ -68,6 +70,8 @@ class AtomNotificationListener : NotificationListenerService() {
         }
 
         private val labels = HashMap<String, String>()
+
+        private val reposts = RepostFilter()
 
         private val writer = ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, LinkedBlockingQueue())
 

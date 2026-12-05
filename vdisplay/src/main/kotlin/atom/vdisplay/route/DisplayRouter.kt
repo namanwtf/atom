@@ -37,6 +37,7 @@ object DisplayRouter {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var display: HiddenDisplay? = null
     private var runWatch: Job? = null
+    private var runWatchOwner: String? = null
     private val io by lazy { RootDisplayIo(app) }
 
     /** Installed by the app: accessibility on other displays (see [DisplayAccessibility]). */
@@ -118,6 +119,11 @@ object DisplayRouter {
         runWatch?.cancel()
         runWatch = null
         main.post { leases.releaseAll() }
+    }
+
+    /** Releases [lease] (and the hidden display with it) only if it is still the current lease. */
+    fun release(lease: DisplayLease) {
+        main.post { leases.release(lease) }
     }
 
     /** Throws [DisplayUnavailable] unless [lease] is still live. */
@@ -205,12 +211,16 @@ object DisplayRouter {
      * run id (then it is released once no run is active any more). Event-driven: run updates only.
      */
     private fun watchRun(ownerId: String?) {
-        if (runWatch?.isActive == true) return
+        if (runWatch?.isActive == true && runWatchOwner == ownerId) return
+        // Another run took the display over: the previous run's watcher must not release it when that run ends.
+        runWatch?.cancel()
+        runWatch = null
         val host = try {
             Atom.host
         } catch (e: IllegalStateException) {
             return
         }
+        runWatchOwner = ownerId
         runWatch = scope.launch {
             var seenOwner = false
             var seenActive = false
@@ -224,13 +234,7 @@ object DisplayRouter {
                     else -> seenActive && !anyActive
                 }
             }
-            val held = when (val s = leases.state.value) {
-                is LeaseState.Active -> !s.lease.main
-                is LeaseState.Lost -> true
-                LeaseState.Idle -> false
-            }
-            if (held) main.post { leases.releaseAll() }
-            runWatch = null
+            main.post { leases.releaseHiddenOf(ownerId) }
         }
     }
 

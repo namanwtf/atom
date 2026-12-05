@@ -49,6 +49,30 @@ object Coords {
         clamp((y.toLong() * to.height / from.height).toInt(), to.height - 1),
     )
 
+    /**
+     * Rewrites an element outline read in [from] pixels (element centres "(x,y)" and the "screen: WxH" header) into
+     * [to] pixels, so the outline and a downscaled screenshot share one coordinate space. Quoted labels are left
+     * untouched (the outline replaces quotes inside labels, so every quote on a line opens or closes one).
+     */
+    fun rescaleOutline(outline: String, from: Size, to: Size): String {
+        if (from == to) return outline
+        return outline.lines().joinToString("\n") { line ->
+            line.split('"').mapIndexed { i, part ->
+                if (i % 2 == 1) {
+                    part
+                } else {
+                    part.replace(pointPattern) { m ->
+                        val p = rescale(m.groupValues[1].toInt(), m.groupValues[2].toInt(), from, to)
+                        "(${p.x},${p.y})"
+                    }.replace(screenPattern) { "screen: ${to.width}x${to.height}" }
+                }
+            }.joinToString("\"")
+        }
+    }
+
+    private val pointPattern = Regex("""\((\d{1,6}),(\d{1,6})\)""")
+    private val screenPattern = Regex("""screen: \d+x\d+""")
+
     /** Screenshot size for [display] with its longest side at most [maxSide] (never upscaled). */
     fun screenshotSize(display: Size, maxSide: Int): Size {
         val longest = max(display.width, display.height)
