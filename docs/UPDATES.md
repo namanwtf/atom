@@ -59,12 +59,15 @@ APK never touches a phone's release install. `tools/screenshots/capture.py` driv
      Atom 4's certificate, and with `aapt2` that the package name (`io.github.namanwtf.atom`, and
      `io.github.namanwtf.atom.ondevice` for the pack), `versionCode` and `versionName` are the stamped ones;
      any mismatch fails the run before publishing;
-   - attaches `atom-<version>.apk`, `atom-<version>.apk.sha256`, `atom-ondevice-<version>.apk` and
-     `atom-ondevice-<version>.apk.sha256` (`sha256sum` format);
+   - attaches `atom-<version>.apk` and `atom-<version>.apk.sha256` to the main release, and
+     `atom-ondevice-<version>.apk` with its `atom-ondevice-<version>.apk.sha256` to a separate release
+     (`sha256sum` format);
    - writes the release notes: a changelog of the commit subjects since the previous tag, the APK's SHA-256 and
      the `versionCode` line (there is no CHANGELOG file in the repository; the notes are the changelog);
-   - publishes with `gh release create` as a normal release marked latest, then checks it is not a draft or
-     pre-release and that `releases/latest` now returns it.
+   - publishes the main release with `gh release create` as a normal release marked latest, then checks it is not a
+     draft or pre-release and that `releases/latest` now returns it; publishes the pack on a separate prerelease
+     tagged `pack-v<version>`, which `releases/latest` and the in-app updater both skip, and checks it carries
+     exactly its two files.
 
    The checkout keeps no credentials; only `gh` gets `GITHUB_TOKEN`, with `contents: write` on this job alone.
    Releases and tags created with that token do not start other workflow runs, so publishing never loops, and
@@ -75,11 +78,15 @@ APK never touches a phone's release install. `tools/screenshots/capture.py` driv
 
 The app APK carries no on-device AI: no LiteRT-LM, no llama.cpp, no TFLite runtime and no wake-word models. They are
 in a separate APK, `atom-ondevice-<version>.apk` (module `:ondevice-pack`, package
-`io.github.namanwtf.atom.ondevice`), published in the same release as the app. It is never installed; it is a signed
-container of code, native libraries and models that the app loads into its own process.
+`io.github.namanwtf.atom.ondevice`), published on its own prerelease tagged `pack-v<version>` so the app's main
+release page shows only the app. It is never installed; it is a signed container of code, native libraries and
+models that the app loads into its own process.
 
 - **Asset names.** The updater never treats `atom-ondevice-*` as an app update; the pack is fetched only by its exact
-  name for the running version, from `GET /repos/namanwtf/atom/releases/tags/v<versionName>`.
+  name for the running version, from `GET /repos/namanwtf/atom/releases/tags/pack-v<versionName>`. That release is a
+  prerelease, so the in-app updater (which reads `releases/latest` and filters out pre-releases) never offers it as
+  an app update. Releases published before this split keep the pack on their own `v<version>` release; only new
+  releases use the `pack-v<version>` tag.
 - **Download.** Settings > LLM providers > On-device models shows "On-device AI (optional, about N MB)" with
   **Download** (the size comes from that release). The "Hey Atom" switches point there while the pack is missing.
   The pack is downloaded with the updater's code (`ReleaseFiles`) into `cache/atom4_ondevice_download/`, only from

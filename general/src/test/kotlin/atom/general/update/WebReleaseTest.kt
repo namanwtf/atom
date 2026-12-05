@@ -37,6 +37,22 @@ class WebReleaseTest {
     }
 
     @Test
+    fun thePackTagHoldsOnlyThePack() {
+        // Going forward the pack is on its own prerelease, so the web fallback resolves it by the "pack-v<version>"
+        // tag; the app apk is not published there.
+        val packDl = "https://github.com/$slug/releases/download/pack-v4.0.9/"
+        val sizes = mapOf(packDl + "atom-ondevice-4.0.9.apk" to 400_000_000L)
+        val release = assertNotNull(ReleaseFiles.buildWebRelease(slug, "pack-v4.0.9") { sizes[it] })
+        assertEquals("https://github.com/$slug/releases/tag/pack-v4.0.9", release.htmlUrl)
+
+        val pack = assertNotNull(ReleaseFiles.asset(slug, release, Releases.packAssetName("4.0.9")))
+        assertEquals(400_000_000L, pack.size)
+        assertEquals(packDl + "atom-ondevice-4.0.9.apk.sha256", pack.sha256Url)
+        // The pack tag never offers an app update, even when the app apk is absent.
+        assertNull(Releases.pickApk(slug, release))
+    }
+
+    @Test
     fun nothingFoundIsNoRelease() {
         assertNull(ReleaseFiles.buildWebRelease(slug, "v4.0.9") { null })
         assertNull(ReleaseFiles.buildWebRelease(slug, "v4.0.9") { 0L })

@@ -1,8 +1,8 @@
 # Publishes a signed Atom release for the tip of main. Earlier Atom installs (and this app's own updater) read
 # GET /repos/namanwtf/atom/releases/latest, so each run makes one normal (not draft, not pre-release) release
-# tagged v4.<minor>.<patch> with atom-<version>.apk and atom-<version>.apk.sha256 attached, plus the optional
-# on-device AI pack atom-ondevice-<version>.apk and its .sha256 (never installed; the app downloads and checks it).
-# See docs/UPDATES.md.
+# tagged v4.<minor>.<patch> with atom-<version>.apk and atom-<version>.apk.sha256 attached. The optional on-device
+# AI pack atom-ondevice-<version>.apk and its .sha256 go to a separate prerelease tagged pack-v<version> (never
+# installed; the app downloads and checks it), so the main release page shows only the app. See docs/UPDATES.md.
 #
 # Runs on every push to main, or by hand (workflow_dispatch) for main's current tip, e.g. after adding the signing
 # secrets. A run releases only main's tip, and only when the previous release is an ancestor of it; a re-run of an
@@ -269,9 +269,8 @@ jobs:
             echo
             echo "SHA-256 \`$(cut -d' ' -f1 "dist/atom-$VERSION.apk.sha256")\`"
             echo
-            echo "\`atom-ondevice-$VERSION.apk\` is the optional on-device AI pack (offline models and \"Hey ATOM\")."
-            echo "Do not install it: ATOM downloads it from this release when you tap Download in Settings > LLM providers >"
-            echo "On-device models, and checks it before use. SHA-256 \`$(cut -d' ' -f1 "dist/atom-ondevice-$VERSION.apk.sha256")\`"
+            echo "Offline models and \"Hey ATOM\" are an optional on-device AI pack. You do not download it here: ATOM"
+            echo "fetches and checks it itself when you tap Download in Settings > LLM providers > On-device models."
             echo
             # Read back by the next release; keep it the last line, alone.
             echo "versionCode $CODE"
@@ -291,9 +290,9 @@ jobs:
             echo "::notice::main moved to $tip while $SHA was building; the run for the new tip releases it. Nothing was published."
             exit 0
           fi
+          # The main release carries only the app, so the downloads page shows just atom-<version>.apk and its sum.
           gh release create "v$VERSION" \
             "dist/atom-$VERSION.apk" "dist/atom-$VERSION.apk.sha256" \
-            "dist/atom-ondevice-$VERSION.apk" "dist/atom-ondevice-$VERSION.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SHA" \
             --title "ATOM $VERSION" \
@@ -306,4 +305,27 @@ jobs:
             echo "::error::v$VERSION was published but is a draft/pre-release or not the latest (latest is $latest)."
             exit 1
           fi
+
+          # The optional on-device AI pack goes to its own prerelease tagged pack-v<version>, so it is not shown on
+          # the main downloads page. The app resolves it by this exact tag; a prerelease is never offered as an app
+          # update (the updater reads releases/latest and filters out pre-releases). Replace an existing pack release
+          # so a re-run of the same push does not fail on an already-created tag.
+          if gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          fi
+          gh release create "pack-v$VERSION" \
+            "dist/atom-ondevice-$VERSION.apk" "dist/atom-ondevice-$VERSION.apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --prerelease \
+            --title "ATOM $VERSION on-device AI pack" \
+            --notes "Optional on-device AI pack for ATOM $VERSION (offline models and \"Hey ATOM\"). Not a second app to install: ATOM downloads and checks it itself when you tap Download in Settings > LLM providers > On-device models. SHA-256 \`$(cut -d' ' -f1 "dist/atom-ondevice-$VERSION.apk.sha256")\`."
+          packok=$(gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')
+          packnames=$(gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort | tr '\n' ' ')
+          if [ "$packok" != "true" ] || [ "$packnames" != "atom-ondevice-$VERSION.apk atom-ondevice-$VERSION.apk.sha256 " ]; then
+            echo "::error::pack-v$VERSION must be a prerelease with exactly atom-ondevice-$VERSION.apk and its .sha256 (got: $packnames)."
+            exit 1
+          fi
+
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,url --jq '"\(.tagName) \(.url)"'
+          gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,url --jq '"\(.tagName) \(.url)"'
