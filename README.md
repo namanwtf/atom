@@ -133,10 +133,18 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.11, the current release**
+**4.0.12, the current release**
+
+- **Offline AI, offered up front:** first-run setup now asks, in plain words, whether you want ATOM to run fully offline and answer "Hey ATOM" — a one-time download with the size shown. Say yes and it fetches right there; skip and the app stays light, and you can still turn it on later in Models. It never blocks finishing setup.
+- **One app on the downloads page:** the offline AI is no longer a second file sitting next to the app. The app fetches it by itself when you want it, so the downloads page shows only ATOM. Nothing changes on phones that already have it.
+
+<details>
+<summary><b>Earlier: 4.0.11</b></summary>
 
 - **Smart model routing (you turn it on):** pick a light model for easy work (your free, offline on-device Qwen) and a strong one for hard work, in Settings > Models > Smart model. ATOM reads each request up front and sends it to the right one — a quick alarm, a weather question or reading your messages goes to the light model; coding, sending a message or email, payments, deleting things, or anything big and multi-step goes to the strong one. It stays off until you switch it on.
 - **A personal home:** the welcome screen is no longer a fixed list. It builds its suggestions from your own phone — your most-used app, the chat you were last in, the time of day — and never suggests an app you don't have or a task you never do.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.10</b></summary>
