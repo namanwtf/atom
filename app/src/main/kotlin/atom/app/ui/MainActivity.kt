@@ -124,8 +124,14 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         intent.getStringExtra(EXTRA_PROMPT)?.takeIf { it.isNotBlank() }?.let { prompt ->
             intent.removeExtra(EXTRA_PROMPT)
-            // Nothing starts behind the lock screen: the words wait in a new chat's composer until the user sends them.
-            if (keyguardLocked()) graph.postChatRequest(ChatRequest.Share(prompt, emptyList())) else graph.tasks.start(base = null, prompt = prompt)
+            if (keyguardLocked()) {
+                // Nothing starts behind the lock screen: the words wait in a new chat's composer, and the system asks
+                // the user to unlock. They run only once the user unlocks and sends them.
+                graph.postChatRequest(ChatRequest.Share(prompt, emptyList()))
+                askToUnlock()
+            } else {
+                graph.tasks.start(base = null, prompt = prompt)
+            }
         }
         val conversationId = intent.getStringExtra(OverlayHooks.EXTRA_CONVERSATION_ID)
             ?: intent.getStringExtra(AutomationFeature.EXTRA_CONVERSATION_ID)
@@ -148,6 +154,14 @@ class MainActivity : ComponentActivity() {
 
     private fun keyguardLocked(): Boolean =
         runCatching { getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
+
+    /**
+     * Shows the system unlock prompt. The chat itself never draws over the lock screen: this activity is on top behind
+     * the keyguard, which is all the request needs.
+     */
+    private fun askToUnlock() {
+        runCatching { getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, null) }
+    }
 
     companion object {
         private const val SPLASH_MAX_MS = 1_500L
