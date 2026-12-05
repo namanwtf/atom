@@ -47,9 +47,38 @@ object TaskClassifier {
         if (text.split(' ').size > MAX_LIGHT_WORDS) {
             return RoutingDecision(Tier.STRONG, "long request, may be more than one step")
         }
-        val reason = lightRules.firstOrNull { it.matches(text) }?.reason ?: "short and simple"
+        val reason = lightRules.firstOrNull { it.matches(text) }?.reason ?: SHORT_AND_SIMPLE
         return RoutingDecision(Tier.LIGHT, reason)
     }
+
+    /**
+     * [decide] for a turn in an ongoing conversation. [earlier] holds the conversation's earlier user requests,
+     * newest first. A bare follow-up ("Continue where you left off", "yes", "do it") carries no signal of its own, so
+     * it keeps the tier of the request it follows; anything with a signal of its own is judged on its own.
+     */
+    fun decideFollowUp(prompt: String, earlier: List<String>): RoutingDecision {
+        val own = decide(prompt)
+        if (own.tier == Tier.STRONG || !isBareFollowUp(prompt, own)) return own
+        val task = earlier.firstOrNull { it.isNotBlank() && !isBareFollowUp(it, decide(it)) } ?: return own
+        val previous = decide(task)
+        return if (previous.tier == Tier.STRONG) RoutingDecision(Tier.STRONG, "continues a bigger task: ${previous.reason}") else own
+    }
+
+    /** True for a reply that only steers the task already under way. */
+    private fun isBareFollowUp(prompt: String, decision: RoutingDecision): Boolean {
+        val text = normalize(prompt)
+        if (CONTINUATION.containsMatchIn(text)) return true
+        return decision.tier == Tier.LIGHT && decision.reason == SHORT_AND_SIMPLE && text.split(' ').size <= MAX_FOLLOW_UP_WORDS
+    }
+
+    private const val SHORT_AND_SIMPLE = "short and simple"
+
+    /** Longest reply, in words, that is read as steering the previous task rather than a new one. */
+    private const val MAX_FOLLOW_UP_WORDS = 4
+
+    private val CONTINUATION = Regex(
+        """^(?:continue|go on|keep going|carry on|resume|proceed|go ahead|do it|yes|yeah|yep|yup|sure|ok|okay|retry|try again|keep at it|finish it|finish up)\b""",
+    )
 
     private class Rule(val reason: String, pattern: String, unless: String? = null) {
         private val re = Regex(pattern)

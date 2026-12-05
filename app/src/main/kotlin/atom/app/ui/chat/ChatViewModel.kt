@@ -137,6 +137,8 @@ data class ChatUiState(
     val engine: EngineInfo = EngineInfo(null, onDevice = false, missing = false),
     val reasoning: ReasoningUi = ReasoningUi(ReasoningSupport.None, enabled = false, effort = null),
     val queued: List<QueuedMessage> = emptyList(),
+    /** Smart model picks the model for this conversation's next task, so the default model's readiness doesn't gate sending. */
+    val smartPicks: Boolean = false,
     val context: ContextInfo? = null,
     val stats: SessionStats = SessionStats(),
     val pinned: Boolean = false,
@@ -319,6 +321,7 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
             engine = engineInfo(selection, live, ready),
             reasoning = ReasoningUi(support, enabled, effort),
             queued = queued,
+            smartPicks = conversation.selection == null && settings.smart.ready,
             context = conversation.contextTokens?.let { used ->
                 // Saved before the window fix, a conversation stored the old 24k cap as its window.
                 val model = if (conversation.contextWindow == ContextMeter.LEGACY_CLOUD_CAP && selection is EngineSelection.Cloud) {
@@ -473,7 +476,7 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
         val atts = _attachments.value
         if (text.isBlank() && atts.isEmpty()) return false
         val engine = state.value.engine
-        if (!engine.live && (state.value.selection == null || engine.missing || !engine.ready)) {
+        if (!engine.live && !state.value.smartPicks && (state.value.selection == null || engine.missing || !engine.ready)) {
             emit(ChatEvent.NeedsModel)
             return false
         }
