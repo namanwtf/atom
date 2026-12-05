@@ -1,5 +1,6 @@
 package atom.app.ui
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -123,7 +124,8 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         intent.getStringExtra(EXTRA_PROMPT)?.takeIf { it.isNotBlank() }?.let { prompt ->
             intent.removeExtra(EXTRA_PROMPT)
-            graph.tasks.start(base = null, prompt = prompt)
+            // Nothing starts behind the lock screen: the words wait in a new chat's composer until the user sends them.
+            if (keyguardLocked()) graph.postChatRequest(ChatRequest.Share(prompt, emptyList())) else graph.tasks.start(base = null, prompt = prompt)
         }
         val conversationId = intent.getStringExtra(OverlayHooks.EXTRA_CONVERSATION_ID)
             ?: intent.getStringExtra(AutomationFeature.EXTRA_CONVERSATION_ID)
@@ -143,6 +145,9 @@ class MainActivity : ComponentActivity() {
         // Debug builds only: the screenshot workflow's sample conversation. A no-op in release builds.
         DebugLaunch.handle(this, intent)
     }
+
+    private fun keyguardLocked(): Boolean =
+        runCatching { getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
 
     companion object {
         private const val SPLASH_MAX_MS = 1_500L

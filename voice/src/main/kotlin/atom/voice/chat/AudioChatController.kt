@@ -207,14 +207,21 @@ class AudioChatController(
     }
 
     private fun speak(text: String) {
-        speakJob = scope.launch {
-            ReadAloud.speakAndWait(text, ReadAloudSource.AudioChat)
-            dispatch(AudioChatMachine.Event.SpeakingDone)
-        }
-        if (ui.value.bargeInByVoice) {
-            monitorJob = scope.launch {
+        monitorJob?.cancel() // never two monitors on the microphone
+        val monitor = if (ui.value.bargeInByVoice) {
+            scope.launch {
                 runCatching { BargeInMonitor.listen(context) { scope.launch { dispatch(AudioChatMachine.Event.Interrupt) } } }
             }
+        } else {
+            null
+        }
+        monitorJob = monitor
+        speakJob = scope.launch {
+            ReadAloud.speakAndWait(text, ReadAloudSource.AudioChat)
+            // The answer is over: the barge-in monitor lets go of the microphone before the next turn listens.
+            monitor?.cancelAndJoin()
+            if (monitorJob === monitor) monitorJob = null
+            dispatch(AudioChatMachine.Event.SpeakingDone)
         }
     }
 

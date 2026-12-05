@@ -60,6 +60,8 @@ internal object Integration {
         // "Hey Atom" models and runtime come from the optional on-device AI pack.
         Wake.modelSource = PackWakeModels
         Wake.openPackSettings = { NavRequests.open(Routes.ON_DEVICE) }
+        // "Turn off" in the notification stays off: the switch (and the start-up re-apply) read the app settings.
+        Wake.turnedOffByUser = { graph.appScope.launch { graph.settings.setHeyAtom(false) } }
         // The pack can appear (download, start-up check) or go (removed) at any time: re-apply a saved "Hey Atom".
         graph.appScope.launch {
             OnDevicePack.ready.drop(1).distinctUntilChanged().collect {

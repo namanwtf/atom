@@ -1,5 +1,6 @@
 package atom.voice.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -84,6 +85,8 @@ class WakeWordService : Service() {
         if (intent?.action == ACTION_STOP) {
             shutdown()
             Wake.publish(WakeState.Off)
+            // The notification's "Turn off" is the user's choice: saved, so opening ATOM does not turn it back on.
+            Wake.onUserTurnedOff()
             return START_NOT_STICKY
         }
         if (!inForeground) {
@@ -159,6 +162,11 @@ class WakeWordService : Service() {
     private fun onTriggered() {
         listener = null // the listener already released the mic and the models before posting this
         if (!inForeground) return
+        // Nothing runs from the lock screen (as with the assistant): no command is taken, listening goes on.
+        if (keyguardLocked()) {
+            evaluate()
+            return
+        }
         haptic()
         // The overlay shows the capture when it can (permission granted, phone unlocked); otherwise the command
         // opens the app as before.
@@ -213,6 +221,9 @@ class WakeWordService : Service() {
         shownBy = null
         runCatching { presenter.onStopped() }
     }
+
+    private fun keyguardLocked(): Boolean =
+        runCatching { getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
 
     private fun haptic() {
         val vibrator = if (Build.VERSION.SDK_INT >= 31) {
