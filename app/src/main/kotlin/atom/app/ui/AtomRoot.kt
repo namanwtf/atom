@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.device.Accessibility
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -158,6 +159,17 @@ fun AtomRoot(settings: AppSettings) {
     }
     val featureEntries = remember { Features.all.flatMap { it.entries } }
 
+    // Each screen on the stack keeps its saveable state (the chat draft, scroll positions) while another
+    // screen is on top; a screen's state is dropped once it leaves the stack, so reopening it starts fresh.
+    val screenStates = rememberSaveableStateHolder()
+    val onStack = remember { mutableSetOf<String>() }
+    LaunchedEffect(stack) {
+        val now = stack.toSet()
+        (onStack - now).forEach { screenStates.removeState(it) }
+        onStack.clear()
+        onStack += now
+    }
+
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         Modifier
@@ -180,6 +192,7 @@ fun AtomRoot(settings: AppSettings) {
                     }
                 },
             ) {
+            screenStates.SaveableStateProvider(route) {
             when (route) {
                 Routes.CHAT -> ChatScreen(
                     vm = chatVm,
@@ -245,6 +258,7 @@ fun AtomRoot(settings: AppSettings) {
                 } else {
                     Features.forRoute(route)?.Screen(route, nav) ?: pop()
                 }
+            }
             }
             }
         }
