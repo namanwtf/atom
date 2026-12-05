@@ -122,6 +122,7 @@ internal object UiController {
             raw.forEach { if (it !in kept) it.release() }
             replaceRegistry(keep)
             lastLabels = result.labels
+            ShellUi.forget()
 
             buildString {
                 append("app: ").append(root.packageName ?: "unknown")

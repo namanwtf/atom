@@ -50,16 +50,25 @@ class ModelInfo internal constructor(
 
     /** True when the provider (enabled) or on-device model behind [selection] is still there. */
     fun exists(selection: EngineSelection): Boolean = when (selection) {
-        is EngineSelection.Cloud -> {
-            val config = provider(selection)
-            if (config == null) {
-                selection.providerId == atom.llm.cloud.Providers.CUSTOM_ID && !selection.baseUrl.isNullOrBlank()
-            } else {
-                config.enabled && (config.models.isEmpty() || config.model(selection.model) != null)
-            }
-        }
+        is EngineSelection.Cloud -> cloudExists(selection, provider(selection))
         is EngineSelection.Local -> localModels().installed.value.any { it.id == selection.installedModelId }
     }
+
+    /**
+     * [exists], but waits for the saved providers to load first, so a run that starts right after a cold start does
+     * not take a user-added provider for removed.
+     */
+    suspend fun existsLoaded(selection: EngineSelection): Boolean = when (selection) {
+        is EngineSelection.Cloud -> cloudExists(selection, providers.get(selection.providerId))
+        is EngineSelection.Local -> exists(selection)
+    }
+
+    private fun cloudExists(selection: EngineSelection.Cloud, config: ProviderConfig?): Boolean =
+        if (config == null) {
+            selection.providerId == atom.llm.cloud.Providers.CUSTOM_ID && !selection.baseUrl.isNullOrBlank()
+        } else {
+            config.enabled && (config.models.isEmpty() || config.model(selection.model) != null)
+        }
 
     fun providerName(selection: EngineSelection.Cloud): String =
         provider(selection)?.displayName ?: PresetCatalog.byId(selection.providerId)?.displayName ?: selection.providerId

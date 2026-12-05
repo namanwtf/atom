@@ -22,6 +22,7 @@ import atom.linux.jobs.JobRules
 import atom.linux.jobs.JobState
 import atom.linux.launch.LaunchSpec
 import atom.linux.launch.ProcessRunner
+import atom.linux.term.SessionEntry
 import atom.linux.term.SessionMode
 import atom.linux.term.SessionOwner
 import atom.linux.term.SimpleBlock
@@ -124,6 +125,14 @@ object LinuxTools {
         ShellEnv.Android -> "Android's shell"
         ShellEnv.Root -> "a root shell"
     }
+
+    /**
+     * Why the agent may not use session [id] ([entry]), or null when the agent opened it. The user's own terminals
+     * are theirs: the agent cannot send to, read, list or close them.
+     */
+    internal fun agentSessionProblem(id: String, entry: SessionEntry): String? =
+        if (entry.owner == SessionOwner.Agent) null
+        else "Session $id belongs to the user, not the agent; the agent can only use its own sessions."
 
     internal fun blockText(command: String, b: SimpleBlock?, max: Int = CAP): String = buildString {
         append("$ ").append(command).append('\n')
@@ -257,6 +266,7 @@ private class SessionTool(private val app: Context) : Tool, PerCallRisk {
                 val id = args.optString("id") ?: return ToolResult.error("Missing id.")
                 val input = args.optString("input") ?: return ToolResult.error("Missing input.")
                 val entry = TerminalSessions.find(id) ?: return ToolResult.error("No session $id (it may have been closed).")
+                LinuxTools.agentSessionProblem(id, entry)?.let { return ToolResult.error(it) }
                 val simple = entry.simple ?: return ToolResult.error("Session $id is a console session; the agent can only use its own sessions.")
                 if (entry.terminal?.exitCode?.value != null) return ToolResult.error("Session $id has ended; open a new one.")
                 val wait = (args.optInt("wait_s") ?: 20).coerceIn(0, 120) * 1_000L
@@ -273,7 +283,8 @@ private class SessionTool(private val app: Context) : Tool, PerCallRisk {
             }
             "close" -> {
                 val id = args.optString("id") ?: return ToolResult.error("Missing id.")
-                TerminalSessions.find(id) ?: return ToolResult.error("No session $id.")
+                val entry = TerminalSessions.find(id) ?: return ToolResult.error("No session $id.")
+                LinuxTools.agentSessionProblem(id, entry)?.let { return ToolResult.error(it) }
                 TerminalSessions.close(id)
                 return ToolResult.ok("Closed session $id; everything it started was stopped.")
             }
@@ -287,9 +298,10 @@ private class SessionReadTool : Tool {
     override val timeoutMs: Long = 130_000
     override val spec = ToolSpec(
         name = "terminal_session_read",
-        description = "Read the latest command and output of a terminal_session (e.g. after a long command), or list sessions when id is omitted.",
+        description = "Read the latest command and output of a terminal_session (e.g. after a long command), or list your open " +
+            "sessions when id is omitted. The user's own terminals are not listed or readable.",
         parameters = schema {
-            string("id", "Session id; omit to list the open sessions.")
+            string("id", "Session id; omit to list your open sessions.")
             integer("wait_s", "Seconds to wait for a running command to finish first, 0-120. Default 0.")
         },
     )
@@ -297,14 +309,15 @@ private class SessionReadTool : Tool {
     override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
         val id = args.optString("id")
         if (id == null) {
-            val list = TerminalSessions.sessions.value
-            if (list.isEmpty()) return ToolResult.ok("No terminal sessions are open.")
+            val list = TerminalSessions.sessions.value.filter { it.owner == SessionOwner.Agent }
+            if (list.isEmpty()) return ToolResult.ok("No agent terminal sessions are open.")
             return ToolResult.ok(list.joinToString("\n") { s ->
                 val state = if (s.terminal?.exitCode?.value != null) "ended" else "running"
                 "${s.id}: ${s.title} (${s.mode.name.lowercase()}, $state)"
             })
         }
         val entry = TerminalSessions.find(id) ?: return ToolResult.error("No session $id.")
+        LinuxTools.agentSessionProblem(id, entry)?.let { return ToolResult.error(it) }
         val simple = entry.simple
         if (simple == null) {
             val text = entry.terminal?.screen?.value?.text().orEmpty()

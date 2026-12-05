@@ -95,7 +95,8 @@ internal class GodModeTools(private val context: Context) {
         val verified = if (rule.scope == NetScope.Background) {
             firewall.backgroundRestricted(sh, uid) == block
         } else {
-            (uid in firewall.liveBlocked(sh)) == block
+            // Only the changed rule: another rule (say all networks) may still block the app on purpose.
+            (uid in firewall.liveBlocked(sh, rule.scope)) == block
         }
         val before = if (block) "allowed" else "blocked"
         val after = if (block) "blocked" else "allowed"

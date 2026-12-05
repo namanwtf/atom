@@ -216,11 +216,14 @@ class ModelsViewModel(context: Context, private val graph: AppGraph) : ViewModel
         }
     }
 
-    /** Turning Smart mode on suggests an installed on-device Qwen (else any on-device model) as LIGHT when none is set. */
+    /**
+     * Turning Smart mode on suggests an installed on-device Qwen (else any on-device model) as LIGHT when none is set,
+     * but only while the on-device AI pack is ready; otherwise light tasks would have nothing to run on.
+     */
     fun setSmartEnabled(enabled: Boolean) {
         viewModelScope.launch {
             graph.settings.setSmartEnabled(enabled)
-            if (enabled && graph.settings.current().smart.light == null) {
+            if (enabled && graph.settings.current().smart.light == null && atom.app.ondevice.OnDevicePack.ready.value) {
                 val models = installed.value
                 val pick = models.firstOrNull { it.name.contains("qwen", ignoreCase = true) } ?: models.firstOrNull()
                 if (pick != null) graph.settings.setSmartLight(EngineSelection.Local(pick.id))

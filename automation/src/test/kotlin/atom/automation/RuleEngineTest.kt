@@ -194,6 +194,29 @@ class RuleEngineTest {
         assertEquals(Instant.parse("2026-11-26T09:00:00Z").toEpochMilli(), e.earliestWakeup(device.now))
     }
 
+    @Test fun timeSlotSkippedWhileBusyMovesToNextSlot() = runTest {
+        val state = AutomationState()
+        val e = RuleEngine(state, object : RulePorts {
+            override fun device() = device
+            override fun tools() = invoker
+            override fun launcher() = RunLauncher { null }
+            override suspend fun awaitRun(conversationId: String, timeoutMs: Long): HostRun? = null
+            override fun defer(rule: Rule, actionIndex: Int, vars: Map<String, String>, waitFor: WaitFor) {}
+            override fun notify(rule: Rule, title: String, text: String) { notes += title }
+            override fun wakeupsChanged() {}
+            override fun listenersChanged() {}
+        }, backgroundScope, sleep = { kotlinx.coroutines.delay(it) })
+        device = StaticDeviceState(Instant.parse("2026-11-25T08:59:30Z"), zone)
+        val r = e.save(Rule(name = "slow", trigger = Trigger.Time("cron * * * * *"), actions = listOf(Action.Wait(300), Action.Notify("done"))))
+        device = StaticDeviceState(Instant.parse("2026-11-25T09:00:00.500Z"), zone)
+        e.onWake()
+        runCurrent()
+        assertTrue(e.isRunning(r.id))
+        device = StaticDeviceState(Instant.parse("2026-11-25T09:01:00.500Z"), zone)
+        e.onWake()
+        assertEquals(Instant.parse("2026-11-25T09:02:00Z").toEpochMilli(), e.earliestWakeup(device.now))
+    }
+
     @Test fun batteryCrossing() = runTest {
         val (_, e) = engine(this)
         e.save(Rule(name = "low", trigger = Trigger.BatteryLevel(20), actions = listOf(Action.Notify("low"))))

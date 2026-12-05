@@ -43,4 +43,22 @@ class CoordsTest {
 
     @Test fun mainToHiddenScaling() =
         assertEquals(Point(360, 800), Coords.rescale(540, 1200, Size(1080, 2400), display))
+
+    @Test fun outlineFollowsTheScreenshot() {
+        val display = Size(1080, 2400)
+        val shot = Coords.screenshotSize(display, 1080)
+        val outline = "display: 5  app: com.a  screen: 1080x2400\n" +
+            "n1 Button \"Call (540,1200)\" (540,1200) click\n" +
+            "  n2 Input hint=\"Search\" (1079,2399) edit"
+        val out = Coords.rescaleOutline(outline, display, shot)
+        assertEquals(
+            "display: 5  app: com.a  screen: 486x1080\n" +
+                "n1 Button \"Call (540,1200)\" (243,540) click\n" +
+                "  n2 Input hint=\"Search\" (485,1079) edit",
+            out,
+        )
+        // A centre read from the outline taps back where the element is.
+        assertEquals(Point(540, 1200), Coords.rescale(243, 540, shot, display))
+        assertEquals(outline, Coords.rescaleOutline(outline, display, display))
+    }
 }

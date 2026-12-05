@@ -153,4 +153,29 @@ class TaskClassifierTest {
         assertEquals(Tier.STRONG, strong.tier)
         assertTrue(strong.reason.contains("money"))
     }
+
+    private fun followUp(prompt: String, vararg earlier: String) = TaskClassifier.decideFollowUp(prompt, earlier.toList()).tier
+
+    @Test
+    fun bareFollowUpKeepsTheTierOfTheTaskItContinues() {
+        val big = "pay my electricity bill"
+        for (reply in listOf("Continue where you left off.", "yes", "ok", "go ahead", "do it", "try again", "sounds good")) {
+            assertEquals(Tier.STRONG, followUp(reply, big), "follow-up: $reply")
+        }
+        // Walks back past earlier bare follow-ups to the task itself.
+        assertEquals(Tier.STRONG, followUp("continue", "yes", "Continue where you left off.", big))
+        // A light task stays light.
+        assertEquals(Tier.LIGHT, followUp("yes", "set an alarm for 7am"))
+        // No earlier task: judged on its own.
+        assertEquals(Tier.LIGHT, followUp("Continue where you left off."))
+    }
+
+    @Test
+    fun aNewRequestIsJudgedOnItsOwn() {
+        val big = "pay my electricity bill"
+        assertEquals(Tier.LIGHT, followUp("set an alarm for 7am", big))
+        assertEquals(Tier.LIGHT, followUp("turn on do not disturb", big))
+        assertEquals(Tier.LIGHT, followUp("what's the weather like in delhi today", big))
+        assertEquals(Tier.STRONG, followUp("send it to mom on whatsapp", "set an alarm for 7am"))
+    }
 }

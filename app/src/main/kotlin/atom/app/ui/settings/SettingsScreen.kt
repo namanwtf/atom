@@ -572,18 +572,29 @@ private fun FallbackRow(vm: SettingsViewModel, s: AppSettings, nav: SettingsNav)
     val saved by vm.savedKeys.collectAsStateWithLifecycle()
     val ready = ProviderResolver.all().filter { it.id in saved }
     val current = s.cloudFallback?.providerId
+    // A stored fallback whose key is gone (or whose provider is off) still shows, marked, rather than reading "None".
+    val stale = current?.takeIf { id -> ready.none { it.id == id } }
     val items = buildList {
         add(stringResource(R.string.settings_fallback_none))
         ready.forEach { add(it.displayName) }
         if (ready.isEmpty()) add(stringResource(R.string.settings_fallback_add_key))
+        if (stale != null) {
+            add(stringResource(R.string.settings_fallback_needs_key, ProviderResolver.resolve(stale)?.displayName ?: stale))
+        }
     }
+    val staleIndex = if (stale != null) items.lastIndex else -1
     DropdownRow(
         title = stringResource(R.string.settings_fallback),
         items = items,
-        selectedIndex = if (current == null) 0 else ready.indexOfFirst { it.id == current } + 1,
+        selectedIndex = when {
+            current == null -> 0
+            stale != null -> staleIndex
+            else -> ready.indexOfFirst { it.id == current } + 1
+        },
         onSelect = { i ->
             when {
                 i == 0 -> vm.setFallbackProvider(null)
+                i == staleIndex -> nav.openModels()
                 ready.isEmpty() -> nav.openModels()
                 else -> vm.setFallbackProvider(ready[i - 1].id)
             }

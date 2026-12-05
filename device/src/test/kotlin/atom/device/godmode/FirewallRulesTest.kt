@@ -77,4 +77,20 @@ class FirewallRulesTest {
         """.trimIndent()
         assertEquals(setOf(10234, 10500), FirewallRules.blockedUids(listing))
     }
+
+    @Test
+    fun blockedUidsPerScope() {
+        val listing = """
+            -N atom_fw
+            -A atom_fw -o rmnet+ -m owner --uid-owner 10234 -j REJECT --reject-with icmp-port-unreachable
+            -A atom_fw -o wlan+ -m owner --uid-owner 10300 -j REJECT
+            -A atom_fw -m owner --uid-owner 10500 -j REJECT
+        """.trimIndent()
+        assertEquals(setOf(10234), FirewallRules.blockedUids(listing, NetScope.Mobile))
+        assertEquals(setOf(10300), FirewallRules.blockedUids(listing, NetScope.Wifi))
+        assertEquals(setOf(10500), FirewallRules.blockedUids(listing, NetScope.All))
+        // Unblocking mobile data while an all-networks rule stays: the mobile rule is gone, so the change is confirmed.
+        val allOnly = "-A atom_fw -m owner --uid-owner 10234 -j REJECT"
+        assertFalse(10234 in FirewallRules.blockedUids(allOnly, NetScope.Mobile))
+    }
 }

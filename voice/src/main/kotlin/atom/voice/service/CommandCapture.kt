@@ -8,6 +8,7 @@ import android.os.Handler
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import atom.voice.tts.ReadAloud
 
 /**
  * Captures one spoken command after the wake word. Prefers the on-device recognizer (no network, less power);
@@ -39,6 +40,8 @@ internal class CommandCapture(private val context: Context, private val handler:
 
     fun start(progress: Progress? = null, onFinished: (String?) -> Unit) {
         cancel()
+        // As with any recording: an answer being read aloud stops, so the user is not talking over it.
+        ReadAloud.onRecordingStarted()
         this.onFinished = onFinished
         this.progress = progress
         heardSpeech = false
