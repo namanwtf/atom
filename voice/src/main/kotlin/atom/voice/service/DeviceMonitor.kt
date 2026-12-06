@@ -120,8 +120,11 @@ internal class DeviceMonitor(
      */
     fun conditions(ownSessionId: Int, ignoreMic: Boolean): DeviceConditions {
         if (Build.VERSION.SDK_INT < 31) audioMode = audio.mode
+        // Ours counts only when the system silenced it; another app's only when it really gets sound. An app that
+        // keeps a capture open in the background is silenced by Android while we listen, and must not keep
+        // "Hey ATOM" paused for as long as it stays open.
         val micBusy = !ignoreMic && recordings.any { cfg ->
-            if (ownSessionId != 0 && cfg.clientAudioSessionId == ownSessionId) cfg.isClientSilenced else true
+            if (ownSessionId != 0 && cfg.clientAudioSessionId == ownSessionId) cfg.isClientSilenced else !cfg.isClientSilenced
         }
         return DeviceConditions(
             screenOn = screenOn,

@@ -59,7 +59,6 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -67,7 +66,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,10 +96,7 @@ import atom.overlay.run.CapsuleStatus
 import atom.overlay.ui.ApprovalCard
 import atom.overlay.ui.EdgeGlowStyle
 import atom.overlay.ui.OverlayIcons
-import atom.overlay.ui.drawComet
 import atom.overlay.ui.drawEdgeGlow
-import atom.overlay.ui.drawWave
-import atom.overlay.ui.edgePath
 import atom.overlay.ui.rememberDisplayCorner
 import atom.ui.components.AtomGlass
 import atom.ui.theme.AtomEmblem
@@ -110,6 +105,8 @@ import atom.ui.theme.AtomTheme
 import atom.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.max
 
 private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
@@ -118,11 +115,11 @@ private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 /**
  * The light around the screen edges: the same light as the run glow ([drawEdgeGlow]), with listening on top.
  *
- * Live (listening, at most the capture's 10 s): two bright comets chase each other round the whole edge, one lap
- * every [HeyMotion.LAP_MS]; each syllable (a rise in loudness, or new words) sends a wave rippling inward from the
- * edge; the band breathes with the voice. Pulse: one bright breath ("Got it"). Calm: exactly the run glow, still,
- * so a run that takes the screen hands over to its glow without a seam. Faint: a still line while the answer stays
- * open. Frames run only while listening or while a wave finishes; every other state is drawn once.
+ * Live (listening, at most the capture's 10 s): the colours turn round the edge, one turn every
+ * [HeyMotion.FLOW_MS]; the bloom follows the voice, and each syllable (a rise in loudness, or new words) swells it.
+ * Pulse: one bright breath ("Got it"). Calm: exactly the run glow, still, so a run that takes the screen hands over
+ * to its glow without a seam (the colours finish their turn first). Faint: a still line while the answer stays open.
+ * Frames run only while listening or while a swell or the last turn finishes; every other state is drawn once.
  */
 @Composable
 internal fun HeyEdgeLight() {
@@ -152,48 +149,40 @@ internal fun HeyEdgeLight() {
     }
     val live = motion && mode == HeyGlow.Live
     val voice = animateFloatAsState(if (live) HeyAtomOverlay.level else 0f, tween(110), label = "voice")
-    val comets = remember { Animatable(0f) }
-    LaunchedEffect(live) { comets.animateTo(if (live) 1f else 0f, tween(if (live) 300 else 420)) }
 
-    // One frame clock for the comets and the waves, ticking only while listening or while a wave is still out.
+    // One frame clock for the turning colours and the swells, ticking only while listening or while one finishes.
     val waves = remember { HeyWaves() }
+    val turn = remember { Animatable(0f) }
     var clock by remember { mutableLongStateOf(0L) }
-    var started by remember { mutableLongStateOf(0L) }
     LaunchedEffect(live) {
         if (live) {
             withFrameMillis { clock = it }
-            started = clock
+            val started = clock
+            val from = turn.value
             launch { snapshotFlow { HeyAtomOverlay.level }.collect { waves.onLevel(it, clock) } }
             launch { snapshotFlow { HeyAtomOverlay.wordsTick }.drop(1).collect { waves.onWords(clock) } }
+            while (true) {
+                withFrameMillis { clock = it }
+                turn.snapTo(from + HeyMotion.flowTurn(clock - started))
+            }
+        } else {
+            // Finish the turn, so the still light looks exactly like the run glow it may hand over to.
+            launch { turn.animateTo(ceil(turn.value), tween(700, easing = Emphasized)) }
+            while (waves.prune(clock)) withFrameMillis { clock = it }
         }
-        while (live || waves.prune(clock)) withFrameMillis { clock = it }
     }
 
-    Canvas(
-        Modifier
-            .fillMaxSize()
-            .drawWithCache {
-                val d = density
-                val path = edgePath(size.width, size.height, cornerPx ?: (EdgeGlowStyle.FALLBACK_CORNER_DP * d), 2.2f * d)
-                val measure = PathMeasure().apply { setPath(path, true) }
-                onDrawBehind {
-                    val shown = appear.value
-                    val v = voice.value
-                    // While the comets run, the resting line dims so they stand out against it.
-                    drawEdgeGlow(cornerPx, strength = strength.value * shown * (1f + 0.3f * v), voice = v, coreScale = 1f - 0.65f * comets.value)
-                    val now = clock
-                    for (w in waves.waves) {
-                        val p = HeyMotion.waveProgress(w, now) ?: continue
-                        drawWave(cornerPx, p, w.strength * shown, HeyMotion.WAVE_DP)
-                    }
-                    val c = comets.value * shown
-                    if (c > 0.01f) {
-                        val elapsed = now - started
-                        for (i in 0 until 2) drawComet(measure, HeyMotion.cometHead(elapsed, i), HeyMotion.COMET_SHARE, c, v)
-                    }
-                }
-            },
-    ) {}
+    Canvas(Modifier.fillMaxSize()) {
+        val shown = appear.value
+        val v = voice.value
+        val now = clock
+        var swell = 0f
+        for (w in waves.waves) {
+            val p = HeyMotion.waveProgress(w, now) ?: continue
+            swell = max(swell, HeyMotion.swell(w.strength, p))
+        }
+        drawEdgeGlow(cornerPx, strength = strength.value * shown * (1f + 0.25f * v), voice = max(v, 0.85f * swell), turn = turn.value)
+    }
 }
 
 /** Listening is the strongest; at rest the light is the run glow's working strength; with the answer, faint. */

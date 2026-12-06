@@ -44,16 +44,25 @@ class WakeWordService : Service() {
         private const val CHANNEL_ID = "atom_wake_word"
         private const val NOTIFICATION_ID = 0x41704d // "ApM"
         private const val TAG = "AtomWake"
+
+        /** Waits before re-opening the microphone after a failed open: quick at first, then every half minute. */
+        private val MIC_RETRY_MS = longArrayOf(2_000, 5_000, 15_000, 30_000)
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val debouncer = TriggerDebouncer()
+    // One frame at or above the bar fires: the rule the model was calibrated and tested with. Requiring two frames
+    // in a row dropped short or quieter "Hey ATOM"s whose score peaked for a single 80 ms frame.
+    private val debouncer = TriggerDebouncer(consecutive = 1)
     private val models = WakeModelCache(load = { Wake.loadModels() }, onLoaded = { Log.i(TAG, "Wake-word models loaded") })
     private lateinit var monitor: DeviceMonitor
     private lateinit var capture: CommandCapture
     private var listener: WakeListener? = null
     private var inForeground = false
     private var shownState: WakeState? = null
+
+    /** Failed microphone opens in a row; reset once listening works. */
+    private var micRetries = 0
+    private val retry = Runnable { evaluate() }
 
     /** The presenter showing the capture that runs now, if it took it. */
     private var shownBy: WakePresenter? = null
@@ -62,7 +71,13 @@ class WakeWordService : Service() {
         override fun onWakeWord() = onTriggered()
         override fun onMicUnavailable(reason: String) {
             listener = null
-            setState(WakeState.Paused(reason)) // retried on the next device event (e.g. recording callback)
+            setState(WakeState.Paused(reason))
+            // Retried on the next device event (e.g. the recording callback), and on a short timer too: a failed open
+            // often has no event after it, which left "Hey ATOM" deaf until the screen next turned off and on.
+            val delay = MIC_RETRY_MS[micRetries.coerceAtMost(MIC_RETRY_MS.lastIndex)]
+            micRetries++
+            handler.removeCallbacks(retry)
+            handler.postDelayed(retry, delay)
         }
         override fun onFatal(reason: String) {
             listener = null
@@ -104,6 +119,7 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(retry)
         stopListening()
         models.close()
         endShownCapture()
@@ -115,7 +131,7 @@ class WakeWordService : Service() {
     }
 
     internal fun onPolicyChanged() {
-        debouncer.threshold = Wake.policy.threshold
+        debouncer.threshold = Wake.threshold()
         evaluate()
     }
 
@@ -137,16 +153,19 @@ class WakeWordService : Service() {
     /** The single decision point; runs on every relevant system event, never on a timer. */
     private fun evaluate() {
         if (!inForeground || capture.isActive) return
-        debouncer.threshold = Wake.policy.threshold
+        debouncer.threshold = Wake.threshold()
         val conditions = monitor.conditions(ownSessionId = listener?.audioSessionId ?: 0, ignoreMic = false)
         when (val decision = ListeningPolicy.decide(conditions, Wake.policy)) {
             ListenDecision.Listen -> {
                 if (listener == null) {
                     listener = WakeListener(applicationContext, debouncer, models, handler, listenerCallback).also { it.start() }
                 }
+                handler.removeCallbacks(retry)
                 setState(WakeState.Listening)
             }
             is ListenDecision.Pause -> {
+                handler.removeCallbacks(retry)
+                micRetries = 0
                 stopListening()
                 setState(WakeState.Paused(decision.reason))
             }
@@ -160,6 +179,7 @@ class WakeWordService : Service() {
 
     private fun onTriggered() {
         listener = null // the listener already released the mic and the models before posting this
+        micRetries = 0
         if (!inForeground) return
         haptic()
         // The overlay shows the capture when it can (permission granted, phone unlocked); otherwise the command

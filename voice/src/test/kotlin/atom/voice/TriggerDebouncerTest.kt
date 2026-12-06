@@ -60,4 +60,14 @@ class TriggerDebouncerTest {
         assertFalse(d.onScore(0.35f, 5000))
         assertTrue(d.onScore(0.35f, 5080))
     }
+
+    @Test
+    fun theServiceRuleFiresOnOneFrameAsTheModelWasTested() {
+        val d = TriggerDebouncer(threshold = 0.5f, consecutive = 1)
+        assertFalse(d.onScore(0.49f, 0))
+        assertTrue(d.onScore(0.5f, 80))
+        // Then the cooldown holds it off.
+        assertFalse(d.onScore(0.9f, 160))
+        assertTrue(d.onScore(0.9f, 2_080))
+    }
 }

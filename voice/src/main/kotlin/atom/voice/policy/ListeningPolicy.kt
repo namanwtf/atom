@@ -12,7 +12,7 @@ data class DeviceConditions(
     /** 0..100, or -1 when unknown. */
     val batteryPercent: Int,
     val inCall: Boolean,
-    /** Another app is recording, or the system silenced us in favour of another app. */
+    /** Another app is really recording (not itself silenced), or the system silenced us in favour of another app. */
     val micBusy: Boolean,
 )
 
@@ -33,14 +33,18 @@ object ListeningPolicy {
     const val REASON_LOW_BATTERY = "Battery below 20%"
     const val REASON_SCREEN_OFF = "Screen is off"
 
-    /** Ordered from most to least important reason so the user sees the one that matters. */
+    /**
+     * Ordered from most to least important reason so the user sees the one that matters. With the screen on,
+     * "Hey ATOM" listens whenever it can (the screen costs far more than the listener): battery saver and a low
+     * battery pause it only with the screen off, where the open microphone is the expensive part.
+     */
     fun decide(c: DeviceConditions, policy: WakePolicy): ListenDecision = when {
         c.inCall -> ListenDecision.Pause(REASON_CALL)
         c.micBusy -> ListenDecision.Pause(REASON_MIC_BUSY)
-        c.powerSave -> ListenDecision.Pause(REASON_POWER_SAVE)
         c.thermalStatus >= THERMAL_STATUS_SEVERE -> ListenDecision.Pause(REASON_THERMAL)
-        !c.charging && c.batteryPercent in 0 until LOW_BATTERY_PERCENT -> ListenDecision.Pause(REASON_LOW_BATTERY)
         c.screenOn -> ListenDecision.Listen
+        c.powerSave -> ListenDecision.Pause(REASON_POWER_SAVE)
+        !c.charging && c.batteryPercent in 0 until LOW_BATTERY_PERCENT -> ListenDecision.Pause(REASON_LOW_BATTERY)
         c.charging && policy.listenWhileCharging -> ListenDecision.Listen
         policy.screenOffListening -> ListenDecision.Listen
         else -> ListenDecision.Pause(REASON_SCREEN_OFF)

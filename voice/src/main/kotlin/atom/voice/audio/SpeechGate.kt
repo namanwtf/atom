@@ -6,13 +6,14 @@ import kotlin.math.sqrt
  * Cheap gate in front of the neural models: a noise-floor-adaptive energy detector plus a zero-crossing-rate
  * check. One pass over the frame for the mean (DC offset) and one for energy/ZCR; no allocation per frame.
  *
- * A frame is "speech-like" when its RMS is [openRatio] times above the tracked noise floor (and above
+ * A frame is "speech-like" when its RMS is [openRatio] times (6 dB) above the tracked noise floor (the model itself
+ * was trained down to 5 dB SNR, so a stricter gate dropped "Hey ATOM"s it would have heard) (and above
  * [minRms]) and its zero-crossing rate lies in the voiced-speech band ([minZcr]..[maxZcr]); broadband hiss has
  * a ZCR near 0.5 and hum/rumble near 0. The gate stays open for [hangoverFrames] frames after the last
  * speech-like frame (13 x 80 ms ~ 1 s).
  */
 class SpeechGate(
-    private val openRatio: Float = 3.0f,
+    private val openRatio: Float = 2.0f,
     private val minRms: Float = 150f,
     private val minZcr: Float = 0.01f,
     private val maxZcr: Float = 0.30f,

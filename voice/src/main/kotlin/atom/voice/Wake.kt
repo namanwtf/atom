@@ -39,7 +39,8 @@ sealed interface WakeState {
  *   open microphone keeps the audio path and the CPU out of deep sleep, which is the single most expensive thing
  *   this module could do.
  * @param listenWhileCharging listen with the screen off while the phone is plugged in.
- * @param threshold classifier score (0..1) that counts as a detection; two consecutive frames are required.
+ * @param threshold classifier score (0..1) that counts as a detection; one frame at or above it fires, the rule the
+ *   model was calibrated and tested with (training/wakeword/README.md).
  */
 data class WakePolicy(
     val screenOffListening: Boolean = false,
@@ -71,6 +72,16 @@ object Wake {
     /** Set by the app before any screen shows. Null: no pack support, "Hey Atom" stays unavailable. */
     @Volatile
     var modelSource: WakeModelSource? = null
+
+    /**
+     * The "More sensitive" bar: the shipped model's measured sensitive point (training/wakeword/README.md: recall
+     * 0.97 quiet and 0.88 noisy on held-out clips, about 1 false wake per hour of speech, against 0.90 / 0.79 and
+     * 0.2 per hour at the default 0.5).
+     */
+    const val SENSITIVE_THRESHOLD = 0.21f
+
+    /** The detection bar in force: the policy's, or [SENSITIVE_THRESHOLD] when "More sensitive" is on. */
+    fun threshold(): Float = if (Speech.config.value.wakeSensitive) SENSITIVE_THRESHOLD else policy.threshold
 
     /** Opens the screen where the pack is downloaded; set by the app. */
     @Volatile

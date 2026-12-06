@@ -129,5 +129,5 @@ internal fun VoiceWave(level: Float, modifier: Modifier = Modifier) {
 
 private const val HALO_MS = 900
 
-/** The wake colours: ATOM's one edge-light palette (steel blue, ice, silver, white, back to steel). */
+/** The wake colours: ATOM's one edge-light palette (cyan, blue, violet, pink, amber, back to cyan). */
 private val AURORA = EdgeGlowStyle.PALETTE
