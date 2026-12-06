@@ -17,6 +17,12 @@ and miss.
 - **Now:** one frame fires, as tested, with the same 2 s cooldown.
 - **New "More sensitive" switch** (off by default): uses the model's measured sensitive point, 0.21: recall 0.97
   quiet and 0.88 noisy, about 1.1 false wakes per hour of speech, and "hey Adam" wakes it most of the time.
+- **Why it went quiet with the screen on:** it paused for battery saver, for a battery under 20 %, and whenever any
+  other app had a microphone capture open, even one Android was silencing. A failed microphone open waited for some
+  unrelated phone event (like the screen turning off) before trying again, so it could stay deaf for a long time.
+- **Now, with the screen on:** only a call, another app really recording, or a hot phone pause it. A failed open is
+  retried after 2, 5, 15 and then every 30 seconds. The speech gate in front of the model opens at 6 dB above room
+  noise instead of 9.5 dB (the model was trained down to 5 dB), so it hears you over a fan or TV more often.
 - **Still true:** on battery, "Hey ATOM" only listens while the screen is on (to save battery), unless "Listen with
   the screen off" is on. While charging it listens with the screen off too.
 
@@ -35,7 +41,7 @@ and miss.
 | Check | Result |
 |---|---|
 | Unit tests, debug and release builds, release-hygiene checks (CI) | on the release pull request run; must pass before the merge |
-| New unit tests | the colours' turn round the edge, the voice swell rising and fading, one-frame wake trigger |
+| New unit tests | the colours' turn round the edge, the voice swell rising and fading, one-frame wake trigger, when Hey ATOM pauses |
 | Screenshots, dark and light | on the release pull request run |
 | End-to-end tasks, including the "Hey ATOM" overlay scenarios | on the release pull request run |
 
@@ -46,7 +52,8 @@ and miss.
 - **Real voices.** The wake model was trained and measured on synthetic voices only; how often it hears a real
   voice, accent and room can only be told on a phone. The trigger change matches the measured rule; no new numbers
   were measured for it.
-- **Battery.** The colours move only while ATOM is listening (at most 10 seconds at a time); the light is still the
+- **Battery.** With the speech gate opening a little more easily, the wake model runs a bit more often in a noisy
+  room while the screen is on. The colours move only while ATOM is listening (at most 10 seconds at a time); the light is still the
   rest of the time, as before.
 
 ## Verdict
