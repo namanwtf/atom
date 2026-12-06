@@ -10,13 +10,20 @@ import kotlin.test.assertTrue
 
 class HeyMotionTest {
     @Test
-    fun cometsLapTheEdgeHalfATurnApart() {
-        assertEquals(0f, HeyMotion.cometHead(0, 0))
-        assertEquals(0.5f, HeyMotion.cometHead(0, 1))
-        assertEquals(0.25f, HeyMotion.cometHead(HeyMotion.LAP_MS / 4, 0), 1e-4f)
-        // A whole lap brings them back.
-        assertEquals(HeyMotion.cometHead(123, 0), HeyMotion.cometHead(123 + HeyMotion.LAP_MS, 0), 1e-4f)
-        assertEquals(0.75f, HeyMotion.cometHead(HeyMotion.LAP_MS / 4, 1), 1e-4f)
+    fun theColoursTurnRoundTheEdgeAndComeBack() {
+        assertEquals(0f, HeyMotion.flowTurn(0))
+        assertEquals(0.25f, HeyMotion.flowTurn(HeyMotion.FLOW_MS / 4), 1e-4f)
+        // A whole turn brings them back.
+        assertEquals(HeyMotion.flowTurn(123), HeyMotion.flowTurn(123 + HeyMotion.FLOW_MS), 1e-4f)
+    }
+
+    @Test
+    fun aSwellRisesQuicklyThenFadesToNothing() {
+        assertEquals(0f, HeyMotion.swell(1f, 0f))
+        assertEquals(1f, HeyMotion.swell(1f, 0.15f), 1e-4f)
+        assertTrue(HeyMotion.swell(1f, 0.5f) in 0.01f..0.99f)
+        assertEquals(0f, HeyMotion.swell(1f, 1f), 1e-4f)
+        assertEquals(0.5f, HeyMotion.swell(0.5f, 0.15f), 1e-4f)
     }
 
     @Test

@@ -1,26 +1,25 @@
 package atom.overlay.hey
 
 /**
- * The listening light's motion, as plain numbers so it is unit-tested: two bright comets that chase each other round
- * the screen edge, and waves that ripple inward from the edge with the voice. Main thread only.
+ * The listening light's motion, as plain numbers so it is unit-tested: the colours turning round the screen edge,
+ * and swells of the bloom with each syllable. Main thread only.
  */
 internal object HeyMotion {
-    /** One lap of the comets round the whole edge. */
-    const val LAP_MS = 2_800L
+    /** One full turn of the colours round the edge while listening. */
+    const val FLOW_MS = 4_800L
 
-    /** A comet's length as a share of the edge. */
-    const val COMET_SHARE = 0.26f
-
-    /** How long a wave takes to ripple inward and fade. */
+    /** How long a syllable's swell takes to rise and fade. */
     const val WAVE_MS = 900L
 
-    /** How far inward a wave travels, in dp. */
-    const val WAVE_DP = 72f
+    /** How far round the edge the colours have turned (0..1) at [elapsedMs] since listening started. */
+    fun flowTurn(elapsedMs: Long): Float = (elapsedMs % FLOW_MS).toFloat() / FLOW_MS
 
-    /** Comet [index]'s head position round the edge (0..1) at [elapsedMs] since listening started. */
-    fun cometHead(elapsedMs: Long, index: Int, count: Int = 2): Float {
-        val lap = (elapsedMs % LAP_MS).toFloat() / LAP_MS
-        return frac(lap + index.toFloat() / count)
+    /** How much a swell adds to the bloom (0..1) at [progress] through it: a quick rise, then a soft fade. */
+    fun swell(strength: Float, progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val rise = (p / 0.15f).coerceAtMost(1f)
+        val fade = 1f - ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
+        return strength * rise * fade * fade
     }
 
     /** A wave's progress (0 at the edge .. 1 fully inward and faded), or null once it is over. */
@@ -34,7 +33,7 @@ internal object HeyMotion {
     fun frac(x: Float): Float = x - kotlin.math.floor(x)
 }
 
-/** A wave sent inward from the edge: when it started and how strong it is (0..1). */
+/** A swell of the bloom from one syllable: when it started and how strong it is (0..1). */
 internal data class Wave(val startMs: Long, val strength: Float)
 
 /**
