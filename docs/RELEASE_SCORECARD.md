@@ -5,7 +5,22 @@ plus a small AI model running on the same machine), never on a personal computer
 
 ## What 4.0.14 brings
 
-A new look for the light around the screen, asked for by the owner after seeing it on a real phone.
+Two things the owner reported from a real phone: the light around the screen looked dull, and "Hey ATOM" was hit
+and miss.
+
+### "Hey ATOM" reliability
+
+- **What was wrong:** the wake-word model was calibrated and tested to fire when one 80 ms score reaches 0.5
+  (training/wakeword/README.md: 0.90 of quiet and 0.79 of noisy held-out "hey atom" clips, 0.22 false wakes per
+  hour). The app required two such frames in a row, which is stricter than what was tested, so a short or quieter
+  "Hey ATOM" whose score peaked for one frame was dropped.
+- **Now:** one frame fires, as tested, with the same 2 s cooldown.
+- **New "More sensitive" switch** (off by default): uses the model's measured sensitive point, 0.21: recall 0.97
+  quiet and 0.88 noisy, about 1.1 false wakes per hour of speech, and "hey Adam" wakes it most of the time.
+- **Still true:** on battery, "Hey ATOM" only listens while the screen is on (to save battery), unless "Listen with
+  the screen off" is on. While charging it listens with the screen off too.
+
+### The edge light
 
 - **Before:** a wide grey-blue frame drawn as 18 stacked bands. Over a colourful wallpaper it looked muddy, and the
   bands showed as visible steps at the top of the screen. Two "comets" ran round it while listening.
@@ -20,7 +35,7 @@ A new look for the light around the screen, asked for by the owner after seeing 
 | Check | Result |
 |---|---|
 | Unit tests, debug and release builds, release-hygiene checks (CI) | on the release pull request run; must pass before the merge |
-| New unit tests | the colours' turn round the edge, and the voice swell rising and fading |
+| New unit tests | the colours' turn round the edge, the voice swell rising and fading, one-frame wake trigger |
 | Screenshots, dark and light | on the release pull request run |
 | End-to-end tasks, including the "Hey ATOM" overlay scenarios | on the release pull request run |
 
@@ -28,11 +43,14 @@ A new look for the light around the screen, asked for by the owner after seeing 
 
 - **How it looks on a real phone.** The glow uses a real blur drawn by the phone's graphics chip; the emulator draws
   it in software. Colour, brightness and smoothness on the HONOR need a look on the phone.
+- **Real voices.** The wake model was trained and measured on synthetic voices only; how often it hears a real
+  voice, accent and room can only be told on a phone. The trigger change matches the measured rule; no new numbers
+  were measured for it.
 - **Battery.** The colours move only while ATOM is listening (at most 10 seconds at a time); the light is still the
   rest of the time, as before.
 
 ## Verdict
 
-A visual change only; the listening, running and hand-over logic is unchanged. The merge waits for the release run.
+The edge light is a visual change; the wake change moves the app to the rule the model was tested with. The merge waits for the release run.
 
 Result: ready

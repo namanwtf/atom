@@ -136,6 +136,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 **4.0.14, the current release**
 
 - **A new "Hey ATOM" light:** the glow around the screen is now a thin, bright rim in flowing colour with a soft glow, in place of the old grey frame. The colours move while ATOM listens and the glow swells as you speak. The same light shows while ATOM works on your phone.
+- **"Hey ATOM" hears you more reliably:** it was set stricter than it was tested, so shorter or quieter "Hey ATOM"s were often missed. It now answers the way it was tested. A new **More sensitive** switch (Settings > Speech > Hey ATOM) makes it answer more often and from farther away. Note: on battery it only listens while the screen is on, unless you turn on "Listen with the screen off".
 
 <details>
 <summary><b>Earlier: 4.0.13</b></summary>
