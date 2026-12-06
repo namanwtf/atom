@@ -133,6 +133,19 @@ internal object RunOverlays {
 
     private val prefs get() = OverlayRuntime.prefs
 
+    /**
+     * The capsule's Talk: the "Hey ATOM" microphone takes words for the job shown (they steer it, as typed input
+     * does); typing opens instead when "Hey ATOM" cannot listen now.
+     */
+    fun talk() {
+        val id = view?.conversationId ?: return
+        expanded = false
+        if (!atom.overlay.hey.HeyAtomOverlay.talkTo(id)) beginSteer()
+    }
+
+    /** True while [conversationId]'s run is using the screen. */
+    fun drives(conversationId: String): Boolean = conversationId in driving
+
     fun markDriving(conversationId: String) {
         driving += conversationId
         takeOverFromHey(conversationId)

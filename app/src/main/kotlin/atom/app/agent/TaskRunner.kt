@@ -214,6 +214,12 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     override fun start(prompt: String, source: RunSource, context: atom.ui.feature.TurnContext): String? =
         launchTurn(TurnRequest(Conversation.newId(), base = null, prompt = prompt, attachments = emptyList(), source = source, context = context))
 
+    /** A follow-up in [conversationId] whose turn also shows the model [context]; null while that conversation runs. */
+    override fun start(prompt: String, conversationId: String?, source: RunSource, context: atom.ui.feature.TurnContext): String? {
+        if (conversationId != null && isRunning(conversationId)) return null
+        return launchTurn(TurnRequest(conversationId ?: Conversation.newId(), base = null, prompt = prompt, attachments = emptyList(), source = source, context = context))
+    }
+
     /**
      * Starts a run whose tool set is limited to [capabilities] (scheduled tasks, automation agent steps). Null keeps
      * every tool; an empty set is "Chat only" and the run gets no tools at all.

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager.LayoutParams
 import androidx.compose.runtime.getValue
@@ -54,8 +55,11 @@ import kotlin.math.roundToInt
  * reads and taps the app, not the overlay); the result comes back here. Without "display over other apps", or
  * over the lock screen, it declines and the command opens ATOM as before.
  *
+ * "Hey ATOM" within a few minutes of a command continues that conversation (and steers its job while it still runs),
+ * like talking to someone who is still in the room; the panel's "New chat" starts a new one instead.
+ *
  * Cost: the two windows exist only while something shows. The light moves only while listening (at most the
- * capture's 10 s); afterwards it is drawn once and requests no frames. No service, wake lock or polling; the one
+ * capture's 10 s) and while ATOM thinks in place (at most 45 s); otherwise it is drawn once and requests no frames. No service, wake lock or polling; the one
  * timer is the short fade. Main thread only.
  */
 object HeyAtomOverlay : WakePresenter {
@@ -135,6 +139,13 @@ object HeyAtomOverlay : WakePresenter {
     /** True while this overlay's answer may still be read aloud; it stops when the panel goes or a new capture starts. */
     private var reading = false
 
+    /**
+     * The conversation "Hey ATOM" ran last and when it was last active (elapsedRealtime): the next "Hey ATOM" continues
+     * it (see [HeyMachine.followUp]), so a reply or a correction is not a new chat.
+     */
+    private var lastConversation: String? = null
+    private var lastActiveAt = 0L
+
     // ------------------------------------------------------------------ WakePresenter (the "Hey ATOM" service)
 
     override fun onWake(): Boolean {
@@ -145,12 +156,57 @@ object HeyAtomOverlay : WakePresenter {
         motion = animationsOn()
         level = 0f
         captureScreen()
-        apply(HeyEvent.Wake)
+        val follow = followUp()
+        apply(HeyEvent.Wake(follow))
         if (panel == null && !holding) { // the window could not be added: the command opens ATOM as before
             reset()
             return false
         }
+        if (follow != null) loadTranscript(follow)
         return true
+    }
+
+    /**
+     * The run capsule's Talk: listens (without the wake word) for words to [conversationId]'s running job, which steer
+     * it, as "Hey ATOM" does while that job runs. False when "Hey ATOM" is off or the overlay cannot show.
+     */
+    fun talkTo(conversationId: String): Boolean {
+        if (!OverlayRuntime.ready || !Windows.canDrawOverlays() || keyguardLocked() || Windows.appOverlay() == null) return false
+        if (stage is HeyStage.Listening || stage is HeyStage.Heard) return false
+        if (!Wake.listenAgain()) return false
+        stopReading()
+        sample = false
+        captureJob?.cancel()
+        captureJob = null
+        holding = false
+        // The job reads the screen itself; nothing is captured here.
+        screen = null
+        motion = animationsOn()
+        level = 0f
+        lastConversation = conversationId
+        lastActiveAt = SystemClock.elapsedRealtime()
+        apply(HeyEvent.Wake(conversationId))
+        if (panel == null) {
+            Wake.cancelCapture()
+            reset()
+            return false
+        }
+        loadTranscript(conversationId)
+        return true
+    }
+
+    /** The conversation this "Hey ATOM" continues, or null for a new one. */
+    private fun followUp(): String? {
+        val last = lastConversation ?: return null
+        val running = OverlayRuntime.host()?.runs?.value?.any { it.conversationId == last && it.phase.active } == true
+        return HeyMachine.followUp(last, lastActiveAt, SystemClock.elapsedRealtime(), running)
+    }
+
+    /** The "New chat" chip: this request starts a new conversation; the next "Hey ATOM" continues that one instead. */
+    fun newChat() {
+        lastConversation = null
+        turns = emptyList()
+        apply(HeyEvent.NewChat)
     }
 
     /**
@@ -226,10 +282,17 @@ object HeyAtomOverlay : WakePresenter {
             apply(HeyEvent.NotStarted)
             return false
         }
+        onStarted(id)
+        return true
+    }
+
+    private fun onStarted(id: String) {
         apply(HeyEvent.Started(id))
+        // Words for a job that is using the screen right now steer it: the panel steps aside at once, as it did when
+        // the job first took the screen, so it never covers what the job reads and taps.
+        if (RunOverlays.drives(id)) apply(HeyEvent.ScreenTaken(id))
         // The run may have moved on (or ended) before its first update reaches the overlay.
         OverlayRuntime.host()?.runs?.value?.firstOrNull { it.conversationId == id }?.let { apply(HeyEvent.Progress(it)) }
-        return true
     }
 
     override fun onMissed() = apply(HeyEvent.NoSpeech)
@@ -239,22 +302,22 @@ object HeyAtomOverlay : WakePresenter {
     private fun startRun(text: String, continueIn: String? = null): String? {
         val host = OverlayRuntime.host() ?: return null
         RunHub.start()
-        if (continueIn != null) {
-            // A follow-up continues that conversation; while it still runs, the words steer it instead.
-            val started = runCatching { host.start(text, continueIn, RunSource.Voice) }.getOrNull()
-            if (started != null) return started
-            return runCatching { host.steer(continueIn, text) }.map { continueIn }.getOrNull()
-        }
         val context = screen?.takeIf { screenUse }
         // The run holds the context from here on; the overlay lets go of it.
         screen = null
         sentScreen = context?.let { "app=${it.app} chars=${it.text.length} image=${it.imageJpeg != null}" } ?: "none"
+        val turn = context?.let { TurnContext(it.text, it.imageJpeg, it.note) }
+        if (continueIn != null) {
+            // A follow-up continues that conversation (with what is on screen now, if read); while it still runs, the
+            // words steer it instead.
+            val started = runCatching {
+                if (turn != null) host.start(text, continueIn, RunSource.Voice, turn) else host.start(text, continueIn, RunSource.Voice)
+            }.getOrNull()
+            if (started != null) return started
+            return runCatching { host.steer(continueIn, text) }.map { continueIn }.getOrNull()
+        }
         return runCatching {
-            if (context != null) {
-                host.start(text, RunSource.Voice, TurnContext(context.text, context.imageJpeg, context.note))
-            } else {
-                host.start(text, null, RunSource.Voice)
-            }
+            if (turn != null) host.start(text, RunSource.Voice, turn) else host.start(text, null, RunSource.Voice)
         }.getOrNull()
     }
 
@@ -301,6 +364,11 @@ object HeyAtomOverlay : WakePresenter {
         return true
     }
 
+    /** Debug builds' test hook: the next "Hey ATOM" starts a new conversation, as after a long pause. */
+    fun forgetConversation() {
+        lastConversation = null
+    }
+
     // ------------------------------------------------------------------ Panel actions
 
     /** The X: stops listening, or stops the run while it works, and closes. */
@@ -339,8 +407,7 @@ object HeyAtomOverlay : WakePresenter {
             openApp(heard.continueIn)
             return false
         }
-        apply(HeyEvent.Started(id))
-        OverlayRuntime.host()?.runs?.value?.firstOrNull { it.conversationId == id }?.let { apply(HeyEvent.Progress(it)) }
+        onStarted(id)
         return true
     }
 
@@ -524,6 +591,10 @@ object HeyAtomOverlay : WakePresenter {
         val now = stage
         if (now is HeyStage.Heard && now.continueIn == null && before !is HeyStage.Heard) turns = emptyList()
         if (now is HeyStage.Done && before !is HeyStage.Done && !sample) loadTurns(now)
+        if (!sample) (conversationOf(now) ?: conversationOf(before))?.let { id ->
+            lastConversation = id
+            lastActiveAt = SystemClock.elapsedRealtime()
+        }
         step.effects.forEach(::perform)
         sync()
     }
@@ -550,14 +621,29 @@ object HeyAtomOverlay : WakePresenter {
         }
     }
 
+    private fun conversationOf(s: HeyStage): String? = when (s) {
+        is HeyStage.Working -> s.conversationId
+        is HeyStage.Done -> s.conversationId
+        else -> null
+    }
+
     /** The conversation's last turns for the card (one query when the answer arrives; the answer itself until then). */
     private fun loadTurns(done: HeyStage.Done) {
         turns = listOf(OverlayMessage(fromUser = true, text = done.words), OverlayMessage(fromUser = false, text = done.result))
-        val id = done.conversationId
+        loadTranscript(done.conversationId)
+    }
+
+    /** Fills [turns] from [id]'s stored conversation, while the stage still shows that conversation. */
+    private fun loadTranscript(id: String) {
         OverlayRuntime.scope.launch {
             val stored = runCatching { Overlay.hooks.transcript(id) }.getOrNull()
-            val current = stage as? HeyStage.Done ?: return@launch
-            if (current.conversationId == id && !stored.isNullOrEmpty()) turns = stored.takeLast(MAX_TURNS).map { m ->
+            val current = when (val s = stage) {
+                is HeyStage.Done -> s.conversationId
+                is HeyStage.Listening -> s.continueIn
+                is HeyStage.Typing -> s.continueIn
+                else -> null
+            }
+            if (current == id && !stored.isNullOrEmpty()) turns = stored.takeLast(MAX_TURNS).map { m ->
                 if (m.fromUser) m else m.copy(text = Markdown.plain(m.text))
             }
         }

@@ -293,9 +293,10 @@ internal fun ApprovalCard(approval: HostApproval, onAnswer: (Boolean) -> Unit, m
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(stringResource(R.string.overlay_deny), onClick = { onAnswer(false) }, primary = false)
-            PillButton(stringResource(R.string.overlay_allow), onClick = { onAnswer(true) }, primary = true)
+        // Two wide buttons, easy to hit while the phone is moving under ATOM's hands.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(stringResource(R.string.overlay_deny), onClick = { onAnswer(false) }, primary = false, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+            PillButton(stringResource(R.string.overlay_allow), onClick = { onAnswer(true) }, primary = true, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
         }
     }
 }
@@ -310,7 +311,11 @@ internal fun PillButton(text: String, onClick: () -> Unit, primary: Boolean, mod
         contentColor = if (primary) c.onPrimary else c.onSurface,
         modifier = modifier.heightIn(min = 38.dp),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (icon != null) {
                 Icon(icon, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))

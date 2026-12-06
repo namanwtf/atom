@@ -103,6 +103,7 @@ import atom.ui.theme.AtomEmblem
 import atom.ui.theme.AtomIcons
 import atom.ui.theme.AtomTheme
 import atom.ui.theme.ThemeMode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
@@ -150,20 +151,44 @@ internal fun HeyEdgeLight() {
     val live = motion && mode == HeyGlow.Live
     val voice = animateFloatAsState(if (live) HeyAtomOverlay.level else 0f, tween(110), label = "voice")
 
-    // One frame clock for the turning colours and the swells, ticking only while listening or while one finishes.
+    // Immersive while the user talks to ATOM, softer while it thinks or the user types, none with the answer.
+    val deep = remember { Animatable(0f) }
+    LaunchedEffect(mode, motion) {
+        val target = immersion(mode)
+        if (!motion) deep.snapTo(target) else deep.animateTo(target, tween(if (target > deep.value) 380 else 700, easing = Emphasized))
+    }
+
+    // While ATOM thinks in place the colours keep flowing, for at most [THINKING_FLOW_MS], then the light holds still.
+    val thinking = motion && mode == HeyGlow.Calm && stage is HeyStage.Working
+    var thinkingFlow by remember { mutableStateOf(false) }
+    LaunchedEffect(thinking) {
+        thinkingFlow = thinking
+        if (thinking) {
+            delay(THINKING_FLOW_MS)
+            thinkingFlow = false
+        }
+    }
+    val flowing = live || thinkingFlow
+
+    // One frame clock for the turning colours and the swells, ticking only while listening or thinking, or while a
+    // swell finishes.
     val waves = remember { HeyWaves() }
     val turn = remember { Animatable(0f) }
     var clock by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(live) {
-        if (live) {
+    LaunchedEffect(flowing, live) {
+        if (flowing) {
             withFrameMillis { clock = it }
             val started = clock
             val from = turn.value
-            launch { snapshotFlow { HeyAtomOverlay.level }.collect { waves.onLevel(it, clock) } }
-            launch { snapshotFlow { HeyAtomOverlay.wordsTick }.drop(1).collect { waves.onWords(clock) } }
+            if (live) {
+                launch { snapshotFlow { HeyAtomOverlay.level }.collect { waves.onLevel(it, clock) } }
+                launch { snapshotFlow { HeyAtomOverlay.wordsTick }.drop(1).collect { waves.onWords(clock) } }
+            }
+            // Thinking turns at half the speed of listening.
+            val pace = if (live) 1L else 2L
             while (true) {
                 withFrameMillis { clock = it }
-                turn.snapTo(from + HeyMotion.flowTurn(clock - started))
+                turn.snapTo(from + HeyMotion.flowTurn((clock - started) / pace))
             }
         } else {
             // Finish the turn, so the still light looks exactly like the run glow it may hand over to.
@@ -181,9 +206,26 @@ internal fun HeyEdgeLight() {
             val p = HeyMotion.waveProgress(w, now) ?: continue
             swell = max(swell, HeyMotion.swell(w.strength, p))
         }
-        drawEdgeGlow(cornerPx, strength = strength.value * shown * (1f + 0.25f * v), voice = max(v, 0.85f * swell), turn = turn.value)
+        drawEdgeGlow(
+            cornerPx,
+            strength = strength.value * shown * (1f + 0.25f * v),
+            voice = max(v, 0.85f * swell),
+            turn = turn.value,
+            immersive = deep.value,
+        )
     }
 }
+
+/** How much of the immersive aura shows for a light mode. */
+private fun immersion(mode: HeyGlow): Float = when (mode) {
+    HeyGlow.Live -> 1f
+    HeyGlow.Pulse -> 0.8f
+    HeyGlow.Calm -> 0.45f
+    HeyGlow.Faint, HeyGlow.None -> 0f
+}
+
+/** How long the colours keep flowing while ATOM thinks in place, before the light holds still to save battery. */
+private const val THINKING_FLOW_MS = 45_000L
 
 /** Listening is the strongest; at rest the light is the run glow's working strength; with the answer, faint. */
 private fun restStrength(mode: HeyGlow): Float = when (mode) {
@@ -358,14 +400,14 @@ private fun Body(s: HeyStage) {
                     // The newest words matter most: long speech keeps its end, starting with an ellipsis.
                     Text(HeyMachine.tail(s.words), style = words, color = h.words.copy(alpha = 0.86f), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = center)
                 }
-                if (s.continueIn == null) ScreenChip()
+                Chips(s.continueIn != null)
             }
             is HeyStage.Heard -> {
                 // The words settle: they brighten from the live grey to full strength.
                 val settle = remember { Animatable(0.86f) }
                 LaunchedEffect(Unit) { settle.animateTo(1f, tween(360)) }
                 Text(HeyMachine.tail(s.words), style = words, color = h.words.copy(alpha = settle.value), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = center)
-                if (s.continueIn == null) ScreenChip()
+                Chips(newChat = false)
             }
             is HeyStage.Working -> {
                 if (turns.isNotEmpty()) Turns(turns + OverlayMessage(fromUser = true, text = s.words)) else {
@@ -407,10 +449,13 @@ private fun Body(s: HeyStage) {
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = HeyAtomOverlay::tapPanel).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            is HeyStage.Typing -> if (s.continueIn != null && turns.isNotEmpty()) {
-                Turns(turns)
-            } else {
-                s.previous?.let { previous -> Text(previous, style = small, color = h.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = center) }
+            is HeyStage.Typing -> {
+                if (s.continueIn != null && turns.isNotEmpty()) {
+                    Turns(turns)
+                } else {
+                    s.previous?.let { previous -> Text(previous, style = small, color = h.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = center) }
+                }
+                if (s.continueIn != null) Chips(newChat = true)
             }
             HeyStage.Missed -> Text(stringResource(R.string.hey_atom_missed_hint), style = body, color = h.muted, textAlign = center)
             HeyStage.Hidden -> Unit
@@ -557,6 +602,43 @@ private fun BarMic(active: Boolean, enabled: Boolean) {
  * "Using what's on screen · Settings": the screen read at the wake word goes with this request. A tap leaves it out
  * (and a second tap takes it back) for this request only; Speech settings turns it off for good.
  */
+/** The request's chips: what is on screen (when read) and, for a follow-up, "New chat". */
+@Composable
+private fun Chips(newChat: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ScreenChip()
+        if (newChat) NewChatChip()
+    }
+}
+
+/** A follow-up continues the last chat; this starts a new one instead. */
+@Composable
+private fun NewChatChip() {
+    val h = LocalHey.current
+    val description = stringResource(R.string.hey_atom_new_chat_cd)
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier
+            .padding(top = 10.dp)
+            .clip(shape)
+            .background(h.raised)
+            .border(1.dp, h.hairline, shape)
+            .clickable(onClick = HeyAtomOverlay::newChat)
+            .semantics { contentDescription = description }
+            .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(12.dp)) {
+            val stroke = 1.4.dp.toPx()
+            val c = size.width / 2f
+            drawLine(h.muted, Offset(c, stroke), Offset(c, size.height - stroke), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(h.muted, Offset(stroke, c), Offset(size.width - stroke, c), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.hey_atom_new_chat), color = h.words, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
 @Composable
 private fun ScreenChip() {
     val h = LocalHey.current

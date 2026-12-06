@@ -22,6 +22,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -120,16 +122,19 @@ internal fun RunCapsule() {
     // Over the lock screen a pending approval does not open the controls: they would only say "Unlock to answer".
     val expanded = RunOverlays.expanded || (view.pending != null && !locked)
     val stage = expanded && view.viewfinder && !locked
+    // Open, the controls take the screen's width (up to a tablet-friendly limit) so approvals and buttons are easy
+    // to read and hit; closed, a pill wide enough for the status and its two buttons.
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val open = (screenWidth - 24.dp).coerceIn(280.dp, 440.dp)
     val width by animateDpAsState(
         when {
-            stage -> 296.dp
-            view.viewfinder -> 264.dp
-            else -> 248.dp
+            expanded -> open
+            else -> 340.dp.coerceAtMost(open)
         },
         tween(260, easing = Emphasized),
         label = "width",
     )
-    val corner = if (stage) 28.dp else 22.dp
+    val corner = if (expanded) 28.dp else 26.dp
     val accent = phaseAccent(view)
     val shape = RoundedCornerShape(corner)
     val capsuleDescription = stringResource(R.string.overlay_capsule_cd, phaseLabel(view))
@@ -141,9 +146,11 @@ internal fun RunCapsule() {
                     translationY = (1f - enter.value) * -48.dp.toPx()
                     alpha = (enter.value * 1.45f).coerceAtMost(1f)
                 }
-                .shadow(10.dp, shape, ambientColor = accent, spotColor = accent)
+                .shadow(14.dp, shape, ambientColor = accent, spotColor = accent)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
+                // Solid, so the status and buttons read clearly over any app.
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
                 .clickable(enabled = !expanded && !locked) { RunOverlays.expanded = true }
                 .semantics { if (!expanded) contentDescription = capsuleDescription },
         ) {
@@ -159,7 +166,7 @@ internal fun RunCapsule() {
     }
 }
 
-private const val AUTO_COLLAPSE_MS = 8_000L
+private const val AUTO_COLLAPSE_MS = 15_000L
 
 @Composable
 private fun phaseAccent(v: CapsuleView): Color = when {
@@ -190,7 +197,7 @@ private fun phaseLabel(v: CapsuleView): String = stringResource(
 @Composable
 private fun CollapsedRow(v: CapsuleView, accent: Color, expanded: Boolean, locked: Boolean) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 13.dp, end = 16.dp, top = 9.5.dp, bottom = 9.5.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PhaseIndicator(
@@ -201,7 +208,7 @@ private fun CollapsedRow(v: CapsuleView, accent: Color, expanded: Boolean, locke
             },
             accent,
         )
-        Spacer(Modifier.width(9.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             AnimatedContent(
                 targetState = phaseLabel(v),
@@ -211,7 +218,7 @@ private fun CollapsedRow(v: CapsuleView, accent: Color, expanded: Boolean, locke
                 },
                 label = "status",
             ) { label ->
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // The step names what Atom is doing (an app, a contact, typed text): not shown over the lock screen.
             val thought = when {
@@ -223,9 +230,9 @@ private fun CollapsedRow(v: CapsuleView, accent: Color, expanded: Boolean, locke
                 if (t != null) {
                     Text(
                         t,
-                        color = Color(0xFF9A9A9E),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
                         maxLines = 1,
                         overflow = TextOverflow.StartEllipsis,
                     )
@@ -237,9 +244,39 @@ private fun CollapsedRow(v: CapsuleView, accent: Color, expanded: Boolean, locke
             val slot = Overlay.viewfinder
             if (run != null && slot != null) {
                 Spacer(Modifier.width(10.dp))
-                slot.Viewfinder(run, Modifier.size(width = 18.dp, height = 32.dp).clip(RoundedCornerShape(4.dp)))
+                slot.Viewfinder(run, Modifier.size(width = 22.dp, height = 40.dp).clip(RoundedCornerShape(5.dp)))
             }
         }
+        // Closed, the two things most often needed are one tap away: talk to the job, and stop it.
+        if (!expanded && !locked) {
+            Spacer(Modifier.width(6.dp))
+            if (talkAvailable()) RoundAction(AtomIcons.Mic, stringResource(R.string.overlay_talk), MaterialTheme.colorScheme.primary) { RunOverlays.talk() }
+            RoundAction(AtomIcons.Stop, stringResource(R.string.overlay_stop), MaterialTheme.colorScheme.error, RunOverlays::stop)
+        }
+    }
+}
+
+/** True while "Hey ATOM" runs, so its microphone can take words for the job. */
+@Composable
+private fun talkAvailable(): Boolean {
+    val state by atom.voice.Wake.state.collectAsState()
+    return state is atom.voice.WakeState.Listening || state is atom.voice.WakeState.Paused
+}
+
+/** A 44dp round button in the closed pill. */
+@Composable
+private fun RoundAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(start = 4.dp)
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = tint)
     }
 }
 
@@ -283,7 +320,7 @@ private fun PhaseIndicator(phase: Phase, accent: Color) {
 
 @Composable
 private fun Controls(v: CapsuleView, stage: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (stage) {
             val run = RunOverlays.runFor(v.conversationId)
             val slot = Overlay.viewfinder
@@ -293,15 +330,17 @@ private fun Controls(v: CapsuleView, stage: Boolean) {
         if (RunOverlays.steering) {
             SteerField()
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 val c = MaterialTheme.colorScheme
-                ControlButton(OverlayIcons.Steer, stringResource(R.string.overlay_add_input), c.onSurface, RunOverlays::beginSteer)
+                val wide = Modifier.weight(1f)
+                ControlButton(OverlayIcons.Steer, stringResource(R.string.overlay_reply), c.onSurface, wide, RunOverlays::beginSteer)
+                if (talkAvailable()) ControlButton(AtomIcons.Mic, stringResource(R.string.overlay_talk), c.primary, wide) { RunOverlays.talk() }
                 if (v.phase == RunPhase.Paused) {
-                    ControlButton(Icons.Filled.PlayArrow, stringResource(R.string.overlay_resume), c.primary) { RunOverlays.resume() }
+                    ControlButton(Icons.Filled.PlayArrow, stringResource(R.string.overlay_resume), c.primary, wide) { RunOverlays.resume() }
                 } else {
-                    ControlButton(OverlayIcons.Pause, stringResource(R.string.overlay_pause), c.onSurface) { RunOverlays.pause() }
+                    ControlButton(OverlayIcons.Pause, stringResource(R.string.overlay_pause), c.onSurface, wide) { RunOverlays.pause() }
                 }
-                ControlButton(AtomIcons.Stop, stringResource(R.string.overlay_stop), c.error, RunOverlays::stop)
+                ControlButton(AtomIcons.Stop, stringResource(R.string.overlay_stop), c.error, wide, RunOverlays::stop)
             }
         }
     }
@@ -328,22 +367,27 @@ private fun LockedControls(v: CapsuleView) {
         } else {
             Spacer(Modifier.weight(1f))
         }
-        ControlButton(AtomIcons.Stop, stringResource(R.string.overlay_stop), c.error, RunOverlays::stop)
+        ControlButton(AtomIcons.Stop, stringResource(R.string.overlay_stop), c.error, Modifier, RunOverlays::stop)
     }
 }
 
+/** A labelled control: icon over its name, 64dp tall, so it is easy to hit and to tell apart. */
 @Composable
-private fun ControlButton(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(width = 40.dp, height = 34.dp)
-            .clip(RoundedCornerShape(17.dp))
+private fun ControlButton(icon: ImageVector, label: String, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+            .semantics { contentDescription = label }
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = tint)
+        Icon(icon, null, Modifier.size(22.dp), tint = tint)
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -359,18 +403,18 @@ private fun SteerField() {
         Box(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp, max = 112.dp)
+                .heightIn(min = 52.dp, max = 132.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(c.surfaceContainerHigh)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
             if (RunOverlays.steerText.isEmpty()) {
-                Text(stringResource(R.string.overlay_steer_hint), fontSize = 14.sp, color = c.onSurfaceVariant)
+                Text(stringResource(R.string.overlay_steer_hint), fontSize = 16.sp, color = c.onSurfaceVariant)
             }
             BasicTextField(
                 value = RunOverlays.steerText,
                 onValueChange = { RunOverlays.steerText = it },
-                textStyle = TextStyle(color = c.onSurface, fontSize = 14.sp),
+                textStyle = TextStyle(color = c.onSurface, fontSize = 16.sp),
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { RunOverlays.sendSteer() }),
@@ -393,7 +437,7 @@ private fun TextAction(text: String, color: Color, onClick: () -> Unit) {
         color = color,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
 

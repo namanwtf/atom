@@ -1147,6 +1147,16 @@ def s_hey_atom_type(res):
     ok, _ = wait_hey(r"^hidden$", timeout=4, gap=0.5)
     time.sleep(1)
     res.check(ok and not hey_windows(), "closed")
+    # "Hey ATOM" again a moment later continues the same chat; "New chat" starts a new one instead.
+    out = hey_overlay("wake", **{"continue": True})
+    ok, hs = wait_hey(r"^listening$", timeout=5, gap=0.5)
+    res.check(ok and hs.get("continueIn") == first, f"Hey ATOM again continues the same chat ({hs.get('continueIn')})")
+    # Straight away: no screenshot in between, which can take the emulator longer than the listening guard.
+    hey_overlay("new_chat")
+    hs = hey_state()
+    res.check(hs.get("stage") == "listening" and hs.get("continueIn") is None, f"New chat starts a new one ({hs.get('stage')}, {hs.get('continueIn')})")
+    hey_overlay("cancel")
+    wait_hey(r"^hidden$", timeout=4, gap=0.5)
 
 
 def screen_off():
