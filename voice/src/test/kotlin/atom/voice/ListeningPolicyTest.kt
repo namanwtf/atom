@@ -35,9 +35,13 @@ class ListeningPolicyTest {
         assertEquals(ListenDecision.Listen, decide(ok.copy(screenOn = false), WakePolicy(screenOffListening = true)))
 
     @Test
-    fun batterySaverPauses() {
-        assertEquals(pause(ListeningPolicy.REASON_POWER_SAVE), decide(ok.copy(powerSave = true)))
-        assertEquals(pause(ListeningPolicy.REASON_POWER_SAVE), decide(ok.copy(powerSave = true, charging = true)))
+    fun batterySaverPausesOnlyWithTheScreenOff() {
+        assertEquals(ListenDecision.Listen, decide(ok.copy(powerSave = true)))
+        assertEquals(pause(ListeningPolicy.REASON_POWER_SAVE), decide(ok.copy(screenOn = false, powerSave = true)))
+        assertEquals(
+            pause(ListeningPolicy.REASON_POWER_SAVE),
+            decide(ok.copy(screenOn = false, powerSave = true, charging = true)),
+        )
     }
 
     @Test
@@ -47,11 +51,13 @@ class ListeningPolicyTest {
     }
 
     @Test
-    fun lowBatteryPausesOnlyWhenNotCharging() {
-        assertEquals(pause(ListeningPolicy.REASON_LOW_BATTERY), decide(ok.copy(batteryPercent = 19)))
-        assertEquals(ListenDecision.Listen, decide(ok.copy(batteryPercent = 20)))
-        assertEquals(ListenDecision.Listen, decide(ok.copy(batteryPercent = 5, charging = true)))
-        assertEquals(ListenDecision.Listen, decide(ok.copy(batteryPercent = -1))) // unknown
+    fun lowBatteryPausesOnlyWithTheScreenOffOnBattery() {
+        assertEquals(ListenDecision.Listen, decide(ok.copy(batteryPercent = 5)))
+        val off = ok.copy(screenOn = false)
+        assertEquals(pause(ListeningPolicy.REASON_LOW_BATTERY), decide(off.copy(batteryPercent = 19), WakePolicy(screenOffListening = true)))
+        assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = 20), WakePolicy(screenOffListening = true)))
+        assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = 5, charging = true)))
+        assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = -1), WakePolicy(screenOffListening = true))) // unknown
     }
 
     @Test
@@ -68,14 +74,19 @@ class ListeningPolicyTest {
         )
         assertEquals(pause(ListeningPolicy.REASON_CALL), decide(everything))
         assertEquals(pause(ListeningPolicy.REASON_MIC_BUSY), decide(everything.copy(inCall = false)))
-        assertEquals(pause(ListeningPolicy.REASON_POWER_SAVE), decide(everything.copy(inCall = false, micBusy = false)))
+        assertEquals(pause(ListeningPolicy.REASON_THERMAL), decide(everything.copy(inCall = false, micBusy = false)))
         assertEquals(
-            pause(ListeningPolicy.REASON_THERMAL),
-            decide(everything.copy(inCall = false, micBusy = false, powerSave = false)),
+            pause(ListeningPolicy.REASON_POWER_SAVE),
+            decide(everything.copy(inCall = false, micBusy = false, thermalStatus = 0)),
         )
         assertEquals(
             pause(ListeningPolicy.REASON_LOW_BATTERY),
-            decide(everything.copy(inCall = false, micBusy = false, powerSave = false, thermalStatus = 0)),
+            decide(everything.copy(inCall = false, micBusy = false, thermalStatus = 0, powerSave = false)),
+        )
+        // With the screen on only a call, a busy microphone or heat stop it.
+        assertEquals(
+            ListenDecision.Listen,
+            decide(everything.copy(inCall = false, micBusy = false, thermalStatus = 0, screenOn = true)),
         )
     }
 }
