@@ -101,7 +101,6 @@
     <string name="overlay_resume">Resume</string>
     <string name="overlay_add_input">Add input</string>
     <string name="overlay_reply">Type</string>
-    <string name="overlay_talk">Talk</string>
     <string name="overlay_steer_hint">Add instructions; ATOM continues the current task</string>
     <string name="overlay_result_ready">Result ready</string>
     <string name="overlay_result_failed">Request failed</string>
