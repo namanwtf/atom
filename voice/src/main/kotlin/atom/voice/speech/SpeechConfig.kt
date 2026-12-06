@@ -116,6 +116,11 @@ data class SpeechConfig(
     val wakeScreenOff: Boolean = false,
     val wakeWhileCharging: Boolean = true,
     /**
+     * "More sensitive": a lower detection bar (the model's measured sensitive point), so "Hey ATOM" answers more
+     * often and from farther away, at the cost of an occasional wake on a similar phrase.
+     */
+    val wakeSensitive: Boolean = false,
+    /**
      * "Use what's on screen": after the wake word, the overlay reads the app in front once and sends it with the
      * command (never protected screens or visible password fields).
      */

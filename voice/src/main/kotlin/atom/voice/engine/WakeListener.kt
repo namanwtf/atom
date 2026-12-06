@@ -162,7 +162,9 @@ internal class WakeListener(
             val open = gate.process(frame)
             var triggered = false
             if (open && !wasOpen) {
-                // Gate just opened: rebuild model context from the pre-roll (includes this frame).
+                // Gate just opened: rebuild model context from the pre-roll (includes this frame), and pick up a
+                // changed "More sensitive" setting.
+                debouncer.threshold = atom.voice.Wake.threshold()
                 pipeline.reset()
                 debouncer.reset()
                 val count = ring.copyTo(replay)

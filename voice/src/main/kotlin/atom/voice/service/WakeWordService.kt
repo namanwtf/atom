@@ -47,7 +47,9 @@ class WakeWordService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val debouncer = TriggerDebouncer()
+    // One frame at or above the bar fires: the rule the model was calibrated and tested with. Requiring two frames
+    // in a row dropped short or quieter "Hey ATOM"s whose score peaked for a single 80 ms frame.
+    private val debouncer = TriggerDebouncer(consecutive = 1)
     private val models = WakeModelCache(load = { Wake.loadModels() }, onLoaded = { Log.i(TAG, "Wake-word models loaded") })
     private lateinit var monitor: DeviceMonitor
     private lateinit var capture: CommandCapture
@@ -115,7 +117,7 @@ class WakeWordService : Service() {
     }
 
     internal fun onPolicyChanged() {
-        debouncer.threshold = Wake.policy.threshold
+        debouncer.threshold = Wake.threshold()
         evaluate()
     }
 
@@ -137,7 +139,7 @@ class WakeWordService : Service() {
     /** The single decision point; runs on every relevant system event, never on a timer. */
     private fun evaluate() {
         if (!inForeground || capture.isActive) return
-        debouncer.threshold = Wake.policy.threshold
+        debouncer.threshold = Wake.threshold()
         val conditions = monitor.conditions(ownSessionId = listener?.audioSessionId ?: 0, ignoreMic = false)
         when (val decision = ListeningPolicy.decide(conditions, Wake.policy)) {
             ListenDecision.Listen -> {

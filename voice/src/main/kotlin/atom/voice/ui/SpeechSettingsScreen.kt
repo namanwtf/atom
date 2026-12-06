@@ -353,6 +353,13 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
                 onClick = { apply(p.copy(screenOff = !p.screenOff)) },
                 trailing = { AtomSwitch(p.screenOff, { apply(p.copy(screenOff = it)) }) },
             )
+            GroupDivider(inset = 18.dp)
+            GroupRow(
+                title = stringResource(R.string.speech_set_hey_atom_sensitive),
+                subtitle = stringResource(R.string.speech_set_hey_atom_sensitive_sub),
+                onClick = { set(draft.copy(wakeSensitive = !draft.wakeSensitive)) },
+                trailing = { AtomSwitch(draft.wakeSensitive, { set(draft.copy(wakeSensitive = it)) }) },
+            )
             if (Wake.presenter != null) {
                 GroupDivider(inset = 18.dp)
                 OverlayRow()

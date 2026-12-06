@@ -106,6 +106,8 @@
     <string name="speech_set_hey_atom_switch">Listen for “Hey ATOM”</string>
     <string name="speech_set_hey_atom_screen_off">Listen with the screen off</string>
     <string name="speech_set_hey_atom_screen_off_sub">Uses more battery</string>
+    <string name="speech_set_hey_atom_sensitive">More sensitive</string>
+    <string name="speech_set_hey_atom_sensitive_sub">Hears “Hey ATOM” more often and from farther away. May sometimes wake on a similar phrase, like “hey Adam”</string>
     <string name="speech_set_hey_atom_charging">Listen while charging</string>
     <string name="speech_set_hey_atom_charging_sub">Even with the screen off</string>
     <string name="speech_set_hey_atom_missing">Needs the on-device AI pack. Tap to get it.</string>
