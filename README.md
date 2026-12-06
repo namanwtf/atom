@@ -133,7 +133,12 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.13, the current release**
+**4.0.14, the current release**
+
+- **A new "Hey ATOM" light:** the glow around the screen is now a thin, bright rim in flowing colour with a soft glow, in place of the old grey frame. The colours move while ATOM listens and the glow swells as you speak. The same light shows while ATOM works on your phone.
+
+<details>
+<summary><b>Earlier: 4.0.13</b></summary>
 
 A fresh review of the whole app found and fixed about 30 bugs. The ones you'd notice:
 
@@ -144,6 +149,8 @@ A fresh review of the whole app found and fixed about 30 bugs. The ones you'd no
 - **The AI stays out of your terminals:** it can only see and close terminals it opened itself.
 - **Phone control:** taps on the background screen land where they should, a busy timed automation no longer wakes the phone over and over, and an automation no longer fires twice when an app re-posts the same notification.
 - **Updates when GitHub is busy:** the backup way to check for updates and fetch the offline AI now works when GitHub limits requests.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.12</b></summary>
