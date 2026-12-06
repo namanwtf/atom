@@ -273,7 +273,16 @@ class E2eProvider : ContentProvider() {
         val presenter = atom.voice.Wake.presenter ?: return "error: no presenter installed"
         val text = spec.optString("text")
         return when (val event = spec.optString("event")) {
-            "wake" -> "wake shown=${presenter.onWake()}"
+            // A new conversation, unless "continue" is true: then it continues the last one, as "Hey ATOM" does within
+            // a few minutes of it.
+            "wake" -> {
+                if (!spec.optBoolean("continue")) overlay.forgetConversation()
+                "wake shown=${presenter.onWake()}"
+            }
+            "new_chat" -> {
+                overlay.newChat()
+                "new chat"
+            }
             "level" -> {
                 presenter.onLevel(spec.optDouble("value", 0.5).toFloat())
                 "level"

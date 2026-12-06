@@ -84,6 +84,13 @@ interface AgentHost {
      */
     fun start(prompt: String, source: RunSource, context: TurnContext): String? = start(prompt, null, source)
 
+    /**
+     * Continues [conversationId] (a new conversation when null) with a turn that also carries [context]; null when
+     * that conversation is already running (use [steer] instead). A host that cannot carry it starts the run without.
+     */
+    fun start(prompt: String, conversationId: String?, source: RunSource, context: TurnContext): String? =
+        if (conversationId == null) start(prompt, source, context) else start(prompt, conversationId, source)
+
     /** Queues [text] for a running conversation; it is delivered at the next safe point without cancelling. */
     fun steer(conversationId: String, text: String)
 

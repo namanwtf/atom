@@ -100,6 +100,8 @@
     <string name="overlay_pause">Pause</string>
     <string name="overlay_resume">Resume</string>
     <string name="overlay_add_input">Add input</string>
+    <string name="overlay_reply">Type</string>
+    <string name="overlay_talk">Talk</string>
     <string name="overlay_steer_hint">Add instructions; ATOM continues the current task</string>
     <string name="overlay_result_ready">Result ready</string>
     <string name="overlay_result_failed">Request failed</string>
@@ -170,6 +172,8 @@
     <string name="hey_atom_screen_chip">Using what’s on screen</string>
     <string name="hey_atom_screen_chip_app">Using what’s on screen · %1$s</string>
     <string name="hey_atom_screen_chip_off">Not using the screen</string>
+    <string name="hey_atom_new_chat">New chat</string>
+    <string name="hey_atom_new_chat_cd">Continuing your last chat with ATOM. Tap to start a new chat instead.</string>
     <string name="hey_atom_screen_chip_cd_on">Using what’s on screen. Tap to leave it out of this request.</string>
     <string name="hey_atom_screen_chip_cd_off">Not using the screen. Tap to include it in this request.</string>
     <string name="hey_atom_screen_note">ATOM used what was on screen for this request</string>

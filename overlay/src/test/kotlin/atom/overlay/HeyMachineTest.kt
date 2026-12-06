@@ -33,7 +33,7 @@ class HeyMachineTest {
 
     @Test
     fun wakeShowsListeningWithAGuardTimer() {
-        val step = HeyMachine.reduce(HeyStage.Hidden, HeyEvent.Wake)
+        val step = HeyMachine.reduce(HeyStage.Hidden, HeyEvent.Wake())
         assertEquals(HeyStage.Listening(""), step.stage)
         assertEquals(listOf<HeyEffect>(HeyEffect.Timer(HeyMachine.LISTEN_GUARD_MS)), step.effects)
         assertEquals(HeyGlow.Live, HeyMachine.glow(step.stage))
@@ -44,7 +44,7 @@ class HeyMachineTest {
     fun fullHappyPath_listening_gotIt_working_done() {
         val steps = play(
             HeyStage.Hidden,
-            HeyEvent.Wake,
+            HeyEvent.Wake(),
             HeyEvent.Partial("set a timer"),
             HeyEvent.Partial("set a timer for ten minutes"),
             HeyEvent.Final("Set a timer for ten minutes"),
@@ -268,5 +268,33 @@ class HeyMachineTest {
         assertTrue(HeyMachine.showsBar(HeyStage.Missed))
         assertEquals(false, HeyMachine.showsBar(working))
         assertEquals(false, HeyMachine.showsBar(HeyStage.Heard("x")))
+    }
+
+    @Test
+    fun heyAtomAgainContinuesTheLastConversation() {
+        val step = HeyMachine.reduce(HeyStage.Hidden, HeyEvent.Wake("c1"))
+        assertEquals(HeyStage.Listening(continueIn = "c1"), step.stage)
+        val heard = HeyMachine.reduce(step.stage, HeyEvent.Final("and make it 5 minutes")).stage
+        assertEquals(HeyStage.Heard("and make it 5 minutes", "c1"), heard)
+    }
+
+    @Test
+    fun aFollowUpIsTheLastConversationWhileItRunsOrWasRecent() {
+        val window = HeyMachine.FOLLOW_UP_MS
+        assertEquals(null, HeyMachine.followUp(null, 0, 1_000, running = true))
+        assertEquals("c1", HeyMachine.followUp("c1", 1_000, 1_000 + window, running = false))
+        assertEquals(null, HeyMachine.followUp("c1", 1_000, 1_001 + window, running = false))
+        // A job still running is always continued (the words steer it), however long it has run.
+        assertEquals("c1", HeyMachine.followUp("c1", 1_000, 1_000 + 10 * window, running = true))
+    }
+
+    @Test
+    fun newChatDropsTheConversationButKeepsTheWords() {
+        val listening = HeyMachine.reduce(HeyStage.Listening("call mum", continueIn = "c1"), HeyEvent.NewChat)
+        assertEquals(HeyStage.Listening("call mum"), listening.stage)
+        val typing = HeyMachine.reduce(HeyStage.Typing("call mum", "c1", previous = "Done."), HeyEvent.NewChat)
+        assertEquals(HeyStage.Typing("call mum"), typing.stage)
+        val working = HeyStage.Working("x", "c1")
+        assertEquals(working, HeyMachine.reduce(working, HeyEvent.NewChat).stage)
     }
 }

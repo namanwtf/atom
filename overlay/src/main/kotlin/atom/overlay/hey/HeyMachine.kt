@@ -60,7 +60,11 @@ internal sealed interface HeyStage {
 }
 
 internal sealed interface HeyEvent {
-    data object Wake : HeyEvent
+    /** "Hey ATOM". [continueIn]: the conversation it continues (see [HeyMachine.followUp]); null starts a new one. */
+    data class Wake(val continueIn: String? = null) : HeyEvent
+
+    /** The "New chat" chip: this request starts a new conversation instead of continuing the last one. */
+    data object NewChat : HeyEvent
     data class Partial(val text: String) : HeyEvent
     data class Final(val text: String) : HeyEvent
 
@@ -129,7 +133,10 @@ internal enum class HeyGlow {
     /** One bright pulse, then [Calm]. */
     Pulse,
 
-    /** Exactly the run glow, still: drawn once, no frames while it stays. */
+    /**
+     * The run glow's strength with a softer aura: flowing slowly for a short while when ATOM thinks in place, then
+     * still (drawn once, no frames).
+     */
     Calm,
 
     /** A faint still line while the answer stays on screen: drawn once, no frames. */
@@ -161,10 +168,21 @@ internal object HeyMachine {
      */
     const val LISTEN_GUARD_MS = 14_000L
     const val OPENING_MS = 1_800L
+
+    /**
+     * How long after its last activity "Hey ATOM" still continues a conversation instead of starting a new one, like
+     * talking to someone who is still in the room. A conversation whose run still works is always continued.
+     */
+    const val FOLLOW_UP_MS = 10 * 60_000L
     const val RESULT_CHARS = 180
 
     fun reduce(stage: HeyStage, event: HeyEvent): HeyStep = when (event) {
-        HeyEvent.Wake -> HeyStep(HeyStage.Listening(), listOf(HeyEffect.Timer(LISTEN_GUARD_MS)))
+        is HeyEvent.Wake -> HeyStep(HeyStage.Listening(continueIn = event.continueIn), listOf(HeyEffect.Timer(LISTEN_GUARD_MS)))
+        HeyEvent.NewChat -> when (stage) {
+            is HeyStage.Listening -> HeyStep(stage.copy(continueIn = null))
+            is HeyStage.Typing -> HeyStep(stage.copy(continueIn = null, previous = null))
+            else -> HeyStep(stage)
+        }
         // New words show the capture is alive: the guard counts from the latest of them.
         is HeyEvent.Partial -> if (stage is HeyStage.Listening && event.text.isNotBlank()) {
             HeyStep(stage.copy(words = event.text.trim()), listOf(HeyEffect.Timer(LISTEN_GUARD_MS)))
@@ -276,6 +294,18 @@ internal object HeyMachine {
         val text = if (ok) Markdown.plain(run.text) else run.error.orEmpty()
         // The answer stays, with the chat bar for a follow-up, until the user closes the panel: no timer.
         return HeyStep(HeyStage.Done(stage.words, stage.conversationId, ok, shorten(text), run.verdict.takeIf { ok }), listOf(HeyEffect.ClearTimer))
+    }
+
+    /**
+     * The conversation a new "Hey ATOM" continues: [last] (the latest one "Hey ATOM" ran) while its run still works
+     * ([running]: the words then steer that job) or within [FOLLOW_UP_MS] of its last activity at [lastAt]; otherwise
+     * null, a new conversation. [now] and [lastAt] are on the same monotonic clock.
+     */
+    fun followUp(last: String?, lastAt: Long, now: Long, running: Boolean): String? = when {
+        last == null -> null
+        running -> last
+        now - lastAt in 0..FOLLOW_UP_MS -> last
+        else -> null
     }
 
     /** One paragraph of at most [RESULT_CHARS], cut at a word with an ellipsis. */
