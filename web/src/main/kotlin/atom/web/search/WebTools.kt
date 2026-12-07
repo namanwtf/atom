@@ -34,7 +34,7 @@ internal object WebTools {
             val query = args.string("query").trim()
             if (query.isEmpty()) return ToolResult.error("Empty query")
             val out = services.search(query, (args.optInt("count") ?: 8).coerceIn(1, MAX_RESULTS))
-            if (out.results.isEmpty()) return ToolResult.ok("No results for \"$query\" (${out.source}).")
+            if (out.results.isEmpty()) return ToolResult.ok("No results for \"$query\" (${out.source})." + (out.note?.let { " $it" } ?: ""))
             val text = buildString {
                 append("Results for \"").append(query).append("\" (").append(out.source).append("):\n")
                 out.results.forEachIndexed { i, r ->
