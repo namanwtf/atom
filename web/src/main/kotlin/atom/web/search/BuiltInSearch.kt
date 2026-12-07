@@ -23,6 +23,15 @@ internal object KeylessSources {
 
     private fun headers(lang: String) = mapOf("Accept" to "text/html,application/xhtml+xml", "Accept-Language" to "$lang,en;q=0.8")
 
+    /**
+     * A desktop browser's identity. Measured on live requests (LiveSearchProbe): Bing answers ATOM's own identity and a
+     * phone browser's with a page without results, and DuckDuckGo shows phone browsers a bot check; both give full
+     * results to this one. DuckDuckGo's two direct requests keep ATOM's own identity, which they answer (Lite shows
+     * this one a bot check).
+     */
+    const val DESKTOP_BROWSER =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
     val duckDuckGo = KeylessSource(
         "DuckDuckGo",
         { query, _, lang ->
@@ -41,7 +50,7 @@ internal object KeylessSources {
 
     val bing = KeylessSource(
         "Bing",
-        { query, count, lang -> HttpSpec("GET", bingUrl(query, count), headers(lang)) },
+        { query, count, lang -> HttpSpec("GET", bingUrl(query, count), headers(lang) + ("User-Agent" to DESKTOP_BROWSER)) },
         SearchParsers::bing,
     )
 
@@ -88,52 +97,79 @@ internal class BuiltInSearch(
         val started = clock()
         fun elapsed() = clock() - started
         val language = lang()
-        val tried = ArrayList<String>()
+        // What each source answered, in order, so an empty or failed search says why (to the agent and the user).
+        val report = ArrayList<String>()
         var answeredEmpty: String? = null
 
-        for (source in KeylessSources.http) {
-            if (elapsed() > HTTP_BUDGET_MS) break
-            tried += source.name
-            val results = attempt {
+        for ((i, source) in KeylessSources.http.withIndex()) {
+            if (elapsed() > HTTP_BUDGET_MS) {
+                report += KeylessSources.http.drop(i).joinToString(", ") { it.name } + ": skipped, out of time"
+                break
+            }
+            val answer = ask {
                 val r = fetch(source.request(query, n, language))
-                if (r.ok) source.parse(r.text) else null
-            } ?: continue
-            if (results.isNotEmpty()) return SearchOutcome(results.take(n), source.name)
-            answeredEmpty = answeredEmpty ?: source.name
+                if (r.ok) Answer.of(source.parse(r.text)) else Answer.Failed(httpWhy(r.code))
+            }
+            when (answer) {
+                is Answer.Results -> {
+                    if (answer.list.isNotEmpty()) return SearchOutcome(answer.list.take(n), source.name)
+                    report += "${source.name}: no results"
+                    answeredEmpty = answeredEmpty ?: source.name
+                }
+                is Answer.Failed -> report += "${source.name}: ${answer.why}"
+            }
         }
 
         val browser = renderer()
-        if (browser != null && elapsed() < BROWSER_START_BEFORE_MS) {
-            tried += "the agent browser"
-            for ((url, parse) in KeylessSources.browserPages(query, n)) {
-                val results = attempt { browser.html(url, BROWSER_PAGE_TIMEOUT_MS)?.let(parse) } ?: continue
-                if (results.isNotEmpty()) return SearchOutcome(results.take(n), "Agent browser (" + WebServices.host(url).removePrefix("www.").substringBefore('.').let { sourceName(it) } + ")")
-                answeredEmpty = answeredEmpty ?: "the agent browser"
+        when {
+            browser == null -> report += "the agent browser: off"
+            elapsed() >= BROWSER_START_BEFORE_MS -> report += "the agent browser: skipped, out of time"
+            else -> for ((url, parse) in KeylessSources.browserPages(query, n)) {
+                val site = sourceName(WebServices.host(url).removePrefix("www.").substringBefore('.'))
+                when (val answer = ask { Answer.of(browser.html(url, BROWSER_PAGE_TIMEOUT_MS)?.let(parse)) }) {
+                    is Answer.Results -> {
+                        if (answer.list.isNotEmpty()) return SearchOutcome(answer.list.take(n), "Agent browser ($site)")
+                        report += "the agent browser ($site): no results"
+                        answeredEmpty = answeredEmpty ?: "the agent browser"
+                    }
+                    is Answer.Failed -> report += "the agent browser ($site): ${answer.why}"
+                }
             }
         }
 
         if (elapsed() < WIKIPEDIA_START_BEFORE_MS) {
-            tried += "Wikipedia"
-            val wiki = attempt { wikipedia(query, n, language) }?.takeIf { it.isNotEmpty() }
-                ?: if (language != "en" && elapsed() < WIKIPEDIA_START_BEFORE_MS) attempt { wikipedia(query, n, "en") }?.takeIf { it.isNotEmpty() } else null
-            if (!wiki.isNullOrEmpty()) {
-                return SearchOutcome(
-                    wiki,
-                    "Wikipedia",
-                    "General web search was unavailable, so these are Wikipedia results. For other sites, use the browser tools (browser_open with a search URL).",
-                )
+            var wiki = ask { wikipedia(query, n, language) }
+            if ((wiki as? Answer.Results)?.list.isNullOrEmpty() && language != "en" && elapsed() < WIKIPEDIA_START_BEFORE_MS) {
+                wiki = ask { wikipedia(query, n, "en") }
             }
+            when (wiki) {
+                is Answer.Results -> {
+                    if (wiki.list.isNotEmpty()) {
+                        return SearchOutcome(
+                            wiki.list,
+                            "Wikipedia",
+                            "General web search was unavailable (" + report.joinToString("; ") + "), so these are " +
+                                "Wikipedia results. For other sites, use the browser tools (browser_open with a search URL).",
+                        )
+                    }
+                    report += "Wikipedia: no results"
+                }
+                is Answer.Failed -> report += "Wikipedia: ${wiki.why}"
+            }
+        } else {
+            report += "Wikipedia: skipped, out of time"
         }
 
-        if (answeredEmpty != null) return SearchOutcome(emptyList(), answeredEmpty)
+        val tried = report.joinToString("; ")
+        if (answeredEmpty != null) return SearchOutcome(emptyList(), answeredEmpty, "Tried: $tried.")
         throw WebException(
-            "Built-in search is unavailable right now (tried ${tried.joinToString(", ")}). " +
+            "Built-in search is unavailable right now (tried $tried). " +
                 (if (browser == null) "Try the browser (browser_open https://www.bing.com/search?q=...) or s" else "S") +
                 "et a search service in Settings > Web search and reading.",
         )
     }
 
-    private suspend fun wikipedia(query: String, n: Int, lang: String): List<SearchResult>? {
+    private suspend fun wikipedia(query: String, n: Int, lang: String): Answer {
         val r = fetch(
             HttpSpec(
                 "GET",
@@ -141,7 +177,7 @@ internal class BuiltInSearch(
                 mapOf("User-Agent" to "AtomAgent/1.0 (Android on-device assistant; bot)", "Api-User-Agent" to "AtomAgent/1.0"),
             ),
         )
-        return if (r.ok) SearchParsers.wikipedia(r.text, lang) else null
+        return if (r.ok) Answer.of(SearchParsers.wikipedia(r.text, lang)) else Answer.Failed(httpWhy(r.code))
     }
 
     private fun sourceName(id: String) = when (id) {
@@ -150,13 +186,35 @@ internal class BuiltInSearch(
         else -> id
     }
 
-    /** A failed source (network error, timeout, unreadable page) is skipped; cancellation still stops the search. */
-    private suspend inline fun <T> attempt(block: () -> T?): T? = try {
+    /** What one source answered: its results (possibly none), or why it gave none. */
+    private sealed interface Answer {
+        data class Results(val list: List<SearchResult>) : Answer
+        data class Failed(val why: String) : Answer
+
+        companion object {
+            /** A parser's null means the page was not a results page: a bot check, a consent page or a changed layout. */
+            fun of(list: List<SearchResult>?): Answer = if (list == null) Failed("blocked, or not a results page") else Results(list)
+        }
+    }
+
+    private fun httpWhy(code: Int) = when (code) {
+        403 -> "refused (HTTP 403)"
+        429 -> "too many searches (HTTP 429)"
+        in 500..599 -> "server error (HTTP $code)"
+        else -> "HTTP $code"
+    }
+
+    /** A failed source (network error, timeout, unreadable page) is reported and skipped; cancellation still stops the search. */
+    private suspend inline fun ask(block: () -> Answer): Answer = try {
         block()
     } catch (e: CancellationException) {
         throw e
+    } catch (e: java.net.UnknownHostException) {
+        Answer.Failed("no connection")
+    } catch (e: java.io.InterruptedIOException) {
+        Answer.Failed("no answer in time")
     } catch (e: Exception) {
-        null
+        Answer.Failed("network error")
     }
 
     companion object {

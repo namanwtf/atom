@@ -99,6 +99,16 @@ jobs:
       - name: Unit tests
         run: ./gradlew test testDebugUnitTest --continue --stacktrace
 
+      # Asks the real search sites the built-in web search uses, as the app and as a browser, and prints what each
+      # answered. Information only: it never fails the build (the sites, not the app, decide what they answer).
+      - name: Live web search probe
+        continue-on-error: true
+        env:
+          ATOM_LIVE_SEARCH: "1"
+        run: |
+          ./gradlew :web:testDebugUnitTest --tests 'atom.web.search.LiveSearchProbe' --rerun -q || true
+          cat web/build/live-search.txt || echo "no probe report"
+
       - name: Build debug APKs (app and on-device AI pack)
         run: ./gradlew :app:assembleDebug :ondevice-pack:assembleDebug --stacktrace
 

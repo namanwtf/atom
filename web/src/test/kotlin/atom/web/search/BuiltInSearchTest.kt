@@ -177,6 +177,44 @@ class BuiltInSearchTest {
     }
 
     @Test
+    fun aFailedSearchSaysWhatEachSourceAnswered() = runTest {
+        val web = FakeWeb(
+            mapOf(
+                ddgHtml to ok(fixture("ddg_challenge.html")),
+                ddgLite to { HttpResult(403, ByteArray(0), "text/html", ddgLite) },
+                bing to { throw java.net.SocketTimeoutException("read timed out") },
+                mojeek to { throw java.net.UnknownHostException("www.mojeek.com") },
+                wiki to { HttpResult(503, ByteArray(0), "text/html", wiki) },
+            ),
+        )
+        val msg = assertFailsWith<WebException> { search(web).search("q", 8) }.message.orEmpty()
+        for (part in listOf(
+            "DuckDuckGo: blocked, or not a results page",
+            "DuckDuckGo Lite: refused (HTTP 403)",
+            "Bing: no answer in time",
+            "Mojeek: no connection",
+            "the agent browser: off",
+            "Wikipedia: server error (HTTP 503)",
+        )) assertTrue(part in msg, msg)
+    }
+
+    @Test
+    fun noResultsSaysWhatTheOtherSourcesAnswered() = runTest {
+        val out = search(FakeWeb(mapOf(mojeek to ok(fixture("mojeek_empty.html"))))).search("zzqxv", 8)
+        val note = assertNotNull(out.note)
+        assertTrue("Mojeek: no results" in note, note)
+        assertTrue("DuckDuckGo: HTTP 404" in note, note)
+    }
+
+    @Test
+    fun wikipediaNoteSaysWhyTheWebWasUnavailable() = runTest {
+        val json = """{"pages":[{"id":1,"key":"Coroutine","title":"Coroutine","excerpt":"A coroutine","description":"Computer science"}]}"""
+        val out = search(FakeWeb(mapOf(bing to ok(fixture("bing_captcha.html")), wiki to ok(json)))).search("coroutine", 8)
+        assertEquals("Wikipedia", out.source)
+        assertTrue("Bing: blocked, or not a results page" in out.note.orEmpty(), out.note)
+    }
+
+    @Test
     fun aResultsPageWithNoHitsIsNoResultsNotAnError() = runTest {
         val out = search(FakeWeb(mapOf(mojeek to ok(fixture("mojeek_empty.html"))))).search("zzqxv", 8)
         assertEquals(emptyList(), out.results)
@@ -200,5 +238,7 @@ class BuiltInSearchTest {
         assertEquals("q=a+b&kl=", specs[1].body)
         assertEquals("https://www.bing.com/search?q=a+b&count=8", specs[2].url)
         assertEquals("https://www.mojeek.com/search?q=a+b", specs[3].url)
+        assertEquals(KeylessSources.DESKTOP_BROWSER, specs[2].headers["User-Agent"], "Bing gets a desktop identity")
+        assertNull(specs[1].headers["User-Agent"], "DuckDuckGo Lite keeps ATOM's own identity")
     }
 }

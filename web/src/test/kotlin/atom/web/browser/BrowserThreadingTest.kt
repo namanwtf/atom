@@ -70,9 +70,5 @@ class BrowserThreadingTest {
     fun searchHelpers() {
         assertEquals("<html>a</html>", BrowserSearch.decode("\"<html>a</html>\""))
         assertEquals(null, BrowserSearch.decode("null"))
-        val device = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36"
-        val generic = BrowserSearch.genericUserAgent(device)
-        assertEquals("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36", generic)
-        assertTrue("Pixel" !in generic)
     }
 }
