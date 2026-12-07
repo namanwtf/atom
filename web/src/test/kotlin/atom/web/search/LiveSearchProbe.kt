@@ -18,8 +18,9 @@ class LiveSearchProbe {
         val out = StringBuilder()
         val queries = listOf("weather in delhi", "kotlin coroutines tutorial", "honor magic 7 pro price")
         val identities = listOf(
+            "sent" to null, // exactly what ATOM sends
             "app" to Http.USER_AGENT,
-            "desktop" to DESKTOP,
+            "desktop" to KeylessSources.DESKTOP_BROWSER,
             "mobile" to MOBILE,
         )
         runBlocking {
@@ -27,7 +28,7 @@ class LiveSearchProbe {
                 for ((who, agent) in identities) {
                     for (query in queries) {
                         val base = source.request(query, 8, "en")
-                        val spec = HttpSpec(base.method, base.url, base.headers + ("User-Agent" to agent), base.body, contentType = base.contentType)
+                        val spec = if (agent == null) base else HttpSpec(base.method, base.url, base.headers + ("User-Agent" to agent), base.body, contentType = base.contentType)
                         val line = runCatching {
                             val r = Http.execute(spec, Http.quickClient, maxBytes = 2 * 1024 * 1024)
                             val parsed = if (r.ok) runCatching { source.parse(r.text) }.getOrElse { null } else null
@@ -59,7 +60,6 @@ class LiveSearchProbe {
     }
 
     private companion object {
-        const val DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         const val MOBILE = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }
 }

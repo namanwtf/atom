@@ -133,11 +133,19 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.15, the current release**
+**4.0.16, the current release**
+
+- **Web search gets results more often:** Bing was answering ATOM's searches with a page without results, and DuckDuckGo showed ATOM's off-screen browser a bot check. ATOM now asks both the way a desktop web browser does, which both answer with full results.
+- **A search that finds nothing says why:** instead of a bare "no results", ATOM is told what each search site answered (for example "blocked", "no answer in time" or "no connection"), so it can explain or try another way. **Settings > Web search and reading > Test** shows the same.
+
+<details>
+<summary><b>Earlier: 4.0.15</b></summary>
 
 - **"Hey ATOM" keeps the conversation going:** say "Hey ATOM" again within 10 minutes and it continues the same chat, so you can reply, correct it or add to what you asked. While a job is still running, what you say goes to that job. Tap **New chat** on the panel to start fresh.
 - **A fuller, livelier light while you talk to ATOM:** a deep glow of colour flows in from every edge and rises from the bottom of the screen, swells as you speak and keeps moving while ATOM thinks. The thin light shown while ATOM works on your phone stays as it was, so it never gets in the way.
 - **Easier to control a running job:** the bar at the top while ATOM works is bigger and solid, with **Talk** and **Stop** right on it. Tap it for large **Type**, **Talk**, **Pause** and **Stop** buttons; approvals open full width with big **Allow** and **Deny** buttons.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.14</b></summary>

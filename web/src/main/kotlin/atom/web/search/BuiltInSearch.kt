@@ -23,6 +23,15 @@ internal object KeylessSources {
 
     private fun headers(lang: String) = mapOf("Accept" to "text/html,application/xhtml+xml", "Accept-Language" to "$lang,en;q=0.8")
 
+    /**
+     * A desktop browser's identity. Measured on live requests (LiveSearchProbe): Bing answers ATOM's own identity and a
+     * phone browser's with a page without results, and DuckDuckGo shows phone browsers a bot check; both give full
+     * results to this one. DuckDuckGo's two direct requests keep ATOM's own identity, which they answer (Lite shows
+     * this one a bot check).
+     */
+    const val DESKTOP_BROWSER =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
     val duckDuckGo = KeylessSource(
         "DuckDuckGo",
         { query, _, lang ->
@@ -41,7 +50,7 @@ internal object KeylessSources {
 
     val bing = KeylessSource(
         "Bing",
-        { query, count, lang -> HttpSpec("GET", bingUrl(query, count), headers(lang)) },
+        { query, count, lang -> HttpSpec("GET", bingUrl(query, count), headers(lang) + ("User-Agent" to DESKTOP_BROWSER)) },
         SearchParsers::bing,
     )
 

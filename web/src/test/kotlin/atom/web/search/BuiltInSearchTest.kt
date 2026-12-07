@@ -238,5 +238,7 @@ class BuiltInSearchTest {
         assertEquals("q=a+b&kl=", specs[1].body)
         assertEquals("https://www.bing.com/search?q=a+b&count=8", specs[2].url)
         assertEquals("https://www.mojeek.com/search?q=a+b", specs[3].url)
+        assertEquals(KeylessSources.DESKTOP_BROWSER, specs[2].headers["User-Agent"], "Bing gets a desktop identity")
+        assertNull(specs[1].headers["User-Agent"], "DuckDuckGo Lite keeps ATOM's own identity")
     }
 }

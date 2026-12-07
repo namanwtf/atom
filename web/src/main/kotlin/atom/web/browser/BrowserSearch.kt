@@ -7,12 +7,12 @@ import android.view.View
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import atom.web.search.KeylessSources
 import atom.web.search.PageRenderer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +98,8 @@ internal class BrowserSearch(context: Context) : PageRenderer {
             WebViewSecurity.apply(this)
             settings.blockNetworkImage = true
             settings.loadsImagesAutomatically = false
-            settings.userAgentString = genericUserAgent(WebSettings.getDefaultUserAgent(app))
+            // A desktop identity: with a phone's, Bing serves a page without results and DuckDuckGo a bot check.
+            settings.userAgentString = KeylessSources.DESKTOP_BROWSER
             setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             val m = resources.displayMetrics
             measure(
@@ -136,9 +137,5 @@ internal class BrowserSearch(context: Context) : PageRenderer {
         /** The JavaScript result is a JSON string literal; null when it is not one. */
         internal fun decode(raw: String): String? =
             runCatching { (Json.parseToJsonElement(raw) as? JsonPrimitive)?.takeIf { it.isString }?.content }.getOrNull()
-
-        /** The device's WebView user agent without its model and build: "(Linux; Android 10; K)", as Chrome reports it. */
-        internal fun genericUserAgent(device: String): String =
-            device.replace(Regex("""\(Linux; Android [^)]*\)"""), "(Linux; Android 10; K)").replace(Regex("""\s*Build/[^\s;)]+"""), "")
     }
 }
