@@ -1992,15 +1992,20 @@ def hey_command(res, text, label):
     """Wake word over the Clock app, then [text] as the final words. Returns the runs known before, or None."""
     sh("am start -W -a android.intent.action.SHOW_ALARMS")
     time.sleep(3)
+    # The slow state reads come before the wake word: on a busy emulator they took 26 s, longer than "Hey ATOM" waits
+    # for words (14 s), so it gave up listening before the command arrived.
+    known = run_ids()
+    freeze_clock()
     out = hey_overlay("wake")
     if not res.check("shown=true" in out, f"{label}: the overlay takes the wake word ({out})"):
+        hey_overlay("cancel")
         return None
     time.sleep(2)
     hey_overlay("partial", text=text)
-    known = run_ids()
-    freeze_clock()
     out = hey_overlay("final", text=text)
     if not res.check("taken=true" in out, f"{label}: the command runs in place ({out})"):
+        # "Didn't catch that" stays until closed; left open it covers the next scenarios' screens.
+        hey_overlay("cancel")
         return None
     return known
 
