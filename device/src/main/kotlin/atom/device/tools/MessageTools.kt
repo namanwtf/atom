@@ -68,7 +68,7 @@ internal class MessageTools(context: Context) {
                 return@SimpleTool ToolResult.error(PermissionAsks.toolMessage(app, contactsAsk(), "Finding $to in the contacts"))
             }
             val candidates = try {
-                withContext(Dispatchers.IO) { candidates(to) }
+                withContext(Dispatchers.IO) { contactNumbers(to) }
             } catch (e: SecurityException) {
                 return@SimpleTool ToolResult.error("Android refused access to the contacts: ${e.message}. Check Atom's Permissions page.")
             }
@@ -247,7 +247,7 @@ internal class MessageTools(context: Context) {
     }
 
     /** Phone numbers of contacts the provider's name filter matches (display name and nicknames). */
-    private fun candidates(name: String): List<ContactMatch.Candidate> {
+    private fun contactNumbers(name: String): List<ContactMatch.Candidate> {
         val uri = Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(name))
         val columns = arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.CommonDataKinds.Phone.NUMBER)
         return app.contentResolver.query(uri, columns, null, null, null)?.use { c ->
