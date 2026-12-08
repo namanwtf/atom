@@ -2991,16 +2991,35 @@ def setup():
     shot("e2e_00_home")
 
 
-def shard_keys(keys, shard):
-    """The scenario keys one CI machine runs when the list is split over several ("1/2" = the first of two).
+# Seconds each scenario took on a GitHub machine (the e2e run of 8 Dec 2026), for splitting the list evenly. A new or
+# unmeasured scenario counts as SHARD_DEFAULT_SECONDS.
+SHARD_SECONDS = {
+    "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
+    "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
+    "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "l": 58,
+}
+SHARD_DEFAULT_SECONDS = 300
 
-    Every other scenario in list order goes to the same machine, so the long ones spread evenly and each machine keeps
-    the list's order (the reboot check stays last). The not-scored warm-up "0" runs on every machine."""
+
+def shard_keys(keys, shard):
+    """The scenario keys one CI machine runs when the list is split over several ("1/3" = the first of three).
+
+    Longest first, each scenario goes to the machine with the least measured time so far, so every machine finishes
+    at about the same time; each machine still runs its scenarios in list order (the reboot check stays last). The
+    not-scored warm-up "0" runs on every machine."""
     if not shard:
         return set(keys)
     index, count = (int(x) for x in shard.split("/"))
     scored = [k for k in keys if k != "0"]
-    return {k for i, k in enumerate(scored) if i % count == index - 1} | ({"0"} if "0" in keys else set())
+    load = [0] * count
+    mine = set()
+    for k in sorted(scored, key=lambda k: (-SHARD_SECONDS.get(k, SHARD_DEFAULT_SECONDS), scored.index(k))):
+        m = load.index(min(load))
+        load[m] += SHARD_SECONDS.get(k, SHARD_DEFAULT_SECONDS)
+        if m == index - 1:
+            mine.add(k)
+    return mine | ({"0"} if "0" in keys else set())
 
 
 def main():
