@@ -516,6 +516,30 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         }
     }
 
+    // ------------------------------------------------------------------ Steps that worked (LearnedSteps)
+
+    /** Requests a person made; scheduled and automation runs neither teach nor use learned steps. */
+    private fun learnsFrom(source: RunSource): Boolean = source != RunSource.Automation && source != RunSource.Schedule
+
+    private fun learnedFile(): java.io.File = java.io.File(app.filesDir, "atom4_learned_steps.json")
+
+    private val learnedLock = Any()
+
+    /** Keeps the steps of a finished run ([run]: its stored entries) for requests like [prompt]. */
+    private fun learn(prompt: String, run: List<StoredMessage>) {
+        val results = run.filter { it.kind == EntryKind.Message && it.message.role == Role.Tool }.associateBy { it.message.toolCallId }
+        val calls = run.filter { it.kind == EntryKind.Message && it.message.role == Role.Assistant }
+            .flatMap { it.message.toolCalls }
+            .map { c -> results[c.id].let { r -> LearnedSteps.Call(c.name, c.argumentsJson, r?.message?.text, r?.isError ?: true) } }
+        val routine = LearnedSteps.learn(prompt, calls, System.currentTimeMillis()) ?: return
+        runCatching {
+            synchronized(learnedLock) {
+                val file = learnedFile()
+                LearnedSteps.save(file, LearnedSteps.add(LearnedSteps.load(file), routine))
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ For subagents
 
     /** The tools of run [runId] (a [ToolContext.taskId]), without the run's own lease and history tools. */
@@ -994,7 +1018,17 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() } ?: basePrompt
                 // The clock time rides on the latest user message, so the system prompt (and the cached prefix) stays
                 // the same all day. Character chats keep their own framing.
-                val messages = if (character == null) SystemPrompt.withTime(history.messages) else history.messages
+                // Steps that worked for a similar request before (LearnedSteps) go with this request only, as a hint.
+                val learned = if (character == null && request.regenerate == null && learnsFrom(request.source)) {
+                    request.prompt?.let { p -> runCatching { LearnedSteps.match(p, LearnedSteps.load(learnedFile())) }.getOrNull() }
+                } else {
+                    null
+                }
+                val messages = if (character == null) {
+                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.let(LearnedSteps::hint))
+                } else {
+                    history.messages
+                }
                 val config = baseConfig.copy(systemPrompt = systemPrompt)
                 if (debuggable) logRequestSize(systemPrompt, messages, exposure.specs(), registry.specs, config)
                 val notice = listOfNotNull(
@@ -1515,6 +1549,12 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     atom.core.agent.TaskStatus.Failed -> atom.app.R.string.run_check_failed
                 }
                 stored += StoredMessage.notice(app.getString(res, v.evidence)).copy(isError = v.status == atom.core.agent.TaskStatus.Failed)
+            }
+            // A phone task checked and found done teaches its steps for next time (LearnedSteps).
+            if (outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Verified && request.regenerate == null &&
+                learnsFrom(request.source)
+            ) {
+                request.prompt?.let { prompt -> learn(prompt, stored.drop(turnStart.coerceIn(0, stored.size))) }
             }
             val final = request.regenerate?.let { regenerated(it) } ?: snapshot()
             saved = runCatching { graph.conversations.save(final) }.isSuccess

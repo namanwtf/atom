@@ -1,0 +1,75 @@
+package atom.app.agent
+
+import atom.core.llm.ChatMessage
+import atom.core.llm.ContentPart
+import atom.core.llm.Role
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LearnedStepsTest {
+    private fun call(name: String, args: String, result: String?, error: Boolean = false) = LearnedSteps.Call(name, args, result, error)
+
+    private val orderRun = listOf(
+        call("read_screen", "{}", "app: launcher"),
+        call("open_app", """{"app":"swiggy"}""", "Opened Swiggy (in.swiggy.android)"),
+        call("tap", """{"id":"n4"}""", "Tapped n4 \"Reorder\"\nOutcome: done"),
+        call("tap", """{"id":"n9"}""", "Tapped n9 \"Biryani House\"\nOutcome: done"),
+        call("type_text", """{"text":"no onions please","id":"n12"}""", "Typed 16 chars into n12"),
+        call("tap", """{"id":"n20"}""", "Tapped n20 \"Proceed\""),
+        call("tap", """{"id":"n21"}""", "Element n21 is stale", error = true),
+    )
+
+    @Test
+    fun aVerifiedRunTeachesItsStepsWithoutWhatWasTyped() {
+        val r = assertNotNull(LearnedSteps.learn("Order my usual from Biryani House on Swiggy", orderRun, now = 1))
+        assertEquals(listOf("Swiggy"), r.apps)
+        assertEquals(
+            listOf("open the app Swiggy", "tap \"Reorder\"", "tap the item named in the request", "type the text", "tap \"Proceed\""),
+            r.steps,
+        )
+        assertFalse(r.steps.any { "onions" in it }, "typed text is never kept")
+    }
+
+    @Test
+    fun aRunThatNeverOpenedAnAppTeachesNothing() {
+        assertNull(LearnedSteps.learn("Turn on do not disturb", listOf(call("set_dnd", "{}", "DND on")), now = 1))
+    }
+
+    @Test
+    fun aSimilarRequestForTheSameAppMatches() {
+        val saved = listOf(assertNotNull(LearnedSteps.learn("Order my usual from Biryani House on Swiggy", orderRun, now = 1)))
+        assertNotNull(LearnedSteps.match("order my usual on swiggy", saved))
+        assertNull(LearnedSteps.match("order my usual on zomato", saved), "another app")
+        assertNull(LearnedSteps.match("what's the weather", saved))
+    }
+
+    @Test
+    fun theHintGoesOnTheLatestUserMessageOnly() {
+        val msgs = listOf(
+            ChatMessage(Role.User, listOf(ContentPart.Text("first"))),
+            ChatMessage(Role.Assistant, listOf(ContentPart.Text("ok"))),
+            ChatMessage(Role.User, listOf(ContentPart.Text("order my usual on swiggy"))),
+        )
+        val out = LearnedSteps.withHint(msgs, "[Steps]")
+        assertEquals("first", out[0].text)
+        assertTrue(out[2].text.endsWith("[Steps]"))
+        assertEquals(msgs, LearnedSteps.withHint(msgs, null))
+    }
+
+    @Test
+    fun savingKeepsOneRoutinePerRequestAndSurvivesAReload() {
+        val a = assertNotNull(LearnedSteps.learn("Order my usual from Biryani House on Swiggy", orderRun, now = 1))
+        val b = a.copy(savedAt = 2)
+        val list = LearnedSteps.add(LearnedSteps.add(emptyList(), a), b)
+        assertEquals(1, list.size)
+        val file = File.createTempFile("learned", ".json").apply { deleteOnExit() }
+        LearnedSteps.save(file, list)
+        assertEquals(list, LearnedSteps.load(file))
+        assertEquals(emptyList(), LearnedSteps.load(File(file.path + ".missing")))
+    }
+}
