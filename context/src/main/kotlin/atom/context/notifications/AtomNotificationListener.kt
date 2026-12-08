@@ -102,7 +102,8 @@ class AtomNotificationListener : NotificationListenerService() {
                 title = title.take(300),
                 text = text.take(2_000),
                 conversation = e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString(),
-                category = n.category,
+                // A conversation (MessagingStyle) is a message even when the app does not file it as one.
+                category = n.category ?: if (messages.isNotEmpty()) Notification.CATEGORY_MESSAGE else null,
             )
         }
 

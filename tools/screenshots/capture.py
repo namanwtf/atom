@@ -423,6 +423,28 @@ def routines(p):
     back()
 
 
+def today_pass(p):
+    """Today with clearly fake sample data (E2eProvider's today_sample): the screen, the card on the empty home and
+    the widget's real views (atom.app.debug.WidgetPreviewActivity). The sample is switched off again afterwards."""
+    print("[capture] " + sh(f"content call --uri content://{PKG}.e2e --method today_sample --arg on").strip()[:200])
+    try:
+        launch("today", wait=3)
+        shot(p + "30_today")
+        sh("input swipe 540 1800 540 500 300")
+        time.sleep(1)
+        shot(p + "30_today_scrolled")
+        back()
+        # Back on the empty home: the compact Today card sits above the suggestions.
+        launch(wait=3)
+        shot(p + "31_home_today_card")
+        sh(f"am start -W -n {PKG}/atom.app.debug.WidgetPreviewActivity")
+        time.sleep(3)
+        shot(p + "32_today_widget")
+        back()
+    finally:
+        print("[capture] " + sh(f"content call --uri content://{PKG}.e2e --method today_sample --arg off").strip()[:200])
+
+
 def character_detail(p):
     """Opens the built-in character from the library: its detail screen once crashed the whole app."""
     try:
@@ -814,6 +836,11 @@ def main():
         back()
 
     character_detail(p)
+    if not only or "today" in only.split(","):
+        try:
+            today_pass(p)
+        except Exception as e:  # a failure here must not lose the other screenshots
+            print(f"[capture] Today pass failed: {e}")
     if not only:
         failed_run_report(p)
         routines(p)

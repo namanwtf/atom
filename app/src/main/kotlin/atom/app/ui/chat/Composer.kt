@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -93,6 +95,8 @@ internal class ComposerCallbacks(
     val onSendNow: (Long) -> Unit,
     /** The context ring opens the session stats (with "Compact context"). */
     val onStats: () -> Unit = {},
+    /** Lets the chat put the cursor in the composer (Ask ATOM from the widget or Today). */
+    val focusRequester: FocusRequester? = null,
 )
 
 /**
@@ -172,7 +176,7 @@ internal fun Composer(
                     textStyle = textStyle.copy(color = colors.onSurface),
                     cursorBrush = SolidColor(colors.primary),
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(callbacks.focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

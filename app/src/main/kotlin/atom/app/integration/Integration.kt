@@ -92,6 +92,8 @@ internal object Integration {
         AtomNotificationListener.postedHook = AtomNotificationListener.PostedHook { r ->
             val events = Automations.notificationEvents
             if (events.wanted) events.onNotificationPosted(r.packageName, r.appLabel, r.title, r.text)
+            // The Today widget shows chats waiting: a new chat redraws it, at most once a minute.
+            atom.app.today.TodayWidgets.onNotification(app, r.packageName, r.category, r.conversation)
         }
         Accessibility.appOpenHook = object : Accessibility.AppOpenHook {
             override val watching: Boolean get() = Automations.appOpenEvents.watchedPackages.isNotEmpty()

@@ -863,6 +863,29 @@ def s_notification_history(res):
     res.check(found is not None, "ordinary notification recorded in the history")
 
 
+def s_today(res):
+    """zo. Today: a chat notification posted on the phone is listed under Messages waiting, on the screen too."""
+    post_notification("-S messaging --conversation 'E2E Sam' --message 'E2E Sam:Lunch at noon?' -t 'E2E Sam' tag5 'Lunch at noon?'")
+    out = ""
+    found = False
+    for _ in range(10):
+        time.sleep(2)
+        out = call("today")
+        if "E2E Sam" in out:
+            found = True
+            break
+    res.notes.append(f"today: {out[:200]}")
+    res.check(found, "the chat is in Today's data")
+    launch("today", wait=3)
+    shown = on_screen()
+    shot(f"e2e_{res.key}_today")
+    res.check(any("E2E Sam" in s for s in shown), "the Today screen lists the chat")
+    res.check(any(s == "Messages waiting" for s in shown), "under Messages waiting")
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+    res.check(app_alive(), "app alive")
+
+
 def wake_state():
     return state().get("wake", "")
 
@@ -2834,6 +2857,7 @@ SCENARIOS = [
     ("zm", "Theme setting: Dark kept across a kill and a rotation", s_theme_setting),
     ("zn", "Stopped mid-task: the chat ends with a summary of the steps", s_stop_summary),
     ("sm", "Smart model: easy prompt on the light model, hard prompt on the strong one", s_smart_routing),
+    ("zo", "Today: a new chat notification shows under Messages waiting", s_today),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 

@@ -64,6 +64,15 @@ object Automations {
 
     private fun runtimeOrNull(): AutomationRuntime? = appContext?.let { AutomationRuntime.get(it) }
 
+    /**
+     * The saved tasks and their recent runs, read-only, for views outside this module (the app's Today screen).
+     * The first call in a process reads the state file: call it off the main thread.
+     */
+    fun snapshot(context: Context): Snapshot {
+        attachIfNeeded(context)
+        return AutomationRuntime.get(context).state.value
+    }
+
     /** For the notification listener. */
     val notificationEvents: NotificationEvents = object : NotificationEvents {
         override val wanted: Boolean

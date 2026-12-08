@@ -88,5 +88,32 @@
         <receiver
             android:name=".service.TaskActionReceiver"
             android:exported="false" />
+
+        <!-- "ATOM Today" home-screen widget. No timer: redrawn on events only (see TodayWidgets). -->
+        <receiver
+            android:name=".today.TodayWidgetProvider"
+            android:exported="false"
+            android:label="@string/today_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
+        </receiver>
+
+        <!-- Today's morning brief and the widget's day change. Off until the brief is switched on or a widget is
+             added (TodayAlarms.sync), so boot and clock changes never start ATOM for nothing. -->
+        <receiver
+            android:name=".today.TodayReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
