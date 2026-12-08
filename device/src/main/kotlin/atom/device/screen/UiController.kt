@@ -148,6 +148,7 @@ internal object UiController {
                     .mapNotNull { it.title?.toString()?.takeIf(String::isNotBlank) }
                 if (others.isNotEmpty()) append("\nother windows: ").append(others.joinToString(", "))
                 append('\n').append(result.text)
+                Interruptions.hint(root.packageName?.toString(), result.labels)?.let { append('\n').append(it) }
             }
         } finally {
             windows.forEach { it.release() }
