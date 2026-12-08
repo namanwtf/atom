@@ -58,7 +58,9 @@ class ActionLedger {
         }
         val outcome = result.outcome ?: Verification.infer(result) ?: return
         if (outcome == ActionOutcome.Confirmed) {
-            steps.filter { it.tool == name || (it.error && name !in Verification.MOVES_ONLY) }.forEach { it.settled = true }
+            steps.filter {
+                it.tool == name || (it.error && name !in Verification.MOVES_ONLY) || Verification.finishes(name, result, it.tool)
+            }.forEach { it.settled = true }
         }
         steps += Step(name, Verification.label(result, name), outcome, key = key)
     }
@@ -87,6 +89,16 @@ class ActionLedger {
 
 /** Wording and parsing for checking phone actions; plain functions so they are easy to test. */
 object Verification {
+    /**
+     * Whether a confirmed [name] call (with [result]) finishes an earlier open [openTool] step by hand: send_message
+     * left a text unsent or unconfirmed, and the model then tapped the chat's Send button itself and it worked.
+     */
+    fun finishes(name: String, result: ToolResult, openTool: String): Boolean =
+        openTool == "send_message" && name == "tap" && TAPPED_SEND.containsMatchIn(result.text)
+
+    /** "Tapped n12 "Send"", "Tapped "Send message"": a tap on a Send button (not "Send money", which asks first). */
+    private val TAPPED_SEND = Regex("""\bTapped\b[^"\n]*"Send(?: (?:message|sms|text|mms))?"""", RegexOption.IGNORE_CASE)
+
     /** Screen tools that only move what is shown: a confirmed one does not settle a failed action ([ActionLedger]). */
     val MOVES_ONLY: Set<String> = setOf("scroll", "swipe")
 

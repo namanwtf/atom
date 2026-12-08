@@ -54,6 +54,27 @@ class VerificationTest {
     }
 
     @Test
+    fun tappingSendByHandFinishesAnUnconfirmedSendMessage() {
+        val send = T("send_message", Risk.Act, usesPhoneUi = true)
+        val unsent = ToolResult("Outcome: submitted, unconfirmed. Tapped Send for \"hi\" to Sam in Messages, but the message was not seen in the chat.", outcome = ActionOutcome.Unconfirmed)
+        val ledger = ActionLedger()
+        ledger.record("send_message", send, unsent)
+        // Another tap that worked does not count; the Send button does.
+        ledger.record("tap", tap, landed)
+        assertEquals(1, ledger.open().size)
+        ledger.record("tap", tap, ToolResult.ok("Outcome: done. Tapped n31 \"Send\"; screen settled; foreground: com.google.android.apps.messaging."))
+        assertTrue(ledger.open().isEmpty())
+        assertEquals(TaskStatus.Verified, ledger.verdict()?.status)
+        // Failed (still in the box) is finished the same way; "Send money" is not a Send button.
+        val failed = ActionLedger()
+        failed.record("send_message", send, ToolResult("Outcome: failed. Tapped Send, still in the box.", isError = true, outcome = ActionOutcome.Failed))
+        failed.record("tap", tap, ToolResult.ok("Outcome: done. Tapped n9 \"Send money\"; screen settled."))
+        assertEquals(TaskStatus.Failed, failed.verdict()?.status)
+        failed.record("tap", tap, ToolResult.ok("Outcome: done. Tapped \"Send message\"; screen settled."))
+        assertEquals(TaskStatus.Verified, failed.verdict()?.status)
+    }
+
+    @Test
     fun anUnconfirmedTapStaysOpenUntilARetryWorks() {
         val ledger = ActionLedger()
         ledger.record("tap", tap, missed)
