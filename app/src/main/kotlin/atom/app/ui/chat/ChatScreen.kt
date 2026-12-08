@@ -118,6 +118,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -188,6 +190,7 @@ fun ChatScreen(
     permissionsNeedAttention: Boolean = false,
     onOpenRoute: ((String) -> Unit)? = null,
     onOpenProviderKey: ((String) -> Unit)? = null,
+    onOpenToday: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val rows by vm.drawer.collectAsStateWithLifecycle()
@@ -226,6 +229,18 @@ fun ChatScreen(
         prefill?.let {
             input.setTextAndPlaceCursorAtEnd(it)
             vm.consumePrefill()
+        }
+    }
+    // Ask ATOM (widget, Today): the cursor goes into the composer and the keyboard comes up.
+    val composerFocus = remember { FocusRequester() }
+    val focusComposer by vm.focusComposer.collectAsStateWithLifecycle()
+    val softKeyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusComposer) {
+        if (focusComposer) {
+            vm.consumeFocus()
+            kotlinx.coroutines.delay(300)
+            runCatching { composerFocus.requestFocus() }
+            softKeyboard?.show()
         }
     }
     LaunchedEffect(events) {
@@ -311,6 +326,7 @@ fun ChatScreen(
         onReportProblem = onOpenRoute?.let { open -> closeThen { open(ReportRoutes.forConversation(state.conversationId)) } },
         onPermissions = closeThen(permissions),
         onSettings = closeThen(onOpenSettings),
+        onToday = onOpenToday?.let { closeThen(it) },
     )
 
     val actions = MessageActions(
@@ -384,6 +400,7 @@ fun ChatScreen(
         onRemoveQueued = vm::removeQueued,
         onSendNow = vm::sendNow,
         onStats = { showStats = true },
+        focusRequester = composerFocus,
     )
 
     val drawerContent: @Composable () -> Unit = {
@@ -439,6 +456,7 @@ fun ChatScreen(
                 onSuggestion = { prompt ->
                     if (vm.send(prompt)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
+                onOpenToday = onOpenToday,
             )
         }
         if (wide) {
@@ -693,6 +711,7 @@ private fun ChatPane(
     onStats: () -> Unit,
     onExport: () -> Unit,
     onSuggestion: (String) -> Unit,
+    onOpenToday: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
     val bg = MaterialTheme.colorScheme.background
@@ -701,6 +720,7 @@ private fun ChatPane(
     val bars = with(density) { PaddingValues(top = topPx.toDp(), bottom = bottomPx.toDp()) }
     val context = LocalContext.current
     val home by vm.home.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
     // The transcript is the glass source; the bands blur it only while it actually sits under them.
     val glass = rememberGlassState()
     val cover = remember { BarCover() }
@@ -722,6 +742,8 @@ private fun ChatPane(
                 },
                 onSuggestion = onSuggestion,
                 onOpenSetup = onOpenSetup,
+                today = if (onOpenToday != null) today else emptyList(),
+                onOpenToday = onOpenToday ?: {},
             )
             else -> TranscriptList(
                 state = state,
@@ -1169,6 +1191,8 @@ private fun EmptyState(
     onOpenUsageAccess: () -> Unit,
     onSuggestion: (String) -> Unit,
     onOpenSetup: () -> Unit,
+    today: List<atom.app.today.WidgetRow>,
+    onOpenToday: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val keyboardOpen = WindowInsets.isImeVisible
@@ -1191,7 +1215,7 @@ private fun EmptyState(
             if (character != null) {
                 CharacterEmpty(character)
             } else {
-                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess)
+                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess, today, onOpenToday)
             }
         }
     }
@@ -1224,6 +1248,8 @@ private fun HomeEmpty(
     onSuggestion: (String) -> Unit,
     onOpenSetup: () -> Unit,
     onOpenUsageAccess: () -> Unit,
+    today: List<atom.app.today.WidgetRow>,
+    onOpenToday: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1249,6 +1275,7 @@ private fun HomeEmpty(
                 Column {
                     Spacer(Modifier.height(26.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (today.isNotEmpty()) TodayCard(today, onOpenToday)
                         home?.suggestions.orEmpty().chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { s ->
@@ -1296,6 +1323,47 @@ private fun SuggestionCard(icon: ImageVector, title: String, modifier: Modifier,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** The compact Today card above the chips: up to three rows from Today; tapping it opens the Today screen. */
+@Composable
+private fun TodayCard(rows: List<atom.app.today.WidgetRow>, onOpen: () -> Unit) {
+    val ink = homeInk()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(15.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(ink.cardFill)
+            .border(0.5.dp, ink.cardBorder, shape)
+            .clickable(onClick = onOpen)
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).background(ink.accent(0.16f, 0.10f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Today, null, Modifier.size(15.dp), tint = colors.primary)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.today_title),
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(ChatGlyphs.Chevron, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+        }
+        rows.forEach { r ->
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.padding(start = 38.dp)) {
+                Text(r.title, fontSize = 13.5.sp, lineHeight = 18.sp, color = colors.onSurface.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (r.detail.isNotBlank()) {
+                    Text(r.detail, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 

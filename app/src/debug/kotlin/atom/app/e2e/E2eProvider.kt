@@ -236,6 +236,24 @@ class E2eProvider : ContentProvider() {
                 atom.device.screen.ActionFaults.missTaps = arg?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
                 "missTaps=${atom.device.screen.ActionFaults.missTaps}"
             }
+            // Today: "today_sample" with --arg on|off swaps the phone's data for clearly fake sample data (screenshots);
+            // "today" prints what Today shows now (the brief's line and the chats waiting); "today_brief" posts the
+            // morning brief now.
+            "today_sample" -> {
+                val on = !arg.equals("off", ignoreCase = true)
+                atom.app.debug.TodaySample.on(on)
+                atom.app.today.TodayWidgets.refresh(ctx)
+                "today sample ${if (on) "on" else "off"}"
+            }
+            "today" -> runBlocking(Dispatchers.IO) {
+                val (_, m) = atom.app.today.TodaySource.model(ctx)
+                // Chats first, without previews: the e2e runner reads the result up to the first comma.
+                "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | " + atom.app.today.BriefText.title(m)
+            }
+            "today_brief" -> runBlocking(Dispatchers.IO) {
+                atom.app.today.MorningBrief.post(ctx)
+                "brief posted"
+            }
             else -> "unknown method $method"
         }
         result.putString("result", message)

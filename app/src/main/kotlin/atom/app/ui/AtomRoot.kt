@@ -46,6 +46,9 @@ import atom.app.ui.setup.SetupScreen
 import atom.app.ui.report.ReportRoutes
 import atom.app.ui.report.ReportScreen
 import atom.app.integration.NavRequests
+import atom.app.today.TodayRoutes
+import atom.app.today.TodayScreen
+import atom.app.today.TodayViewModel
 import atom.characters.ui.CharacterRoutes
 import atom.device.feature.DeviceFeature
 import atom.device.ui.PermissionAskHost
@@ -206,6 +209,21 @@ fun AtomRoot(settings: AppSettings) {
                     permissionsNeedAttention = permissionsNeedAttention,
                     onOpenRoute = ::push,
                     onOpenProviderKey = { id -> push(Routes.PROVIDER + id) },
+                    onOpenToday = { push(TodayRoutes.TODAY) },
+                )
+                TodayRoutes.TODAY -> TodayScreen(
+                    vm = graphViewModel { TodayViewModel(context.applicationContext) },
+                    onBack = ::pop,
+                    onCompose = { text ->
+                        chatVm.compose(text)
+                        stack = listOf(Routes.CHAT)
+                    },
+                    onAsk = { prompt ->
+                        chatVm.ask(prompt)
+                        stack = listOf(Routes.CHAT)
+                    },
+                    onOpenRoute = ::push,
+                    onOpenConversation = { id -> nav.openChat(id) },
                 )
                 Routes.MODELS, Routes.ON_DEVICE, Routes.TITLES, Routes.SMART -> ModelsScreen(
                     vm = graphViewModel { ModelsViewModel(context.applicationContext, it) },

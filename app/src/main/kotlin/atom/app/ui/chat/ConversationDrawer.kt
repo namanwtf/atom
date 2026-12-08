@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.ImportContacts
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -117,6 +118,7 @@ internal class DrawerCallbacks(
     val onReportProblem: (() -> Unit)?,
     val onPermissions: () -> Unit,
     val onSettings: () -> Unit,
+    val onToday: (() -> Unit)? = null,
 )
 
 /** Amber badge for "something needs attention". */
@@ -308,12 +310,13 @@ private fun AttentionRow(onClick: () -> Unit) {
     }
 }
 
-/** The workbench card: Models (with the active model), Characters, Tools, Skills, Scheduled Tasks, Report a problem. */
+/** The workbench card: Today, Models (with the active model), Characters, Tools, Skills, Scheduled Tasks, Report a problem. */
 @Composable
 private fun Workbench(activeModel: String?, callbacks: DrawerCallbacks) {
     val colors = MaterialTheme.colorScheme
     val entries = buildList<Triple<ImageVector, Int, () -> Unit>> {
         // The same monochrome Material Rounded glyphs as the matching Settings rows.
+        callbacks.onToday?.let { add(Triple(Icons.Rounded.Today, R.string.today_title, it)) }
         add(Triple(Icons.Rounded.Cloud, R.string.screen_models, callbacks.onModels))
         callbacks.onCharacters?.let { add(Triple(Icons.Rounded.SportsBar, R.string.drawer_characters, it)) }
         callbacks.onTools?.let { add(Triple(Icons.Rounded.Dashboard, R.string.drawer_tools, it)) }
@@ -323,12 +326,12 @@ private fun Workbench(activeModel: String?, callbacks: DrawerCallbacks) {
     }
     // The foundation's Miuix card and arrow rows (icon, title, end value, arrow).
     Group(Modifier.padding(horizontal = 16.dp)) {
-        entries.forEachIndexed { i, (icon, title, onClick) ->
+        entries.forEach { (icon, title, onClick) ->
             ArrowRow(
                 title = stringResource(title),
                 onClick = onClick,
                 icon = icon,
-                value = if (i == 0) activeModel ?: stringResource(R.string.home_not_set) else null,
+                value = if (title == R.string.screen_models) activeModel ?: stringResource(R.string.home_not_set) else null,
             )
         }
     }
