@@ -2904,13 +2904,26 @@ def setup():
     shot("e2e_00_home")
 
 
+def shard_keys(keys, shard):
+    """The scenario keys one CI machine runs when the list is split over several ("1/2" = the first of two).
+
+    Every other scenario in list order goes to the same machine, so the long ones spread evenly and each machine keeps
+    the list's order (the reboot check stays last). The not-scored warm-up "0" runs on every machine."""
+    if not shard:
+        return set(keys)
+    index, count = (int(x) for x in shard.split("/"))
+    scored = [k for k in keys if k != "0"]
+    return {k for i, k in enumerate(scored) if i % count == index - 1} | ({"0"} if "0" in keys else set())
+
+
 def main():
     only = set(a.lower() for a in sys.argv[1:]) or set(filter(None, os.environ.get("E2E_ONLY", "").lower().split(",")))
+    mine = shard_keys([s[0] for s in SCENARIOS], os.environ.get("E2E_SHARD", "").strip())
     setup()
     results = []
     gone = None
     for key, title, fn, *flags in SCENARIOS:
-        if only and key not in only and key != "0":
+        if key not in mine or (only and key not in only and key != "0"):
             continue
         res = Result(key, title, core=flags[0] if flags else True)
         results.append(res)
