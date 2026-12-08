@@ -2178,6 +2178,14 @@ def s_share_text(res):
     res.tools = names(run)
     res.check(completed(run), f"finished ({run['phase']})")
     res.check("42" in answer(run), f"answered 42 ({answer(run)[:80]!r})")
+    # Text selected in another app, then "Ask ATOM" from its text menu, lands in the composer the same way.
+    picked = "the selected words about penguins"
+    sh("am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "
+       + shlex.quote(picked) + f" -n {PKG}/atom.app.ui.chat.ProcessTextAlias")
+    time.sleep(6)
+    f = composer_field()
+    shot(f"e2e_{res.key}_selected")
+    res.check(f is not None and "penguins" in f[0], f"text selected in another app is in the composer ({f and f[0]!r})")
 
 
 def memory_text():
@@ -2822,7 +2830,7 @@ SCENARIOS = [
     ("za", "Hey ATOM: Back keeps the run, X stops it, screen off closes the result", s_hey_close_midrun),
     ("zb", "Long chat: five typed turns, recalls the first, survives a kill", s_long_conversation),
     ("zc", "Deny an approval: the command does not run, the run ends", s_deny_approval),
-    ("zd", "Share text into ATOM: composer prefilled, sending runs it", s_share_text),
+    ("zd", "Share or select text into ATOM: composer prefilled, sending runs it", s_share_text),
     ("ze", "Memory across conversations: remembered, recalled in a new chat", s_memory),
     ("zf", "Background result notification opens its conversation", s_result_notification),
     ("zg", "Approval in the background: Open to review, Allow in ATOM", s_approve_from_shade),
