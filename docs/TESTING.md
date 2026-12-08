@@ -106,6 +106,7 @@ Confirmations the agent asks for are approved, as the person at the phone would.
 | zl | Conversation list: a chat, then the drawer | Search finds it by a word in it, Rename is saved, Delete removes the file and the row |
 | zm | Theme setting: Appearance > Theme mode Dark with the phone in light mode, the app killed and reopened, the phone turned; then Follow system | The chat turns dark (screen brightness), stays dark after the kill and the rotation, and Follow system brings the light theme back |
 | zn | Stopped mid-task: a multi-step task stopped after its first finished step | The run ends Cancelled and the chat ends with visible text before the Stopped notice: ATOM's summary of the steps ("Stopped after N steps… Done: …"), or the model's own answer if it landed first |
+| zo | Texting (optional): `send_message` alone (debug hook `run_tool`, no model) to 5551234, then "Text 5551234 that I'm running late." Skipped when the image has no app for `smsto:` links | The tool reports done (it tapped the SMS app's Send itself and saw the text leave the box) and the text is in the phone's SMS store as sent, outbox or queued (not a draft); in the task `send_message` is called, no approval is asked, and the message is stored as sent |
 
 Bubble send (h): the mini chat moves up for the on-screen keyboard, and the accessibility bounds of its nodes can still
 be those from before the move, so a tap on Send landed on the keyboard's Enter key. The runner therefore closes the
