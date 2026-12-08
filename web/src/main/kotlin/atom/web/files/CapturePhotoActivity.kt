@@ -27,7 +27,7 @@ class CapturePhotoActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         id = intent.getStringExtra(EXTRA_ID)
         val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse)
-        if (id == null || uri == null || id !in pending) {
+        if (id == null || uri == null || !pending.containsKey(id)) {
             finish()
             return
         }
