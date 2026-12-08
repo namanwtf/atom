@@ -30,8 +30,10 @@ internal open class SimpleTool(
 
     override fun usesPhoneUiFor(args: JsonObject): Boolean = phoneUiFor?.invoke(args) ?: usesPhoneUi
 
-    override fun riskFor(args: JsonObject): Risk =
-        if (guard != null && runCatching { guard.invoke(args) }.getOrNull() != null) Risk.Sensitive else risk
+    override fun riskFor(args: JsonObject): Risk {
+        val g = guard ?: return risk
+        return if (runCatching { g(args) }.getOrNull() != null) Risk.Sensitive else risk
+    }
 
     override fun approvalRequest(args: JsonObject): ApprovalRequest? = guard?.let { g -> runCatching { g(args) }.getOrNull() }
 
