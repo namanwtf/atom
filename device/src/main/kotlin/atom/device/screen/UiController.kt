@@ -60,7 +60,22 @@ internal object UiController {
      * id to the label its line showed in the latest read of this task, kept (as text only) when the live nodes are
      * dropped, so an id the model still holds can be found again by what it said. Touched only on [ui].
      */
+    @Volatile
     private var lastLabels: Map<String, String> = emptyMap()
+
+    /** The app the latest read showed, for approval prompts. */
+    @Volatile
+    private var lastApp: String = ""
+
+    /**
+     * What the element [id] showed in the latest read (or [id] itself when the model named the element by its text),
+     * for deciding before a tap whether it pays, deletes or posts ([SensitiveTaps]). Safe from any thread.
+     */
+    fun labelOf(id: String): String? =
+        lastLabels[keyOf(id)]?.takeIf { it.isNotBlank() } ?: id.takeIf { ElementNames.isName(it) }
+
+    /** The package of the app the latest read showed, or "". */
+    fun lastAppPackage(): String = lastApp
 
     /** A new task starts: ids from an earlier task's reads mean nothing to it. */
     fun newTask() {
@@ -122,6 +137,7 @@ internal object UiController {
             raw.forEach { if (it !in kept) it.release() }
             replaceRegistry(keep)
             lastLabels = result.labels
+            lastApp = root.packageName?.toString().orEmpty()
             ShellUi.forget()
 
             buildString {

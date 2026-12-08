@@ -1,6 +1,7 @@
 package atom.device.tools
 
 import android.content.Context
+import atom.core.tool.ApprovalRequest
 import atom.core.tool.Risk
 import atom.core.tool.Tool
 import atom.core.tool.ToolArgumentException
@@ -13,10 +14,12 @@ import atom.core.tool.schema
 import atom.core.tool.string
 import atom.device.Accessibility
 import atom.device.screen.Screenshots
+import atom.device.screen.SensitiveTaps
 import atom.device.screen.ShellUi
 import atom.device.screen.TapArea
 import atom.device.screen.UiController
 import atom.device.screen.UiError
+import kotlinx.serialization.json.JsonObject
 
 internal class UiTools(private val context: Context) {
 
@@ -97,6 +100,8 @@ internal class UiTools(private val context: Context) {
             string("area", "Region \"left,top,right,bottom\" in screen pixels (when no id), e.g. the bottom bar \"0,2200,1080,2400\".")
         },
         usesPhoneUi = true,
+        // A plain tap that would pay, delete or post publicly asks the user first, in code (see SensitiveTaps).
+        guard = if (long) null else ::sensitiveTap,
     ) { args, _ ->
         val id = args.optString("id")
         val areaText = args.optString("area")?.takeIf { id == null && it.isNotBlank() }
@@ -129,6 +134,15 @@ internal class UiTools(private val context: Context) {
                 UiController.tap(svc, id, args.optInt("x"), args.optInt("y"), long)
             }
         }
+    }
+
+    /** The approval a tap on a paying, deleting or posting element needs, or null for an ordinary tap. */
+    private fun sensitiveTap(args: JsonObject): ApprovalRequest? {
+        val id = args.optString("id")?.takeIf { it.isNotBlank() } ?: return null
+        val label = UiController.labelOf(id) ?: return null
+        val kind = SensitiveTaps.kind(label) ?: return null
+        val app = UiController.lastAppPackage().takeIf { it.isNotBlank() }?.let { " in $it" }.orEmpty()
+        return ApprovalRequest("Tap \"${label.take(80)}\"$app", reason = kind.what, alwaysAsk = true)
     }
 
     private fun typeText() = SimpleTool(

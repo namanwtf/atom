@@ -17,10 +17,10 @@ class SendRuleTest {
     }
 
     @Test
-    fun paymentsPostsAndDeletesStillAsk() {
+    fun paymentsPostsAndDeletesAreLeftToTheAppsOwnApproval() {
         for (prompt in listOf(SystemPrompt.FULL, SystemPrompt.COMPACT)) {
-            assertTrue("purchases" in prompt && "public posts" in prompt && "delet" in prompt, prompt)
-            assertTrue("unclear" in prompt, "an unclear recipient still asks")
+            assertTrue(Regex("(?i)pay").containsMatchIn(prompt) && Regex("(?i)post").containsMatchIn(prompt) && Regex("(?i)delet").containsMatchIn(prompt), prompt)
+            assertTrue("unclear" in prompt, "an unclear recipient or detail still asks")
         }
     }
 }
