@@ -58,6 +58,18 @@ class ToolRouterTest {
     }
 
     @Test
+    fun sendingATextLoadsMessages() {
+        for (r in listOf(
+            "Text 5551234 that I'm running late", "text Sam I'm running late", "tell Sam I’m running late",
+            "send mum a text saying I'm home", "let Priya know I'll be 10 minutes late", "WhatsApp Rahul that the meeting moved",
+            "send a message to Alex: dinner at 8", "Tell my wife that I am on the way",
+        )) assertEquals("messages", top(r, minScore = ToolRouter.STRONG), r)
+        for (r in listOf("tell me a joke", "every morning tell me the weather", "let me know when it is done")) {
+            assertTrue("messages" !in groups(r, minScore = ToolRouter.STRONG), r)
+        }
+    }
+
+    @Test
     fun remindersAndSchedules() {
         for (r in listOf(
             "remind me tomorrow to call mom", "every morning tell me the weather", "schedule a daily summary at 8",

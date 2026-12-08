@@ -34,7 +34,8 @@ class ChatLinkActivity : Activity() {
 
 /**
  * Share-to-Atom: accepts one or many items of any type. Images become image attachments, other files become
- * paths (copied into Atom's shared folder, since share grants are temporary), text prefills the composer.
+ * paths (copied into Atom's shared folder, since share grants are temporary), text prefills the composer. Text
+ * selected in another app arrives the same way, from its text menu.
  */
 class ShareReceiverActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +50,8 @@ class ShareReceiverActivity : Activity() {
         val text = listOfNotNull(
             share.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() },
             share.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() },
+            // Text selected in another app, from its text menu ("Ask ATOM").
+            share.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.takeIf { it.isNotBlank() },
         ).joinToString("\n")
         val type = share.type.orEmpty()
         // Grants on shared URIs last only as long as this activity, so read them before it finishes.
