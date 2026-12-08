@@ -17,6 +17,13 @@ class SendRuleTest {
     }
 
     @Test
+    fun textsGoThroughSendMessage() {
+        for (prompt in listOf(SystemPrompt.FULL, SystemPrompt.COMPACT)) {
+            assertTrue("To text someone" in prompt && "send_message" in prompt, prompt)
+        }
+    }
+
+    @Test
     fun paymentsPostsAndDeletesAreLeftToTheAppsOwnApproval() {
         for (prompt in listOf(SystemPrompt.FULL, SystemPrompt.COMPACT)) {
             assertTrue(Regex("(?i)pay").containsMatchIn(prompt) && Regex("(?i)post").containsMatchIn(prompt) && Regex("(?i)delet").containsMatchIn(prompt), prompt)

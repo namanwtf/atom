@@ -41,6 +41,7 @@ internal object StepCaption {
                 if (h != null) "Setting %d:%02d".format(h, m) else "Setting an alarm"
             }
             "open_url" -> "Opening a link"
+            "send_message" -> q(a["to"])?.let { "Texting $it" } ?: "Sending a message"
             else -> tool.replace('_', ' ').replaceFirstChar { it.uppercase() }
         }
     }

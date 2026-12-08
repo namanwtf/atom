@@ -42,6 +42,9 @@ object ToolRouter {
     private const val PAGE_ENDS =
         "(?=$|[^\\p{L}\\p{N} '-]| (?:that|which|where|who|for|with|so|and|or|about|like|using|i|we|please|of|from|my|our|me|us)(?![\\p{L}\\p{N}]))"
 
+    /** How a dictated message often starts: "I'm", "I'll", "we're", "I am"... */
+    private const val I_SAY = "(?:i|we)(?:['’](?:m|ll|re|ve|d)| am| will| are| have| was| were)"
+
     private val RULES: List<Rule> = buildList {
         addAll(
             rules(
@@ -78,6 +81,16 @@ object ToolRouter {
                 "otp", "one-?time (?:code|password)", "verification code", "(?:login|2fa|security|sms) code",
                 "sms", "text messages?", "messages?", "nachrichten?", "mensajes?", "whatsapp", "telegram",
                 "missed calls?", "call log", "who called", "contacts?", "kontakte?", "contactos?", "phone number",
+            ),
+        )
+        // Sending a text ("text Sam I'm running late", "tell mum that...", "let Priya know..."): send_message.
+        addAll(
+            rules(
+                "messages", STRONG,
+                "(?:send|shoot|drop) (?:[\\w'-]+ )?(?:an? )?(?:text|sms|whats ?app)",
+                "(?:text|sms|whats ?app|msg) (?!me(?![\\w'-]))[\\w+'-]+ (?:that|saying|to say|asking|about|$I_SAY)",
+                "tell (?!(?:me|us|you)(?![\\w'-]))(?:[\\w'-]+ ){1,2}(?:that|to|$I_SAY)",
+                "let (?!(?:me|us)(?![\\w'-]))[\\w'-]+ know",
             ),
         )
         addAll(rules("messages", 1, "codes?"))
