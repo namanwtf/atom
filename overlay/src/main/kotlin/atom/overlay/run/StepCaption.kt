@@ -42,6 +42,7 @@ internal object StepCaption {
             }
             "open_url" -> "Opening a link"
             "send_message" -> q(a["to"])?.let { "Texting $it" } ?: "Sending a message"
+            "take_photo" -> "Opening the camera"
             else -> tool.replace('_', ' ').replaceFirstChar { it.uppercase() }
         }
     }

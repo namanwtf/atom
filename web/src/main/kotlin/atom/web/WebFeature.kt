@@ -9,6 +9,7 @@ import atom.ui.feature.FeatureNav
 import atom.ui.feature.FeatureSection
 import atom.web.browser.BrowserTools
 import atom.web.files.FileTools
+import atom.web.files.TakePhoto
 import atom.web.files.ViewImage
 import atom.web.image.ImageBackend
 import atom.web.image.ImageGenerator
@@ -113,7 +114,7 @@ object WebFeature : AtomFeature {
         val imageGate = { if (images.value.enabled) null else "AI image generation is turned off in Settings." }
         val grouped = WebToolSet.assemble(WebToolSet.groups(web.value, images.value.enabled)) { group ->
             when (group) {
-                WebToolGroup.Files -> FileTools.create(app, priv) + ViewImage.create(app, priv)
+                WebToolGroup.Files -> FileTools.create(app, priv) + ViewImage.create(app, priv) + TakePhoto.create(app)
                 WebToolGroup.Web -> WebTools.create(services(app), webGate)
                 WebToolGroup.Browser -> BrowserTools.create(app, browserGate)
                 WebToolGroup.Images -> ImageTools.create(app, generator(app), imageGate)

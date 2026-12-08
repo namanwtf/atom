@@ -156,8 +156,8 @@ object ToolCatalog {
                 Needs.Nothing, emptySet(), 28,
             ),
             ToolGroupInfo(
-                "vision", "Document vision", "Look at local images, screenshots and scanned documents.",
-                listOf("view_image"), Needs.Nothing, emptySet(), 80,
+                "vision", "Document vision", "Look at local images, screenshots and scanned documents, or take a photo with the camera.",
+                listOf("view_image", "take_photo"), Needs.Nothing, emptySet(), 80,
             ),
             ToolGroupInfo(
                 "memory", "Memory", "Read and update ATOM's long-term memory (MEMORY.md).",

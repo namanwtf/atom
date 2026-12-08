@@ -131,6 +131,20 @@ class ToolRouterTest {
     }
 
     @Test
+    fun somethingInFrontOfTheUserLoadsTheCamera() {
+        for (r in listOf(
+            "Hey ATOM, what plant is this?", "take a photo and tell me what this is", "what am I holding?",
+            "read this label for me", "open the camera and tell me what bird that is", "what does this sign say",
+            "snap a picture of this and tell me the price", "what flower is that",
+        )) assertEquals("camera", top(r, minScore = ToolRouter.STRONG), r)
+        for (r in listOf(
+            "take a picture of my screen", "generate an image of a red fox", "what is this app?", "take a screenshot",
+            "show my photos from yesterday", "what am I looking at on my screen?",
+        )) assertTrue("camera" !in groups(r, minScore = ToolRouter.STRONG), r)
+        assertEquals(setOf("camera"), ToolGroups.groupsOf("take_photo"))
+    }
+
+    @Test
     fun plainChatAndScreenWorkLoadNothing() {
         // Chat needs no tools; screen work, opening apps and web search are in the core set that is always sent.
         for (r in listOf(

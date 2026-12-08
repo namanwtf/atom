@@ -164,6 +164,17 @@ object ToolRouter {
             ),
         )
         addAll(rules("images", STRONG, "generate (?:an? )?(?:image|picture|photo)", "draw(?: me)?", "edit (?:this|the) (?:image|photo|picture)"))
+        // Something in front of the user: "what plant is this?", "take a photo and tell me", "read this label".
+        addAll(
+            rules(
+                "camera", STRONG,
+                "(?:take|snap) (?:a |an )?(?:photo|picture|pic|snap)(?! of (?:the|my) screen)",
+                "(?:use|open) (?:the |my )?camera", "point (?:the |my )?camera", "look at what i'?m holding",
+                "what (?:plant|flower|tree|bird|insect|bug|dog breed|breed|mushroom|dish|food) is (?:this|that)",
+                "what am i holding", "(?:read|scan) (?:this|the) (?:label|sign|menu|bill|receipt|note|board)",
+                "what does (?:this|the) (?:label|sign|menu|note|board) say",
+            ),
+        )
         addAll(rules("background", 2, "in the background", "hidden display", "while i (?:use|keep)"))
         addAll(rules("memory", 2, "forget", "clear (?:my )?memory", "update (?:my )?memory"))
         addAll(rules("skills", STRONG, "skills?"))

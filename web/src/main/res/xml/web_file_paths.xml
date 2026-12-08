@@ -5,4 +5,6 @@
     <cache-path name="previews" path="browser_previews/" />
     <!-- The problem report and its screenshot (app), shared from where they are written. -->
     <cache-path name="reports" path="reports/" />
+    <!-- take_photo: the camera app writes the photo here; it is read once and deleted. -->
+    <cache-path name="captures" path="captures/" />
 </paths>
