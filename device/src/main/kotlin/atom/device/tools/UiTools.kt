@@ -17,6 +17,7 @@ import atom.device.screen.Screenshots
 import atom.device.screen.SensitiveTaps
 import atom.device.screen.ShellUi
 import atom.device.screen.TapArea
+import atom.device.screen.TapTargets
 import atom.device.screen.UiController
 import atom.device.screen.UiError
 import kotlinx.serialization.json.JsonObject
@@ -138,10 +139,20 @@ internal class UiTools(private val context: Context) {
 
     /** The approval a tap on a paying, deleting or posting element needs, or null for an ordinary tap. */
     private fun sensitiveTap(args: JsonObject): ApprovalRequest? {
-        val id = args.optString("id")?.takeIf { it.isNotBlank() } ?: return null
-        val label = UiController.labelOf(id) ?: return null
-        val kind = SensitiveTaps.kind(label) ?: return null
-        val app = UiController.lastAppPackage().takeIf { it.isNotBlank() }?.let { " in $it" }.orEmpty()
+        val id = args.optString("id")?.takeIf { it.isNotBlank() }
+        val area = args.optString("area")?.takeIf { id == null && it.isNotBlank() }?.let(TapArea::parse)
+        val x = args.optInt("x")
+        val y = args.optInt("y")
+        // By id (either reader), by area (anything whose centre is in it), or by coordinates (the element under them).
+        val labels = when {
+            id != null -> listOfNotNull(UiController.labelOf(id) ?: TapTargets.labelOf(id))
+            area != null -> TapTargets.labelsIn(area)
+            x != null && y != null -> listOfNotNull(TapTargets.labelAt(x, y))
+            else -> emptyList()
+        }
+        val (label, kind) = labels.firstNotNullOfOrNull { l -> SensitiveTaps.kind(l)?.let { l to it } } ?: return null
+        val pkg = UiController.lastAppPackage().ifBlank { TapTargets.app }
+        val app = pkg.takeIf { it.isNotBlank() }?.let { " in $it" }.orEmpty()
         return ApprovalRequest("Tap \"${label.take(80)}\"$app", reason = kind.what, alwaysAsk = true)
     }
 

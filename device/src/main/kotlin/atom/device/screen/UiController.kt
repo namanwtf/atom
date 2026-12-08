@@ -80,6 +80,7 @@ internal object UiController {
     /** A new task starts: ids from an earlier task's reads mean nothing to it. */
     fun newTask() {
         scope.launch { lastLabels = emptyMap() }
+        TapTargets.clear()
     }
 
     /** Used for key-event fallbacks when the accessibility API cannot submit. */
@@ -130,6 +131,13 @@ internal object UiController {
             val raw = ArrayList<AccessibilityNodeInfo>()
             val tree = snapshot(root, raw, 0)
             val result = ScreenRenderer.render(listOf(tree), screen, maxChars)
+            // Where each element is, as plain data, so a tap by coordinates is checked like a tap by id.
+            val bounds = android.graphics.Rect()
+            TapTargets.remember(
+                result.ids.mapValues { (_, h) -> raw[h].getBoundsInScreen(bounds).let { Box(bounds.left, bounds.top, bounds.right, bounds.bottom) } },
+                result.labels,
+                root.packageName?.toString(),
+            )
 
             val keep = result.ids.mapValues { (id, handle) -> raw[handle].let { Ref(it, it.fingerprint(), result.labels[id].orEmpty()) } }
             val kept = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<AccessibilityNodeInfo, Boolean>())
