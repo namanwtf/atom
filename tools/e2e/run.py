@@ -1464,6 +1464,12 @@ def boot_receiver_enabled():
 def s_reboot(res):
     """l. Battery fix check: after a reboot the receiver is still on, Atom starts for BOOT_COMPLETED and re-arms."""
     tasks = [t for t in state().get("scheduledTasks", []) if t.get("enabled")]
+    if not tasks:
+        # The scenarios that make one may run on another CI machine: make it the way the agent's tool does.
+        out = call("run_tool", json.dumps({"name": "scheduled_task_create", "args": {"name": "E2E water", "prompt": "Remind me to drink water", "schedule": "daily 09:00"}}))
+        res.notes.append(f"created a task with the tool directly: {out[:160]}")
+        time.sleep(3)
+        tasks = [t for t in state().get("scheduledTasks", []) if t.get("enabled")]
     if not res.check(bool(tasks), f"an enabled scheduled task exists before the reboot ({len(tasks)})"):
         return
     res.notes.append(f"before reboot: boot receiver enabled={boot_receiver_enabled()}")
@@ -2894,10 +2900,13 @@ def s_send_file(res):
     local = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "atom_e2e_photo.png")
     with open(local, "wb") as f:
         f.write(tiny_png())
-    # The app's own external files folder: readable by ATOM without a storage permission.
-    remote = f"/sdcard/Android/data/{PKG}/files/atom_e2e_photo.png"
-    sh(f"mkdir -p /sdcard/Android/data/{PKG}/files")
-    adb("push", local, remote)
+    # ATOM's own private folder, written as the app with run-as (debug build): a folder the shell makes under
+    # /sdcard/Android/data is not readable by the app on newer Android versions.
+    remote = f"/data/data/{PKG}/files/atom_e2e_photo.png"
+    with open(local, "rb") as f:
+        subprocess.run(["adb", "exec-in", "run-as", PKG, "sh", "-c", f"mkdir -p files && cat > {remote}"],
+                       stdin=f, capture_output=True, timeout=60)
+    res.notes.append("picture staged: " + sh(f"run-as {PKG} ls -l {remote}").strip()[:160])
     out = run_tool("send_file", {"to": SMS_TO, "path": remote, "app": "sms"})
     log("  send_file: " + out[:400])
     time.sleep(2)
