@@ -133,11 +133,23 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.20, the current release**
+**4.0.21, the current release**
+
+- **Today across all your apps:** Today now lists what came in from your other apps (work apps, mail, Slack and more) under **From your apps**, leaving out music, downloads and system notices. Several birthdays share one line.
+- **What needs you, in a few lines:** turn on **Tell me what needs me today** and your model reads the day's notifications from every app and writes the few things that need you, such as an approval at work or a friend waiting for a reply. Tap a line to ask ATOM to help with it.
+- **Your data is encrypted on the phone:** chats, memory, learned routines, schedules, the notification history and the Today summary are encrypted with a key that never leaves your phone. What you already have is converted on the first start.
+- **Take a photo in chat:** **+ > Take photo** opens the camera and attaches the picture.
+- **No text to someone you didn't name:** if ATOM is about to message or call someone you didn't mention, it asks you first.
+- **Texts go by SMS when an app is missing:** if you didn't ask for a particular app and it isn't installed, ATOM sends the text by SMS instead of giving up.
+
+<details>
+<summary><b>Earlier: 4.0.20</b></summary>
 
 - **Send a photo or file works:** in 4.0.19 sending a photo failed before the chat app opened. ATOM now hands the file over correctly, and Google Messages can read it.
 - **Tasks on a hidden screen without root:** with Shizuku, ATOM can run a task in another app on a hidden screen while you keep using your phone. Switch on **Settings > Tools > Background virtual display** to use it (rooted phones already had it).
 - **Screenshots with marks:** when ATOM looks at a screenshot, it now sees each button marked with its number and a grid of screen positions, so it taps icons without labels, and games, maps and drawings, more accurately.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.19</b></summary>
