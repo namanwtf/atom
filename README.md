@@ -136,6 +136,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 **4.0.18, the current release**
 
 - **Calls in one step:** "Call Mum" finds the contact and starts the call, then checks the call screen came up. The first time, ATOM opens the dial pad with the number and taps Call itself; allow **Phone calls** once and later calls start straight away.
+- **Reply from the notification:** "Reply to Sam: on my way" answers a message that just came in (WhatsApp, Telegram, SMS and other chat apps) through its notification, without opening the app. Needs notification access.
 - **Directions in one step:** "Take me to the airport" starts turn-by-turn navigation in Google Maps (driving, walking, two-wheeler or cycling); "by bus" opens the public transport routes.
 - **Music in one step:** "Play Arijit Singh on Spotify" starts playing in the app you name (Spotify, YouTube Music, JioSaavn, Gaana and others) and checks it is playing.
 - **See and clear learned steps:** **Settings > Advanced > Learned steps** shows how many ATOM keeps and clears them with one tap.
