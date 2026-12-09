@@ -186,7 +186,8 @@ jobs:
           cores: 2
           disable-animations: false
           # ANGLE over SwiftShader Vulkan: the GL SwiftShader path crashed on blur effects on these GPU-less runners.
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          # An emulated back camera (a test pattern), so the camera app can take a photo (zt); with none it crashes.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk
             python3 tools/screenshots/install_pack.py ondevice-pack/build/outputs/apk/debug/ondevice-pack-debug.apk
