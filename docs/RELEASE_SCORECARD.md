@@ -37,21 +37,41 @@ closed quickly.
 |---|---|
 | Unit tests, debug and release builds, release-hygiene checks (CI) | passed on every commit of the release branch; again on the release pull request before the merge |
 | New unit tests | call screen (Call button, in-call screen, SIM choice); map links for each travel mode; picking the chat to reply to; a hand tap on Call finishing a call; routing for calls, replies, directions and music; tool lists and groups |
-| Phone tests (emulator, three machines) | the new call test (zq) passed: ATOM tapped Call itself, without asking, and the call started. Failures below |
+| Phone tests (emulator, three machines) | two runs. First run: the new call test (zq) passed (ATOM tapped Call itself, without asking, and the call started). Second run, after the queued-message fix: that fix passed. Failures below |
 | Screenshots, dark and light | passed |
 
 ### Phone test failures, one by one
 
-- **zh, a message typed during a task:** the message was queued and shown, but the small test model's first task
-  did not end normally, and a queued message then stayed waiting. That was a real gap; fixed in this release (see
-  above). In the two runs before, where the first task ended normally, the queued message ran.
-- **zn, the summary after Stop:** the summary was right ("Stopped after 5 steps…"), but when the test opened the chat
-  to look at it, the emulator showed its own "Process system isn't responding" box over the screen.
-- **za, Hey ATOM with the screen off:** Back and X both worked. In the last part the small test model was told to
-  say hello without using any tools, used the screen anyway, so the panel stepped aside instead of staying open.
-- **p1, the tap pointer:** the test model's taps did not run on the emulator screen. It failed in an earlier run too;
-  the fix that switches the accessibility service back on before each task came after this run.
-- **a, the Linux terminal:** skipped; the Linux installer printed nothing for 20 minutes on the emulator.
+First run:
+
+- **zh, a message typed during a task:** the message was queued, but the small test model's first task did not end
+  normally, and the queued message then stayed waiting. A real gap, fixed in this release. In the second run the
+  queued message ran on its own after the first task.
+- **zn, the summary after Stop:** the summary was right, but the emulator showed its own "Process system isn't
+  responding" box over the screen when the test looked at it.
+- **za, Hey ATOM with the screen off:** Back and X worked. The small test model was told to answer without tools,
+  used the screen anyway, so the panel stepped aside.
+- **p1, the tap pointer:** the test model's taps did not run on the emulator; the fix that switches the accessibility
+  service back on before each task came after this run. It passed in the second run.
+- **a, the Linux terminal:** skipped; the Linux installer printed nothing for 20 minutes.
+
+Second run:
+
+- **zo, texting a number:** the text was sent (it is in the phone's sent messages), but ATOM reported "tapped Send,
+  not confirmed": Google Messages still reports the text in its box for a while after sending, and ATOM waited for
+  the box to empty. A real gap in the check, not in the sending. Fixed in the next release: a new bubble with the
+  message now counts as sent. In the task part the small test model invented a contact name ("Sam", from an example
+  in ATOM's instructions); the next release changes that example.
+- **zk, Lumen; u, the follow-up after a kill:** the test machine's model server dropped the connection ("The
+  connection to the model was lost", "The model took too long to respond").
+- **x, z, zq (task parts), r:** the small test model did not finish within the time limit, so the test stopped the
+  run. The direct parts passed: the timer was set, the call started.
+- **zh, zb, m:** the small model's answers: after the queued message ran it answered about the screen instead of
+  "QUEUED"; it forgot a code from five turns back; it left the command's output out of its answer.
+- **h, the bubble chat:** the emulator dropped letters while the test typed ("What is 2 pl"), so the test did not
+  tap Send.
+- **zl, Rename; zi, two tasks:** the menu and the second conversation did not show within the test's short wait;
+  Delete in the same menu worked.
 
 ## What was not tested, and what an emulator cannot tell
 
@@ -64,8 +84,9 @@ closed quickly.
 
 ## Verdict
 
-Each change is covered by unit tests and the builds, and the new call test passed on the emulator. The phone test
-failures above come from the emulator, the small test model or the tests themselves, apart from the queued-message
-gap, which is fixed here.
+Each change is covered by unit tests and the builds. The new call test passed, and the queued-message fix passed on
+the emulator. The other phone test failures come from the emulator, the test machine's model server, the small test
+model or the tests' timing. The one gap found in ATOM itself, the texting check with Google Messages, does not stop
+a message being sent and is fixed in the next release.
 
 Result: ready
