@@ -2458,9 +2458,9 @@ def s_parallel(res):
     """zi. Two tasks at once in two conversations: the running-task notification counts both, and both finish."""
     known = run_ids()
     freeze_clock()
-    send_prompt("Reply with just the word ONE.")
+    send_prompt("Without using any tools, say just the word ONE.")
     time.sleep(4)
-    send_prompt("Reply with just the word TWO.")
+    send_prompt("Without using any tools, say just the word TWO.")
     time.sleep(4)
     sh("input keyevent KEYCODE_HOME")
     both, counted = [], False
