@@ -35,8 +35,8 @@ plus a small AI model running on the same machine), never on a personal computer
 | Unit tests, debug and release builds, release-hygiene checks (CI) | run on every commit of the release branch; again on the release pull request before the merge |
 | New unit tests | the marks drawn on a screenshot (which elements, the grid spacing, the note); the hidden screen's routing with root or Shizuku |
 | Targeted phone tests on the branch (zs, zr, l) | the hidden screen with Shizuku passed in full (below); the reboot check passed; the photo test found two bugs, fixed and run again |
-| Full phone tests (emulator, three machines) | run on the release pull request; results below |
-| Screenshots, dark and light | run on the release pull request |
+| Full phone tests (emulator, three machines) | two full runs and one rerun of the failures: 40 of 48 core scenarios passed in the second full run; every 4.0.20 change passed. Details below |
+| Screenshots, dark and light | passed |
 
 ### The hidden screen with Shizuku, on the emulator (zs)
 
@@ -47,7 +47,27 @@ closing removed the hidden display. Shizuku was stopped afterwards, so the other
 
 ### Phone test results
 
-To be filled in from the run on the release pull request.
+- **What 4.0.20 changed passed every time it ran.** zr, sending a photo: send_file opened Google Messages with the
+  picture and tapped "Send MMS" itself (the emulator has no mobile data, so the message cannot leave). zs, the hidden
+  screen with Shizuku: passed in the second full run and in the rerun. l, the reboot check: passed in both full runs.
+  zo, texting a number: passed in both full runs ("Outcome: done", the text is in the phone's sent messages).
+- **The first full run was slow.** Two of the three test machines ran the small model at 6 to 14 prompt words a
+  second (the third at 17 to 25), and 10 scenarios failed, most by running out of time. The rerun of the failures
+  and the second full run passed most of them: s, b, zh, u, zk, zn and zs each passed in at least one of them.
+- **Two test fixes:** the share test left text in the message box and the next test typed into the middle of it;
+  it now clears the box (zh then passed). When the emulator's system stalled ("System isn't responding"), the Shizuku
+  test now waits it out.
+
+Failures in the second full run, one by one:
+
+- **zb, zi:** the small model forgot a code from five turns back (it failed the same way in 4.0.19); asked "Reply
+  with just the word TWO", it read "reply" as replying to a notification, and once texted a test number. The next
+  version asks before texting anyone the user did not name, and the test now says "say" instead of "reply".
+- **zq, optional:** ATOM started the call; the emulator's phone app showed no call screen within the wait, as in
+  4.0.19.
+- **r, v, zl, zf, zn:** the small model did not finish within the time limit, or a button did not show within the
+  test's short wait. Each of them passed in the first full run or in the rerun; nothing in 4.0.20 touches them.
+- **a, the Linux terminal:** skipped; the Linux installer printed nothing within its time limit.
 
 ## What was not tested, and what an emulator cannot tell
 
@@ -60,6 +80,9 @@ To be filled in from the run on the release pull request.
 
 ## Verdict
 
-To be written after the phone tests.
+Sending a photo or file, broken in 4.0.19, is fixed and passed on the emulator. The hidden screen now works with
+Shizuku, without root, and passed in full. Each other change is covered by unit tests and the builds. The remaining
+phone test failures come from the slow emulator, the small test model and its time limits; each failing scenario
+either passed in another run or failed the same way in 4.0.19.
 
-Result: pending
+Result: ready
