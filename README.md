@@ -133,11 +133,20 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.19, the current release**
+**4.0.20, the current release**
+
+- **Send a photo or file works:** in 4.0.19 sending a photo failed before the chat app opened. ATOM now hands the file over correctly, and Google Messages can read it.
+- **Tasks on a hidden screen without root:** with Shizuku, ATOM can run a task in another app on a hidden screen while you keep using your phone. Switch on **Settings > Tools > Background virtual display** to use it (rooted phones already had it).
+- **Screenshots with marks:** when ATOM looks at a screenshot, it now sees each button marked with its number and a grid of screen positions, so it taps icons without labels, and games, maps and drawings, more accurately.
+
+<details>
+<summary><b>Earlier: 4.0.19</b></summary>
 
 - **WhatsApp calls:** "WhatsApp call Mum" or "Video call Priya" starts a WhatsApp voice or video call to the contact and checks the call came up.
 - **Send a photo or file in one step:** "Send my last photo to Rahul" finds the photo and sends it on WhatsApp (or as a picture message), then checks it went. Works for videos, PDFs and other files too.
 - **Texts confirmed right away in Google Messages:** a sent text was sometimes reported as "not confirmed" because Google Messages keeps showing the text in its box for a moment. ATOM now sees the sent message in the chat and reports it sent.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.18</b></summary>
