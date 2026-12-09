@@ -58,6 +58,17 @@ class ToolRouterTest {
     }
 
     @Test
+    fun playingMusicLoadsPhone() {
+        assertEquals(setOf("phone"), ToolGroups.groupsOf("play_music"))
+        for (r in listOf("play Arijit Singh on Spotify", "play some lofi", "put on some jazz", "I want to listen to Coldplay")) {
+            assertTrue("phone" in groups(r, minScore = ToolRouter.STRONG), r)
+        }
+        for (r in listOf("play a game with me", "let's play chess")) {
+            assertTrue("phone" !in groups(r, minScore = ToolRouter.STRONG), r)
+        }
+    }
+
+    @Test
     fun goingSomewhereLoadsMaps() {
         for (r in listOf(
             "take me to the airport", "navigate to MG Road", "navigate home", "directions to the nearest pharmacy",

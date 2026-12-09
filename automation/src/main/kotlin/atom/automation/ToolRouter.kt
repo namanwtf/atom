@@ -165,6 +165,8 @@ object ToolRouter {
                 "battery", "akku", "batería", "batterie", "charging", "network status", "clipboard",
                 "long ?press", "press (?:the )?(?:back|home|enter) (?:key|button)", "play (?:the )?music",
                 "next song", "skip (?:the )?song",
+                "play (?!(?:a |an |the |this |that )?(?:game|video|chess|quiz|role)(?![\\w'-]))(?:some )?[\\w'-]+", "put on (?:some )?[\\w'-]+",
+                "listen to", "(?:songs?|music|playlist|podcast) (?:by|from|of)",
             ),
         )
         addAll(rules("phone", 1, "copy", "paste", "pause"))

@@ -22,7 +22,7 @@ object ToolGroups {
 
     private val BY_NAME: Map<String, Set<String>> = buildMap {
         fun group(id: String, vararg names: String) = names.forEach { put(it, setOf(id)) }
-        group("phone", "long_press", "paste_text", "press_key", "open_panel", "get_clipboard", "set_clipboard", "device_status", "media_control")
+        group("phone", "long_press", "paste_text", "press_key", "open_panel", "get_clipboard", "set_clipboard", "device_status", "media_control", "play_music")
         group(
             "settings", "get_device_controls", "set_toggle", "set_brightness", "set_screen_timeout", "set_dark_mode", "set_volume",
             "set_sound_mode", "set_do_not_disturb", "list_changes", "undo_last_change", "undo_change", "undo_changes_today",
@@ -60,7 +60,7 @@ object ToolGroups {
 
     /** One line per group for the loader's catalog. */
     val SUMMARIES: Map<String, String> = mapOf(
-        "phone" to "long press, paste, keys, quick panels, clipboard, battery/network status, media playback",
+        "phone" to "long press, paste, keys, quick panels, clipboard, battery/network status, media playback, play a song or artist",
         "settings" to "toggles (Wi-Fi, Bluetooth, torch...), brightness, volume, sound and do-not-disturb, dark mode; list and undo changes",
         "system" to "inspect, freeze or stop apps, protected settings, logs, firewall, refresh rate, charging, location",
         "clock" to "alarms and timers",
