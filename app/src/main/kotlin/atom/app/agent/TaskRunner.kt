@@ -1638,7 +1638,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             // release can wait on the router's lock, and an edit or regenerate in that gap must not be refused.
             val next = synchronized(lock) {
                 executions.remove(id)
-                if (outcome == RunOutcome.Completed) queue(id).pollNext() else null
+                // A message typed while the run worked runs next however the run ended (done, out of steps, an
+                // error), so it is never left waiting unseen; only Stop keeps it queued for "Send now" or Remove.
+                if (outcome != null && outcome != RunOutcome.Cancelled) queue(id).pollNext() else null
             }
             engine?.let { graph.router.release(it) }
             refreshHolds()
