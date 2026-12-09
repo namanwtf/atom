@@ -2222,6 +2222,8 @@ def s_share_text(res):
     f = composer_field()
     shot(f"e2e_{res.key}_selected")
     res.check(f is not None and "penguins" in f[0], f"text selected in another app is in the composer ({f and f[0]!r})")
+    # Leave the composer empty, so the next scenario does not type into this text.
+    clear_composer()
 
 
 def memory_text():
@@ -2393,6 +2395,8 @@ def s_queue_message(res):
     wake_screen()
     open_conversation(conv, wait=3)
     text = "Now reply with just the word QUEUED."
+    # A draft left by an earlier scenario would mix with the typed text.
+    clear_composer()
     f = composer_field()
     if not res.check(f is not None, "composer on screen while it works"):
         return
@@ -2963,6 +2967,13 @@ def s_shizuku_background(res):
             while time.time() < end and state_now != "Ready":
                 time.sleep(2)
                 labels = [t for t, _, _ in capture.dump()]
+                if any("isn't responding" in (t or "") for t in labels):
+                    # The emulator's system process stalled; its dialog covers Shizuku's. Wait, as a user would.
+                    wait_btn = find("^Wait$")
+                    if wait_btn:
+                        tap_bounds(wait_btn)
+                        res.notes.append("dismissed a 'system isn't responding' dialog")
+                    continue
                 allow = next((t for t in labels if re.match(r"(?i)^allow", t or "") and "?" not in t), None)
                 if allow:
                     # Shizuku's dialog ignores injected touches (tap-jacking guard): ATOM's own tap clicks the
