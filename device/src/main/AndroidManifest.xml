@@ -29,6 +29,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Local network (models, MCP servers, terminals on the LAN) on Android releases that gate it. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- phone_call starts the calls the user asks for; without it the dial pad opens and Call is tapped. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- The agent finds and inspects any installed app by name (sideloaded build, not Play). -->
     <uses-permission

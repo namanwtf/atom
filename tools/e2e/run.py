@@ -392,7 +392,14 @@ def post_notification(args):
         log(f"  notification post: {out.strip()[:200]}")
 
 
-def agent_task(res, prompt, timeout, source=None, background=False, must_finish=True):
+def agent_task(res, prompt, timeout, source=None, background=False, must_finish=True, accessibility=True):
+    # The harness's own UI dumps (uiautomator) hold ATOM's accessibility service off while they run, and a crashed
+    # dump can leave it off: a task that needs the screen then fails for the harness's sake, not the app's. Unless
+    # the scenario turned the service off on purpose, it is switched back on before the task starts.
+    if accessibility and not state().get("accessibility"):
+        log("  accessibility service not connected before the task; enabling it again")
+        res.notes.append("harness: accessibility was off before the task and was switched on again")
+        ensure_accessibility(wait_s=10)
     known = run_ids()
     w = Watch(known, source=source)
     freeze_clock()
@@ -1978,7 +1985,7 @@ def s_permissions_denied(res):
                 break
             time.sleep(2)
         res.notes.append(f"accessibility connected after turning it off: {state().get('accessibility')}")
-        run = agent_task(res, "Read my screen and tell me which app is open right now.", 480)
+        run = agent_task(res, "Read my screen and tell me which app is open right now.", 480, accessibility=False)
         if run is None:
             return
         tools = names(run)
@@ -2371,7 +2378,8 @@ def s_queue_message(res):
     w = Watch(known)
     freeze_clock()
     # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
-    send_prompt("Use the wait tool to wait 50 seconds, then wait 50 seconds more, then reply with just the word DONE.")
+    # Typing the second message steadily takes up to about 3 minutes there, so the first turn waits longer than that.
+    send_prompt("Use the wait tool to wait 60 seconds, then 60 seconds more, then 60 seconds more, then 60 seconds more, then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -2708,7 +2716,9 @@ def s_stop_summary(res):
         log("  the model answered before the stop landed; no summary needed")
     elif last_answer is not None:
         text = msgs[last_answer]["text"]
-        res.check(text.startswith("Stopped after") and "Done:" in text, f"a summary of the steps: {text[:200]!r}")
+        # The steps it lists depend on how far the model got: done, failed or cut short by the stop.
+        listed = any(w in text for w in ("Done:", "Failed:", "Not finished:"))
+        res.check(text.startswith("Stopped after") and listed, f"a summary of the steps: {text[:200]!r}")
     wake_screen()
     open_conversation(conv, wait=4)
     shown = on_screen()
@@ -2862,6 +2872,51 @@ def s_send_message(res):
     res.check(len(sent_sms("running late")) > before, "the task's message is in the phone's sent SMS")
 
 
+CALL_PROMPT = f"Call {SMS_TO}"
+
+
+def call_active():
+    """True when the phone has a call dialing, ringing or going: the telephony registry's call state is 2 (off hook)."""
+    out = sh("dumpsys telephony.registry")
+    return bool(re.search(r"mCallState=2\b", out))
+
+
+def end_call():
+    sh("input keyevent KEYCODE_ENDCALL")
+    time.sleep(2)
+
+
+def s_phone_call(res):
+    """zq. Calling someone is one step: phone_call starts the call (here without the call permission, so it opens the
+    dial pad with the number and taps Call itself) and sees the call screen. First the tool alone (no model), then the
+    task "Call 5551234": the model calls phone_call, no approval is asked, and a call is going."""
+    pkg = sh("cmd package resolve-activity --brief -a android.intent.action.DIAL -d tel:" + SMS_TO).strip().splitlines()
+    if not pkg or "/" not in pkg[-1]:
+        res.skip("no app on this emulator opens tel: links")
+        return
+    log(f"  phone app: {pkg[-1]}")
+    out = run_tool("phone_call", {"to": SMS_TO})
+    log("  phone_call: " + out[:400])
+    shot(f"e2e_{res.key}_direct")
+    active = call_active()
+    end_call()
+    res.check(out.startswith("ok: Outcome: done"), "the tool alone started the call and saw the call screen")
+    res.check(active, "a call was going after the tool")
+
+    sh("input keyevent KEYCODE_HOME")
+    run = agent_task(res, CALL_PROMPT, 300)
+    active = call_active()
+    shot(f"e2e_{res.key}_task")
+    end_call()
+    if run is None:
+        return
+    calls = [c for c in run.get("toolCalls", []) if c["name"] == "phone_call"]
+    res.notes.append("phone_call results: " + " | ".join((c.get("result") or "")[:120] for c in calls[:2]))
+    res.check(bool(calls), "phone_call was called")
+    res.check(not run.get("approvals"), f"no approval was asked before calling ({len(run.get('approvals') or [])})")
+    res.check(active or any((c.get("result") or "").startswith("Outcome: done") for c in calls), "the task's call started")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2921,6 +2976,8 @@ SCENARIOS = [
     # Optional until the emulator image's SMS app is known to start without a first-run screen in the way.
     ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
+    # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
+    ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 

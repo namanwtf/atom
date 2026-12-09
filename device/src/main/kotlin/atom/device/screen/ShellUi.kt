@@ -43,6 +43,7 @@ internal object ShellUi {
             lastScreen = screen.takeUnless { it.isEmpty }
             val result = ScreenRenderer.render(parsed.roots, screen, maxChars)
             boxes = result.ids.mapValues { (_, handle) -> parsed.bounds[handle] ?: Box(0, 0, 0, 0) }
+            TapTargets.remember(boxes, result.labels, parsed.packageName)
             val clickable = HashSet<Int>()
             fun walk(n: UiNode) {
                 if (n.clickable || n.longClickable) clickable += n.handle

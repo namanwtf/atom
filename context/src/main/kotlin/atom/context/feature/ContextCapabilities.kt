@@ -76,6 +76,10 @@ internal object ContextCapabilities {
             ),
             RuntimeCap("contacts", "Contacts", "Find people by name.", CapGroup.Personal, listOf(Manifest.permission.READ_CONTACTS), optional = true),
             RuntimeCap("sms", "SMS", "Verification codes and message search.", CapGroup.Personal, listOf(Manifest.permission.READ_SMS), optional = true),
+            RuntimeCap(
+                "phone_calls", "Phone calls", "Start the calls you ask for without opening the dial pad first.", CapGroup.Personal,
+                listOf(Manifest.permission.CALL_PHONE), optional = true,
+            ),
             RuntimeCap("call_log", "Call history", "Search calls by number or contact.", CapGroup.Personal, listOf(Manifest.permission.READ_CALL_LOG), optional = true),
             object : RuntimeCap(
                 "health", "Health Connect", "Activity, sleep, heart rate and weight, read only when you ask about them.", CapGroup.Personal,
@@ -107,8 +111,8 @@ internal object ContextCapabilities {
                 setOf(ToolSwitch.DeviceDirect, ToolSwitch.SensitiveRead), 74,
             ),
             ToolGroupInfo(
-                "apps_ops", "System and built-in apps", "Calendar create/update/delete with read-back, alarms and timers, media controls.",
-                listOf("calendar_create", "calendar_update", "calendar_delete", "set_alarm", "set_timer", "change_alarm", "media_control"),
+                "apps_ops", "System and built-in apps", "Calendar create/update/delete with read-back, alarms and timers, media controls, play music, reply from a notification.",
+                listOf("calendar_create", "calendar_update", "calendar_delete", "set_alarm", "set_timer", "change_alarm", "media_control", "play_music", "reply_to_notification"),
                 Needs.Permission, setOf(ToolSwitch.DeviceDirect), 76,
             ),
         )

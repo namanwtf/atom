@@ -83,13 +83,14 @@ object ToolCatalog {
                 Needs.Accessibility, setOf(ToolSwitch.DeviceDirect), 10,
             ),
             ToolGroupInfo(
-                "text", "Text and clipboard", "Send a text message (SMS, WhatsApp, Telegram), paste text, set and read the clipboard.",
-                listOf("send_message", "paste_text", "set_clipboard", "get_clipboard"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 20,
+                "text", "Texts, calls and clipboard",
+                "Send a text message (SMS, WhatsApp, Telegram), make a phone call, paste text, set and read the clipboard.",
+                listOf("send_message", "phone_call", "paste_text", "set_clipboard", "get_clipboard"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 20,
             ),
             ToolGroupInfo(
                 "apps", "Applications and system",
-                "Search, open and inspect apps; open links; device, network and environment status.",
-                listOf("open_app", "list_apps", "open_url", "inspect_app", "device_status"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 30,
+                "Search, open and inspect apps; open links; directions to a place; device, network and environment status.",
+                listOf("open_app", "list_apps", "open_url", "navigate", "inspect_app", "device_status"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 30,
             ),
             ToolGroupInfo(
                 "toggles", "System toggles",

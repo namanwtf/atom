@@ -10,15 +10,25 @@ import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.app.R
+import atom.app.agent.LearnedSteps
 import atom.app.data.AppSettings
 import atom.core.agent.LimitOverrides
+import atom.ui.components.ArrowRow
 import atom.ui.components.DropdownRow
 import atom.ui.components.Group
 import atom.ui.components.LargeTitleScreen
@@ -26,6 +36,9 @@ import atom.ui.components.SectionLabel
 import atom.ui.components.SwitchRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Settings > Advanced: limits for power users. Every row starts on "Auto (recommended)", where the value follows the
@@ -127,6 +140,43 @@ fun AdvancedScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 ) { save(limits.copy(taskMinutes = it)) }
             }
         }
+        item(key = "h-learned") { SectionLabel(stringResource(R.string.adv_section_learned)) }
+        item(key = "g-learned") { LearnedStepsRow() }
+    }
+}
+
+/**
+ * The steps ATOM kept from tasks it checked and found done: how many, and a row that forgets them all. Read on open
+ * and after clearing (a task finishing meanwhile shows up the next time the screen opens).
+ */
+@Composable
+private fun LearnedStepsRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var count by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) { count = withContext(Dispatchers.IO) { LearnedSteps.count(context) } }
+    val n = count
+    Group {
+        ArrowRow(
+            title = stringResource(R.string.adv_learned_clear),
+            summary = when (n) {
+                null -> null
+                0 -> stringResource(R.string.adv_learned_none)
+                else -> pluralStringResource(R.plurals.adv_learned_count, n, n)
+            },
+            onClick = if (n != null && n > 0) {
+                {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { LearnedSteps.clear(context) }
+                        count = 0
+                    }
+                }
+            } else {
+                null
+            },
+            enabled = n != null && n > 0,
+            icon = Icons.Rounded.School,
+        )
     }
 }
 

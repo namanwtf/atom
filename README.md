@@ -133,7 +133,18 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.17, the current release**
+**4.0.18, the current release**
+
+- **Calls in one step:** "Call Mum" finds the contact and starts the call, then checks the call screen came up. The first time, ATOM opens the dial pad with the number and taps Call itself; allow **Phone calls** once and later calls start straight away.
+- **Reply from the notification:** "Reply to Sam: on my way" answers a message that just came in (WhatsApp, Telegram, SMS and other chat apps) through its notification, without opening the app. Needs notification access.
+- **Directions in one step:** "Take me to the airport" starts turn-by-turn navigation in Google Maps (driving, walking, two-wheeler or cycling); "by bus" opens the public transport routes.
+- **Music in one step:** "Play Arijit Singh on Spotify" starts playing in the app you name (Spotify, YouTube Music, JioSaavn, Gaana and others) and checks it is playing.
+- **See and clear learned steps:** **Settings > Advanced > Learned steps** shows how many ATOM keeps and clears them with one tap.
+- **The pay, delete and post stop covers every kind of tap:** it now also catches taps aimed at a spot or an area of the screen, not only taps on a named button.
+- **A message typed while ATOM works always runs next:** even when the task before it runs out of steps or hits an error. Only **Stop** keeps it waiting.
+
+<details>
+<summary><b>Earlier: 4.0.17</b></summary>
 
 - **Texts go out in one step:** "Text Sam I'm running late" now sends the message, in SMS, WhatsApp or Telegram, and checks that it left. ATOM no longer asks "shall I send it?" or waits for you to press Send. It asks only when the name fits more than one number.
 - **ATOM stops before paying, deleting or posting:** before it taps a button like Pay, Place order, Delete or Post, ATOM shows you what it is about to do and waits for your yes, even when **Ask before taps and typing** is off.
@@ -142,6 +153,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Pop-ups no longer derail a task:** when a "Rate this app" or "Update available" pop-up covers the app, ATOM closes it and carries on.
 - **ATOM remembers what worked:** after a phone task that was checked and worked, ATOM keeps the steps (never the text you typed) and uses them as a guide the next time you ask something similar.
 - **"Ask ATOM" in the text menu:** select text in any app and pick **Ask ATOM** to start a chat with it.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.16</b></summary>

@@ -30,6 +30,7 @@ The Permissions page has two groups: **Needed for core features** (accessibility
 | `READ_CONTACTS` | `contacts_search`, contact names in SMS and call searches | When the agent first looks up a person |
 | `READ_SMS` | `sms_verification_code`, `sms_search` | When the agent first reads a code or searches messages |
 | `READ_CALL_LOG` | `call_log_search` | When the agent first searches your calls |
+| `CALL_PHONE` | `phone_call` starts the call itself (without it, the dial pad opens with the number and ATOM taps Call) | After the first call you ask for, shown once when you are back in ATOM |
 | `READ_CALENDAR`, `WRITE_CALENDAR` | Calendar search, read, create, update, delete | When the agent first reads or changes the calendar (one system prompt for both) |
 | `BLUETOOTH_CONNECT` | Bluetooth device automations | From the automation editor, when a rule uses a Bluetooth trigger |
 | `ACCESS_LOCAL_NETWORK` | Models, MCP servers, browser and terminals on your LAN (Android releases that gate local network access) | Permissions page; internet access never needs it |

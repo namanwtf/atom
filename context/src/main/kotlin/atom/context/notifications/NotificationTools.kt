@@ -45,7 +45,7 @@ internal class NotificationTools(context: Context) {
 
     fun sensitive(): List<Tool> = listOf(current(), history())
 
-    fun everyday(): List<Tool> = listOf(media())
+    fun everyday(): List<Tool> = listOf(media(), playMusic(), reply())
 
     private fun requireAccess() {
         if (!Notifications.accessGranted(app)) {
@@ -175,6 +175,166 @@ internal class NotificationTools(context: Context) {
             "Sent $action to the active player. Audio: ${if (wasPlaying) "playing" else "silent"} → ${if (playing) "playing" else "silent"}" +
                 if (wasPlaying != playing) " (verified)." else " (unconfirmed; grant notification access to see the player's state).",
         )
+    }
+
+    // ---- reply from a notification -----------------------------------------------------------------
+
+    /** A notification's reply action: the one with a free-text box (WhatsApp, Telegram, Messages, Signal...). */
+    private fun replyAction(n: android.app.Notification): android.app.Notification.Action? =
+        n.actions.orEmpty().firstOrNull { a ->
+            a.remoteInputs?.any { it.allowFreeFormInput } == true &&
+                (a.semanticAction == android.app.Notification.Action.SEMANTIC_ACTION_REPLY || a.semanticAction == 0)
+        }
+
+    private fun reply() = CtxTool(
+        name = "reply_to_notification",
+        description = "Reply to a message that came in, straight from its notification, without opening the app: " +
+            "finds the chat notification from that person or group (WhatsApp, Telegram, SMS...) and sends the text " +
+            "through its reply box. Best for \"reply to Sam\" after a message arrived; for a new message use send_message.",
+        risk = Risk.Act,
+        parameters = schema {
+            string("from", "The person or group the notification is from, as the user said it.", required = true)
+            string("text", "The reply, exactly as it should be sent.", required = true)
+            string("app", "The app, when the user named one (WhatsApp, Telegram...).")
+        },
+    ) { args, _ ->
+        requireAccess()
+        val from = args.string("from").trim()
+        val text = args.string("text").trim()
+        if (text.isEmpty()) throw ToolArgumentException("text: the reply")
+        val listener = AtomNotificationListener.instance
+            ?: return@CtxTool ToolResult.error("The notification service is not connected right now, so nothing was sent. Use send_message instead.")
+        val showing = runCatching { listener.activeNotifications.orEmpty().toList() }.getOrDefault(emptyList())
+            .filter { it.packageName != app.packageName && replyAction(it.notification) != null }
+        val byKey = showing.associateBy { it.key }
+        val candidates = showing.mapNotNull { sbn ->
+            val e = sbn.notification.extras ?: return@mapNotNull null
+            val title = (e.getCharSequence(android.app.Notification.EXTRA_TITLE))?.toString().orEmpty()
+            val conv = e.getCharSequence(android.app.Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            if (title.isBlank() && conv.isNullOrBlank()) null
+            else ReplyPick.Candidate(sbn.key, AtomNotificationListener.label(app, sbn.packageName), title, conv, sbn.postTime)
+        }
+        val chat = when (val pick = ReplyPick.pick(from, args.optString("app"), candidates)) {
+            ReplyPick.Pick.None -> return@CtxTool ToolResult.error(
+                "No notification from \"$from\" with a reply box is showing, so nothing was sent. Use send_message to text them.",
+            )
+            is ReplyPick.Pick.Many -> return@CtxTool ToolResult.sensitive(
+                "Nothing was sent: \"$from\" fits more than one chat:\n" +
+                    pick.options.joinToString("\n") { "- ${it.app}: ${it.conversation ?: it.title}" } +
+                    "\nAsk the user which one, then call reply_to_notification again with that name and app.",
+            )
+            is ReplyPick.Pick.One -> pick.candidate
+        }
+        val sbn = byKey.getValue(chat.key)
+        val action = replyAction(sbn.notification)!!
+        val inputs = action.remoteInputs ?: return@CtxTool ToolResult.error("That notification has no reply box any more. Use send_message.")
+        val fill = android.os.Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, text) } }
+        val intent = android.content.Intent()
+        android.app.RemoteInput.addResultsToIntent(inputs, intent, fill)
+        try {
+            action.actionIntent.send(app, 0, intent)
+        } catch (e: Exception) {
+            return@CtxTool ToolResult.error("${chat.app} refused the reply (${e.message}), so nothing was sent. Use send_message.")
+        }
+        val who = chat.conversation ?: chat.title
+        // The app updates the notification (adds the reply, or clears it) once it took the reply.
+        val before = sbn.notification.`when` to sbn.postTime
+        var seen = false
+        for (i in 0 until 10) {
+            delay(400)
+            val now = runCatching { listener.activeNotifications.orEmpty().firstOrNull { it.key == chat.key } }.getOrNull()
+            if (now == null || (now.notification.`when` to now.postTime) != before) {
+                seen = true
+                break
+            }
+        }
+        if (seen) {
+            ToolResult(
+                "Outcome: done. Replied \"${text.take(60)}\" to $who in ${chat.app} from its notification; ${chat.app} took it " +
+                    "(the notification updated).",
+                sensitive = true,
+                outcome = atom.core.tool.ActionOutcome.Confirmed,
+            )
+        } else {
+            ToolResult(
+                "Outcome: submitted, unconfirmed. Sent \"${text.take(60)}\" to $who through ${chat.app}'s notification reply, " +
+                    "but the notification did not change. Do not send it again; tell the user it was sent from the notification.",
+                sensitive = true,
+                outcome = atom.core.tool.ActionOutcome.Unconfirmed,
+            )
+        }
+    }
+
+    /** Music apps that play a search straight away, by the name the user may give. */
+    private val players = linkedMapOf(
+        "spotify" to listOf("com.spotify.music"),
+        "youtube_music" to listOf("com.google.android.apps.youtube.music"),
+        "jiosaavn" to listOf("com.jio.media.jiobeats"),
+        "gaana" to listOf("com.gaana"),
+        "amazon_music" to listOf("com.amazon.mp3"),
+        "apple_music" to listOf("com.apple.android.music"),
+        "deezer" to listOf("deezer.android.app"),
+        "soundcloud" to listOf("com.soundcloud.android"),
+        "wynk" to listOf("com.bsbportal.music"),
+    )
+
+    private fun playMusic() = CtxTool(
+        name = "play_music",
+        description = "Play a song, artist, album, playlist, genre or podcast the user asked for, in one step: the " +
+            "music app searches and starts playing it itself, then the player is checked. Use it instead of opening " +
+            "the app and tapping. For pause, next or stop use media_control.",
+        risk = Risk.Act,
+        parameters = schema {
+            string("query", "What to play, as the user said it (\"Arijit Singh\", \"lofi beats\", \"Shape of You\").", required = true)
+            string("app", "The music app the user named; leave out to use the phone's usual one.", enum = players.keys.toList())
+        },
+    ) { args, _ ->
+        val query = args.string("query").trim()
+        if (query.isEmpty()) throw ToolArgumentException("query: what to play")
+        val named = args.optString("app")?.lowercase()?.replace(' ', '_')?.takeIf { it.isNotBlank() }
+        val pm = app.packageManager
+        val intent = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .putExtra(android.app.SearchManager.QUERY, query)
+            .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (named != null) {
+            val pkgs = players[named] ?: throw ToolArgumentException("app must be one of ${players.keys.joinToString()}")
+            val pkg = pkgs.firstOrNull { p -> pm.resolveActivity(android.content.Intent(intent).setPackage(p), 0) != null }
+                ?: return@CtxTool ToolResult.error(
+                    "${named.replace('_', ' ')} is not installed or cannot play a search, so nothing is playing. Ask which app to use.",
+                )
+            intent.setPackage(pkg)
+        } else if (pm.resolveActivity(intent, 0) == null) {
+            return@CtxTool ToolResult.error(
+                "No music app on this phone plays a search by itself. Open the user's music app and search there, or ask them to install one (Spotify, YouTube Music...).",
+            )
+        }
+        val am = app.getSystemService(AudioManager::class.java)
+        val before = activeController()?.let { describe(it) }
+        if (!atom.device.control.DeviceEnv(app).startActivity(intent)) {
+            return@CtxTool ToolResult.error("Android would not start the music app, so nothing is playing.")
+        }
+        // Up to 10 s for the app to start, search and play.
+        var now: String? = null
+        var playing = false
+        for (i in 0 until 20) {
+            delay(500)
+            val c = activeController()
+            now = c?.let { describe(it) }
+            playing = c?.playbackState?.state == PlaybackState.STATE_PLAYING || (c == null && am?.isMusicActive == true)
+            if (playing && now != before) break
+        }
+        when {
+            playing -> ToolResult(
+                "Outcome: done. Playing \"$query\"" + (now?.let { ": $it" } ?: " (music is playing)") + ".",
+                outcome = atom.core.tool.ActionOutcome.Confirmed,
+            )
+            else -> ToolResult(
+                "Outcome: submitted, unconfirmed. Asked the music app to play \"$query\", but nothing was playing after 10 s" +
+                    (now?.let { " ($it)" }.orEmpty()) + ". Call read_screen: the app may need a sign-in, or a result to be tapped.",
+                outcome = atom.core.tool.ActionOutcome.Unconfirmed,
+            )
+        }
     }
 
     private fun activeController(): MediaController? {

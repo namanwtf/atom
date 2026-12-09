@@ -91,6 +91,26 @@ object ToolRouter {
                 "(?:text|sms|whats ?app|msg) (?!me(?![\\w'-]))[\\w+'-]+ (?:that|saying|to say|asking|about|$I_SAY)",
                 "tell (?!(?:me|us|you)(?![\\w'-]))(?:[\\w'-]+ ){1,2}(?:that|to|$I_SAY)",
                 "let (?!(?:me|us)(?![\\w'-]))[\\w'-]+ know",
+                "reply (?:to |back to )?(?!(?:me|this|that|it|all)(?![\\w'-]))[\\w'-]+", "respond to [\\w'-]+", "write back to [\\w'-]+",
+            ),
+        )
+        // Directions ("take me to the airport", "navigate home", "how do I get to MG Road"): navigate.
+        addAll(
+            rules(
+                "maps", STRONG,
+                "navigate (?:me )?(?:to|home)", "take me (?:to|home)", "drive me (?:to|home)", "get me (?:to|home)",
+                "directions? (?:to|for|home)", "(?:how do|how can) i get (?:to|home)", "route to", "start navigation",
+                "nav to",
+            ),
+        )
+        // Calling someone ("call mum", "ring Sam", "give Priya a call", "phone 5551234"): phone_call.
+        addAll(
+            rules(
+                "messages", STRONG,
+                "(?:call|ring|phone|dial) (?:up )?(?!(?:me|it|this|that|these|those|them|us|you|him|her|the|a|an|off|back|out|for|in|on)(?![\\w'-]))[\\w+'-]+",
+                "(?:call|ring|phone) (?:my |our )[\\w'-]+",
+                "give (?!(?:me|it|up)(?![\\w'-]))(?:[\\w'-]+ ){1,2}an? (?:call|ring)",
+                "make an? (?:phone )?call", "video call",
             ),
         )
         addAll(rules("messages", 1, "codes?"))
@@ -146,6 +166,8 @@ object ToolRouter {
                 "battery", "akku", "batería", "batterie", "charging", "network status", "clipboard",
                 "long ?press", "press (?:the )?(?:back|home|enter) (?:key|button)", "play (?:the )?music",
                 "next song", "skip (?:the )?song",
+                "play (?!(?:a |an |the |this |that )?(?:game|video|chess|quiz|role)(?![\\w'-]))(?:some )?[\\w'-]+", "put on (?:some )?[\\w'-]+",
+                "listen to", "(?:songs?|music|playlist|podcast) (?:by|from|of)",
             ),
         )
         addAll(rules("phone", 1, "copy", "paste", "pause"))
