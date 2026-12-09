@@ -32,6 +32,7 @@ dependencies {
     implementation(project(":ui"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
 

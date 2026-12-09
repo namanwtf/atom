@@ -46,6 +46,13 @@
     </queries>
 
     <application>
+        <!-- send_file: a copy of the file the user asked to send, handed to the messaging app; deleted within the hour. -->
+        <provider
+            android:name="atom.device.messaging.SendFileProvider"
+            android:authorities="${applicationId}.device.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name="atom.device.AtomAccessibilityService"
             android:exported="true"

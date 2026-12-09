@@ -94,6 +94,17 @@ object ToolRouter {
                 "reply (?:to |back to )?(?!(?:me|this|that|it|all)(?![\\w'-]))[\\w'-]+", "respond to [\\w'-]+", "write back to [\\w'-]+",
             ),
         )
+        // Sending a photo or file ("send my last photo to mum", "share the screenshot with Sam on WhatsApp"):
+        // send_file, with files_search to find it.
+        for (g in listOf("messages", "personal")) {
+            addAll(
+                rules(
+                    g, STRONG,
+                    "(?:send|share|forward) (?:(?:this|that|these|the|my|a|last|latest|newest|recent|new|today's|yesterday's) ){0,3}" +
+                        "(?:photos?|pictures?|pics?|images?|screenshots?|selfies?|videos?|files?|pdfs?|documents?|docs?)(?: [\\w'-]+){0,4} (?:to|with) [\\w'-]+",
+                ),
+            )
+        }
         // Directions ("take me to the airport", "navigate home", "how do I get to MG Road"): navigate.
         addAll(
             rules(

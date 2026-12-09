@@ -91,6 +91,17 @@ class ToolRouterTest {
     }
 
     @Test
+    fun sendingAPhotoLoadsMessagesAndFiles() {
+        for (r in listOf(
+            "send my last photo to mum", "share the latest screenshot with Sam on WhatsApp", "send this pdf to Priya",
+            "forward the video from yesterday to Rahul",
+        )) {
+            val gs = groups(r, minScore = ToolRouter.STRONG)
+            assertTrue("messages" in gs && "personal" in gs, "$r -> $gs")
+        }
+    }
+
+    @Test
     fun sendingATextLoadsMessages() {
         for (r in listOf(
             "Text 5551234 that I'm running late", "text Sam I'm running late", "tell Sam I’m running late",

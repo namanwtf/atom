@@ -42,6 +42,7 @@ internal object StepCaption {
             }
             "open_url" -> "Opening a link"
             "send_message" -> q(a["to"])?.let { "Texting $it" } ?: "Sending a message"
+            "send_file" -> q(a["to"])?.let { "Sending a file to $it" } ?: "Sending a file"
             "play_music" -> q(a["query"])?.let { "Playing $it" } ?: "Playing music"
             "navigate" -> q(a["to"])?.let { "Directions to $it" } ?: "Starting directions"
             "reply_to_notification" -> q(a["from"])?.let { "Replying to $it" } ?: "Replying"

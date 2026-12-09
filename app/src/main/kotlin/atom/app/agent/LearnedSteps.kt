@@ -65,6 +65,7 @@ internal object LearnedSteps {
                 "scroll", "swipe" -> steps += "scroll"
                 "global_action" -> args["action"]?.jsonPrimitive?.content?.let { steps += "press $it" }
                 "send_message" -> steps += "send it with send_message"
+                "send_file" -> steps += "send the file with send_file"
                 "phone_call" -> steps += "call with phone_call"
                 "navigate" -> steps += "start directions with navigate"
                 else -> Unit

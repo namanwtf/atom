@@ -32,7 +32,7 @@ class ToolGroupsTest {
         "sms_verification_code", "sms_search", "call_log_search", "calendar_list_calendars", "calendar_search", "calendar_read",
         "calendar_create", "calendar_update", "calendar_delete", "set_alarm", "set_timer", "alarms_and_timers", "change_alarm",
         "memory_ranking", "storage_ranking", "media_control", "play_music", "notifications_current", "notification_history", "read_item",
-        "health_summary", "messenger_triage", "send_message", "phone_call", "reply_to_notification", "wifi_saved_passwords", "clipboard_history", "app_private_data",
+        "health_summary", "messenger_triage", "send_message", "send_file", "phone_call", "reply_to_notification", "wifi_saved_passwords", "clipboard_history", "app_private_data",
         "terminal_run", "terminal_session", "terminal_session_read", "terminal_job_start", "terminal_job_info", "terminal_job_stop",
         "terminal_root_check", "file_read", "file_write", "file_edit", "file_info", "file_list", "file_find", "file_grep", "view_image", "take_photo", "navigate",
         "web_search", "read_page", "browser_open", "browser_extract", "browser_find", "browser_click", "browser_type", "browser_submit",

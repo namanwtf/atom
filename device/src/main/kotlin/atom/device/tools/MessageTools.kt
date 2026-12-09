@@ -25,6 +25,7 @@ import atom.device.messaging.MessageLinks
 import atom.device.messaging.MessageLinks.App
 import atom.device.messaging.PhoneNumbers
 import atom.device.messaging.SendButton
+import atom.device.messaging.SendFile
 import atom.device.messaging.WhatsAppCall
 import atom.device.screen.UiController
 import atom.device.screen.VisibleNode
@@ -47,7 +48,7 @@ import java.util.Locale
 internal class MessageTools(context: Context) {
     private val app = context.applicationContext
 
-    fun all(): List<Tool> = listOf(UiTools.ScreenTool(sendMessage()), UiTools.ScreenTool(phoneCall()))
+    fun all(): List<Tool> = listOf(UiTools.ScreenTool(sendMessage()), UiTools.ScreenTool(sendFile()), UiTools.ScreenTool(phoneCall()))
 
     private fun sendMessage() = SimpleTool(
         name = "send_message",
@@ -86,6 +87,133 @@ internal class MessageTools(context: Context) {
             )
         }
         UiController.tool { svc -> tapSend(svc, opened, who, text, viaContacts) }
+    }
+
+    private fun sendFile() = SimpleTool(
+        name = "send_file",
+        description = "Send a photo, video or file the user asked to send to a contact or number, in one step: opens " +
+            "WhatsApp or the SMS app on that chat with the file attached (and a caption, if any), taps Send and checks it " +
+            "went. Find the file first with files_search (the newest photo: kind photos, limit 1; a screenshot: kind screenshots).",
+        risk = Risk.Act,
+        parameters = schema {
+            string("to", "Contact name as the user said it, or a phone number.", required = true)
+            string("path", "The file's path, from files_search or another tool.", required = true)
+            string("app", "whatsapp (default when installed) or sms. Use the app the user named.", enum = listOf("whatsapp", "sms"))
+            string("caption", "Text to send with the file, if the user gave any.")
+        },
+        usesPhoneUi = true,
+    ) { args, _ ->
+        val to = args.string("to").trim()
+        val file = java.io.File(args.string("path").trim())
+        val caption = args.optString("caption")?.trim().orEmpty()
+        if (to.isEmpty()) return@SimpleTool ToolResult.error("Give to: who gets the file.")
+        val whatsAppPkg = App.WhatsApp.packages.firstOrNull { installed(it) }
+        val which = when (val named = args.optString("app")?.takeIf { it.isNotBlank() }) {
+            null -> if (whatsAppPkg != null) App.WhatsApp else App.Sms
+            else -> MessageLinks.app(named)?.takeIf { it != App.Telegram }
+                ?: return@SimpleTool ToolResult.error("app must be whatsapp or sms. For another app, open it and use the screen tools.")
+        }
+        withContext(Dispatchers.IO) { SendFile.problem(file) }?.let { return@SimpleTool ToolResult.error("$it Nothing was sent.") }
+        val country = countryIso()
+        val viaContacts = !PhoneNumbers.looksLikeNumber(to)
+        val recipient = when (val found = recipient(to, country, "sent", "send_file")) {
+            is Found.Error -> return@SimpleTool found.result
+            is Found.Person -> found.pick
+        }
+        val who = recipient.name?.let { "$it (${recipient.number})" } ?: recipient.number
+        val mime = SendFile.mime(file.name)
+        val what = SendFile.kind(mime) + " " + file.name
+        val uri = try {
+            withContext(Dispatchers.IO) { SendFile.share(app, file) }
+        } catch (e: Exception) {
+            return@SimpleTool ToolResult.error("Atom could not prepare ${file.name} to send: ${e.message}. Nothing was sent.")
+        }
+        val intent = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.clipData = android.content.ClipData.newUri(app.contentResolver, file.name, uri)
+        val pkg = when (which) {
+            App.WhatsApp -> {
+                val p = whatsAppPkg ?: return@SimpleTool ToolResult.error("WhatsApp is not installed, so nothing was sent. Offer SMS instead (app sms).")
+                // WhatsApp opens the chat of this id straight away, with the file ready to send.
+                intent.putExtra("jid", SendFile.jid(PhoneNumbers.whatsAppDigits(recipient.number, country)))
+                if (caption.isNotEmpty()) intent.putExtra(Intent.EXTRA_TEXT, caption)
+                p
+            }
+            else -> {
+                intent.putExtra("address", PhoneNumbers.clean(recipient.number))
+                if (caption.isNotEmpty()) intent.putExtra(MessageLinks.SMS_BODY, caption)
+                Telephony.Sms.getDefaultSmsPackage(app)?.takeIf { app.packageManager.resolveActivity(Intent(intent).setPackage(it), 0) != null }
+                    ?: return@SimpleTool ToolResult.error("The SMS app on this phone does not take files from other apps, so nothing was sent. Offer WhatsApp instead.")
+            }
+        }
+        intent.setPackage(pkg)
+        val label = runCatching { app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull() ?: which.label
+        try {
+            withContext(Dispatchers.Main) { (Accessibility.service ?: app).startActivity(intent) }
+        } catch (e: ActivityNotFoundException) {
+            return@SimpleTool ToolResult.error("$label would not take ${file.name}, so nothing was sent.")
+        } catch (e: Exception) {
+            return@SimpleTool ToolResult.error("Android would not open $label: ${e.message}. Nothing was sent.")
+        }
+        if (Accessibility.service == null) {
+            return@SimpleTool result(
+                ActionOutcome.Unconfirmed,
+                "Opened $label for $who with $what attached; Atom's accessibility service is off, so Send could not be tapped. Ask the user to tap Send.",
+                viaContacts,
+            )
+        }
+        UiController.tool { svc -> tapSendFile(svc, pkg, label, who, what, viaContacts) }
+    }
+
+    /** Waits for the app's Send button with the file attached, taps it and waits for the preview to close. */
+    private suspend fun tapSendFile(svc: AtomAccessibilityService, pkg: String, label: String, who: String, what: String, sensitive: Boolean): ToolResult {
+        val screen = UiController.screenBox(svc)
+        val start = now()
+        while (true) {
+            delay(POLL_MS)
+            val fg = UiController.foreground(svc)
+            if (fg == pkg && SendButton.pick(UiController.visibleNodes(svc), screen) != null) break
+            if (now() - start > WAIT_MS) {
+                return result(
+                    ActionOutcome.Unconfirmed,
+                    "Opened $label for $who with $what, but no Send button showed after ${WAIT_MS / 1000} s " +
+                        (if (fg != pkg) "($label is not in front; foreground: $fg)" else "(it may be asking which chat)") +
+                        ", so nothing was sent yet. Call read_screen, then pick the chat or tap Send.",
+                    sensitive,
+                )
+            }
+        }
+        var pressed = UiController.clickPicked(svc, { SendButton.pick(it, screen) })
+            ?: return result(ActionOutcome.Unconfirmed, "The Send button in $label went away before it could be tapped. Call read_screen.", sensitive)
+        var gone = sendClosed(svc, pkg, screen)
+        if (!gone && pressed.second == "click") {
+            // Nothing happened: a touch on the button instead (some apps ignore the click action).
+            UiController.clickPicked(svc, { SendButton.pick(it, screen) }, touch = true)?.let {
+                pressed = it
+                gone = sendClosed(svc, pkg, screen)
+            }
+        }
+        val button = (pressed.first.description ?: pressed.first.text)?.takeIf { it.isNotBlank() && it.length <= 30 }?.let { "\"$it\"" } ?: "Send"
+        return if (gone) {
+            result(ActionOutcome.Confirmed, "Sent $what to $who in $label: tapped $button and the preview closed.", sensitive)
+        } else {
+            result(
+                ActionOutcome.Unconfirmed,
+                "Tapped $button for $what to $who in $label, but the Send button is still showing. Call read_screen to " +
+                    "check; do not send it again unless it shows unsent.",
+                sensitive,
+            )
+        }
+    }
+
+    /** True once the Send button is gone (or the app left the front) within [CHECK_MS]: the file went out. */
+    private suspend fun sendClosed(svc: AtomAccessibilityService, pkg: String, screen: atom.device.screen.Box): Boolean {
+        val start = now()
+        while (now() - start < CHECK_MS) {
+            delay(POLL_MS)
+            if (UiController.foreground(svc) != pkg || SendButton.pick(UiController.visibleNodes(svc), screen) == null) return true
+        }
+        return false
     }
 
     private fun phoneCall() = SimpleTool(
