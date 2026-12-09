@@ -89,8 +89,8 @@ object ToolCatalog {
             ),
             ToolGroupInfo(
                 "apps", "Applications and system",
-                "Search, open and inspect apps; open links; device, network and environment status.",
-                listOf("open_app", "list_apps", "open_url", "inspect_app", "device_status"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 30,
+                "Search, open and inspect apps; open links; directions to a place; device, network and environment status.",
+                listOf("open_app", "list_apps", "open_url", "navigate", "inspect_app", "device_status"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 30,
             ),
             ToolGroupInfo(
                 "toggles", "System toggles",

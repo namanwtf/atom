@@ -58,6 +58,17 @@ class ToolRouterTest {
     }
 
     @Test
+    fun goingSomewhereLoadsMaps() {
+        for (r in listOf(
+            "take me to the airport", "navigate to MG Road", "navigate home", "directions to the nearest pharmacy",
+            "how do I get to Central Station by bus", "start navigation to work",
+        )) assertEquals("maps", top(r, minScore = ToolRouter.STRONG), r)
+        for (r in listOf("navigate the settings menu", "take me through the steps", "what is the best way to learn")) {
+            assertTrue("maps" !in groups(r, minScore = ToolRouter.STRONG), r)
+        }
+    }
+
+    @Test
     fun callingSomeoneLoadsMessages() {
         for (r in listOf(
             "call mum", "Call Sam", "ring Priya", "call my wife", "give Rahul a call", "phone 5551234", "dial 5551234",

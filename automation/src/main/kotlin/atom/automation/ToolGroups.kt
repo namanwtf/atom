@@ -49,6 +49,7 @@ object ToolGroups {
         )
         group("images", "generate_image", "edit_image")
         group("camera", "take_photo")
+        group("maps", "navigate")
         group("sites", "site_create", "site_write", "site_read", "site_list", "site_delete_file", "site_preview")
         group("background", "background_open_app", "background_look", "background_act", "present_to_main_screen", "background_close")
         group("memory", "memory_update", "memory_clear")
@@ -70,6 +71,7 @@ object ToolGroups {
         "files" to "read, write, edit and search files; look at local images",
         "browser" to "a real off-screen browser for pages needing JavaScript, sign-in, clicks or forms",
         "images" to "generate or edit images",
+        "maps" to "start directions or turn-by-turn navigation to a place (drive, walk, bike, transit)",
         "camera" to "open the camera so the user takes a photo, then look at it (what is this plant, read this label)",
         "sites" to "make websites, web apps and games (HTML, CSS, JS) with a live preview on the phone",
         "background" to "run another app on a hidden display while the user keeps the screen",

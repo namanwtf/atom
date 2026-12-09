@@ -93,6 +93,15 @@ object ToolRouter {
                 "let (?!(?:me|us)(?![\\w'-]))[\\w'-]+ know",
             ),
         )
+        // Directions ("take me to the airport", "navigate home", "how do I get to MG Road"): navigate.
+        addAll(
+            rules(
+                "maps", STRONG,
+                "navigate (?:me )?(?:to|home)", "take me (?:to|home)", "drive me (?:to|home)", "get me (?:to|home)",
+                "directions? (?:to|for|home)", "(?:how do|how can) i get (?:to|home)", "route to", "start navigation",
+                "nav to",
+            ),
+        )
         // Calling someone ("call mum", "ring Sam", "give Priya a call", "phone 5551234"): phone_call.
         addAll(
             rules(

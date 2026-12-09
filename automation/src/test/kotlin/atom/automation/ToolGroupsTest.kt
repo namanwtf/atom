@@ -34,7 +34,7 @@ class ToolGroupsTest {
         "memory_ranking", "storage_ranking", "media_control", "notifications_current", "notification_history", "read_item",
         "health_summary", "messenger_triage", "send_message", "phone_call", "wifi_saved_passwords", "clipboard_history", "app_private_data",
         "terminal_run", "terminal_session", "terminal_session_read", "terminal_job_start", "terminal_job_info", "terminal_job_stop",
-        "terminal_root_check", "file_read", "file_write", "file_edit", "file_info", "file_list", "file_find", "file_grep", "view_image", "take_photo",
+        "terminal_root_check", "file_read", "file_write", "file_edit", "file_info", "file_list", "file_find", "file_grep", "view_image", "take_photo", "navigate",
         "web_search", "read_page", "browser_open", "browser_extract", "browser_find", "browser_click", "browser_type", "browser_submit",
         "browser_scroll", "browser_screenshot", "browser_navigate", "browser_wait", "browser_close", "generate_image", "edit_image",
         "scheduled_task_create", "scheduled_task_list", "scheduled_task_manage", "scheduled_task_delete", "automation_create",
