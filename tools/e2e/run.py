@@ -3055,6 +3055,7 @@ def s_today_apps(res):
             if story.strip():
                 break
         log(f"  story: {story[:300]!r}")
+        res.notes.append("model reply: " + call("today_reply")[:600])
         res.check(bool(story.strip()), f"the model wrote the day's story ({story[:160]!r})")
         res.check("[" in story and "]" in story, "each line names its app")
         launch("today", wait=4)

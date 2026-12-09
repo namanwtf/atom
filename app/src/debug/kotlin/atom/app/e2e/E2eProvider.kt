@@ -266,6 +266,8 @@ class E2eProvider : ContentProvider() {
                 if (arg.equals("off", ignoreCase = true)) atom.app.today.DayStories.turnOff(ctx) else atom.app.today.TodayPrefs(ctx).storyOn = true
                 "today story ${atom.app.today.TodayPrefs(ctx).storyOn}"
             }
+            // The model's last story reply, on one line without commas (the runner reads up to the first comma).
+            "today_reply" -> atom.app.today.DayStories.lastReply.orEmpty().replace(",", ";").replace("\n", " / ").take(1500).ifEmpty { "none" }
             "today" -> runBlocking(Dispatchers.IO) {
                 val (_, m) = atom.app.today.TodaySource.model(ctx)
                 // Chats first, without previews: the e2e runner reads the result up to the first comma.

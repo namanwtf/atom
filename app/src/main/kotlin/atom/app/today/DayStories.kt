@@ -27,6 +27,11 @@ object DayStories {
     private val lock = Mutex()
     private val _writing = MutableStateFlow(false)
 
+    /** The model's last reply, in memory only (never saved or logged); read by the debug test hook. */
+    @Volatile
+    var lastReply: String? = null
+        private set
+
     /** True while a story is being written. */
     val writing: StateFlow<Boolean> = _writing.asStateFlow()
 
@@ -50,6 +55,7 @@ object DayStories {
         _writing.value = true
         try {
             val raw = withContext(Dispatchers.IO) { write(app, DayStory.input(inputs, Otp::extract)) } ?: return null
+            lastReply = raw
             val lines = DayStory.parse(raw, inputs.notices) ?: return null
             prefs.story = lines
             prefs.storyAt = inputs.now
