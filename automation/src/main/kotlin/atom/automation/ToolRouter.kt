@@ -91,6 +91,7 @@ object ToolRouter {
                 "(?:text|sms|whats ?app|msg) (?!me(?![\\w'-]))[\\w+'-]+ (?:that|saying|to say|asking|about|$I_SAY)",
                 "tell (?!(?:me|us|you)(?![\\w'-]))(?:[\\w'-]+ ){1,2}(?:that|to|$I_SAY)",
                 "let (?!(?:me|us)(?![\\w'-]))[\\w'-]+ know",
+                "reply (?:to |back to )?(?!(?:me|this|that|it|all)(?![\\w'-]))[\\w'-]+", "respond to [\\w'-]+", "write back to [\\w'-]+",
             ),
         )
         // Directions ("take me to the airport", "navigate home", "how do I get to MG Road"): navigate.

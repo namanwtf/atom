@@ -44,6 +44,7 @@ internal object StepCaption {
             "send_message" -> q(a["to"])?.let { "Texting $it" } ?: "Sending a message"
             "play_music" -> q(a["query"])?.let { "Playing $it" } ?: "Playing music"
             "navigate" -> q(a["to"])?.let { "Directions to $it" } ?: "Starting directions"
+            "reply_to_notification" -> q(a["from"])?.let { "Replying to $it" } ?: "Replying"
             "phone_call" -> q(a["to"])?.let { "Calling $it" } ?: "Making a call"
             "take_photo" -> "Opening the camera"
             else -> tool.replace('_', ' ').replaceFirstChar { it.uppercase() }

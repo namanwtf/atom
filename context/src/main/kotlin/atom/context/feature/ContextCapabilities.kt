@@ -111,8 +111,8 @@ internal object ContextCapabilities {
                 setOf(ToolSwitch.DeviceDirect, ToolSwitch.SensitiveRead), 74,
             ),
             ToolGroupInfo(
-                "apps_ops", "System and built-in apps", "Calendar create/update/delete with read-back, alarms and timers, media controls, play music.",
-                listOf("calendar_create", "calendar_update", "calendar_delete", "set_alarm", "set_timer", "change_alarm", "media_control", "play_music"),
+                "apps_ops", "System and built-in apps", "Calendar create/update/delete with read-back, alarms and timers, media controls, play music, reply from a notification.",
+                listOf("calendar_create", "calendar_update", "calendar_delete", "set_alarm", "set_timer", "change_alarm", "media_control", "play_music", "reply_to_notification"),
                 Needs.Permission, setOf(ToolSwitch.DeviceDirect), 76,
             ),
         )

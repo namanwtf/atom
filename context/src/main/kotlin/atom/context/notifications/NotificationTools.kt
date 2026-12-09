@@ -45,7 +45,7 @@ internal class NotificationTools(context: Context) {
 
     fun sensitive(): List<Tool> = listOf(current(), history())
 
-    fun everyday(): List<Tool> = listOf(media(), playMusic())
+    fun everyday(): List<Tool> = listOf(media(), playMusic(), reply())
 
     private fun requireAccess() {
         if (!Notifications.accessGranted(app)) {
@@ -175,6 +175,94 @@ internal class NotificationTools(context: Context) {
             "Sent $action to the active player. Audio: ${if (wasPlaying) "playing" else "silent"} → ${if (playing) "playing" else "silent"}" +
                 if (wasPlaying != playing) " (verified)." else " (unconfirmed; grant notification access to see the player's state).",
         )
+    }
+
+    // ---- reply from a notification -----------------------------------------------------------------
+
+    /** A notification's reply action: the one with a free-text box (WhatsApp, Telegram, Messages, Signal...). */
+    private fun replyAction(n: android.app.Notification): android.app.Notification.Action? =
+        n.actions.orEmpty().firstOrNull { a ->
+            a.remoteInputs?.any { it.allowFreeFormInput } == true &&
+                (a.semanticAction == android.app.Notification.Action.SEMANTIC_ACTION_REPLY || a.semanticAction == 0)
+        }
+
+    private fun reply() = CtxTool(
+        name = "reply_to_notification",
+        description = "Reply to a message that came in, straight from its notification, without opening the app: " +
+            "finds the chat notification from that person or group (WhatsApp, Telegram, SMS...) and sends the text " +
+            "through its reply box. Best for \"reply to Sam\" after a message arrived; for a new message use send_message.",
+        risk = Risk.Act,
+        parameters = schema {
+            string("from", "The person or group the notification is from, as the user said it.", required = true)
+            string("text", "The reply, exactly as it should be sent.", required = true)
+            string("app", "The app, when the user named one (WhatsApp, Telegram...).")
+        },
+    ) { args, _ ->
+        requireAccess()
+        val from = args.string("from").trim()
+        val text = args.string("text").trim()
+        if (text.isEmpty()) throw ToolArgumentException("text: the reply")
+        val listener = AtomNotificationListener.instance
+            ?: return@CtxTool ToolResult.error("The notification service is not connected right now, so nothing was sent. Use send_message instead.")
+        val showing = runCatching { listener.activeNotifications.orEmpty().toList() }.getOrDefault(emptyList())
+            .filter { it.packageName != app.packageName && replyAction(it.notification) != null }
+        val byKey = showing.associateBy { it.key }
+        val candidates = showing.mapNotNull { sbn ->
+            val e = sbn.notification.extras ?: return@mapNotNull null
+            val title = (e.getCharSequence(android.app.Notification.EXTRA_TITLE))?.toString().orEmpty()
+            val conv = e.getCharSequence(android.app.Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            if (title.isBlank() && conv.isNullOrBlank()) null
+            else ReplyPick.Candidate(sbn.key, AtomNotificationListener.label(app, sbn.packageName), title, conv, sbn.postTime)
+        }
+        val chat = when (val pick = ReplyPick.pick(from, args.optString("app"), candidates)) {
+            ReplyPick.Pick.None -> return@CtxTool ToolResult.error(
+                "No notification from \"$from\" with a reply box is showing, so nothing was sent. Use send_message to text them.",
+            )
+            is ReplyPick.Pick.Many -> return@CtxTool ToolResult.sensitive(
+                "Nothing was sent: \"$from\" fits more than one chat:\n" +
+                    pick.options.joinToString("\n") { "- ${it.app}: ${it.conversation ?: it.title}" } +
+                    "\nAsk the user which one, then call reply_to_notification again with that name and app.",
+            )
+            is ReplyPick.Pick.One -> pick.candidate
+        }
+        val sbn = byKey.getValue(chat.key)
+        val action = replyAction(sbn.notification)!!
+        val inputs = action.remoteInputs ?: return@CtxTool ToolResult.error("That notification has no reply box any more. Use send_message.")
+        val fill = android.os.Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, text) } }
+        val intent = android.content.Intent()
+        android.app.RemoteInput.addResultsToIntent(inputs, intent, fill)
+        try {
+            action.actionIntent.send(app, 0, intent)
+        } catch (e: Exception) {
+            return@CtxTool ToolResult.error("${chat.app} refused the reply (${e.message}), so nothing was sent. Use send_message.")
+        }
+        val who = chat.conversation ?: chat.title
+        // The app updates the notification (adds the reply, or clears it) once it took the reply.
+        val before = sbn.notification.`when` to sbn.postTime
+        var seen = false
+        for (i in 0 until 10) {
+            delay(400)
+            val now = runCatching { listener.activeNotifications.orEmpty().firstOrNull { it.key == chat.key } }.getOrNull()
+            if (now == null || (now.notification.`when` to now.postTime) != before) {
+                seen = true
+                break
+            }
+        }
+        if (seen) {
+            ToolResult(
+                "Outcome: done. Replied \"${text.take(60)}\" to $who in ${chat.app} from its notification; ${chat.app} took it " +
+                    "(the notification updated).",
+                sensitive = true,
+                outcome = atom.core.tool.ActionOutcome.Confirmed,
+            )
+        } else {
+            ToolResult(
+                "Outcome: submitted, unconfirmed. Sent \"${text.take(60)}\" to $who through ${chat.app}'s notification reply, " +
+                    "but the notification did not change. Do not send it again; tell the user it was sent from the notification.",
+                sensitive = true,
+                outcome = atom.core.tool.ActionOutcome.Unconfirmed,
+            )
+        }
     }
 
     /** Music apps that play a search straight away, by the name the user may give. */

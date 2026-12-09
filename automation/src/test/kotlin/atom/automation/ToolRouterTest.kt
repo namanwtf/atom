@@ -95,7 +95,8 @@ class ToolRouterTest {
         for (r in listOf(
             "Text 5551234 that I'm running late", "text Sam I'm running late", "tell Sam I’m running late",
             "send mum a text saying I'm home", "let Priya know I'll be 10 minutes late", "WhatsApp Rahul that the meeting moved",
-            "send a message to Alex: dinner at 8", "Tell my wife that I am on the way",
+            "send a message to Alex: dinner at 8", "Tell my wife that I am on the way", "reply to Sam that I'm on my way",
+            "reply back to mum: yes",
         )) assertEquals("messages", top(r, minScore = ToolRouter.STRONG), r)
         for (r in listOf("tell me a joke", "every morning tell me the weather", "let me know when it is done")) {
             assertTrue("messages" !in groups(r, minScore = ToolRouter.STRONG), r)
