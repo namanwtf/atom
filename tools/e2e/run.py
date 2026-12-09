@@ -3024,10 +3024,19 @@ def s_today_apps(res):
         res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
         res.check("Spotify" not in out, "music playing is left out")
         launch("today", wait=4)
-        shown = on_screen()
         shot(f"e2e_{res.key}_today")
-        res.check(any(s == "From your apps" for s in shown), "the From your apps section shows")
-        res.check(any(s.startswith("Transsioner") for s in shown), "with the work app")
+        # The section sits below the calendar and the chats: scroll down to it, then back to the top.
+        seen = set(on_screen())
+        for _ in range(4):
+            if "From your apps" in seen and any(s.startswith("Transsioner") for s in seen):
+                break
+            sh("input swipe 540 1800 540 600 300")
+            time.sleep(1.5)
+            seen.update(on_screen())
+        shot(f"e2e_{res.key}_apps")
+        res.check("From your apps" in seen, "the From your apps section shows")
+        res.check(any(s.startswith("Transsioner") for s in seen), "with the work app")
+        launch("today", wait=4)
         offer = find("^Tell me what needs me today$")
         if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
             return

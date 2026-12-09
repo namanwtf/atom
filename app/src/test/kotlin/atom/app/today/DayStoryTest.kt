@@ -5,6 +5,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -45,7 +47,7 @@ class DayStoryTest {
             Not a line
             - [Slack] Asha wants the deck before 3pm.
         """.trimIndent()
-        val lines = DayStory.parse(raw, notices)
+        val lines = assertNotNull(DayStory.parse(raw, notices))
         assertEquals(listOf("Transsioner", "Slack", "Unknown App"), lines.map { it.app })
         assertEquals("com.transsion.oa", lines[0].packageName)
         assertEquals(null, lines[2].packageName)
@@ -54,14 +56,38 @@ class DayStoryTest {
 
     @Test
     fun nothingMeansAnEmptyStory() {
-        assertTrue(DayStory.parse("NOTHING", notices).isEmpty())
-        assertTrue(DayStory.parse("Nothing.", notices).isEmpty())
+        assertEquals(emptyList(), DayStory.parse("NOTHING", notices))
+        assertEquals(emptyList(), DayStory.parse("Nothing.", notices))
+        assertEquals(emptyList(), DayStory.parse("Nothing needs your attention right now.", notices))
+    }
+
+    @Test
+    fun smallModelFormsAreReadWhenTheAppIsKnown() {
+        val raw = """
+            Here is what needs you:
+            1. **Transsioner**: Approve purchase order 4411.
+            - Slack (2) - Asha wants the deck before 3pm.
+            * (Calendar) Design review at 12:30.
+            Note: this is not an app
+        """.trimIndent()
+        val lines = assertNotNull(DayStory.parse(raw, notices))
+        assertEquals(listOf("Transsioner", "Slack", "Calendar"), lines.map { it.app })
+        assertEquals("Approve purchase order 4411.", lines[0].text)
+        assertEquals("com.transsion.oa", lines[0].packageName)
+        assertEquals("Asha wants the deck before 3pm.", lines[1].text)
+    }
+
+    @Test
+    fun aReplyWithNoReadableLineIsAFailureNotNothing() {
+        assertNull(DayStory.parse("I could not find anything specific to list in a structured way, sorry.", notices))
+        assertNull(DayStory.parse("", notices))
+        assertNull(DayStory.parse("<think>hmm</think>", notices))
     }
 
     @Test
     fun atMostFiveLines() {
         val raw = (1..8).joinToString("\n") { "[Slack] item $it" }
-        assertEquals(DayStory.MAX_LINES, DayStory.parse(raw, notices).size)
+        assertEquals(DayStory.MAX_LINES, DayStory.parse(raw, notices)?.size)
     }
 
     @Test

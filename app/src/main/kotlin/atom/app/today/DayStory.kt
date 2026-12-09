@@ -78,24 +78,31 @@ object DayStory {
     )
 
     /**
-     * The lines of [raw] ("[App] text"), at most [MAX_LINES]; empty for "NOTHING". The app name is matched to the
-     * package of a notification from that app, so a line can open it.
+     * The lines of [raw], at most [MAX_LINES]; empty for "NOTHING"; null when the model wrote something that has no
+     * readable line (so the kept story stays and Today says it could not be written, instead of "nothing").
+     * The usual form is "[App] text"; small models also write "App: text", "**App** - text" or "(App) text", which
+     * are taken when App is one of the apps in the input. The app name is matched to the package of a notification
+     * from that app, so a line can open it.
      */
-    fun parse(raw: String, notices: List<ChatNotice>?): List<StoryLine> {
+    fun parse(raw: String, notices: List<ChatNotice>?): List<StoryLine>? {
         val text = THINK.replace(raw, "").trim()
-        if (text.equals("NOTHING", ignoreCase = true) || text.trimEnd('.').equals("NOTHING", ignoreCase = true)) return emptyList()
+        val bare = text.trimEnd('.', '!').trim()
+        if (bare.isEmpty()) return null
+        if (bare.equals("NOTHING", ignoreCase = true) || NOTHING_SAID.matches(bare)) return emptyList()
         val byLabel = notices.orEmpty().associate { it.appLabel.lowercase() to it.packageName }
-        return text.lineSequence()
-            .mapNotNull { LINE.find(it.trim()) }
-            .map { m ->
-                val app = m.groupValues[1].trim()
-                val body = m.groupValues[2].trim().trim('*').trim()
-                StoryLine(app, body, byLabel[app.lowercase()])
+        val known = byLabel.keys + OWN_SOURCES
+        val lines = text.lineSequence()
+            .map { LEAD.replace(it.replace("**", "").replace("__", "").trim(), "").trim() }
+            .mapNotNull { line ->
+                BRACKET.find(line)?.let { it.groupValues[1].trim() to it.groupValues[2] }
+                    ?: NAMED.find(line)?.takeIf { it.groupValues[1].trim().lowercase() in known }?.let { it.groupValues[1].trim() to it.groupValues[2] }
             }
+            .map { (app, body) -> StoryLine(app, body.trim().trim('*').trim(), byLabel[app.lowercase()]) }
             .filter { it.text.isNotBlank() && it.app.isNotBlank() }
             .distinctBy { it.text.lowercase() }
             .take(MAX_LINES)
             .toList()
+        return lines.ifEmpty { null }
     }
 
     private fun hideCodes(text: String, codeOf: (String) -> String?): String {
@@ -104,7 +111,11 @@ object DayStory {
     }
 
     private val THINK = Regex("<think>[\\s\\S]*?</think>", RegexOption.IGNORE_CASE)
-    private val LINE = Regex("^(?:[-*•\\d.)\\s]*)\\[([^\\]]{1,40})\\]\\s*[:\\-–]?\\s*(.+)$")
+    private val LEAD = Regex("^(?:[-*•·]|\\d{1,2}[.)])\\s*")
+    private val BRACKET = Regex("^[\\[(]([^\\])]{1,40})[\\])]\\s*(?:\\(\\d+\\))?\\s*[:\\-–—]?\\s*(.+)$")
+    private val NAMED = Regex("^([^:\\-–—\\[\\]()]{1,40}?)\\s*(?:\\(\\d+\\))?\\s*[:\\-–—]\\s+(.+)$")
+    private val NOTHING_SAID = Regex("^nothing\\b.{0,60}$", RegexOption.IGNORE_CASE)
+    private val OWN_SOURCES = setOf("calendar", "phone", "calls", "missed calls", "missed call")
 
     private val INSTRUCTIONS = """
         You are ATOM, the user's phone assistant. Below is what reached their phone today: calendar, missed calls and

@@ -50,7 +50,7 @@ object DayStories {
         _writing.value = true
         try {
             val raw = withContext(Dispatchers.IO) { write(app, DayStory.input(inputs, Otp::extract)) } ?: return null
-            val lines = DayStory.parse(raw, inputs.notices)
+            val lines = DayStory.parse(raw, inputs.notices) ?: return null
             prefs.story = lines
             prefs.storyAt = inputs.now
             prefs.storyBasis = newest
