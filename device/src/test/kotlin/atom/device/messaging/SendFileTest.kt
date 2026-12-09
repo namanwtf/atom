@@ -1,5 +1,6 @@
 package atom.device.messaging
 
+import atom.core.io.deleteTreeNoFollow
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +34,7 @@ class SendFileTest {
             assertNotNull(SendFile.problem(dir))
             assertTrue(SendFile.problem(photo, bytes = SendFile.MAX_BYTES + 1)!!.contains("MB"))
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }
