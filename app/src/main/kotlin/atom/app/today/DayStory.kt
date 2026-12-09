@@ -71,7 +71,8 @@ object DayStory {
 
     fun request(model: String, input: String, reasoning: ReasoningEffort?, thinks: Boolean): LlmRequest = LlmRequest(
         model = model,
-        messages = listOf(ChatMessage.system(INSTRUCTIONS), ChatMessage.user(input)),
+        // The task comes again after the data, with the answer's shape: small models otherwise copy the list back.
+        messages = listOf(ChatMessage.system(INSTRUCTIONS), ChatMessage.user(input.trimEnd() + "\n\n" + TASK)),
         maxOutputTokens = if (thinks) 1_200 else 400,
         temperature = 0.3,
         reasoning = reasoning,
@@ -98,7 +99,7 @@ object DayStory {
                     ?: NAMED.find(line)?.takeIf { it.groupValues[1].trim().lowercase() in known }?.let { it.groupValues[1].trim() to it.groupValues[2] }
             }
             .map { (app, body) -> StoryLine(app, body.trim().trim('*').trim(), byLabel[app.lowercase()]) }
-            .filter { it.text.isNotBlank() && it.app.isNotBlank() }
+            .filter { it.text.isNotBlank() && it.app.isNotBlank() && !it.app.equals("App name", ignoreCase = true) }
             .distinctBy { it.text.lowercase() }
             .take(MAX_LINES)
             .toList()
@@ -116,6 +117,14 @@ object DayStory {
     private val NAMED = Regex("^([^:\\-–—\\[\\]()]{1,40}?)\\s*(?:\\(\\d+\\))?\\s*[:\\-–—]\\s+(.+)$")
     private val NOTHING_SAID = Regex("^nothing\\b.{0,60}$", RegexOption.IGNORE_CASE)
     private val OWN_SOURCES = setOf("calendar", "phone", "calls", "missed calls", "missed call")
+
+    private val TASK = """
+        ---
+        Do not copy the list above. Write only the 2 to 5 things that need me, one per line, each starting with the
+        app name in square brackets, like:
+        [App name] Who wants what, and what I should do.
+        If nothing needs me, write NOTHING.
+    """.trimIndent()
 
     private val INSTRUCTIONS = """
         You are ATOM, the user's phone assistant. Below is what reached their phone today: calendar, missed calls and

@@ -78,6 +78,15 @@ class DayStoryTest {
     }
 
     @Test
+    fun theTaskFollowsTheDataAndItsExampleIsNotTakenAsALine() {
+        val req = DayStory.request("m", "Now: today", null, thinks = false)
+        val user = req.messages.last().text
+        assertTrue(user.startsWith("Now: today"), user)
+        assertTrue("Do not copy the list above" in user, user)
+        assertNull(DayStory.parse("[App name] Who wants what, and what I should do.", notices))
+    }
+
+    @Test
     fun aReplyWithNoReadableLineIsAFailureNotNothing() {
         assertNull(DayStory.parse("I could not find anything specific to list in a structured way, sorry.", notices))
         assertNull(DayStory.parse("", notices))
