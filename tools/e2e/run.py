@@ -2371,7 +2371,8 @@ def s_queue_message(res):
     w = Watch(known)
     freeze_clock()
     # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
-    send_prompt("Use the wait tool to wait 50 seconds, then wait 50 seconds more, then reply with just the word DONE.")
+    # Typing the second message steadily takes up to about 3 minutes there, so the first turn waits longer than that.
+    send_prompt("Use the wait tool to wait 60 seconds, then 60 seconds more, then 60 seconds more, then 60 seconds more, then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -2708,7 +2709,9 @@ def s_stop_summary(res):
         log("  the model answered before the stop landed; no summary needed")
     elif last_answer is not None:
         text = msgs[last_answer]["text"]
-        res.check(text.startswith("Stopped after") and "Done:" in text, f"a summary of the steps: {text[:200]!r}")
+        # The steps it lists depend on how far the model got: done, failed or cut short by the stop.
+        listed = any(w in text for w in ("Done:", "Failed:", "Not finished:"))
+        res.check(text.startswith("Stopped after") and listed, f"a summary of the steps: {text[:200]!r}")
     wake_screen()
     open_conversation(conv, wait=4)
     shown = on_screen()
