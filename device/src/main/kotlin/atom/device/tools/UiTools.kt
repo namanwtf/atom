@@ -37,7 +37,8 @@ internal class UiTools(private val context: Context) {
         description = "Read the screen: foreground app plus an outline of visible elements, each with an id " +
             "(n1, n2…) for tap/type_text/scroll, valid until the next read_screen. Flags: click, long, edit, " +
             "scroll, checked. Password fields are never shown. Set screenshot=true only when the outline is not " +
-            "enough; images are expensive.",
+            "enough (an icon without a label, a game, map or drawing); images are expensive. The screenshot carries " +
+            "the element ids and a grid in screen pixels, so tap by id or by the grid's x,y.",
         risk = Risk.Read,
         parameters = schema {
             boolean("screenshot", "Also attach a screenshot (downscaled to 1080 px on the longest side). Default false.")
@@ -46,6 +47,7 @@ internal class UiTools(private val context: Context) {
                 "With screenshot=true: send it at the screen's original resolution instead (sharper small text, " +
                     "image pixels = tap pixels, but much more expensive). Default false.",
             )
+            boolean("marks", "With screenshot=true: draw the element ids and the pixel grid on it. Default true; false gives a clean image.")
         },
         usesPhoneUi = true,
     ) { args, ctx ->
@@ -53,12 +55,13 @@ internal class UiTools(private val context: Context) {
         val screenChars = ctx.limits.screenTreeChars
         val wantShot = args.optBoolean("screenshot") == true
         val full = args.optBoolean("full_resolution") == true
+        val marks = args.optBoolean("marks") != false
         val sh = UiController.shell
         if (Accessibility.service == null && ShellUi.usable(sh)) {
             return@SimpleTool try {
                 val text = ShellUi.read(context, sh!!, screenChars)
                 if (wantShot) {
-                    val shot = ShellUi.screenshot(context, sh, full)
+                    val shot = ShellUi.screenshot(context, sh, full, marks)
                     ToolResult(text + "\n" + shot.note, images = listOf(shot.image))
                 } else {
                     ToolResult.ok(text)
@@ -71,12 +74,12 @@ internal class UiTools(private val context: Context) {
             val text = UiController.read(svc, screenChars)
             if (!wantShot) return@tool ToolResult.ok(text)
             try {
-                val shot = Screenshots.capture(svc, full)
+                val shot = Screenshots.capture(svc, full, marks)
                 ToolResult(text + "\n" + shot.note, images = listOf(shot.image))
             } catch (e: UiError) {
                 if (ShellUi.usable(sh)) {
                     try {
-                        val shot = ShellUi.screenshot(context, sh!!, full)
+                        val shot = ShellUi.screenshot(context, sh!!, full, marks)
                         return@tool ToolResult(text + "\n" + shot.note, images = listOf(shot.image))
                     } catch (_: UiError) {
                     }

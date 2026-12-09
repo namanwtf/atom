@@ -27,8 +27,14 @@ class SystemPrefs private constructor(context: Context) {
         },
     )
 
-    /** On by default; only the user's own choice turns it off. It only acts with root (see [SystemFeature.tools]). */
+    /**
+     * On by default; only the user's own choice turns it off. It acts with root, or with Shizuku once the user has
+     * switched it on themselves (see [atom.vdisplay.io.BackgroundShell]).
+     */
     val backgroundDisplay: StateFlow<Boolean> = _backgroundDisplay.asStateFlow()
+
+    /** True once the user has flipped the background display switch themselves (either way). */
+    val backgroundChosen: Boolean get() = sp.getBoolean(K_BG_DISPLAY_CHOSEN, false)
 
     private val _hooks = MutableStateFlow(HookConfig.fromMap(sp.all))
     val hooks: StateFlow<HookConfig> = _hooks.asStateFlow()

@@ -60,15 +60,22 @@ private fun frameworkConnected(): Boolean {
     return state is ModuleStatus.Connection.Connected
 }
 
-/** "Background virtual display" switch. */
+/**
+ * "Background virtual display" switch. It shows on when it can act: the setting is on and root is granted, or the
+ * user switched it on themselves (what Shizuku needs, see [atom.vdisplay.io.BackgroundShell]). A phone without root
+ * shows it off until then, so turning it on is one tap.
+ */
 @Composable
 fun BackgroundDisplayRow(icon: ImageVector?) {
     val context = LocalContext.current
     val prefs = remember { SystemPrefs.get(context) }
     val on by prefs.backgroundDisplay.collectAsStateWithLifecycle()
+    val root by atom.device.root.RootAccess.status.collectAsStateWithLifecycle()
+    val shown = on && (root == atom.device.root.RootStatus.Granted || prefs.backgroundChosen)
     SwitchRow(
         title = stringResource(R.string.vd_bg_display),
-        checked = on,
+        summary = stringResource(R.string.vd_bg_display_sub),
+        checked = shown,
         onCheckedChange = { value ->
             prefs.setBackgroundDisplay(value)
             if (!value) DisplayRouter.release()

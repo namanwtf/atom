@@ -61,7 +61,7 @@
     <!-- Background display -->
     <string name="vd_section_background">Background</string>
     <string name="vd_bg_display">Background virtual display</string>
-    <string name="vd_bg_display_sub">Cross-app tasks run on a hidden screen so yours stays untouched. Needs root. Off until you have tried it on this phone.</string>
+    <string name="vd_bg_display_sub">Tasks in other apps run on a hidden screen, so yours stays free. Works with root, or with Shizuku once you switch this on yourself.</string>
     <string name="vd_bg_active">In use now: %1$dx%2$d</string>
 
     <string name="vd_lsposed_needed">Needs the LSPosed module</string>

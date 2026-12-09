@@ -11,6 +11,11 @@ internal object TapTargets {
     @Volatile
     private var targets: List<Target> = emptyList()
 
+    /** Every element of the latest read by id, labelled or not: what a marked screenshot draws ([ScreenMarks]). */
+    @Volatile
+    var boxes: Map<String, Box> = emptyMap()
+        private set
+
     /** The app of the latest read, for approval prompts ("" when not known). */
     @Volatile
     var app: String = ""
@@ -19,6 +24,7 @@ internal object TapTargets {
     /** The latest read's elements: [boxes] by id, [labels] by id (elements without a label are left out). */
     fun remember(boxes: Map<String, Box>, labels: Map<String, String>, app: String?) {
         this.app = app.orEmpty()
+        this.boxes = boxes.filterValues { !it.isEmpty }
         targets = boxes.mapNotNull { (id, box) ->
             labels[id]?.takeIf { it.isNotBlank() && !box.isEmpty }?.let { Target(id, box, it) }
         }
@@ -26,6 +32,7 @@ internal object TapTargets {
 
     fun clear() {
         targets = emptyList()
+        boxes = emptyMap()
         app = ""
     }
 

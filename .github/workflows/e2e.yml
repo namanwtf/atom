@@ -166,6 +166,13 @@ jobs:
       - name: Pillow
         run: pip install --quiet pillow
 
+      # Shizuku's published app, for the hidden-screen check without root (zs); that check is skipped without it.
+      - name: Shizuku
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo RikkaApps/Shizuku --pattern '*.apk' --output "$RUNNER_TEMP/shizuku.apk"
+
       - name: Run the tasks
         uses: reactivecircus/android-emulator-runner@v2
         env:

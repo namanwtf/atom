@@ -2,8 +2,8 @@ package atom.vdisplay.system
 
 /**
  * When runs get the background virtual display, and what the agent is told about it. Pure, so it is unit tested;
- * the callers read the setting and the shared root state at the moment they ask (never a value cached at startup),
- * so granting root later is picked up by the next run.
+ * the callers read the setting and the shared root and Shizuku state at the moment they ask (never a value cached at
+ * startup), so granting root or Shizuku later is picked up by the next run.
  */
 object BackgroundUse {
     /**
@@ -13,10 +13,10 @@ object BackgroundUse {
     fun storedSetting(chosenByUser: Boolean, stored: Boolean?): Boolean = if (chosenByUser) stored ?: true else true
 
     /**
-     * Whether a run is offered the background display tools: the setting is on and root is granted now. The hidden
-     * display needs root for input and launching on another display; LSPosed alone cannot do that.
+     * Whether a run is offered the background display tools: the setting is on and root or Shizuku is ready now. The
+     * hidden display needs one of them for input and launching on another display; LSPosed alone cannot do that.
      */
-    fun usable(settingOn: Boolean, rootGranted: Boolean): Boolean = settingOn && rootGranted
+    fun usable(settingOn: Boolean, shellReady: Boolean): Boolean = settingOn && shellReady
 
     /** The agent's instructions while the background display is usable. */
     const val PROMPT_HINT =

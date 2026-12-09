@@ -16,7 +16,12 @@
             android:name="atom.web.files.WebFileProvider"
             android:authorities="${applicationId}.web.files"
             android:exported="false"
-            android:grantUriPermissions="true" />
+            android:grantUriPermissions="true">
+            <!-- FileProvider.getUriForFile reads the paths from here, not from the subclass's constructor. -->
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/web_file_paths" />
+        </provider>
 
         <!-- take_photo: opens the phone's camera app and hands the photo back. Invisible, not exported. -->
         <activity

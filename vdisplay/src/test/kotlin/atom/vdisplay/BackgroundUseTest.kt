@@ -18,10 +18,10 @@ class BackgroundUseTest {
     }
 
     @Test fun usableOnlyWithTheSettingAndRoot() {
-        assertTrue(BackgroundUse.usable(settingOn = true, rootGranted = true))
-        assertFalse(BackgroundUse.usable(settingOn = true, rootGranted = false))
-        assertFalse(BackgroundUse.usable(settingOn = false, rootGranted = true))
-        assertFalse(BackgroundUse.usable(settingOn = false, rootGranted = false))
+        assertTrue(BackgroundUse.usable(settingOn = true, shellReady = true))
+        assertFalse(BackgroundUse.usable(settingOn = true, shellReady = false))
+        assertFalse(BackgroundUse.usable(settingOn = false, shellReady = true))
+        assertFalse(BackgroundUse.usable(settingOn = false, shellReady = false))
     }
 
     @Test fun hintTellsWhenToUseTheHiddenScreenAndWhenToHandItBack() {

@@ -18,10 +18,11 @@ import java.util.concurrent.TimeUnit
 /**
  * The hidden display: an app-owned VirtualDisplay rendering into an ImageReader.
  *
- * Approach (Android 14-17, third-party app with root): the app creates an untrusted virtual display with no special
- * permission (public so accessibility can see it, private as a fallback). An untrusted display only accepts other
- * apps' activities that allow embedding, so the target app is started on it by root (`am start --display`): root
- * holds INTERNAL_SYSTEM_WINDOW, which the activity starter accepts for any display. Being untrusted, the display gets no system decorations and no keyboard; the IME policy is set to "hide"
+ * Approach (Android 14-17, third-party app with root or Shizuku): the app creates an untrusted virtual display with
+ * no special permission (public so accessibility can see it, private as a fallback). An untrusted display only
+ * accepts other apps' activities that allow embedding, so the target app is started on it by root or by the shell
+ * user through Shizuku (`am start --display`): both hold INTERNAL_SYSTEM_WINDOW, which the activity starter accepts
+ * for any display. Being untrusted, the display gets no system decorations and no keyboard; the IME policy is set to "hide"
  * through [RootHelper] so a focused text field never pops the keyboard on the main screen (text goes in as key
  * events or a paste). A trusted/public display would need a root helper that creates the display itself and passes
  * the Surface back over binder; it is not needed for launching, input or frames, so it is not used. Secure windows

@@ -26,6 +26,7 @@ import atom.llm.cloud.Wire
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -226,6 +227,21 @@ class E2eProvider : ContentProvider() {
             // does, runs each once on silence and closes them again: "ok: ..." with the output sizes and the score,
             // or the load or inference error.
             "wake_models" -> runBlocking(Dispatchers.IO) { wakeModelsCheck() }
+            // Settings → Background virtual display, set the way its switch sets it (--arg on|off): with Shizuku the
+            // hidden screen only serves once the user has switched it on themselves.
+            "background" -> {
+                val on = arg.equals("on", ignoreCase = true)
+                atom.vdisplay.system.SystemPrefs.get(ctx).setBackgroundDisplay(on)
+                if (!on) atom.vdisplay.route.DisplayRouter.release()
+                "background ${if (on) "on" else "off"}"
+            }
+            // Shizuku: "shizuku" prints its state (Ready, NotRunning, TooOld, NoPermission); "shizuku_request" shows
+            // Shizuku's own permission dialog, which the test answers on screen.
+            "shizuku" -> runBlocking(Dispatchers.IO) { atom.device.Shells.shizukuState().name }
+            "shizuku_request" -> {
+                graph.appScope.launch { atom.device.Shells.requestShizuku() }
+                "requested"
+            }
             "state" -> {
                 result.putString("json", state().toString())
                 "ok"
