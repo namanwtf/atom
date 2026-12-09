@@ -2865,6 +2865,51 @@ def s_send_message(res):
     res.check(len(sent_sms("running late")) > before, "the task's message is in the phone's sent SMS")
 
 
+CALL_PROMPT = f"Call {SMS_TO}"
+
+
+def call_active():
+    """True when the phone has a call dialing, ringing or going: the telephony registry's call state is 2 (off hook)."""
+    out = sh("dumpsys telephony.registry")
+    return bool(re.search(r"mCallState=2\b", out))
+
+
+def end_call():
+    sh("input keyevent KEYCODE_ENDCALL")
+    time.sleep(2)
+
+
+def s_phone_call(res):
+    """zq. Calling someone is one step: phone_call starts the call (here without the call permission, so it opens the
+    dial pad with the number and taps Call itself) and sees the call screen. First the tool alone (no model), then the
+    task "Call 5551234": the model calls phone_call, no approval is asked, and a call is going."""
+    pkg = sh("cmd package resolve-activity --brief -a android.intent.action.DIAL -d tel:" + SMS_TO).strip().splitlines()
+    if not pkg or "/" not in pkg[-1]:
+        res.skip("no app on this emulator opens tel: links")
+        return
+    log(f"  phone app: {pkg[-1]}")
+    out = run_tool("phone_call", {"to": SMS_TO})
+    log("  phone_call: " + out[:400])
+    shot(f"e2e_{res.key}_direct")
+    active = call_active()
+    end_call()
+    res.check(out.startswith("ok: Outcome: done"), "the tool alone started the call and saw the call screen")
+    res.check(active, "a call was going after the tool")
+
+    sh("input keyevent KEYCODE_HOME")
+    run = agent_task(res, CALL_PROMPT, 300)
+    active = call_active()
+    shot(f"e2e_{res.key}_task")
+    end_call()
+    if run is None:
+        return
+    calls = [c for c in run.get("toolCalls", []) if c["name"] == "phone_call"]
+    res.notes.append("phone_call results: " + " | ".join((c.get("result") or "")[:120] for c in calls[:2]))
+    res.check(bool(calls), "phone_call was called")
+    res.check(not run.get("approvals"), f"no approval was asked before calling ({len(run.get('approvals') or [])})")
+    res.check(active or any((c.get("result") or "").startswith("Outcome: done") for c in calls), "the task's call started")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2924,6 +2969,8 @@ SCENARIOS = [
     # Optional until the emulator image's SMS app is known to start without a first-run screen in the way.
     ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
+    # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
+    ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 

@@ -93,6 +93,16 @@ object ToolRouter {
                 "let (?!(?:me|us)(?![\\w'-]))[\\w'-]+ know",
             ),
         )
+        // Calling someone ("call mum", "ring Sam", "give Priya a call", "phone 5551234"): phone_call.
+        addAll(
+            rules(
+                "messages", STRONG,
+                "(?:call|ring|phone|dial) (?:up )?(?!(?:me|it|this|that|these|those|them|us|you|him|her|the|a|an|off|back|out|for|in|on)(?![\\w'-]))[\\w+'-]+",
+                "(?:call|ring|phone) (?:my |our )[\\w'-]+",
+                "give (?!(?:me|it|up)(?![\\w'-]))(?:[\\w'-]+ ){1,2}an? (?:call|ring)",
+                "make an? (?:phone )?call", "video call",
+            ),
+        )
         addAll(rules("messages", 1, "codes?"))
         addAll(
             rules(

@@ -34,7 +34,7 @@ object ToolGroups {
         group("clock", "set_alarm", "set_timer", "alarms_and_timers", "change_alarm")
         group("calendar", "calendar_list_calendars", "calendar_search", "calendar_read", "calendar_create", "calendar_update", "calendar_delete")
         group(
-            "messages", "send_message", "sms_search", "sms_verification_code", "call_log_search", "contacts_search", "notifications_current",
+            "messages", "send_message", "phone_call", "sms_search", "sms_verification_code", "call_log_search", "contacts_search", "notifications_current",
             "notification_history", "messenger_triage",
         )
         group(
@@ -64,7 +64,7 @@ object ToolGroups {
         "system" to "inspect, freeze or stop apps, protected settings, logs, firewall, refresh rate, charging, location",
         "clock" to "alarms and timers",
         "calendar" to "read, search and change calendar events",
-        "messages" to "send a text (SMS, WhatsApp, Telegram), SMS, one-time codes, calls, contacts, notifications, messenger triage",
+        "messages" to "send a text (SMS, WhatsApp, Telegram), make a phone call, SMS, one-time codes, calls, contacts, notifications, messenger triage",
         "personal" to "location and time, files on the phone, app usage, health, storage and memory use",
         "terminal" to "Linux terminal and Android shell: run commands, sessions, background jobs",
         "files" to "read, write, edit and search files; look at local images",

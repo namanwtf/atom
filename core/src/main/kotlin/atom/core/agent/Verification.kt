@@ -91,10 +91,18 @@ class ActionLedger {
 object Verification {
     /**
      * Whether a confirmed [name] call (with [result]) finishes an earlier open [openTool] step by hand: send_message
-     * left a text unsent or unconfirmed, and the model then tapped the chat's Send button itself and it worked.
+     * left a text unsent or unconfirmed, and the model then tapped the chat's Send button itself and it worked (or
+     * phone_call left the dial pad open, and the model tapped Call).
      */
-    fun finishes(name: String, result: ToolResult, openTool: String): Boolean =
-        openTool == "send_message" && name == "tap" && TAPPED_SEND.containsMatchIn(result.text)
+    fun finishes(name: String, result: ToolResult, openTool: String): Boolean = name == "tap" && when (openTool) {
+        "send_message" -> TAPPED_SEND.containsMatchIn(result.text)
+        // phone_call opened the dial pad (or a SIM choice) and the model tapped Call or the SIM itself.
+        "phone_call" -> TAPPED_CALL.containsMatchIn(result.text)
+        else -> false
+    }
+
+    /** "Tapped "Call"", "Tapped n4 "Dial"", "Tapped "SIM 1"". */
+    private val TAPPED_CALL = Regex("""\bTapped\b[^"\n]*"(?:Call|Dial|Voice call|SIM ?\d[^"\n]*)"""", RegexOption.IGNORE_CASE)
 
     /** "Tapped n12 "Send"", "Tapped "Send message"": a tap on a Send button (not "Send money", which asks first). */
     private val TAPPED_SEND = Regex("""\bTapped\b[^"\n]*"Send(?: (?:message|sms|text|mms))?"""", RegexOption.IGNORE_CASE)

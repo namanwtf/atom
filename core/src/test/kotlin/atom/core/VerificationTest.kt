@@ -75,6 +75,21 @@ class VerificationTest {
     }
 
     @Test
+    fun tappingCallByHandFinishesAnUnconfirmedPhoneCall() {
+        val call = T("phone_call", Risk.Act, usesPhoneUi = true)
+        val ledger = ActionLedger()
+        ledger.record(
+            "phone_call", call,
+            ToolResult("Outcome: submitted, unconfirmed. Opened the phone app with Sam's number, but no Call button was found.", outcome = ActionOutcome.Unconfirmed),
+        )
+        ledger.record("tap", tap, ToolResult.ok("Outcome: done. Tapped n4 \"Call log\"; screen settled."))
+        assertEquals(1, ledger.open().size)
+        ledger.record("tap", tap, ToolResult.ok("Outcome: done. Tapped n7 \"SIM 1\"; screen settled."))
+        assertTrue(ledger.open().isEmpty())
+        assertEquals(TaskStatus.Verified, ledger.verdict()?.status)
+    }
+
+    @Test
     fun anUnconfirmedTapStaysOpenUntilARetryWorks() {
         val ledger = ActionLedger()
         ledger.record("tap", tap, missed)

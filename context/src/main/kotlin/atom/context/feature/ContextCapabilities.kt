@@ -76,6 +76,10 @@ internal object ContextCapabilities {
             ),
             RuntimeCap("contacts", "Contacts", "Find people by name.", CapGroup.Personal, listOf(Manifest.permission.READ_CONTACTS), optional = true),
             RuntimeCap("sms", "SMS", "Verification codes and message search.", CapGroup.Personal, listOf(Manifest.permission.READ_SMS), optional = true),
+            RuntimeCap(
+                "phone_calls", "Phone calls", "Start the calls you ask for without opening the dial pad first.", CapGroup.Personal,
+                listOf(Manifest.permission.CALL_PHONE), optional = true,
+            ),
             RuntimeCap("call_log", "Call history", "Search calls by number or contact.", CapGroup.Personal, listOf(Manifest.permission.READ_CALL_LOG), optional = true),
             object : RuntimeCap(
                 "health", "Health Connect", "Activity, sleep, heart rate and weight, read only when you ask about them.", CapGroup.Personal,

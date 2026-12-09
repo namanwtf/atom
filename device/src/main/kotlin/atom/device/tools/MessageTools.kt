@@ -18,6 +18,7 @@ import atom.core.tool.schema
 import atom.core.tool.string
 import atom.device.Accessibility
 import atom.device.AtomAccessibilityService
+import atom.device.messaging.CallScreen
 import atom.device.messaging.ContactMatch
 import atom.device.messaging.MessageLinks
 import atom.device.messaging.MessageLinks.App
@@ -33,6 +34,9 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
+ * send_message and phone_call: a text, or a call, to a contact or number in one step. phone_call starts the call
+ * (or, without the call permission, opens the dial pad with the number and taps Call) and waits for the call screen.
+ *
  * send_message: a text to a contact or number in one step. The recipient is found in the contacts, the app (SMS,
  * WhatsApp, Telegram) is opened on the chat with the text typed through its own link, and the app's Send button is
  * tapped through the accessibility service, then the chat is read again to see the message leave the box. Only a
@@ -41,7 +45,7 @@ import java.util.Locale
 internal class MessageTools(context: Context) {
     private val app = context.applicationContext
 
-    fun all(): List<Tool> = listOf(UiTools.ScreenTool(sendMessage()))
+    fun all(): List<Tool> = listOf(UiTools.ScreenTool(sendMessage()), UiTools.ScreenTool(phoneCall()))
 
     private fun sendMessage() = SimpleTool(
         name = "send_message",
@@ -63,29 +67,9 @@ internal class MessageTools(context: Context) {
         if (to.isEmpty() || text.isEmpty()) return@SimpleTool ToolResult.error("Give both to (who) and text (the message).")
         val country = countryIso()
         val viaContacts = !PhoneNumbers.looksLikeNumber(to)
-        val pick = if (viaContacts) {
-            if (app.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-                return@SimpleTool ToolResult.error(PermissionAsks.toolMessage(app, contactsAsk(), "Finding $to in the contacts"))
-            }
-            val candidates = try {
-                withContext(Dispatchers.IO) { contactNumbers(to) }
-            } catch (e: SecurityException) {
-                return@SimpleTool ToolResult.error("Android refused access to the contacts: ${e.message}. Check Atom's Permissions page.")
-            }
-            ContactMatch.pick(to, candidates, country)
-        } else {
-            ContactMatch.pick(to, emptyList(), country)
-        }
-        val recipient = when (pick) {
-            ContactMatch.Pick.None -> return@SimpleTool ToolResult.error(
-                "No contact matches \"$to\", so nothing was sent. Ask the user for the number or the name as saved in their contacts.",
-            )
-            is ContactMatch.Pick.Many -> return@SimpleTool ToolResult.sensitive(
-                "Nothing was sent: \"$to\" fits more than one number:\n" +
-                    pick.options.joinToString("\n") { "- ${it.name}: ${it.number}" } +
-                    "\nAsk the user which one, then call send_message again with that number as to.",
-            )
-            is ContactMatch.Pick.One -> pick
+        val recipient = when (val found = recipient(to, country, "sent", "send_message")) {
+            is Found.Error -> return@SimpleTool found.result
+            is Found.Person -> found.pick
         }
         val who = recipient.name?.let { "$it (${recipient.number})" } ?: recipient.number
         val opened = open(which, recipient.number, text, country)
@@ -100,6 +84,129 @@ internal class MessageTools(context: Context) {
             )
         }
         UiController.tool { svc -> tapSend(svc, opened, who, text, viaContacts) }
+    }
+
+    private fun phoneCall() = SimpleTool(
+        name = "phone_call",
+        description = "Call a contact or number the user asked to call, in one step: finds the contact (or takes a " +
+            "number), starts the call and checks the call screen came up. Use it instead of tapping through the phone app.",
+        risk = Risk.Act,
+        parameters = schema {
+            string("to", "Contact name as the user said it, or a phone number.", required = true)
+        },
+        usesPhoneUi = true,
+    ) { args, _ ->
+        val to = args.string("to").trim()
+        if (to.isEmpty()) return@SimpleTool ToolResult.error("Give to: who to call.")
+        val viaContacts = !PhoneNumbers.looksLikeNumber(to)
+        val recipient = when (val found = recipient(to, countryIso(), "called", "phone_call")) {
+            is Found.Error -> return@SimpleTool found.result
+            is Found.Person -> found.pick
+        }
+        val who = recipient.name?.let { "$it (${recipient.number})" } ?: recipient.number
+        val tel = Uri.fromParts("tel", recipient.number, null)
+        val direct = app.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        val intent = Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, tel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            withContext(Dispatchers.Main) { (Accessibility.service ?: app).startActivity(intent) }
+        } catch (e: ActivityNotFoundException) {
+            return@SimpleTool ToolResult.error("No phone app on this device can make calls, so $who was not called.")
+        } catch (e: Exception) {
+            return@SimpleTool ToolResult.error("Android would not start the call to $who: ${e.message}")
+        }
+        if (!direct) {
+            // Next time the call can start straight away: the one-time prompt, shown when the user is back in Atom.
+            PermissionAsks.request(app, callAsk())
+        }
+        if (Accessibility.service == null) {
+            return@SimpleTool result(
+                ActionOutcome.Unconfirmed,
+                if (direct) {
+                    "Started a call to $who; Atom's accessibility service is off, so the call screen could not be checked."
+                } else {
+                    "Opened the phone app with $who's number; Atom's accessibility service is off, so Call could not be " +
+                        "tapped. Ask the user to tap Call."
+                },
+                viaContacts,
+            )
+        }
+        UiController.tool { svc -> followCall(svc, who, direct, viaContacts) }
+    }
+
+    /** After the call was started (or the dial pad opened with the number): taps Call when needed and waits for the call screen. */
+    private suspend fun followCall(svc: AtomAccessibilityService, who: String, direct: Boolean, sensitive: Boolean): ToolResult {
+        val screen = UiController.screenBox(svc)
+        val start = now()
+        var tapped = direct
+        var simAsked = false
+        while (now() - start < CALL_WAIT_MS) {
+            delay(POLL_MS)
+            val nodes = UiController.visibleNodes(svc)
+            if (CallScreen.inCall(nodes)) {
+                return result(
+                    ActionOutcome.Confirmed,
+                    "Calling $who: the call screen is showing. Tell the user the call is ringing; do not call again.",
+                    sensitive,
+                )
+            }
+            if (CallScreen.asksForSim(nodes)) {
+                simAsked = true
+                continue
+            }
+            // Only in the phone app, never on Atom's own screen while the dial pad is still opening.
+            if (!tapped && UiController.foreground(svc).let { it != app.packageName && it != "unknown" } &&
+                UiController.clickPicked(svc, { CallScreen.callButton(it, screen) }) != null
+            ) {
+                tapped = true
+            }
+        }
+        val state = when {
+            simAsked -> "the phone is asking which SIM to call with. Call read_screen and tap the SIM the user uses (ask if unsure)"
+            !tapped -> "the dial pad opened with the number but no Call button was found. Call read_screen and tap Call"
+            else -> "the call screen was not seen yet. Call read_screen to check; do not call again unless no call started"
+        }
+        return result(
+            ActionOutcome.Unconfirmed,
+            (if (direct) "Started a call to $who, but " else "Opened the phone app with $who's number, but ") + state + ".",
+            sensitive,
+        )
+    }
+
+    private sealed interface Found {
+        class Person(val pick: ContactMatch.Pick.One) : Found
+        class Error(val result: ToolResult) : Found
+    }
+
+    /** The one number [to] names (a number, or a contact); or the result that stops: nobody or several fit. */
+    private suspend fun recipient(to: String, country: String?, done: String, tool: String): Found {
+        val pick = if (!PhoneNumbers.looksLikeNumber(to)) {
+            if (app.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return Found.Error(ToolResult.error(PermissionAsks.toolMessage(app, contactsAsk(), "Finding $to in the contacts")))
+            }
+            val candidates = try {
+                withContext(Dispatchers.IO) { contactNumbers(to) }
+            } catch (e: SecurityException) {
+                return Found.Error(ToolResult.error("Android refused access to the contacts: ${e.message}. Check Atom's Permissions page."))
+            }
+            ContactMatch.pick(to, candidates, country)
+        } else {
+            ContactMatch.pick(to, emptyList(), country)
+        }
+        return when (pick) {
+            ContactMatch.Pick.None -> Found.Error(
+                ToolResult.error(
+                    "No contact matches \"$to\", so nothing was $done. Ask the user for the number or the name as saved in their contacts.",
+                ),
+            )
+            is ContactMatch.Pick.Many -> Found.Error(
+                ToolResult.sensitive(
+                    "Nothing was $done: \"$to\" fits more than one number:\n" +
+                        pick.options.joinToString("\n") { "- ${it.name}: ${it.number}" } +
+                        "\nAsk the user which one, then call $tool again with that number as to.",
+                ),
+            )
+            is ContactMatch.Pick.One -> Found.Person(pick)
+        }
     }
 
     /** The app that was opened: its package (null when not known) and its name; or why it could not be opened. */
@@ -281,8 +388,17 @@ internal class MessageTools(context: Context) {
         /** How long after the tap the message may take to leave the box and show in the chat. */
         const val CHECK_MS = 8_000L
         const val POLL_MS = 400L
+
+        /** How long the call screen may take to show after the call starts (or Call is tapped). */
+        const val CALL_WAIT_MS = 8_000L
         const val MAX_ROWS = 50
     }
+
+    /** Lets phone_call start calls itself; until then it opens the dial pad and taps Call. */
+    private fun callAsk() = PermissionAsk(
+        "phone_calls", "Phone calls", "Atom starts the calls you ask for, without opening the dial pad first.",
+        listOf(Manifest.permission.CALL_PHONE),
+    )
 
     /** The same one-time prompt the contact tools raise (same key, so it is asked once). */
     private fun contactsAsk() = PermissionAsk(
