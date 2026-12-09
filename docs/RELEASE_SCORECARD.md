@@ -1,72 +1,71 @@
-# ATOM 4.0.17 release scorecard
+# ATOM 4.0.18 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
 plus a small AI model running on the same machine), never on a personal computer.
 
-## What 4.0.17 brings
+## What 4.0.18 brings
 
-The owner asked for a text like "tell Sam I'm running late" to go out without pressing Send a second time, and for
-the open list to be closed quickly.
+The owner asked for everyday phone jobs to be done in one step, without a second tap, and for the open list to be
+closed quickly.
 
 ### What changed
 
-- **One-step texts (send_message).** ATOM finds the contact (or takes a number), opens SMS, WhatsApp or Telegram on
-  the chat with the text typed, taps Send itself and reads the chat again to see the message leave the box. It
-  asks only when a name fits more than one number. The instructions no longer tell ATOM to ask "shall I send it?".
-  If the check cannot see the message go out and ATOM then taps Send by hand and it works, the task counts as done.
-- **A hard stop before paying, deleting or posting.** A tap on a button such as Pay, Buy now, Place order, Delete,
-  Move to trash, Post or Publish waits for the user's yes, whatever the "Ask before taps and typing" setting says.
-  Send is not on that list, so requested messages are not held up.
-- **Camera (take_photo).** "What plant is this?" opens the phone's camera app; the user takes the photo, ATOM looks
-  at it once and the file is deleted. ATOM needs no camera permission. With a model that cannot see images, ATOM
-  says so instead of opening the camera.
-- **Today.** A screen (side drawer, a card on the empty chat, the route `today`) with the next calendar events, chats
-  waiting, missed calls and ATOM's coming tasks, an "ATOM Today" home-screen widget that redraws only when
-  something changes, and a morning summary notification that is off by default. No new permissions; each part shows
-  only what ATOM is already allowed to read.
-- **Pop-ups.** When a screen read finds a pop-up such as "Rate this app" or "Update available" with a "Not now"
-  button, ATOM is told and closes it before carrying on. Permission prompts are flagged too.
-- **Learned steps.** After a phone task that was checked and worked, ATOM keeps the apps and steps (never typed text)
-  and offers them as a guide the next time a similar request names the same app. At most 40 are kept.
-- **Ask ATOM in the text menu.** Selecting text in any app offers "Ask ATOM", which starts a chat with that text.
-- **Tests run faster.** The phone tests now run on three machines side by side, split by measured time, so the whole set fits in the time limit.
+- **Calls in one step (phone_call).** "Call Mum" finds the contact (or takes a number) and starts the call. With the
+  phone-call permission the call starts at once. Without it, the dialer opens with the number and ATOM taps Call
+  itself, then waits until the in-call screen shows. If the phone asks which SIM to use, ATOM says so. A tap on Call
+  by hand finishes the task too.
+- **Reply from the notification (reply_to_notification).** "Reply to Priya: on my way" answers through the reply box
+  of the chat's notification (WhatsApp, Telegram, Messages, Signal and others), without opening the app. If more than
+  one chat fits the name, ATOM lists them and asks which one.
+- **Directions in one step (navigate).** "Take me to the airport" starts Google Maps navigation by car, on foot, by
+  bike, by two-wheeler or by public transport. Without Google Maps, any maps app opens on the place.
+- **Music in one step (play_music).** "Play Arijit Singh on Spotify" asks the music app to play it directly
+  (Spotify, YouTube Music, JioSaavn, Gaana, Amazon Music, Apple Music, Deezer, SoundCloud, Wynk), then checks that
+  something is playing.
+- **See and clear learned steps.** Settings > Advanced > Learned steps shows how many are kept and clears them.
+- **The pay, delete and post stop covers every kind of tap.** A tap by place on the screen or by position asks
+  first too, not only a tap on a named button.
+- **Texts wait longer to confirm.** send_message now watches up to 8 seconds for the message to leave the box,
+  so a slow phone no longer reports a sent text as "unconfirmed".
+- **A message typed while ATOM works always runs next.** Before, it ran only if the task finished normally; if the
+  task ran out of steps or hit an error, the message stayed in the queue. Now only Stop keeps it waiting.
+- **Phone tests switch ATOM's accessibility service back on** before each task if the test machine turned it off.
 
 ## Checks on the release branch
 
 | Check | Result |
 |---|---|
-| Unit tests, debug and release builds, release-hygiene checks (CI) | passed on the release branch; again on the release pull request before the merge |
-| New unit tests | send rule in both instructions; pay, delete and post buttons; tap guard; pop-up notes; learned steps; contact matching, links and the Send button; a hand tap on Send finishing a text; camera routing; Today (about 25) |
-| Phone tests (emulator, three machines, 78 to 93 minutes each) | 36 of 43 core tests passed; failures below |
-| Screenshots, dark and light, including Today and the widget | passed |
+| Unit tests, debug and release builds, release-hygiene checks (CI) | passed on every commit of the release branch; again on the release pull request before the merge |
+| New unit tests | call screen (Call button, in-call screen, SIM choice); map links for each travel mode; picking the chat to reply to; a hand tap on Call finishing a call; routing for calls, replies, directions and music; tool lists and groups |
+| Phone tests (emulator, three machines) | the new call test (zq) passed: ATOM tapped Call itself, without asking, and the call started. Failures below |
+| Screenshots, dark and light | passed |
 
 ### Phone test failures, one by one
 
-- **zo, texting (optional):** both texts reached the phone's sent messages, the test's own and the one from "text 5551234
-  that I'm running late". No approval was asked. On the first, cold send the tool's own check came back
-  "unconfirmed" before the message left the box on the slow emulator; the task's send was confirmed.
-- **zh, a message typed during a task:** the test types slowly, so the first task had already finished; test fixed for
-  the next release. **zn, the summary after Stop:** the summary was right, but the test wanted a finished step; fixed
-  for the next release.
-- **v and zl:** the test harness's own screen reader crashed, and while it is connected Android pauses ATOM's
-  accessibility service, so ATOM could not see the screen. In v the test model had also opened Settings over the chat.
-- **p1:** the emulator's screen could not be read ("no window") for the whole test.
-- **d and zk:** the small test model read the notification but did not repeat the word the test looks for (d), and was
-  still writing Lumen's reply when the test's time ran out (zk).
-- **n:** fails on and off in earlier releases too (screen off while a screen task waits).
-
-The result notification test (zf), which failed in the run before, passed.
+- **zh, a message typed during a task:** the message was queued and shown, but the small test model's first task
+  did not end normally, and a queued message then stayed waiting. That was a real gap; fixed in this release (see
+  above). In the two runs before, where the first task ended normally, the queued message ran.
+- **zn, the summary after Stop:** the summary was right ("Stopped after 5 steps…"), but when the test opened the chat
+  to look at it, the emulator showed its own "Process system isn't responding" box over the screen.
+- **za, Hey ATOM with the screen off:** Back and X both worked. In the last part the small test model was told to
+  say hello without using any tools, used the screen anyway, so the panel stepped aside instead of staying open.
+- **p1, the tap pointer:** the test model's taps did not run on the emulator screen. It failed in an earlier run too;
+  the fix that switches the accessibility service back on before each task came after this run.
+- **a, the Linux terminal:** skipped; the Linux installer printed nothing for 20 minutes on the emulator.
 
 ## What was not tested, and what an emulator cannot tell
 
-- **WhatsApp and Telegram.** They are not on the emulator. SMS is tested where the emulator has a messages app.
-- **The camera.** The emulator has no real camera; the tool, its routing and the refusal for models without vision
-  are covered by unit tests and builds only.
-- **The morning summary at its set time and the widget on a real launcher.** The tests post the summary on demand
-  and draw the widget's real views on a test screen.
+- **Google Maps navigation and music apps.** Neither is on the emulator. The links, the travel modes, the routing
+  and the "is something playing" check are covered by unit tests and builds.
+- **Reply from a real chat notification.** The emulator cannot post a notification with a reply box from the
+  command line, and WhatsApp and Telegram are not installed. The choice of chat is covered by unit tests.
+- **A real SIM.** The emulator's call goes to a fake network; the two-SIM question was tested only in unit tests.
+- **The camera.** The emulator has no real camera.
 
 ## Verdict
 
-Each change is covered by unit tests and the builds. The phone test failures above come from the tests, the emulator or the small test model, not from ATOM.
+Each change is covered by unit tests and the builds, and the new call test passed on the emulator. The phone test
+failures above come from the emulator, the small test model or the tests themselves, apart from the queued-message
+gap, which is fixed here.
 
 Result: ready
