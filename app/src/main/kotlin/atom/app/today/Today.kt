@@ -1,0 +1,375 @@
+package atom.app.today
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/*
+ * ATOM Today: what is waiting for the user, built from data already on the phone. Everything in this file is plain
+ * Kotlin (no Android types), so the rules are unit-tested; thin readers in TodaySource feed it.
+ */
+
+/** One calendar instance (a repeating event appears once per occurrence). All-day events start at UTC midnight. */
+data class CalendarEvent(
+    val id: Long,
+    val title: String,
+    val begin: Long,
+    val end: Long,
+    val allDay: Boolean,
+    val location: String? = null,
+)
+
+/** One notification from the history, as the listener stored it. */
+data class ChatNotice(
+    val key: String,
+    val postedAt: Long,
+    val packageName: String,
+    val appLabel: String,
+    val title: String,
+    val text: String,
+    val conversation: String? = null,
+    val category: String? = null,
+)
+
+/** One missed call from the call log. */
+data class MissedCall(val number: String, val name: String?, val at: Long)
+
+/** A scheduled ATOM task and its next run. */
+data class UpcomingTask(val id: String, val name: String, val at: Long)
+
+/** A background ATOM task run that has ended. */
+data class FinishedRun(
+    val taskId: String,
+    val name: String,
+    val endedAt: Long,
+    val failed: Boolean,
+    val summary: String,
+    val conversationId: String?,
+)
+
+/** Everything the builder knows. A null list means the permission or access behind it is off. */
+data class TodayInputs(
+    val now: Long,
+    val zone: ZoneId,
+    /** Today's calendar instances; null without calendar permission. */
+    val events: List<CalendarEvent>?,
+    /** Notification history; null without notification access. */
+    val notices: List<ChatNotice>?,
+    /** When each app was last in the foreground (empty without usage access). */
+    val lastOpened: Map<String, Long> = emptyMap(),
+    /** Keys of notifications still in the shade; null when the listener is not connected. */
+    val activeKeys: Set<String>? = null,
+    /** Missed calls; null without call log permission. */
+    val calls: List<MissedCall>?,
+    val tasks: List<UpcomingTask> = emptyList(),
+    /** The phone's next alarm clock, from any alarm app. */
+    val nextAlarm: Long? = null,
+    val finished: List<FinishedRun> = emptyList(),
+    /** When the user last looked at the Today screen; results after it are new. */
+    val seenAt: Long = 0L,
+)
+
+data class EventRow(val id: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String?, val now: Boolean)
+
+/** The chats from one person (or group) in one app. */
+data class ChatGroup(
+    val person: String,
+    val app: String,
+    val packageName: String,
+    val preview: String,
+    val at: Long,
+    val count: Int,
+)
+
+data class CallRow(val who: String, val number: String, val at: Long, val count: Int)
+
+sealed interface AtomItem {
+    val at: Long
+
+    data class Task(val id: String, val name: String, override val at: Long) : AtomItem
+    data class Alarm(override val at: Long) : AtomItem
+    data class Result(val taskId: String, val name: String, override val at: Long, val failed: Boolean, val summary: String, val conversationId: String?) : AtomItem
+}
+
+/** The Today screen. Each list is empty when there is nothing to show, and its section is then hidden. */
+data class TodayModel(
+    val nextUp: List<EventRow> = emptyList(),
+    /** Events left today, also those past the shown limit. */
+    val eventCount: Int = 0,
+    /** Calendar permission is off: show the one-line "Allow calendar" nudge instead of events. */
+    val calendarNudge: Boolean = false,
+    /** Notification access is off: messages cannot be read. */
+    val notificationNudge: Boolean = false,
+    val messages: List<ChatGroup> = emptyList(),
+    /** Chats waiting, also those past the shown limit. */
+    val chatCount: Int = 0,
+    val missedCalls: List<CallRow> = emptyList(),
+    val missedCallCount: Int = 0,
+    val atom: List<AtomItem> = emptyList(),
+) {
+    /** Nothing to show in any section (nudges do not count). */
+    val isEmpty: Boolean get() = nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty()
+}
+
+object TodayBuilder {
+    const val MAX_EVENTS = 6
+    const val MAX_CHATS = 5
+    const val MAX_CALLS = 3
+    const val MAX_ATOM = 5
+    private const val PREVIEW_MAX = 90
+    private const val DAY_MS = 24 * 3_600_000L
+
+    /** Chat apps whose notifications are messages even when they do not file them as such. */
+    val MESSENGERS = setOf(
+        "com.whatsapp", "com.whatsapp.w4b",
+        "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram",
+        "org.thoughtcrime.securesms",
+        "com.facebook.orca", "com.facebook.mlite",
+        "com.discord", "com.slack", "com.microsoft.teams",
+        "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",
+        "com.google.android.apps.dynamite", "com.viber.voip", "jp.naver.line.android", "com.skype.raider",
+        "com.kakao.talk", "com.tencent.mm", "im.vector.app", "ch.threema.app", "com.wire",
+    )
+
+    /** A notification that is a message from someone (not a download, a deal or a system notice). */
+    fun isChat(packageName: String, category: String?, conversation: String?): Boolean =
+        category == "msg" || packageName in MESSENGERS || !conversation.isNullOrBlank()
+
+    fun build(i: TodayInputs, codeOf: (String) -> String? = { null }): TodayModel {
+        val today = Instant.ofEpochMilli(i.now).atZone(i.zone).toLocalDate()
+        val dayStart = today.atStartOfDay(i.zone).toInstant().toEpochMilli()
+        val dayEnd = today.plusDays(1).atStartOfDay(i.zone).toInstant().toEpochMilli()
+
+        val events = i.events.orEmpty()
+            .filter { e -> if (e.allDay) allDayCovers(e, today) else e.end > i.now && e.begin < dayEnd }
+            .distinctBy { Triple(it.id, it.begin, it.title) }
+            .sortedWith(compareByDescending<CalendarEvent> { it.allDay }.thenBy { it.begin }.thenBy { it.title })
+        val nextUp = events.take(MAX_EVENTS).map {
+            EventRow(it.id, it.title.ifBlank { "(No title)" }, it.begin, it.end, it.allDay, it.location?.takeIf(String::isNotBlank), now = !it.allDay && it.begin <= i.now)
+        }
+
+        val groups = chats(i, codeOf)
+
+        val calls = i.calls.orEmpty()
+            .filter { it.at in dayStart..i.now }
+            .groupBy { it.number.filter { c -> c.isDigit() || c == '+' }.ifEmpty { it.name ?: it.number } }
+            .map { (_, list) ->
+                val last = list.maxBy { it.at }
+                CallRow(last.name?.takeIf(String::isNotBlank) ?: last.number.ifBlank { "Unknown number" }, last.number, last.at, list.size)
+            }
+            .sortedByDescending { it.at }
+
+        val horizon = i.now + DAY_MS
+        val results = i.finished
+            .filter { it.endedAt > i.seenAt && it.endedAt > i.now - DAY_MS && it.endedAt <= i.now }
+            .sortedByDescending { it.endedAt }
+            .map { AtomItem.Result(it.taskId, it.name, it.endedAt, it.failed, it.summary, it.conversationId) }
+        val upcoming = buildList<AtomItem> {
+            i.tasks.filter { it.at > i.now && it.at <= horizon }.forEach { add(AtomItem.Task(it.id, it.name, it.at)) }
+            i.nextAlarm?.takeIf { it > i.now && it <= horizon }?.let { add(AtomItem.Alarm(it)) }
+        }.sortedBy { it.at }
+
+        return TodayModel(
+            nextUp = nextUp,
+            eventCount = events.size,
+            calendarNudge = i.events == null,
+            notificationNudge = i.notices == null,
+            messages = groups.take(MAX_CHATS),
+            chatCount = groups.size,
+            missedCalls = calls.take(MAX_CALLS),
+            missedCallCount = calls.sumOf { it.count },
+            atom = (results + upcoming).take(MAX_ATOM),
+        )
+    }
+
+    /** All-day events are stored from UTC midnight to the next UTC midnight; compare dates, not instants. */
+    private fun allDayCovers(e: CalendarEvent, day: LocalDate): Boolean {
+        val first = Instant.ofEpochMilli(e.begin).atZone(ZoneOffset.UTC).toLocalDate()
+        val endDay = Instant.ofEpochMilli(e.end).atZone(ZoneOffset.UTC).toLocalDate()
+        val last = if (e.end > e.begin && endDay.isAfter(first)) endDay.minusDays(1) else first
+        return !day.isBefore(first) && !day.isAfter(last)
+    }
+
+    /**
+     * Chats waiting: messages from the last 24 hours that came after the user last opened that app, and (when the
+     * listener can tell) are still in the shade. One group per person and app, the newest first.
+     */
+    private fun chats(i: TodayInputs, codeOf: (String) -> String?): List<ChatGroup> {
+        val since = i.now - DAY_MS
+        val active = i.activeKeys
+        return i.notices.orEmpty()
+            .asSequence()
+            .filter { isChat(it.packageName, it.category, it.conversation) }
+            .filter { it.postedAt in since..i.now }
+            .filter { it.postedAt > (i.lastOpened[it.packageName] ?: Long.MIN_VALUE) }
+            .filter { active == null || it.key in active }
+            .filter { it.title.isNotBlank() || it.text.isNotBlank() }
+            .groupBy { it.packageName to person(it).lowercase() }
+            .map { (_, list) ->
+                val last = list.maxBy { it.postedAt }
+                ChatGroup(
+                    person = person(last),
+                    app = last.appLabel.ifBlank { last.packageName },
+                    packageName = last.packageName,
+                    preview = preview(last.text, codeOf),
+                    at = last.postedAt,
+                    count = list.flatMap { lines(it.text) }.distinct().size.coerceAtLeast(1),
+                )
+            }
+            .sortedByDescending { it.at }
+            .toList()
+    }
+
+    private fun person(n: ChatNotice): String = n.conversation?.takeIf { it.isNotBlank() }?.trim() ?: n.title.trim().ifBlank { n.appLabel }
+
+    private fun lines(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** The newest line, one-time codes hidden, cut to one short line. */
+    fun preview(text: String, codeOf: (String) -> String? = { null }): String {
+        var line = lines(text).lastOrNull().orEmpty()
+        val code = codeOf(line)
+        if (code != null) line = if (code in line) line.replace(code, "••••") else line.replace(Regex("\\d{3}[- ]\\d{3}|\\d{4,8}"), "••••")
+        return if (line.length <= PREVIEW_MAX) line else line.take(PREVIEW_MAX - 1).trimEnd() + "…"
+    }
+}
+
+/** Short clock and day labels (pure, so tests can pin the zone and the 12/24-hour choice). */
+object TodayFormat {
+    fun clock(millis: Long, zone: ZoneId, use24h: Boolean): String =
+        Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a", Locale.US))
+
+    /** "9:30", "Tomorrow 7:00" for a time after today. */
+    fun clockOrDay(millis: Long, now: Long, zone: ZoneId, use24h: Boolean): String {
+        val day = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val clock = clock(millis, zone, use24h)
+        return when {
+            day == today -> clock
+            day == today.plusDays(1) -> "Tomorrow $clock"
+            day == today.minusDays(1) -> "Yesterday $clock"
+            else -> Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("EEE", Locale.US)) + " " + clock
+        }
+    }
+
+    /** "Tuesday 8 December". */
+    fun day(now: Long, zone: ZoneId): String =
+        Instant.ofEpochMilli(now).atZone(zone).format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.US))
+
+    fun plural(n: Int, one: String, many: String = one + "s"): String = if (n == 1) "1 $one" else "$n $many"
+}
+
+/** One line on the widget and the home card. */
+data class WidgetRow(val kind: Kind, val title: String, val detail: String) {
+    enum class Kind { Event, Chat, Call, Atom }
+}
+
+/** The top items for the home-screen widget and the compact card on the empty chat. */
+object TodayRows {
+    const val COUNT = 3
+
+    /** One of each kind first (next event, newest chat, latest missed call, ATOM), then the rest in that order. */
+    fun top(model: TodayModel, now: Long, zone: ZoneId, use24h: Boolean, count: Int = COUNT): List<WidgetRow> {
+        val events = model.nextUp.map { event(it, zone, use24h) }
+        val chats = model.messages.map { WidgetRow(WidgetRow.Kind.Chat, chatTitle(it), it.preview.ifBlank { it.app }) }
+        val calls = model.missedCalls.map {
+            WidgetRow(WidgetRow.Kind.Call, if (it.count > 1) "Missed calls: ${it.who} (${it.count})" else "Missed call: ${it.who}", TodayFormat.clock(it.at, zone, use24h))
+        }
+        val atom = model.atom.map { atom(it, now, zone, use24h) }
+        val lists = listOf(events, chats, calls, atom)
+        val firsts = lists.mapNotNull { it.firstOrNull() }
+        val rest = lists.flatMap { it.drop(1) }
+        return (firsts + rest).take(count)
+    }
+
+    private fun chatTitle(g: ChatGroup) = if (g.count > 1) "${g.person} · ${g.app} (${g.count})" else "${g.person} · ${g.app}"
+
+    fun event(e: EventRow, zone: ZoneId, use24h: Boolean): WidgetRow {
+        val time = when {
+            e.allDay -> "All day"
+            e.now -> "Now, until " + TodayFormat.clock(e.end, zone, use24h)
+            else -> TodayFormat.clock(e.begin, zone, use24h)
+        }
+        return WidgetRow(WidgetRow.Kind.Event, e.title, listOfNotNull(time, e.location).joinToString(" · "))
+    }
+
+    fun atom(r: AtomItem, now: Long, zone: ZoneId, use24h: Boolean): WidgetRow = when (r) {
+        is AtomItem.Task -> WidgetRow(WidgetRow.Kind.Atom, r.name, "Runs " + TodayFormat.clockOrDay(r.at, now, zone, use24h))
+        is AtomItem.Alarm -> WidgetRow(WidgetRow.Kind.Atom, "Alarm", TodayFormat.clockOrDay(r.at, now, zone, use24h))
+        is AtomItem.Result -> WidgetRow(
+            WidgetRow.Kind.Atom,
+            r.name,
+            (if (r.failed) "Failed " else "Done ") + TodayFormat.clockOrDay(r.at, now, zone, use24h),
+        )
+    }
+}
+
+/** The morning brief's notification text. No model call: counts and the next event only. */
+object BriefText {
+    /** "Today: 3 events, 5 chats waiting, 1 missed call", or a calm line when there is nothing. */
+    fun title(m: TodayModel): String {
+        val parts = listOfNotNull(
+            m.eventCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "event") },
+            m.chatCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "chat") + " waiting" },
+            m.missedCallCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "missed call") },
+        )
+        return if (parts.isEmpty()) "Today: nothing on your calendar, no chats waiting" else "Today: " + parts.joinToString(", ")
+    }
+
+    /** The first event, or the first ATOM item, or a hint to open Today. */
+    fun body(m: TodayModel, now: Long, zone: ZoneId, use24h: Boolean): String {
+        val next = m.nextUp.firstOrNull { !it.allDay } ?: m.nextUp.firstOrNull()
+        if (next != null) {
+            val row = TodayRows.event(next, zone, use24h)
+            return "Next: ${row.title}, ${row.detail}"
+        }
+        val task = m.atom.firstOrNull { it !is AtomItem.Result }
+        if (task != null) {
+            val row = TodayRows.atom(task, now, zone, use24h)
+            return "Coming up: ${row.title}, ${row.detail}"
+        }
+        return "Tap to see your day."
+    }
+
+    /** What "Brief me" asks ATOM. */
+    const val PROMPT = "Give me a short brief of my day: today's calendar, the chats waiting for me, missed calls and anything ATOM has scheduled."
+}
+
+/** How often the widget may redraw for new chats. */
+object WidgetThrottle {
+    const val MIN_GAP_MS = 60_000L
+
+    /** Milliseconds to wait before the next redraw: 0 when the last one is at least a minute old. */
+    fun delay(now: Long, lastUpdate: Long): Long {
+        val since = now - lastUpdate
+        return if (lastUpdate <= 0L || since >= MIN_GAP_MS || since < 0) 0L else MIN_GAP_MS - since
+    }
+}
+
+/** When the next daily alarm (morning brief, day change) is due. */
+object DailyTime {
+    /** The next [minuteOfDay] strictly after [now], in [zone]; daylight-saving gaps move it forward. */
+    fun next(now: Long, minuteOfDay: Int, zone: ZoneId): Long {
+        val m = minuteOfDay.coerceIn(0, 24 * 60 - 1)
+        val z = Instant.ofEpochMilli(now).atZone(zone)
+        var at = z.toLocalDate().atTime(m / 60, m % 60).atZone(zone)
+        if (!at.toInstant().isAfter(z.toInstant())) at = z.toLocalDate().plusDays(1).atTime(m / 60, m % 60).atZone(zone)
+        return at.toInstant().toEpochMilli()
+    }
+
+    /** One minute after the next local midnight. */
+    fun nextDay(now: Long, zone: ZoneId): Long =
+        Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).plusMinutes(1).toInstant().toEpochMilli()
+}
+
+/** The prompts a Today row or section hands to the chat. */
+object TodayPrompts {
+    fun reply(g: ChatGroup) = "Reply to ${g.person} on ${g.app}: "
+    const val SUMMARISE_CHATS = "Summarise my unread messages"
+    const val PLAN_DAY = "Look at my calendar for today and help me plan the day"
+    fun prepare(e: EventRow, zone: ZoneId, use24h: Boolean) =
+        if (e.allDay) "Prepare me for ${e.title} today" else "Prepare me for ${e.title} at ${TodayFormat.clock(e.begin, zone, use24h)}"
+    fun callBack(c: CallRow) = "Text ${c.who} that I missed their call: "
+}

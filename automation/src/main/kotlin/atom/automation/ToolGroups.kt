@@ -34,7 +34,7 @@ object ToolGroups {
         group("clock", "set_alarm", "set_timer", "alarms_and_timers", "change_alarm")
         group("calendar", "calendar_list_calendars", "calendar_search", "calendar_read", "calendar_create", "calendar_update", "calendar_delete")
         group(
-            "messages", "sms_search", "sms_verification_code", "call_log_search", "contacts_search", "notifications_current",
+            "messages", "send_message", "sms_search", "sms_verification_code", "call_log_search", "contacts_search", "notifications_current",
             "notification_history", "messenger_triage",
         )
         group(
@@ -48,6 +48,7 @@ object ToolGroups {
             "browser_scroll", "browser_screenshot", "browser_navigate", "browser_wait", "browser_close",
         )
         group("images", "generate_image", "edit_image")
+        group("camera", "take_photo")
         group("sites", "site_create", "site_write", "site_read", "site_list", "site_delete_file", "site_preview")
         group("background", "background_open_app", "background_look", "background_act", "present_to_main_screen", "background_close")
         group("memory", "memory_update", "memory_clear")
@@ -63,12 +64,13 @@ object ToolGroups {
         "system" to "inspect, freeze or stop apps, protected settings, logs, firewall, refresh rate, charging, location",
         "clock" to "alarms and timers",
         "calendar" to "read, search and change calendar events",
-        "messages" to "SMS, one-time codes, calls, contacts, notifications, messenger triage",
+        "messages" to "send a text (SMS, WhatsApp, Telegram), SMS, one-time codes, calls, contacts, notifications, messenger triage",
         "personal" to "location and time, files on the phone, app usage, health, storage and memory use",
         "terminal" to "Linux terminal and Android shell: run commands, sessions, background jobs",
         "files" to "read, write, edit and search files; look at local images",
         "browser" to "a real off-screen browser for pages needing JavaScript, sign-in, clicks or forms",
         "images" to "generate or edit images",
+        "camera" to "open the camera so the user takes a photo, then look at it (what is this plant, read this label)",
         "sites" to "make websites, web apps and games (HTML, CSS, JS) with a live preview on the phone",
         "background" to "run another app on a hidden display while the user keeps the screen",
         "memory" to "rewrite or clear long-term memory",

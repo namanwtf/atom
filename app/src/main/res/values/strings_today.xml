@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Today: the screen, the home card, the widget and the morning brief -->
+    <string name="today_title">Today</string>
+    <string name="today_nothing">Nothing waiting right now.</string>
+    <string name="today_next_up">Next up</string>
+    <string name="today_plan_day">Plan my day</string>
+    <string name="today_messages">Messages waiting</string>
+    <string name="today_summarise">Summarise</string>
+    <string name="today_missed_calls">Missed calls</string>
+    <string name="today_from_atom">Coming up from ATOM</string>
+    <string name="today_allow_calendar">Allow calendar to see today\'s events.</string>
+    <string name="today_allow">Allow</string>
+    <string name="today_allow_notifications">Allow notification access to see chats waiting.</string>
+    <string name="today_all_day">All day</string>
+    <string name="today_now_until">Now, until %1$s</string>
+    <string name="today_chat_count">%1$s · %2$d messages</string>
+    <string name="today_call_count">%1$s · %2$d calls</string>
+    <string name="today_task_runs">Runs %1$s</string>
+    <string name="today_alarm">Alarm</string>
+    <string name="today_result_done">Done %1$s</string>
+    <string name="today_result_failed">Failed %1$s</string>
+    <string name="today_open_calendar">Open in calendar</string>
+    <string name="today_open_app">Open %1$s</string>
+    <string name="today_call_back">Call back</string>
+    <string name="today_brief_section">Morning brief</string>
+    <string name="today_brief_title">Morning brief</string>
+    <string name="today_brief_summary">One notification each morning with your day at a glance. Built on the phone, works offline.</string>
+    <string name="today_brief_time">Time</string>
+    <string name="today_set">Set</string>
+    <string name="today_cancel">Cancel</string>
+    <string name="today_brief_channel">Morning brief</string>
+    <string name="today_brief_channel_desc">Your day at a glance, once each morning, when you turn it on in Today.</string>
+    <string name="today_brief_me">Brief me</string>
+    <string name="today_brief_public">Your day is ready</string>
+    <string name="today_ask_atom">Ask ATOM</string>
+    <string name="today_widget_label">ATOM Today</string>
+    <string name="today_widget_description">Your next events, chats waiting and what ATOM has coming up.</string>
+    <string name="today_widget_empty">Nothing waiting right now.</string>
+</resources>

@@ -60,7 +60,22 @@ internal object UiController {
      * id to the label its line showed in the latest read of this task, kept (as text only) when the live nodes are
      * dropped, so an id the model still holds can be found again by what it said. Touched only on [ui].
      */
+    @Volatile
     private var lastLabels: Map<String, String> = emptyMap()
+
+    /** The app the latest read showed, for approval prompts. */
+    @Volatile
+    private var lastApp: String = ""
+
+    /**
+     * What the element [id] showed in the latest read (or [id] itself when the model named the element by its text),
+     * for deciding before a tap whether it pays, deletes or posts ([SensitiveTaps]). Safe from any thread.
+     */
+    fun labelOf(id: String): String? =
+        lastLabels[keyOf(id)]?.takeIf { it.isNotBlank() } ?: id.takeIf { ElementNames.isName(it) }
+
+    /** The package of the app the latest read showed, or "". */
+    fun lastAppPackage(): String = lastApp
 
     /** A new task starts: ids from an earlier task's reads mean nothing to it. */
     fun newTask() {
@@ -122,6 +137,7 @@ internal object UiController {
             raw.forEach { if (it !in kept) it.release() }
             replaceRegistry(keep)
             lastLabels = result.labels
+            lastApp = root.packageName?.toString().orEmpty()
             ShellUi.forget()
 
             buildString {
@@ -132,6 +148,7 @@ internal object UiController {
                     .mapNotNull { it.title?.toString()?.takeIf(String::isNotBlank) }
                 if (others.isNotEmpty()) append("\nother windows: ").append(others.joinToString(", "))
                 append('\n').append(result.text)
+                Interruptions.hint(root.packageName?.toString(), result.labels)?.let { append('\n').append(it) }
             }
         } finally {
             windows.forEach { it.release() }
@@ -593,6 +610,67 @@ internal object UiController {
             }
             false
         }
+    }
+
+    /** The visible nodes of the active window, as plain data (see [VisibleNode]); nothing is kept. */
+    suspend fun visibleNodes(svc: AccessibilityService): List<VisibleNode> = withContext(ui) {
+        withBag { bag -> visibleWalk(svc, bag).first }
+    }
+
+    /**
+     * Clicks the node [pick] chooses among [visibleNodes] (or its nearest clickable ancestor), in the same walk so the
+     * choice and the click see one screen. When the click action is refused, a touch at the node's centre. Returns the
+     * node and how it was pressed, or null when [pick] chose none.
+     */
+    suspend fun clickPicked(svc: AccessibilityService, pick: (List<VisibleNode>) -> Int?, touch: Boolean = false): Pair<VisibleNode, String>? {
+        val (node, clicked) = withContext(ui) {
+            withBag { bag ->
+                val (seen, raw) = visibleWalk(svc, bag)
+                val i = pick(seen) ?: return@withBag null
+                if (touch) return@withBag seen[i] to false
+                val target = selfOrAncestor(raw[i], bag) { it.isClickable && it.isEnabled }
+                seen[i] to (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            }
+        } ?: return null
+        if (clicked) return node to "click"
+        val b = node.box
+        return if (tapAt(svc, b.centerX, b.centerY, long = false)) node to "touch" else null
+    }
+
+    /**
+     * Sets the text of the field [pick] chooses among [visibleNodes] to [value] (focusing it first), and reads it back.
+     * False when no field was chosen or it did not take the text.
+     */
+    suspend fun setTextPicked(svc: AccessibilityService, pick: (List<VisibleNode>) -> Int?, value: String): Boolean = withContext(ui) {
+        withBag { bag ->
+            val (seen, raw) = visibleWalk(svc, bag)
+            val field = pick(seen)?.let { raw[it] }?.takeIf { it.isEditable } ?: return@withBag false
+            if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+            if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return@withBag false
+            field.refresh()
+            !field.isShowingHintText && field.text?.toString() == value
+        }
+    }
+
+    /** One walk of the active window: the visible nodes as data and, at the same index, the live nodes (in [bag]). */
+    private fun visibleWalk(svc: AccessibilityService, bag: NodeBag): Pair<List<VisibleNode>, List<AccessibilityNodeInfo>> {
+        val root = bag.add(svc.rootInActiveWindow) ?: return emptyList<VisibleNode>() to emptyList()
+        val seen = ArrayList<VisibleNode>()
+        val raw = ArrayList<AccessibilityNodeInfo>()
+        val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Boolean>>().apply { add(root to false) }
+        var visited = 0
+        while (queue.isNotEmpty() && visited++ < MAX_NODES) {
+            val (n, clickableAbove) = queue.removeFirst()
+            val clickable = clickableAbove || n.isClickable
+            if (n.isVisibleToUser) {
+                val text = n.text?.toString()?.takeUnless { n.isShowingHintText || n.isPassword }
+                seen += VisibleNode(n.viewIdResourceName, text, n.contentDescription?.toString(), clickable, n.isEditable, n.isEnabled, n.box())
+                raw += n
+            }
+            for (i in 0 until n.childCount) bag.add(n.getChild(i))?.let { queue.add(it to clickable) }
+        }
+        return seen to raw
     }
 
     private suspend fun pasteInto(svc: AccessibilityService, field: AccessibilityNodeInfo, value: String, currentLength: Int): Boolean {

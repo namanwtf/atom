@@ -2,6 +2,7 @@
 <resources>
     <!-- Agent runtime and chat. -->
     <string name="share_target_label">ATOM</string>
+    <string name="process_text_label">Ask ATOM</string>
 
     <!-- Runs -->
     <string name="run_interrupted">Interrupted. Finished steps were restored; nothing was replayed.</string>

@@ -111,6 +111,12 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         graph.uiVisible = true
         graph.notifications.cancelApproval()
+        // Today: opening ATOM redraws the widget and re-arms the brief (a force stop clears alarms). Off the main thread.
+        val app = applicationContext
+        graph.appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { atom.app.today.TodayWidgets.refresh(app) }
+            runCatching { atom.app.today.TodayAlarms.sync(app) }
+        }
         // The microphone service may only be started from the foreground, so the saved choice is applied here.
         lifecycleScope.launch {
             val s = graph.settings.current()
@@ -140,6 +146,10 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(AutomationFeature.EXTRA_CONVERSATION_ID)
             graph.postChatRequest(ChatRequest.Open(conversationId))
         }
+        if (intent.getBooleanExtra(EXTRA_COMPOSE, false)) {
+            intent.removeExtra(EXTRA_COMPOSE)
+            graph.postChatRequest(ChatRequest.Compose(""))
+        }
         intent.getStringExtra(EXTRA_ROUTE)?.takeIf { it.isNotBlank() }?.let { route ->
             intent.removeExtra(EXTRA_ROUTE)
             NavRequests.open(route)
@@ -167,6 +177,13 @@ class MainActivity : ComponentActivity() {
         private const val SPLASH_MAX_MS = 1_500L
         private const val EXTRA_PROMPT = "atom.app.EXTRA_PROMPT"
         private const val EXTRA_ROUTE = "atom.app.EXTRA_ROUTE"
+        private const val EXTRA_COMPOSE = "atom.app.EXTRA_COMPOSE"
+
+        /** Opens a new chat ready to type: the cursor in the composer and the keyboard up (the Today widget). */
+        fun composeIntent(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_COMPOSE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         fun promptIntent(context: Context, prompt: String): Intent =
             Intent(context, MainActivity::class.java)

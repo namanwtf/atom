@@ -863,6 +863,29 @@ def s_notification_history(res):
     res.check(found is not None, "ordinary notification recorded in the history")
 
 
+def s_today(res):
+    """zo. Today: a chat notification posted on the phone is listed under Messages waiting, on the screen too."""
+    post_notification("-S messaging --conversation 'E2E Sam' --message 'E2E Sam:Lunch at noon?' -t 'E2E Sam' tag5 'Lunch at noon?'")
+    out = ""
+    found = False
+    for _ in range(10):
+        time.sleep(2)
+        out = call("today")
+        if "E2E Sam" in out:
+            found = True
+            break
+    res.notes.append(f"today: {out[:200]}")
+    res.check(found, "the chat is in Today's data")
+    launch("today", wait=3)
+    shown = on_screen()
+    shot(f"e2e_{res.key}_today")
+    res.check(any("E2E Sam" in s for s in shown), "the Today screen lists the chat")
+    res.check(any(s == "Messages waiting" for s in shown), "under Messages waiting")
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+    res.check(app_alive(), "app alive")
+
+
 def wake_state():
     return state().get("wake", "")
 
@@ -1992,15 +2015,20 @@ def hey_command(res, text, label):
     """Wake word over the Clock app, then [text] as the final words. Returns the runs known before, or None."""
     sh("am start -W -a android.intent.action.SHOW_ALARMS")
     time.sleep(3)
+    # The slow state reads come before the wake word: on a busy emulator they took 26 s, longer than "Hey ATOM" waits
+    # for words (14 s), so it gave up listening before the command arrived.
+    known = run_ids()
+    freeze_clock()
     out = hey_overlay("wake")
     if not res.check("shown=true" in out, f"{label}: the overlay takes the wake word ({out})"):
+        hey_overlay("cancel")
         return None
     time.sleep(2)
     hey_overlay("partial", text=text)
-    known = run_ids()
-    freeze_clock()
     out = hey_overlay("final", text=text)
     if not res.check("taken=true" in out, f"{label}: the command runs in place ({out})"):
+        # "Didn't catch that" stays until closed; left open it covers the next scenarios' screens.
+        hey_overlay("cancel")
         return None
     return known
 
@@ -2173,6 +2201,14 @@ def s_share_text(res):
     res.tools = names(run)
     res.check(completed(run), f"finished ({run['phase']})")
     res.check("42" in answer(run), f"answered 42 ({answer(run)[:80]!r})")
+    # Text selected in another app, then "Ask ATOM" from its text menu, lands in the composer the same way.
+    picked = "the selected words about penguins"
+    sh("am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "
+       + shlex.quote(picked) + f" -n {PKG}/atom.app.ui.chat.ProcessTextAlias")
+    time.sleep(6)
+    f = composer_field()
+    shot(f"e2e_{res.key}_selected")
+    res.check(f is not None and "penguins" in f[0], f"text selected in another app is in the composer ({f and f[0]!r})")
 
 
 def memory_text():
@@ -2773,6 +2809,59 @@ def s_smart_routing(res):
         log("smart: " + call("smart", json.dumps({"enabled": False})))
 
 
+SMS_TO = "5551234"
+SEND_PROMPT = f"Text {SMS_TO} that I'm running late"
+
+
+def sms_app():
+    """The app that opens smsto: links (the default SMS app), or None when the image has none."""
+    out = sh("cmd package resolve-activity --brief -a android.intent.action.SENDTO -d smsto:" + SMS_TO).strip()
+    last = out.splitlines()[-1].strip() if out else ""
+    return last.split("/")[0] if "/" in last else None
+
+
+def sent_sms(needle):
+    """Messages in the phone's SMS store (read as root) that went out, or are going out, and contain [needle]: type
+    2 sent, 4 outbox, 6 queued. Drafts (type 3) do not count."""
+    out = sh("content query --uri content://sms --projection type:address:body")
+    rows = [line for line in out.splitlines() if needle.lower() in line.lower()]
+    return [r for r in rows if re.search(r"\btype=(2|4|6)\b", r)]
+
+
+def s_send_message(res):
+    """zo. Texting someone is one step: send_message opens the SMS app on the chat with the text typed, taps its Send
+    button itself and checks the message left the box. First the tool alone (no model), then the task "Text 5551234
+    that I'm running late": the model calls send_message, no approval is asked, and the message is in the phone's
+    sent SMS."""
+    pkg = sms_app()
+    if not pkg:
+        res.skip("no app on this emulator opens smsto: links")
+        return
+    log(f"  SMS app: {pkg}")
+    direct = "Atom e2e direct text 7314"
+    out = run_tool("send_message", {"to": SMS_TO, "text": direct})
+    log("  send_message: " + out[:400])
+    time.sleep(2)
+    shot(f"e2e_{res.key}_direct")
+    res.check(out.startswith("ok: Outcome: done"), "the tool alone tapped Send and saw the message leave the box")
+    stored = sent_sms(direct)
+    log(f"  sent SMS with the text: {stored[:2]}")
+    res.check(bool(stored), "the tool's message is in the phone's sent SMS")
+
+    sh("input keyevent KEYCODE_HOME")
+    before = len(sent_sms("running late"))
+    run = agent_task(res, SEND_PROMPT, 480)
+    if run is None:
+        return
+    calls = [c for c in run.get("toolCalls", []) if c["name"] == "send_message"]
+    res.notes.append("send_message results: " + " | ".join((c.get("result") or "")[:120] for c in calls[:2]))
+    res.check(bool(calls), "send_message was called")
+    res.check(not run.get("approvals"), f"no approval was asked before sending ({len(run.get('approvals') or [])})")
+    time.sleep(2)
+    shot(f"e2e_{res.key}_task")
+    res.check(len(sent_sms("running late")) > before, "the task's message is in the phone's sent SMS")
+
+
 SETUP = {}
 
 SCENARIOS = [
@@ -2817,7 +2906,7 @@ SCENARIOS = [
     ("za", "Hey ATOM: Back keeps the run, X stops it, screen off closes the result", s_hey_close_midrun),
     ("zb", "Long chat: five typed turns, recalls the first, survives a kill", s_long_conversation),
     ("zc", "Deny an approval: the command does not run, the run ends", s_deny_approval),
-    ("zd", "Share text into ATOM: composer prefilled, sending runs it", s_share_text),
+    ("zd", "Share or select text into ATOM: composer prefilled, sending runs it", s_share_text),
     ("ze", "Memory across conversations: remembered, recalled in a new chat", s_memory),
     ("zf", "Background result notification opens its conversation", s_result_notification),
     ("zg", "Approval in the background: Open to review, Allow in ATOM", s_approve_from_shade),
@@ -2829,6 +2918,9 @@ SCENARIOS = [
     ("zm", "Theme setting: Dark kept across a kill and a rotation", s_theme_setting),
     ("zn", "Stopped mid-task: the chat ends with a summary of the steps", s_stop_summary),
     ("sm", "Smart model: easy prompt on the light model, hard prompt on the strong one", s_smart_routing),
+    # Optional until the emulator image's SMS app is known to start without a first-run screen in the way.
+    ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
+    ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -2899,13 +2991,45 @@ def setup():
     shot("e2e_00_home")
 
 
+# Seconds each scenario took on a GitHub machine (the e2e run of 8 Dec 2026), for splitting the list evenly. A new or
+# unmeasured scenario counts as SHARD_DEFAULT_SECONDS.
+SHARD_SECONDS = {
+    "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
+    "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
+    "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "l": 58,
+}
+SHARD_DEFAULT_SECONDS = 300
+
+
+def shard_keys(keys, shard):
+    """The scenario keys one CI machine runs when the list is split over several ("1/3" = the first of three).
+
+    Longest first, each scenario goes to the machine with the least measured time so far, so every machine finishes
+    at about the same time; each machine still runs its scenarios in list order (the reboot check stays last). The
+    not-scored warm-up "0" runs on every machine."""
+    if not shard:
+        return set(keys)
+    index, count = (int(x) for x in shard.split("/"))
+    scored = [k for k in keys if k != "0"]
+    load = [0] * count
+    mine = set()
+    for k in sorted(scored, key=lambda k: (-SHARD_SECONDS.get(k, SHARD_DEFAULT_SECONDS), scored.index(k))):
+        m = load.index(min(load))
+        load[m] += SHARD_SECONDS.get(k, SHARD_DEFAULT_SECONDS)
+        if m == index - 1:
+            mine.add(k)
+    return mine | ({"0"} if "0" in keys else set())
+
+
 def main():
     only = set(a.lower() for a in sys.argv[1:]) or set(filter(None, os.environ.get("E2E_ONLY", "").lower().split(",")))
+    mine = shard_keys([s[0] for s in SCENARIOS], os.environ.get("E2E_SHARD", "").strip())
     setup()
     results = []
     gone = None
     for key, title, fn, *flags in SCENARIOS:
-        if only and key not in only and key != "0":
+        if key not in mine or (only and key not in only and key != "0"):
             continue
         res = Result(key, title, core=flags[0] if flags else True)
         results.append(res)

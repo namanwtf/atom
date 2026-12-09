@@ -1,0 +1,389 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package atom.app.today
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import atom.app.R
+import atom.ui.components.ArrowRow
+import atom.ui.components.AtomRow
+import atom.ui.components.Group
+import atom.ui.components.LargeTitleScreen
+import atom.ui.components.RowValue
+import atom.ui.components.SectionLabel
+import atom.ui.components.SwitchRow
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** What the Today screen draws. */
+data class TodayUi(
+    val model: TodayModel,
+    val now: Long,
+    val zone: ZoneId,
+    val use24h: Boolean,
+    val briefOn: Boolean,
+    val briefMinute: Int,
+)
+
+class TodayViewModel(private val app: Context) : ViewModel() {
+    private val prefs = TodayPrefs(app)
+    private val _ui = MutableStateFlow<TodayUi?>(null)
+    val ui: StateFlow<TodayUi?> = _ui.asStateFlow()
+
+    /** "Since the user last looked" is fixed when the screen opens, so results stay listed while it is open. */
+    private var seenBefore: Long? = null
+
+    fun load() {
+        viewModelScope.launch {
+            val seen = seenBefore ?: prefs.seenAt.also { seenBefore = it }
+            val (inputs, model) = runCatching { TodaySource.model(app, seen) }.getOrNull() ?: return@launch
+            _ui.value = TodayUi(model, inputs.now, inputs.zone, TodaySource.use24h(app), prefs.briefOn, prefs.briefMinute)
+            withContext(Dispatchers.IO) {
+                prefs.seenAt = inputs.now
+                // The widget shows the same data; one redraw while the user is here keeps the two in step.
+                TodayWidgets.refresh(app)
+            }
+        }
+    }
+
+    fun setBrief(on: Boolean) {
+        prefs.briefOn = on
+        if (on) MorningBrief.ensureChannel(app)
+        _ui.value = _ui.value?.copy(briefOn = on)
+        viewModelScope.launch(Dispatchers.IO) { TodayAlarms.sync(app) }
+    }
+
+    fun setBriefMinute(minute: Int) {
+        prefs.briefMinute = minute
+        _ui.value = _ui.value?.copy(briefMinute = minute)
+        viewModelScope.launch(Dispatchers.IO) { TodayAlarms.sync(app) }
+    }
+}
+
+/**
+ * Today: the user's next events, chats waiting, missed calls and what ATOM has coming up, each section hidden when
+ * empty. A row's tap hands off to the chat with a prompt ready to send ([onCompose]); its end button opens the item
+ * itself. A section's action starts a new chat at once ([onAsk]).
+ */
+@Composable
+fun TodayScreen(
+    vm: TodayViewModel,
+    onBack: () -> Unit,
+    onCompose: (String) -> Unit,
+    onAsk: (String) -> Unit,
+    onOpenRoute: (String) -> Unit,
+    onOpenConversation: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    // Reloaded each time the screen comes back (from the calendar app, a permission page, a chat).
+    LifecycleResumeEffect(Unit) {
+        vm.load()
+        onPauseOrDispose {}
+    }
+    val calendarAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.load() else openAppSettings(context)
+    }
+    val notifyAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.setBrief(true) }
+    var pickTime by remember { mutableStateOf(false) }
+
+    LargeTitleScreen(title = stringResource(R.string.today_title), onBack = onBack) {
+        val u = ui ?: return@LargeTitleScreen
+        val m = u.model
+        item(key = "date") {
+            Text(
+                TodayFormat.day(u.now, u.zone),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        if (m.isEmpty && !m.calendarNudge && !m.notificationNudge) {
+            item(key = "nothing") {
+                Group(Modifier.padding(top = 8.dp)) { AtomRow(title = stringResource(R.string.today_nothing)) }
+            }
+        }
+
+        if (m.nextUp.isNotEmpty() || m.calendarNudge) {
+            item(key = "h-next") {
+                Header(stringResource(R.string.today_next_up), stringResource(R.string.today_plan_day).takeIf { m.nextUp.isNotEmpty() }) {
+                    onAsk(TodayPrompts.PLAN_DAY)
+                }
+            }
+            item(key = "g-next") {
+                Group {
+                    if (m.calendarNudge) {
+                        Nudge(Icons.Rounded.Event, stringResource(R.string.today_allow_calendar)) {
+                            calendarAsk.launch(Manifest.permission.READ_CALENDAR)
+                        }
+                    }
+                    m.nextUp.forEach { e ->
+                        val time = when {
+                            e.allDay -> stringResource(R.string.today_all_day)
+                            e.now -> stringResource(R.string.today_now_until, TodayFormat.clock(e.end, u.zone, u.use24h))
+                            else -> TodayFormat.clock(e.begin, u.zone, u.use24h)
+                        }
+                        AtomRow(
+                            title = e.title,
+                            summary = listOfNotNull(time, e.location).joinToString(" · "),
+                            onClick = { onCompose(TodayPrompts.prepare(e, u.zone, u.use24h)) },
+                            end = { EndButton(Icons.Rounded.Event, stringResource(R.string.today_open_calendar)) { openEvent(context, e) } },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.messages.isNotEmpty() || m.notificationNudge) {
+            item(key = "h-chats") {
+                Header(stringResource(R.string.today_messages), stringResource(R.string.today_summarise).takeIf { m.messages.isNotEmpty() }) {
+                    onAsk(TodayPrompts.SUMMARISE_CHATS)
+                }
+            }
+            item(key = "g-chats") {
+                Group {
+                    if (m.notificationNudge) {
+                        Nudge(Icons.Rounded.Notifications, stringResource(R.string.today_allow_notifications)) {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                    }
+                    m.messages.forEach { g ->
+                        val who = "${g.person} · ${g.app}"
+                        AtomRow(
+                            title = if (g.count > 1) stringResource(R.string.today_chat_count, who, g.count) else who,
+                            summary = g.preview.ifBlank { null },
+                            onClick = { onCompose(TodayPrompts.reply(g)) },
+                            end = {
+                                Box(Modifier.align(Alignment.CenterVertically)) { RowValue(TodayFormat.clockOrDay(g.at, u.now, u.zone, u.use24h)) }
+                                EndButton(Icons.Rounded.ChatBubble, stringResource(R.string.today_open_app, g.app)) { openApp(context, g.packageName) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.missedCalls.isNotEmpty()) {
+            item(key = "h-calls") { Header(stringResource(R.string.today_missed_calls), null) {} }
+            item(key = "g-calls") {
+                Group {
+                    m.missedCalls.forEach { c ->
+                        val time = TodayFormat.clock(c.at, u.zone, u.use24h)
+                        AtomRow(
+                            title = c.who,
+                            summary = if (c.count > 1) stringResource(R.string.today_call_count, time, c.count) else time,
+                            onClick = { onCompose(TodayPrompts.callBack(c)) },
+                            end = { EndButton(Icons.Rounded.Call, stringResource(R.string.today_call_back)) { dial(context, c.number) } },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.atom.isNotEmpty()) {
+            item(key = "h-atom") { Header(stringResource(R.string.today_from_atom), null) {} }
+            item(key = "g-atom") {
+                Group {
+                    m.atom.forEach { r ->
+                        val at = TodayFormat.clockOrDay(r.at, u.now, u.zone, u.use24h)
+                        when (r) {
+                            is AtomItem.Task -> ArrowRow(
+                                title = r.name,
+                                summary = stringResource(R.string.today_task_runs, at),
+                                icon = Icons.Rounded.Schedule,
+                                onClick = { onOpenRoute("automation/task/${r.id}") },
+                            )
+                            is AtomItem.Alarm -> ArrowRow(
+                                title = stringResource(R.string.today_alarm),
+                                summary = at,
+                                icon = Icons.Rounded.Alarm,
+                                onClick = { runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                            )
+                            is AtomItem.Result -> ArrowRow(
+                                title = r.name,
+                                summary = stringResource(if (r.failed) R.string.today_result_failed else R.string.today_result_done, at),
+                                icon = Icons.Rounded.Schedule,
+                                onClick = { r.conversationId?.let(onOpenConversation) ?: onOpenRoute("automation/task/${r.taskId}") },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "h-brief") { SectionLabel(stringResource(R.string.today_brief_section)) }
+        item(key = "g-brief") {
+            Group {
+                SwitchRow(
+                    title = stringResource(R.string.today_brief_title),
+                    summary = stringResource(R.string.today_brief_summary),
+                    checked = u.briefOn,
+                    onCheckedChange = { on ->
+                        val needsAsk = on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (needsAsk) notifyAsk.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setBrief(on)
+                    },
+                )
+                ArrowRow(
+                    title = stringResource(R.string.today_brief_time),
+                    value = TodayFormat.clock(DailyTime.next(u.now, u.briefMinute, u.zone), u.zone, u.use24h),
+                    enabled = u.briefOn,
+                    onClick = { pickTime = true },
+                )
+            }
+        }
+    }
+
+    val u = ui
+    if (pickTime && u != null) {
+        TimeDialog(u.briefMinute, u.use24h, onDismiss = { pickTime = false }) {
+            vm.setBriefMinute(it)
+            pickTime = false
+        }
+    }
+}
+
+/** A section title with an optional action on the right ("Summarise"). */
+@Composable
+private fun Header(text: String, action: String?, onAction: () -> Unit) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        SectionLabel(text, Modifier.weight(1f))
+        if (action != null) {
+            Text(
+                action,
+                style = MiuixTheme.textStyles.body2,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(end = 8.dp, bottom = 4.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+/** The one-line permission nudge: icon, sentence and Allow. */
+@Composable
+private fun Nudge(icon: ImageVector, text: String, onAllow: () -> Unit) {
+    AtomRow(
+        title = text,
+        icon = icon,
+        onClick = onAllow,
+        end = {
+            Box(Modifier.align(Alignment.CenterVertically)) {
+                Text(stringResource(R.string.today_allow), style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.primary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun RowScope.EndButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.align(Alignment.CenterVertically)) {
+        Icon(icon, description, Modifier.size(20.dp), tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+    }
+}
+
+@Composable
+private fun TimeDialog(minuteOfDay: Int, use24h: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val state = rememberTimePickerState(minuteOfDay / 60, minuteOfDay % 60, is24Hour = use24h)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        confirmButton = {
+            TextButton({ onPick(state.hour * 60 + state.minute) }) {
+                Text(stringResource(R.string.today_set), color = MaterialTheme.colorScheme.onSurface)
+            }
+        },
+        dismissButton = {
+            TextButton(onDismiss) {
+                Text(stringResource(R.string.today_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = { TimePicker(state) },
+    )
+}
+
+private fun openEvent(context: Context, e: EventRow) {
+    val intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.begin)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.end)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
+private fun openApp(context: Context, packageName: String) {
+    val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
+    runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private fun dial(context: Context, number: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private fun openAppSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}

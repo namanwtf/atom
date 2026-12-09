@@ -58,6 +58,18 @@ class ToolRouterTest {
     }
 
     @Test
+    fun sendingATextLoadsMessages() {
+        for (r in listOf(
+            "Text 5551234 that I'm running late", "text Sam I'm running late", "tell Sam I’m running late",
+            "send mum a text saying I'm home", "let Priya know I'll be 10 minutes late", "WhatsApp Rahul that the meeting moved",
+            "send a message to Alex: dinner at 8", "Tell my wife that I am on the way",
+        )) assertEquals("messages", top(r, minScore = ToolRouter.STRONG), r)
+        for (r in listOf("tell me a joke", "every morning tell me the weather", "let me know when it is done")) {
+            assertTrue("messages" !in groups(r, minScore = ToolRouter.STRONG), r)
+        }
+    }
+
+    @Test
     fun remindersAndSchedules() {
         for (r in listOf(
             "remind me tomorrow to call mom", "every morning tell me the weather", "schedule a daily summary at 8",
@@ -116,6 +128,20 @@ class ToolRouterTest {
             assertTrue("sites" !in groups(r), r)
             assertTrue("sites" !in groups(r, minScore = ToolRouter.STRONG - 1), r)
         }
+    }
+
+    @Test
+    fun somethingInFrontOfTheUserLoadsTheCamera() {
+        for (r in listOf(
+            "Hey ATOM, what plant is this?", "take a photo and tell me what this is", "what am I holding?",
+            "read this label for me", "open the camera and tell me what bird that is", "what does this sign say",
+            "snap a picture of this and tell me the price", "what flower is that",
+        )) assertEquals("camera", top(r, minScore = ToolRouter.STRONG), r)
+        for (r in listOf(
+            "take a picture of my screen", "generate an image of a red fox", "what is this app?", "take a screenshot",
+            "show my photos from yesterday", "what am I looking at on my screen?",
+        )) assertTrue("camera" !in groups(r, minScore = ToolRouter.STRONG), r)
+        assertEquals(setOf("camera"), ToolGroups.groupsOf("take_photo"))
     }
 
     @Test

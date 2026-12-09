@@ -23,6 +23,11 @@
             android:name="atom.app.e2e.E2eProvider"
             android:authorities="${applicationId}.e2e"
             android:exported="true" />
+        <!-- The screenshot pass photographs the Today widget's real views here (adb am start), not on a launcher. -->
+        <activity
+            android:name="atom.app.debug.WidgetPreviewActivity"
+            android:exported="true"
+            tools:ignore="ExportedActivity" />
         <provider
             android:name="atom.app.debug.MainThreadWatchdog"
             android:authorities="${applicationId}.watchdog"

@@ -45,6 +45,9 @@ sealed interface ChatRequest {
 
     /** Items shared to Atom: start a new conversation with them in the composer. */
     data class Share(val text: String, val attachments: List<Attachment>, val rejected: Int = 0) : ChatRequest
+
+    /** A new conversation, ready to type: [text] in the composer and the keyboard up (widget, Today). */
+    data class Compose(val text: String) : ChatRequest
 }
 
 /**

@@ -133,10 +133,23 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.16, the current release**
+**4.0.17, the current release**
+
+- **Texts go out in one step:** "Text Sam I'm running late" now sends the message, in SMS, WhatsApp or Telegram, and checks that it left. ATOM no longer asks "shall I send it?" or waits for you to press Send. It asks only when the name fits more than one number.
+- **ATOM stops before paying, deleting or posting:** before it taps a button like Pay, Place order, Delete or Post, ATOM shows you what it is about to do and waits for your yes, even when **Ask before taps and typing** is off.
+- **Ask about what is in front of you:** "What plant is this?" or "Read this label" opens the camera; you take the photo and ATOM answers from it. The photo is not kept. Needs a model that can see images.
+- **Today:** one screen with what is next on your calendar, chats waiting for a reply, missed calls and what ATOM has coming up, plus an "ATOM Today" home-screen widget. An optional morning summary is off until you turn it on.
+- **Pop-ups no longer derail a task:** when a "Rate this app" or "Update available" pop-up covers the app, ATOM closes it and carries on.
+- **ATOM remembers what worked:** after a phone task that was checked and worked, ATOM keeps the steps (never the text you typed) and uses them as a guide the next time you ask something similar.
+- **"Ask ATOM" in the text menu:** select text in any app and pick **Ask ATOM** to start a chat with it.
+
+<details>
+<summary><b>Earlier: 4.0.16</b></summary>
 
 - **Web search gets results more often:** Bing was answering ATOM's searches with a page without results, and DuckDuckGo showed ATOM's off-screen browser a bot check. ATOM now asks both the way a desktop web browser does, which both answer with full results.
 - **A search that finds nothing says why:** instead of a bare "no results", ATOM is told what each search site answered (for example "blocked", "no answer in time" or "no connection"), so it can explain or try another way. **Settings > Web search and reading > Test** shows the same.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.15</b></summary>

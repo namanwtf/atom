@@ -213,6 +213,16 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
     private val _prefill = MutableStateFlow<String?>(null)
     val prefill: StateFlow<String?> = _prefill.asStateFlow()
 
+    private val _focusComposer = MutableStateFlow(false)
+
+    /** True when the composer should take focus and show the keyboard; the UI clears it with [consumeFocus]. */
+    val focusComposer: StateFlow<Boolean> = _focusComposer.asStateFlow()
+
+    private val _today = MutableStateFlow<List<atom.app.today.WidgetRow>>(emptyList())
+
+    /** The compact Today card on the empty home: up to three rows, empty when there is nothing to show. */
+    val today: StateFlow<List<atom.app.today.WidgetRow>> = _today.asStateFlow()
+
     private val _events = MutableStateFlow<List<ChatEvent>>(emptyList())
     val events: StateFlow<List<ChatEvent>> = _events.asStateFlow()
 
@@ -237,6 +247,12 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
                 kotlinx.coroutines.withTimeoutOrNull(1_500) { graph.conversations.summaries.first() }
             }.getOrNull().orEmpty()
             runCatching { HomeSuggestionsSource.load(context, recent) }.getOrNull()?.let { _home.value = it }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val (inputs, model) = atom.app.today.TodaySource.model(context)
+                atom.app.today.TodayRows.top(model, inputs.now, inputs.zone, atom.app.today.TodaySource.use24h(context))
+            }.getOrNull()?.let { _today.value = it }
         }
     }
 
@@ -388,7 +404,25 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
                 if (request.text.isNotBlank()) _prefill.value = request.text
                 if (request.rejected > 0) emit(ChatEvent.Toast(atom.app.R.string.attach_some_failed, request.rejected.toString()))
             }
+            is ChatRequest.Compose -> compose(request.text)
         }
+    }
+
+    fun consumeFocus() {
+        _focusComposer.value = false
+    }
+
+    /** A new conversation with [text] in the composer and the keyboard up: the user finishes the words and sends. */
+    fun compose(text: String) {
+        newChat()
+        _prefill.value = text
+        _focusComposer.value = true
+    }
+
+    /** A new conversation that sends [prompt] at once (Today's "Summarise my unread messages"). */
+    fun ask(prompt: String): Boolean {
+        newChat()
+        return send(prompt)
     }
 
     // ------------------------------------------------------------------ Navigation

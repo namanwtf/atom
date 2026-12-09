@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The "ATOM Today" home-screen widget, dark theme. -->
+    <color name="today_widget_bg">#F2121316</color>
+    <color name="today_widget_edge">#24FFFFFF</color>
+    <color name="today_widget_ink">#FFF2F3F5</color>
+    <color name="today_widget_ink_soft">#FF9EA3AD</color>
+    <color name="today_widget_button">#FFF2F3F5</color>
+    <color name="today_widget_button_ink">#FF111318</color>
+</resources>

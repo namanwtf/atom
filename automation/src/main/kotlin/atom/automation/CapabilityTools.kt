@@ -77,6 +77,8 @@ object CapabilityTools {
         // Writing, deleting and creating a site's files changes local storage, like the file tools: never a "Web"
         // capability. Reading and listing a site, and showing its preview, stay with the web tools.
         if (name in SITE_WRITES) return ToolFamily.Terminal
+        // The camera hands the user a viewfinder and reads one photo: a look at the phone's surroundings, not the web.
+        if (name == "take_photo") return ToolFamily.DeviceRead
         return when (origin) {
             ToolOrigin.Linux -> ToolFamily.Terminal
             ToolOrigin.Web -> ToolFamily.Web
