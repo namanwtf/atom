@@ -3002,6 +3002,46 @@ def s_chat_camera(res):
         time.sleep(1)
 
 
+def s_today_apps(res):
+    """zu. Today across apps, with clearly fake sample data: a work app's and mail's notifications are listed under
+    From your apps (music is left out), and once "Tell me what needs me today" is on, the model writes the day's
+    story from every app; it shows first on Today."""
+    call("today_sample", "on")
+    try:
+        out = call("today")
+        res.notes.append(f"today: {out[:240]}")
+        res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
+        res.check("Spotify" not in out, "music playing is left out")
+        launch("today", wait=4)
+        shown = on_screen()
+        shot(f"e2e_{res.key}_today")
+        res.check(any(s == "From your apps" for s in shown), "the From your apps section shows")
+        res.check(any(s.startswith("Transsioner") for s in shown), "with the work app")
+        offer = find("^Tell me what needs me today$")
+        if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
+            return
+        tap_bounds(offer)
+        story = ""
+        end = time.time() + 420
+        while time.time() < end:
+            time.sleep(10)
+            story = call("today").split("story=", 1)[-1].split(" | ", 1)[0]
+            if story.strip():
+                break
+        log(f"  story: {story[:300]!r}")
+        res.check(bool(story.strip()), f"the model wrote the day's story ({story[:160]!r})")
+        res.check("[" in story and "]" in story, "each line names its app")
+        launch("today", wait=4)
+        shown = on_screen()
+        shot(f"e2e_{res.key}_story")
+        res.check(any(s == "Your day so far" for s in shown), "Your day so far shows on Today")
+        launch(wait=4)
+        res.check(app_alive(), "app alive")
+    finally:
+        call("today_story", "off")
+        call("today_sample", "off")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3189,6 +3229,7 @@ SCENARIOS = [
     ("zr", "Send a photo: send_file shares it with the SMS app and taps Send itself", s_send_file, False),
     ("zs", "Hidden screen with Shizuku: Settings runs and is read off screen, the main screen stays", s_shizuku_background, False),
     ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
+    ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3265,7 +3306,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

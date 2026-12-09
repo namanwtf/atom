@@ -261,10 +261,16 @@ class E2eProvider : ContentProvider() {
                 atom.app.today.TodayWidgets.refresh(ctx)
                 "today sample ${if (on) "on" else "off"}"
             }
+            // "today_story" --arg off turns the day's story off and forgets it (it is switched on from the Today screen).
+            "today_story" -> {
+                if (arg.equals("off", ignoreCase = true)) atom.app.today.DayStories.turnOff(ctx) else atom.app.today.TodayPrefs(ctx).storyOn = true
+                "today story ${atom.app.today.TodayPrefs(ctx).storyOn}"
+            }
             "today" -> runBlocking(Dispatchers.IO) {
                 val (_, m) = atom.app.today.TodaySource.model(ctx)
                 // Chats first, without previews: the e2e runner reads the result up to the first comma.
-                "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | " + atom.app.today.BriefText.title(m)
+                "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | apps=" + m.apps.joinToString("; ") { "${it.app} (${it.count})" } +
+                    " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } + " | " + atom.app.today.BriefText.title(m)
             }
             "today_brief" -> runBlocking(Dispatchers.IO) {
                 atom.app.today.MorningBrief.post(ctx)
