@@ -76,9 +76,14 @@ internal class ShellDisplayIo(private val context: Context) {
     fun launcherComponent(packageName: String): String? =
         context.packageManager.getLaunchIntentForPackage(packageName)?.component?.flattenToShortString()
 
+    /**
+     * The home-screen apps. Settings' FallbackHome (shown only while the phone starts, at a negative priority) is not
+     * one: Settings itself runs on the hidden display like any other app.
+     */
     fun launcherPackages(): Set<String> {
         val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
         return context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            .filter { it.priority >= 0 }
             .mapTo(HashSet()) { it.activityInfo.packageName }
     }
 }

@@ -147,6 +147,9 @@ internal class MessageTools(context: Context) {
             }
         }
         intent.setPackage(pkg)
+        // The intent's grant ends with the activity that took it; Google Messages reads the file later, from another
+        // part of the app, and crashed without access. A grant to the app itself lasts until the copy is deleted.
+        runCatching { app.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         val label = runCatching { app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull() ?: which.label
         try {
             withContext(Dispatchers.Main) { (Accessibility.service ?: app).startActivity(intent) }
