@@ -1464,6 +1464,12 @@ def boot_receiver_enabled():
 def s_reboot(res):
     """l. Battery fix check: after a reboot the receiver is still on, Atom starts for BOOT_COMPLETED and re-arms."""
     tasks = [t for t in state().get("scheduledTasks", []) if t.get("enabled")]
+    if not tasks:
+        # The scenarios that make one may run on another CI machine: make it the way the agent's tool does.
+        out = call("run_tool", json.dumps({"name": "scheduled_task_create", "args": {"name": "E2E water", "prompt": "Remind me to drink water", "schedule": "daily 09:00"}}))
+        res.notes.append(f"created a task with the tool directly: {out[:160]}")
+        time.sleep(3)
+        tasks = [t for t in state().get("scheduledTasks", []) if t.get("enabled")]
     if not res.check(bool(tasks), f"an enabled scheduled task exists before the reboot ({len(tasks)})"):
         return
     res.notes.append(f"before reboot: boot receiver enabled={boot_receiver_enabled()}")
@@ -2872,6 +2878,44 @@ def s_send_message(res):
     res.check(len(sent_sms("running late")) > before, "the task's message is in the phone's sent SMS")
 
 
+def tiny_png():
+    """A 1x1 white PNG: the picture send_file shares in zr."""
+    import struct
+    import zlib
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff")) + chunk(b"IEND", b"")
+
+
+def s_send_file(res):
+    """zr. Sending a photo is one step: send_file shares the picture with the SMS app on the chat, taps Send itself
+    and checks the message went (the Send button gone or the app closed). The tool alone, no model."""
+    pkg = sms_app()
+    if not pkg:
+        res.skip("no app on this emulator opens smsto: links")
+        return
+    local = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "atom_e2e_photo.png")
+    with open(local, "wb") as f:
+        f.write(tiny_png())
+    # ATOM's own private folder, written as the app with run-as (debug build): a folder the shell makes under
+    # /sdcard/Android/data is not readable by the app on newer Android versions.
+    remote = f"/data/data/{PKG}/files/atom_e2e_photo.png"
+    with open(local, "rb") as f:
+        subprocess.run(["adb", "exec-in", "run-as", PKG, "sh", "-c", f"mkdir -p files && cat > {remote}"],
+                       stdin=f, capture_output=True, timeout=60)
+    res.notes.append("picture staged: " + sh(f"run-as {PKG} ls -l {remote}").strip()[:160])
+    out = run_tool("send_file", {"to": SMS_TO, "path": remote, "app": "sms"})
+    log("  send_file: " + out[:400])
+    time.sleep(2)
+    shot(f"e2e_{res.key}_direct")
+    res.check(out.startswith("ok:"), "send_file opened the SMS app with the picture and tapped Send")
+    res.check(out.startswith("ok: Outcome: done"), "and saw it go")
+    sh("input keyevent KEYCODE_HOME")
+
+
 CALL_PROMPT = f"Call {SMS_TO}"
 
 
@@ -2978,6 +3022,8 @@ SCENARIOS = [
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
     # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
     ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
+    # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
+    ("zr", "Send a photo: send_file shares it with the SMS app and taps Send itself", s_send_file, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 

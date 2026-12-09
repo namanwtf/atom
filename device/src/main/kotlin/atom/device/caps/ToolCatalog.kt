@@ -85,7 +85,7 @@ object ToolCatalog {
             ToolGroupInfo(
                 "text", "Texts, calls and clipboard",
                 "Send a text message (SMS, WhatsApp, Telegram), make a phone call, paste text, set and read the clipboard.",
-                listOf("send_message", "phone_call", "paste_text", "set_clipboard", "get_clipboard"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 20,
+                listOf("send_message", "send_file", "phone_call", "paste_text", "set_clipboard", "get_clipboard"), Needs.Nothing, setOf(ToolSwitch.DeviceDirect), 20,
             ),
             ToolGroupInfo(
                 "apps", "Applications and system",

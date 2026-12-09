@@ -20,6 +20,14 @@ class LoadoutShrinkTest {
     private fun loadout() = ToolLoadout(listOf(tool("core")) + groupOf.keys.map(::tool), { t -> setOfNotNull(groupOf[t.spec.name]) })
 
     @Test
+    fun groupNamesJoinedBySlashesOrPlusesAllLoad() {
+        val l = loadout()
+        val call = ToolCall("x", ToolLoadout.LOADER, """{"groups":"a/b + c|d"}""")
+        l.preload(listOf(ChatMessage.assistant("", listOf(call)), ChatMessage.toolResult(call, emptyList())))
+        assertEquals(setOf("a", "b", "c", "d"), l.loadedGroups())
+    }
+
+    @Test
     fun groupsFromEarlierTurnsGoBeforeOnesLoadedNow() {
         val l = loadout()
         val old = ToolCall("x", "a1", "{}")

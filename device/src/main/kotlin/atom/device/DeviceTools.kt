@@ -15,7 +15,7 @@ import atom.device.tools.UiTools
 object DeviceTools {
     /**
      * The core phone-control tools: screen reading and gestures (accessibility, with root/Shizuku UI-dump fallbacks),
-     * keys, panels, waiting, apps, links, sending a text (send_message), calls (phone_call), directions (navigate), clipboard, device status and the shell.
+     * keys, panels, waiting, apps, links, sending a text or a file (send_message, send_file), calls (phone_call), directions (navigate), clipboard, device status and the shell.
      * Every tool re-checks its Tool list switch on each call. Controls, god-mode and undo come from
      * [atom.device.feature.DeviceFeature.tools].
      */

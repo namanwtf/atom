@@ -42,10 +42,18 @@ internal object StepCaption {
             }
             "open_url" -> "Opening a link"
             "send_message" -> q(a["to"])?.let { "Texting $it" } ?: "Sending a message"
+            "send_file" -> q(a["to"])?.let { "Sending a file to $it" } ?: "Sending a file"
             "play_music" -> q(a["query"])?.let { "Playing $it" } ?: "Playing music"
             "navigate" -> q(a["to"])?.let { "Directions to $it" } ?: "Starting directions"
             "reply_to_notification" -> q(a["from"])?.let { "Replying to $it" } ?: "Replying"
-            "phone_call" -> q(a["to"])?.let { "Calling $it" } ?: "Making a call"
+            "phone_call" -> {
+                val how = when {
+                    a["video"] == "true" -> " (video)"
+                    a["app"]?.contains("whatsapp", ignoreCase = true) == true -> " on WhatsApp"
+                    else -> ""
+                }
+                q(a["to"])?.let { "Calling $it$how" } ?: "Making a call$how"
+            }
             "take_photo" -> "Opening the camera"
             else -> tool.replace('_', ' ').replaceFirstChar { it.uppercase() }
         }

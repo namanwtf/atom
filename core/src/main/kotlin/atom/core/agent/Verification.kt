@@ -95,7 +95,7 @@ object Verification {
      * phone_call left the dial pad open, and the model tapped Call).
      */
     fun finishes(name: String, result: ToolResult, openTool: String): Boolean = name == "tap" && when (openTool) {
-        "send_message" -> TAPPED_SEND.containsMatchIn(result.text)
+        "send_message", "send_file" -> TAPPED_SEND.containsMatchIn(result.text)
         // phone_call opened the dial pad (or a SIM choice) and the model tapped Call or the SIM itself.
         "phone_call" -> TAPPED_CALL.containsMatchIn(result.text)
         else -> false

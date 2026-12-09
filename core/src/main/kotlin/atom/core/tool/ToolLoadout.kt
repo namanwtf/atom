@@ -221,7 +221,7 @@ class ToolLoadout(
     private fun loaderGroups(argumentsJson: String): List<String> {
         val args = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(argumentsJson) as? JsonObject }.getOrNull() ?: return emptyList()
         val raw = args["groups"]
-        val names = if (raw is JsonArray) raw.mapNotNull { (it as? JsonPrimitive)?.content } else (raw as? JsonPrimitive)?.content.orEmpty().split(',', ' ', ';', '\n')
+        val names = if (raw is JsonArray) raw.mapNotNull { (it as? JsonPrimitive)?.content } else (raw as? JsonPrimitive)?.content.orEmpty().split(',', ' ', ';', '\n', '/', '|', '+', '&')
         return names.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
     }
 
@@ -250,7 +250,7 @@ class ToolLoadout(
 
         override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
             val raw = args["groups"]
-            val names = if (raw is JsonArray) raw.mapNotNull { (it as? JsonPrimitive)?.content } else args.string("groups").split(',', ' ', ';', '\n')
+            val names = if (raw is JsonArray) raw.mapNotNull { (it as? JsonPrimitive)?.content } else args.string("groups").split(',', ' ', ';', '\n', '/', '|', '+', '&')
             return load(names)
         }
     }

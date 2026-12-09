@@ -95,11 +95,12 @@ internal object SendButton {
         nodes.count { !it.editable && (holds(it.text, message) || holds(it.description, message)) }
 
     /**
-     * What a tap on Send did: the message left the message box and one more bubble shows it ([ActionOutcome.Confirmed]);
-     * it is still in the box and no new bubble showed ([ActionOutcome.Failed]); anything between is unconfirmed.
+     * What a tap on Send did: one more bubble shows the message ([ActionOutcome.Confirmed], even when the box still
+     * reports the text: Google Messages keeps it there for its screen reader a while after sending); it is still in
+     * the box and no new bubble showed ([ActionOutcome.Failed]); it left the box but no new bubble showed: unconfirmed.
      */
     fun outcome(composerStill: Boolean, shownBefore: Int, shownAfter: Int): ActionOutcome = when {
-        !composerStill && shownAfter > shownBefore -> ActionOutcome.Confirmed
+        shownAfter > shownBefore -> ActionOutcome.Confirmed
         composerStill && shownAfter <= shownBefore -> ActionOutcome.Failed
         else -> ActionOutcome.Unconfirmed
     }

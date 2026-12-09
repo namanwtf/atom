@@ -83,10 +83,21 @@ class ToolRouterTest {
     fun callingSomeoneLoadsMessages() {
         for (r in listOf(
             "call mum", "Call Sam", "ring Priya", "call my wife", "give Rahul a call", "phone 5551234", "dial 5551234",
-            "please call Alex now", "make a phone call to the office",
+            "please call Alex now", "make a phone call to the office", "WhatsApp call mum", "video call Priya on WhatsApp",
         )) assertEquals("messages", top(r, minScore = ToolRouter.STRONG), r)
         for (r in listOf("what is this called?", "call it a day", "recall what I said", "call the API with this key")) {
             assertTrue("messages" !in groups(r, minScore = ToolRouter.STRONG), r)
+        }
+    }
+
+    @Test
+    fun sendingAPhotoLoadsMessagesAndFiles() {
+        for (r in listOf(
+            "send my last photo to mum", "share the latest screenshot with Sam on WhatsApp", "send this pdf to Priya",
+            "forward the video from yesterday to Rahul",
+        )) {
+            val gs = groups(r, minScore = ToolRouter.STRONG)
+            assertTrue("messages" in gs && "personal" in gs, "$r -> $gs")
         }
     }
 
