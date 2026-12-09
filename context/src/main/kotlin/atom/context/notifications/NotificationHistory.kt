@@ -23,6 +23,9 @@ interface NotificationStore {
     fun search(query: String?, packageName: String?, sinceMillis: Long?, offset: Int, limit: Int): Pair<List<NotificationRecord>, Int>
     fun byId(id: Long): NotificationRecord?
     fun clear()
+
+    /** Seals rows saved before encryption at rest; returns how many. */
+    fun sealOld(): Int = 0
 }
 
 /**
@@ -55,6 +58,8 @@ class NotificationHistory(
     fun count() = store.count()
 
     fun clear() = store.clear()
+
+    fun sealOld(): Int = store.sealOld()
 }
 
 /**

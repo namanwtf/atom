@@ -186,7 +186,13 @@ class CharacterStore(
     // ------------------------------------------------------------------ Story memory
 
     suspend fun storyMemory(characterId: String): String = withContext(io) {
-        storyFile(characterId)?.takeIf { it.isFile }?.readText().orEmpty()
+        val file = storyFile(characterId)?.takeIf { it.isFile } ?: return@withContext ""
+        try {
+            atom.core.io.AtRest.readText(file)
+        } catch (e: atom.core.io.AtRest.Unreadable) {
+            atom.core.io.AtRest.setAside(file) // kept, never overwritten by the next append
+            ""
+        }
     }
 
     /** Returns false when the text is over [STORY_LIMIT]. */
@@ -196,7 +202,7 @@ class CharacterStore(
         withContext(io) {
             if (text.isBlank()) file.delete() else {
                 storyDir.mkdirs()
-                writeAtomic(file, text.toByteArray())
+                atom.core.io.AtRest.writeTextAtomic(file, text) // sealed at rest
             }
         }
         true

@@ -5,9 +5,13 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import atom.context.search.likeArg
+import atom.core.io.AtRest
 
-/** Notification history on disk, in Atom's private storage. Excluded from backups by the app (allowBackup=false). */
+/**
+ * Notification history on disk, in Atom's private storage. Excluded from backups by the app (allowBackup=false). Title,
+ * text and conversation name are sealed with the at-rest key ([AtRest]); a text search therefore opens the rows of
+ * the time window (at most 1000) and matches them here instead of in SQL.
+ */
 class SqliteNotificationStore(context: Context) :
     SQLiteOpenHelper(context.applicationContext, "atom4_notification_history.db", null, 1), NotificationStore {
 
@@ -24,8 +28,10 @@ class SqliteNotificationStore(context: Context) :
 
     private fun row(c: Cursor) = NotificationRecord(
         id = c.getLong(0), postedAt = c.getLong(1), packageName = c.getString(2), appLabel = c.getString(3), key = c.getString(4),
-        title = c.getString(5), text = c.getString(6), conversation = c.getString(7), category = c.getString(8),
+        title = unseal(c.getString(5)), text = unseal(c.getString(6)), conversation = c.getString(7)?.let(::unseal), category = c.getString(8),
     )
+
+    private fun unseal(v: String): String = AtRest.openTextOr(v, "")
 
     private val cols = "id, posted, pkg, app, nkey, title, body, convo, category"
 
@@ -33,7 +39,8 @@ class SqliteNotificationStore(context: Context) :
         "n", null,
         ContentValues().apply {
             put("posted", r.postedAt); put("pkg", r.packageName); put("app", r.appLabel); put("nkey", r.key)
-            put("title", r.title); put("body", r.text); put("convo", r.conversation); put("category", r.category)
+            put("title", AtRest.sealText(r.title)); put("body", AtRest.sealText(r.text))
+            put("convo", r.conversation?.let(AtRest::sealText)); put("category", r.category)
         },
     )
 
@@ -52,10 +59,6 @@ class SqliteNotificationStore(context: Context) :
     override fun search(query: String?, packageName: String?, sinceMillis: Long?, offset: Int, limit: Int): Pair<List<NotificationRecord>, Int> {
         val where = mutableListOf<String>()
         val args = mutableListOf<String>()
-        if (query != null) {
-            where += "(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR app LIKE ? ESCAPE '\\' OR convo LIKE ? ESCAPE '\\')"
-            repeat(4) { args += likeArg(query) }
-        }
         if (packageName != null) {
             where += "pkg = ?"
             args += packageName
@@ -66,14 +69,48 @@ class SqliteNotificationStore(context: Context) :
         }
         val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
         val db = readableDatabase
-        val total = db.rawQuery("SELECT COUNT(*) FROM n $clause", args.toTypedArray()).use { if (it.moveToFirst()) it.getInt(0) else 0 }
-        val rows = db.rawQuery("SELECT $cols FROM n $clause ORDER BY posted DESC, id DESC LIMIT $limit OFFSET $offset", args.toTypedArray()).use { c ->
-            val out = ArrayList<NotificationRecord>()
-            while (c.moveToNext()) out += row(c)
+        if (query == null) {
+            val total = db.rawQuery("SELECT COUNT(*) FROM n $clause", args.toTypedArray()).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+            val page = db.rawQuery("SELECT $cols FROM n $clause ORDER BY posted DESC, id DESC LIMIT $limit OFFSET $offset", args.toTypedArray()).use { rows(it) }
+            return page to total
+        }
+        val matches = db.rawQuery("SELECT $cols FROM n $clause ORDER BY posted DESC, id DESC", args.toTypedArray()).use { rows(it) }
+            .filter { r -> listOfNotNull(r.title, r.text, r.appLabel, r.conversation).any { it.contains(query, ignoreCase = true) } }
+        return matches.drop(offset).take(limit) to matches.size
+    }
+
+    private fun rows(c: Cursor): List<NotificationRecord> {
+        val out = ArrayList<NotificationRecord>()
+        while (c.moveToNext()) out += row(c)
+        return out
+    }
+
+    /** Seals rows saved before encryption at rest; returns how many. */
+    override fun sealOld(): Int {
+        if (!AtRest.ready()) return 0
+        val db = writableDatabase
+        class Plain(val id: Long, val title: String, val body: String, val convo: String?)
+        val plain = db.rawQuery("SELECT id, title, body, convo FROM n", null).use { c ->
+            val out = ArrayList<Plain>()
+            while (c.moveToNext()) {
+                val p = Plain(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getString(3))
+                if (listOfNotNull(p.title, p.body, p.convo).any { it.isNotEmpty() && !AtRest.isSealedText(it) }) out += p
+            }
             out
         }
-        return rows to total
+        plain.forEach { p ->
+            db.update(
+                "n",
+                ContentValues().apply {
+                    put("title", seal(p.title)); put("body", seal(p.body)); put("convo", p.convo?.let(::seal))
+                },
+                "id = ?", arrayOf(p.id.toString()),
+            )
+        }
+        return plain.size
     }
+
+    private fun seal(v: String): String = if (AtRest.isSealedText(v)) v else AtRest.sealText(v)
 
     override fun byId(id: Long): NotificationRecord? =
         readableDatabase.rawQuery("SELECT $cols FROM n WHERE id = ?", arrayOf(id.toString())).use { if (it.moveToFirst()) row(it) else null }

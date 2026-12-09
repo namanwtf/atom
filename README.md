@@ -109,9 +109,9 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
 
 | Stays on your phone | Leaves your phone |
 |---|---|
-| Chats, memory, files, schedules and the Linux environment | Your messages, to the model provider **you** pick (nothing, with an on-device model) |
+| Chats, memory, learned routines and the notification history, encrypted with a key that never leaves the phone | Your messages, to the model provider **you** pick (nothing, with an on-device model) |
 | API keys, encrypted with a key held in the Android Keystore | Web searches, to the search engine you set (DuckDuckGo, Bing or Mojeek by default) |
-| Notifications, messages, calendar and other context ATOM reads | An update check to GitHub, only when you open About or tap Check for updates |
+| Files, schedules, the Linux environment, and the calendar and other context ATOM reads | An update check to GitHub, only when you open About or tap Check for updates |
 
 No telemetry, no analytics, no account and no ATOM server. Every line of code is here to read.
 

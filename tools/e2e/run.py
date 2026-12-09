@@ -1652,8 +1652,18 @@ def open_conversation(conversation_id, wait=5):
     time.sleep(wait)
 
 
+def saved_file(path):
+    """A file under the app's files/ folder as saved, opened from its at-rest encryption by the debug provider ("" when
+    it is missing). The raw file on disk is sealed, so `run-as cat` would only show ciphertext."""
+    try:
+        return adb("exec-out", "content", "read", "--uri", f"{AUTHORITY}/plain/{path}", timeout=60).decode(errors="replace")
+    except Exception as e:
+        log(f"saved file {path} unreadable: {e}")
+        return ""
+
+
 def saved_conversation(conversation_id):
-    return sh(f"run-as {PKG} cat files/atom4_conversations/{conversation_id}.json 2>/dev/null")
+    return saved_file(f"atom4_conversations/{conversation_id}.json")
 
 
 def on_screen():
@@ -2227,7 +2237,8 @@ def s_share_text(res):
 
 
 def memory_text():
-    return sh(f"run-as {PKG} sh -c 'cat $(find files -name MEMORY.md 2>/dev/null | head -1) 2>/dev/null'")
+    path = sh(f"run-as {PKG} sh -c 'find files -name MEMORY.md 2>/dev/null | head -1'").strip()
+    return saved_file(path[len("files/"):]) if path.startswith("files/") else ""
 
 
 def s_memory(res):

@@ -45,6 +45,12 @@ object ExtendFeature : AtomFeature {
         return ExtendRuntime.memory.file
     }
 
+    /** Seals a MEMORY.md written before encryption at rest; true when it was sealed just now. */
+    suspend fun sealOldMemory(context: Context): Boolean {
+        ExtendRuntime.init(context)
+        return ExtendRuntime.memory.sealOld()
+    }
+
     enum class MemoryImport {
         Saved,
 

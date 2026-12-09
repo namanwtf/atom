@@ -45,15 +45,20 @@ class TodayPrefs(context: Context) {
         get() = prefs.getBoolean(STORY_ON, false)
         set(value) = prefs.edit().putBoolean(STORY_ON, value).apply()
 
-    /** The kept story, one "app<TAB>package<TAB>text" line per item. */
+    /** The kept story, one "app<TAB>package<TAB>text" line per item, sealed at rest (atom.core.io.AtRest). */
     var story: List<StoryLine>
-        get() = prefs.getString(STORY, null).orEmpty().lines().mapNotNull { line ->
+        get() = atom.core.io.AtRest.openTextOr(prefs.getString(STORY, null).orEmpty(), "").lines().mapNotNull { line ->
             val p = line.split('\t')
             if (p.size == 3 && p[2].isNotBlank()) StoryLine(p[0], p[2], p[1].ifBlank { null }) else null
         }
-        set(value) = prefs.edit().putString(STORY, value.joinToString("\n") { l ->
-            listOf(l.app, l.packageName.orEmpty(), l.text).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
-        }).apply()
+        set(value) = prefs.edit().putString(
+            STORY,
+            atom.core.io.AtRest.sealText(
+                value.joinToString("\n") { l ->
+                    listOf(l.app, l.packageName.orEmpty(), l.text).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
+                },
+            ),
+        ).apply()
 
     /** When the kept story was written, and the newest notification it read. */
     var storyAt: Long

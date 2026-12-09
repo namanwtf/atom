@@ -9,6 +9,7 @@ import atom.core.llm.ReasoningEffort
 import atom.core.llm.Role
 import atom.core.llm.ToolCall
 import atom.core.tool.Risk
+import atom.core.io.AtRest
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -210,6 +211,15 @@ class ConversationStore(private val dir: File) {
         _changes.tryEmit(id)
     }
 
+    /** Seals conversations saved before encryption at rest, one file at a time; returns how many. */
+    suspend fun sealOld(): Int = withContext(Dispatchers.IO) {
+        var sealed = 0
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty().forEach { f ->
+            mutex.withLock { if (runCatching { AtRest.sealInPlace(f) }.getOrDefault(false)) sealed++ }
+        }
+        sealed
+    }
+
     /** Matches titles and every message, including conversations not loaded yet. */
     suspend fun search(query: String, limit: Int = 50): List<ConversationMatch> = withContext(Dispatchers.IO) {
         val q = query.trim().lowercase()
@@ -243,7 +253,7 @@ class ConversationStore(private val dir: File) {
     private fun loadIndexLocked() {
         if (index.value != null) return
         val fromFile = runCatching {
-            json.decodeFromString(ListSerializer(SummaryDto.serializer()), indexFile.readText())
+            json.decodeFromString(ListSerializer(SummaryDto.serializer()), AtRest.readText(indexFile))
                 .map { ConversationSummary(it.id, it.title, it.updatedAt, it.pinned, it.preview) }
         }.getOrNull()
         index.value = sort(fromFile ?: rebuildIndex())
@@ -272,21 +282,15 @@ class ConversationStore(private val dir: File) {
     }
 
     private fun readConversation(file: File): Conversation? =
-        runCatching { json.decodeFromString(ConversationDto.serializer(), file.readText()).toModel() }.getOrNull()
+        runCatching { json.decodeFromString(ConversationDto.serializer(), AtRest.readText(file)).toModel() }.getOrNull()
 
     private val indexFile get() = File(dir, INDEX_NAME)
 
     /** Ids are generated UUIDs; anything else is rejected so a crafted id can never escape [dir]. */
     private fun fileFor(id: String): File? = if (isValidId(id)) File(dir, "$id.json") else null
 
-    private fun writeAtomic(target: File, text: String) {
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            tmp.renameTo(target)
-        }
-    }
+    /** Sealed with the at-rest key (see [AtRest]); written whole or not at all. */
+    private fun writeAtomic(target: File, text: String) = AtRest.writeTextAtomic(target, text)
 
     companion object {
         private const val INDEX_NAME = "index.json"

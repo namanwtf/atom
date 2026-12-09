@@ -399,6 +399,17 @@ class E2eProvider : ContentProvider() {
         checkCaller()
         val ctx = context ?: error("no context")
         val dir = File(ctx.cacheDir, "e2e").apply { mkdirs() }
+        // content://<authority>/plain/<path under files/>: that file opened from its at-rest seal (empty when it is
+        // missing), so tests can check what was saved. Only plain relative paths inside files/ are accepted.
+        val segments = uri.pathSegments
+        if (segments.firstOrNull() == "plain") {
+            val rel = segments.drop(1)
+            require(rel.isNotEmpty() && rel.none { it.isEmpty() || it == "." || it == ".." }) { "bad path" }
+            val source = File(ctx.filesDir, rel.joinToString("/"))
+            val out = File(dir, "plain.txt")
+            out.writeText(if (source.isFile) runCatching { atom.core.io.AtRest.readText(source) }.getOrDefault("") else "")
+            return ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
         val file = File(dir, "state.json")
         file.writeText(state().toString())
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -517,7 +528,7 @@ class E2eProvider : ContentProvider() {
     /** The automation engine's own saved state, as written (it lives in the automation module, internal there). */
     private fun scheduledTasks(): JSONArray {
         val file = File(context!!.filesDir, "atom4_automation/state.json")
-        val raw = runCatching { file.readText() }.getOrNull() ?: return JSONArray()
+        val raw = runCatching { atom.core.io.AtRest.readText(file) }.getOrNull() ?: return JSONArray()
         val tasks = runCatching { JSONObject(raw).optJSONArray("tasks") }.getOrNull() ?: return JSONArray()
         return JSONArray().apply {
             for (i in 0 until tasks.length()) {

@@ -254,7 +254,7 @@ private class MemoryBackup(app: Context) : Section(app) {
         buildJsonObject {
             put("version", VERSION)
             put("exists", file.exists())
-            put("text", if (file.exists()) file.readText() else "")
+            put("text", if (file.exists()) atom.core.io.AtRest.readText(file) else "")
         }
     }
 
@@ -271,13 +271,7 @@ private class MemoryBackup(app: Context) : Section(app) {
             file.delete()
             return@withContext
         }
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".import")
-        tmp.writeText(o.getValue("text").jsonPrimitive.content)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            check(tmp.renameTo(file)) { "could not write MEMORY.md" }
-        }
+        atom.core.io.AtRest.writeTextAtomic(file, o.getValue("text").jsonPrimitive.content)
     }
 }
 
