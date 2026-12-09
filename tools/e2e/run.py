@@ -2959,10 +2959,13 @@ def s_shizuku_background(res):
             end = time.time() + 30
             while time.time() < end and state_now != "Ready":
                 time.sleep(2)
-                for text, desc, bounds in capture.dump():
-                    if re.match(r"(?i)^allow", text or ""):
-                        tap_bounds(bounds)
-                        break
+                labels = [t for t, _, _ in capture.dump()]
+                allow = next((t for t in labels if re.match(r"(?i)^allow", t or "") and "?" not in t), None)
+                if allow:
+                    # Shizuku's dialog ignores injected touches (tap-jacking guard): ATOM's own tap clicks the
+                    # button through accessibility, as a user's tap would.
+                    run_tool("read_screen")
+                    res.notes.append(f"tapped {allow!r}: " + run_tool("tap", {"id": allow})[:120])
                 time.sleep(1)
                 state_now = call("shizuku")
         if not res.check(state_now == "Ready", f"Shizuku runs and ATOM is allowed ({state_now})"):

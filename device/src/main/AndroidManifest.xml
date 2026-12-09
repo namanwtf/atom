@@ -51,7 +51,12 @@
             android:name="atom.device.messaging.SendFileProvider"
             android:authorities="${applicationId}.device.files"
             android:exported="false"
-            android:grantUriPermissions="true" />
+            android:grantUriPermissions="true">
+            <!-- FileProvider.getUriForFile reads the paths from here, not from the subclass's constructor. -->
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/atom_send_file_paths" />
+        </provider>
 
         <service
             android:name="atom.device.AtomAccessibilityService"
