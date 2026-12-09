@@ -141,6 +141,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Music in one step:** "Play Arijit Singh on Spotify" starts playing in the app you name (Spotify, YouTube Music, JioSaavn, Gaana and others) and checks it is playing.
 - **See and clear learned steps:** **Settings > Advanced > Learned steps** shows how many ATOM keeps and clears them with one tap.
 - **The pay, delete and post stop covers every kind of tap:** it now also catches taps aimed at a spot or an area of the screen, not only taps on a named button.
+- **A message typed while ATOM works always runs next:** even when the task before it runs out of steps or hits an error. Only **Stop** keeps it waiting.
 
 <details>
 <summary><b>Earlier: 4.0.17</b></summary>
