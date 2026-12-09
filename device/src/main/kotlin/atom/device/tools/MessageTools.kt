@@ -133,7 +133,7 @@ internal class MessageTools(context: Context) {
         intent.clipData = android.content.ClipData.newUri(app.contentResolver, file.name, uri)
         val pkg = when (which) {
             App.WhatsApp -> {
-                val p = whatsAppPkg ?: return@SimpleTool ToolResult.error("WhatsApp is not installed, so nothing was sent. Offer SMS instead (app sms).")
+                val p = whatsAppPkg ?: return@SimpleTool ToolResult.error("WhatsApp is not installed, so nothing was sent. If the user did not ask for WhatsApp by name, send it by SMS now (app sms); if they did, tell them it is not installed.")
                 // WhatsApp opens the chat of this id straight away, with the file ready to send.
                 intent.putExtra("jid", SendFile.jid(PhoneNumbers.whatsAppDigits(recipient.number, country)))
                 if (caption.isNotEmpty()) intent.putExtra(Intent.EXTRA_TEXT, caption)
@@ -447,7 +447,7 @@ internal class MessageTools(context: Context) {
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (which.packages.isNotEmpty()) {
             val pkg = which.packages.firstOrNull { installed(it) }
-                ?: return Opened(null, which.label, "${which.label} is not installed, so nothing was sent. Ask the user which app to use.")
+                ?: return Opened(null, which.label, "${which.label} is not installed, so nothing was sent. If the user did not ask for ${which.label} by name, send it by SMS now (app sms); if they did, tell them it is not installed.")
             intent.setPackage(pkg)
         } else {
             Telephony.Sms.getDefaultSmsPackage(app)?.takeIf { pm.resolveActivity(Intent(intent).setPackage(it), 0) != null }?.let(intent::setPackage)
