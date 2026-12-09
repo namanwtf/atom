@@ -34,7 +34,11 @@ internal object Screenshots {
         class Failed(val code: Int) : Raw
     }
 
-    suspend fun capture(svc: AccessibilityService, fullResolution: Boolean = false): Shot {
+    /**
+     * [marks] true draws the latest read's element ids and a pixel grid on the frame first ([ScreenMarks]), at the
+     * screen's own size, so the labels stay in screen pixels whatever the image is scaled to.
+     */
+    suspend fun capture(svc: AccessibilityService, fullResolution: Boolean = false, marks: Boolean = false): Shot {
         var raw = take(svc)
         if (raw is Raw.Failed && raw.code == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
             delay(1_050) // the system rate-limits screenshots per service
@@ -44,7 +48,7 @@ internal object Screenshots {
             is Raw.Ok -> raw.result
             is Raw.Failed -> throw UiError("Screenshot failed: ${reason(raw.code)}")
         }
-        return withContext(Dispatchers.Default) { encode(ok, fullResolution) }
+        return withContext(Dispatchers.Default) { encode(ok, fullResolution, marks) }
     }
 
     private suspend fun take(svc: AccessibilityService): Raw = suspendCancellableCoroutine { cont ->
@@ -63,7 +67,7 @@ internal object Screenshots {
         )
     }
 
-    private fun encode(result: AccessibilityService.ScreenshotResult, fullResolution: Boolean): Shot {
+    private fun encode(result: AccessibilityService.ScreenshotResult, fullResolution: Boolean, marks: Boolean): Shot {
         val buffer = result.hardwareBuffer
         val software = try {
             val hw = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
@@ -76,11 +80,16 @@ internal object Screenshots {
         } finally {
             buffer.close()
         }
-        return encodeBitmap(software, fullResolution)
+        return encodeBitmap(software, fullResolution, marks)
     }
 
-    /** Downscales (unless [fullResolution]) and JPEG-encodes [software]; recycles it. */
-    fun encodeBitmap(software: Bitmap, fullResolution: Boolean = false): Shot {
+    /**
+     * Downscales (unless [fullResolution]) and JPEG-encodes [input]; recycles it. With [marks] the latest read's
+     * element ids and a pixel grid are drawn on it first.
+     */
+    fun encodeBitmap(input: Bitmap, fullResolution: Boolean = false, marks: Boolean = false): Shot {
+        val plan = if (marks) ScreenMarks.plan(TapTargets.boxes, input.width, input.height) else null
+        val software = if (plan != null) ScreenMarks.draw(input, plan) else input
         val (maxSide, quality) = encoding(fullResolution)
         val w = software.width
         val h = software.height
@@ -102,6 +111,7 @@ internal object Screenshots {
                 append(" (scaled ${String.format(java.util.Locale.US, "%.3f", scale)} of the ${w}x$h screen; divide image pixels by that to get tap x,y)")
             }
             append(". Protected screens (banking, DRM) appear black.")
+            if (plan != null) append(' ').append(ScreenMarks.note(plan))
         }
         scaled.recycle()
         return Shot(ContentPart.Image("image/jpeg", Base64.encodeToString(bytes, Base64.NO_WRAP)), note)

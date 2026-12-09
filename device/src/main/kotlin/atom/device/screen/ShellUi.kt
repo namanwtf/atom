@@ -86,14 +86,14 @@ internal object ShellUi {
     suspend fun swipe(sh: ShellExecutor, x1: Int, y1: Int, x2: Int, y2: Int, ms: Long): Boolean =
         sh.run("input swipe $x1 $y1 $x2 $y2 $ms", 10_000).ok
 
-    suspend fun screenshot(context: Context, sh: ShellExecutor, fullResolution: Boolean = false): Screenshots.Shot {
+    suspend fun screenshot(context: Context, sh: ShellExecutor, fullResolution: Boolean = false, marks: Boolean = false): Screenshots.Shot {
         val dir = cacheDir(context) ?: throw UiError("No external cache directory for the screenshot.")
         val file = File(dir, "atom_shot_${System.nanoTime()}.png")
         try {
             val r = sh.run("screencap -p ${shQuote(file.absolutePath)}", 20_000)
             val bmp = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.absolutePath) }
                 ?: throw UiError("screencap failed: ${(r.stderr.ifBlank { r.stdout }).take(200)}")
-            val shot = withContext(Dispatchers.Default) { Screenshots.encodeBitmap(bmp, fullResolution) }
+            val shot = withContext(Dispatchers.Default) { Screenshots.encodeBitmap(bmp, fullResolution, marks) }
             return Screenshots.Shot(shot.image, shot.note.replace("attached", "attached (taken by ${if (sh.tier == ShellTier.Root) "root" else "Shizuku"})"))
         } finally {
             withContext(Dispatchers.IO) { file.delete() }
