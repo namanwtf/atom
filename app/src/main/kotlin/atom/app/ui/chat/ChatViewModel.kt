@@ -249,10 +249,13 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
             runCatching { HomeSuggestionsSource.load(context, recent) }.getOrNull()?.let { _home.value = it }
         }
         viewModelScope.launch {
-            runCatching {
-                val (inputs, model) = atom.app.today.TodaySource.model(context)
-                atom.app.today.TodayRows.top(model, inputs.now, inputs.zone, atom.app.today.TodaySource.use24h(context))
-            }.getOrNull()?.let { _today.value = it }
+            val loaded = runCatching { atom.app.today.TodaySource.model(context) }.getOrNull() ?: return@launch
+            val (inputs, model) = loaded
+            val use24h = atom.app.today.TodaySource.use24h(context)
+            fun rows(story: List<atom.app.today.StoryLine>) = atom.app.today.TodayRows.top(model, inputs.now, inputs.zone, use24h, story = story)
+            _today.value = rows(atom.app.today.DayStories.cached(context))
+            // A newer story (when it is on and something came in) replaces the rows once it is written.
+            runCatching { atom.app.today.DayStories.refresh(context, inputs) }.getOrNull()?.let { _today.value = rows(it) }
         }
     }
 

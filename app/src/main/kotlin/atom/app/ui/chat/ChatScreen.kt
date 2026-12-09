@@ -1375,7 +1375,14 @@ private fun TodayCard(rows: List<atom.app.today.WidgetRow>, onOpen: () -> Unit) 
         rows.forEach { r ->
             Spacer(Modifier.height(8.dp))
             Column(Modifier.padding(start = 38.dp)) {
-                Text(r.title, fontSize = 13.5.sp, lineHeight = 18.sp, color = colors.onSurface.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    r.title,
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = colors.onSurface.copy(alpha = 0.88f),
+                    maxLines = if (r.kind == atom.app.today.WidgetRow.Kind.Story) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (r.detail.isNotBlank()) {
                     Text(r.detail, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

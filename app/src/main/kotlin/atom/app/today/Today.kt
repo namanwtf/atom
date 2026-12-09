@@ -86,6 +86,16 @@ data class ChatGroup(
 
 data class CallRow(val who: String, val number: String, val at: Long, val count: Int)
 
+/** What came in from one app that is not a chat (a work app, mail, a delivery, a bank): its newest item and how many. */
+data class AppActivity(
+    val app: String,
+    val packageName: String,
+    val title: String,
+    val preview: String,
+    val at: Long,
+    val count: Int,
+)
+
 sealed interface AtomItem {
     val at: Long
 
@@ -109,9 +119,13 @@ data class TodayModel(
     val missedCalls: List<CallRow> = emptyList(),
     val missedCallCount: Int = 0,
     val atom: List<AtomItem> = emptyList(),
+    /** Apps with new items that are not chats, newest first. */
+    val apps: List<AppActivity> = emptyList(),
+    /** Apps with new items, also those past the shown limit. */
+    val appCount: Int = 0,
 ) {
     /** Nothing to show in any section (nudges do not count). */
-    val isEmpty: Boolean get() = nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty()
+    val isEmpty: Boolean get() = nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty() && apps.isEmpty()
 }
 
 object TodayBuilder {
@@ -119,6 +133,7 @@ object TodayBuilder {
     const val MAX_CHATS = 5
     const val MAX_CALLS = 3
     const val MAX_ATOM = 5
+    const val MAX_APPS = 6
     private const val PREVIEW_MAX = 90
     private const val DAY_MS = 24 * 3_600_000L
 
@@ -133,6 +148,25 @@ object TodayBuilder {
         "com.google.android.apps.dynamite", "com.viber.voip", "jp.naver.line.android", "com.skype.raider",
         "com.kakao.talk", "com.tencent.mm", "im.vector.app", "ch.threema.app", "com.wire",
     )
+
+    /**
+     * Notifications that say nothing about the user's day: something running (music, navigation, a download, a
+     * workout), the system's own notices, offers and suggestions. Calls have their own section.
+     */
+    private val NOISE_CATEGORIES = setOf(
+        "service", "progress", "transport", "sys", "status", "navigation", "recommendation", "promo", "stopwatch",
+        "workout", "location_sharing", "alarm", "call", "missed_call",
+    )
+    private val NOISE_PACKAGES = setOf(
+        "android", "com.android.systemui", "com.android.shell", "com.android.settings", "com.android.vending",
+        "com.android.providers.downloads", "com.google.android.gms", "com.google.android.apps.nexuslauncher",
+        "com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer",
+        "com.google.android.deskclock", "com.android.deskclock",
+    )
+
+    /** A notification that tells the user nothing about their day (see [NOISE_CATEGORIES]); ATOM's own too. */
+    fun isNoise(packageName: String, category: String?): Boolean =
+        category in NOISE_CATEGORIES || packageName in NOISE_PACKAGES || packageName.startsWith("io.github.namanwtf.atom")
 
     /** A notification that is a message from someone (not a download, a deal or a system notice). */
     fun isChat(packageName: String, category: String?, conversation: String?): Boolean =
@@ -152,6 +186,7 @@ object TodayBuilder {
         }
 
         val groups = chats(i, codeOf)
+        val apps = apps(i, codeOf)
 
         val calls = i.calls.orEmpty()
             .filter { it.at in dayStart..i.now }
@@ -182,6 +217,8 @@ object TodayBuilder {
             missedCalls = calls.take(MAX_CALLS),
             missedCallCount = calls.sumOf { it.count },
             atom = (results + upcoming).take(MAX_ATOM),
+            apps = apps.take(MAX_APPS),
+            appCount = apps.size,
         )
     }
 
@@ -217,6 +254,36 @@ object TodayBuilder {
                     preview = preview(last.text, codeOf),
                     at = last.postedAt,
                     count = list.flatMap { lines(it.text) }.distinct().size.coerceAtLeast(1),
+                )
+            }
+            .sortedByDescending { it.at }
+            .toList()
+    }
+
+    /**
+     * Everything else that came in: per app, notifications from the last 24 hours that are not chats or noise, came
+     * after the user last opened that app and (when the listener can tell) are still in the shade.
+     */
+    private fun apps(i: TodayInputs, codeOf: (String) -> String?): List<AppActivity> {
+        val since = i.now - DAY_MS
+        val active = i.activeKeys
+        return i.notices.orEmpty()
+            .asSequence()
+            .filter { !isChat(it.packageName, it.category, it.conversation) && !isNoise(it.packageName, it.category) }
+            .filter { it.postedAt in since..i.now }
+            .filter { it.postedAt > (i.lastOpened[it.packageName] ?: Long.MIN_VALUE) }
+            .filter { active == null || it.key in active }
+            .filter { it.title.isNotBlank() || it.text.isNotBlank() }
+            .groupBy { it.packageName }
+            .map { (pkg, list) ->
+                val last = list.maxBy { it.postedAt }
+                AppActivity(
+                    app = last.appLabel.ifBlank { pkg },
+                    packageName = pkg,
+                    title = last.title.trim(),
+                    preview = preview(last.text, codeOf),
+                    at = last.postedAt,
+                    count = list.map { it.title.trim() + "\n" + it.text.trim() }.distinct().size,
                 )
             }
             .sortedByDescending { it.at }
@@ -263,26 +330,56 @@ object TodayFormat {
 
 /** One line on the widget and the home card. */
 data class WidgetRow(val kind: Kind, val title: String, val detail: String) {
-    enum class Kind { Event, Chat, Call, Atom }
+    enum class Kind { Story, Event, Chat, App, Call, Atom }
 }
 
 /** The top items for the home-screen widget and the compact card on the empty chat. */
 object TodayRows {
     const val COUNT = 3
 
-    /** One of each kind first (next event, newest chat, latest missed call, ATOM), then the rest in that order. */
-    fun top(model: TodayModel, now: Long, zone: ZoneId, use24h: Boolean, count: Int = COUNT): List<WidgetRow> {
-        val events = model.nextUp.map { event(it, zone, use24h) }
+    /**
+     * The day's story first when there is one (up to two lines), then one of each kind (next event, newest chat,
+     * newest app item, latest missed call, ATOM), then the rest in that order. Several all-day events (birthdays)
+     * share one row, after the timed ones.
+     */
+    fun top(model: TodayModel, now: Long, zone: ZoneId, use24h: Boolean, count: Int = COUNT, story: List<StoryLine> = emptyList()): List<WidgetRow> {
+        val stories = story.take(2).map { WidgetRow(WidgetRow.Kind.Story, it.text, it.app) }
+        val events = events(model.nextUp, zone, use24h)
         val chats = model.messages.map { WidgetRow(WidgetRow.Kind.Chat, chatTitle(it), it.preview.ifBlank { it.app }) }
+        val apps = model.apps.map { WidgetRow(WidgetRow.Kind.App, appTitle(it), appDetail(it)) }
         val calls = model.missedCalls.map {
             WidgetRow(WidgetRow.Kind.Call, if (it.count > 1) "Missed calls: ${it.who} (${it.count})" else "Missed call: ${it.who}", TodayFormat.clock(it.at, zone, use24h))
         }
         val atom = model.atom.map { atom(it, now, zone, use24h) }
-        val lists = listOf(events, chats, calls, atom)
+        val lists = listOf(events, chats, apps, calls, atom)
         val firsts = lists.mapNotNull { it.firstOrNull() }
         val rest = lists.flatMap { it.drop(1) }
-        return (firsts + rest).take(count)
+        return (stories + firsts + rest).take(count)
     }
+
+    /** Timed events one row each; all-day events in one row when there are several ("Birthdays: Ana, Sam"). */
+    fun events(rows: List<EventRow>, zone: ZoneId, use24h: Boolean): List<WidgetRow> {
+        val (allDay, timed) = rows.partition { it.allDay }
+        val out = timed.map { event(it, zone, use24h) }.toMutableList()
+        when {
+            allDay.size == 1 -> out += event(allDay.single(), zone, use24h)
+            allDay.size > 1 -> {
+                val birthdays = allDay.mapNotNull { BIRTHDAY.find(it.title)?.groupValues?.get(1)?.trim() }
+                out += if (birthdays.size == allDay.size) {
+                    WidgetRow(WidgetRow.Kind.Event, "Birthdays: " + birthdays.joinToString(", "), "All day")
+                } else {
+                    WidgetRow(WidgetRow.Kind.Event, allDay.joinToString(", ") { it.title }, "All day")
+                }
+            }
+        }
+        return out
+    }
+
+    private val BIRTHDAY = Regex("^(.+?)['’]s birthday$", RegexOption.IGNORE_CASE)
+
+    private fun appTitle(a: AppActivity) = if (a.count > 1) "${a.app} (${a.count})" else a.app
+
+    private fun appDetail(a: AppActivity) = listOf(a.title, a.preview).filter { it.isNotBlank() }.distinct().joinToString(": ").ifBlank { a.app }
 
     private fun chatTitle(g: ChatGroup) = if (g.count > 1) "${g.person} · ${g.app} (${g.count})" else "${g.person} · ${g.app}"
 
@@ -314,6 +411,7 @@ object BriefText {
             m.eventCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "event") },
             m.chatCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "chat") + " waiting" },
             m.missedCallCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "missed call") },
+            m.appCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "app") + " with news" },
         )
         return if (parts.isEmpty()) "Today: nothing on your calendar, no chats waiting" else "Today: " + parts.joinToString(", ")
     }
@@ -372,4 +470,6 @@ object TodayPrompts {
     fun prepare(e: EventRow, zone: ZoneId, use24h: Boolean) =
         if (e.allDay) "Prepare me for ${e.title} today" else "Prepare me for ${e.title} at ${TodayFormat.clock(e.begin, zone, use24h)}"
     fun callBack(c: CallRow) = "Text ${c.who} that I missed their call: "
+    fun app(a: AppActivity) = "What's new in ${a.app}? "
+    fun story(l: StoryLine) = "From ${l.app}: ${l.text} Help me with this: "
 }
