@@ -584,22 +584,35 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
     // ------------------------------------------------------------------ Attachments
 
     fun addImages(context: Context, uris: List<Uri>) {
+        viewModelScope.launch { importImages(context, uris) }
+    }
+
+    /** Take photo: keeps a copy of the photo the camera app wrote to [file] (when [taken]), then deletes the file. */
+    fun addCameraPhoto(context: Context, file: java.io.File, taken: Boolean) {
         viewModelScope.launch {
-            var tooMany = false
-            for (uri in uris) {
-                if (_attachments.value.count { it.kind == AttachmentKind.Image } >= Attachments.MAX_IMAGES) {
-                    tooMany = true
-                    break
-                }
-                when (val r = Attachments.importImage(context, uri)) {
-                    is Attachments.Outcome.Added -> _attachments.update { it + r.attachment }
-                    is Attachments.Outcome.Rejected -> emit(
-                        ChatEvent.Toast(if (r.reason == Attachments.Reason.TooLarge) atom.app.R.string.attach_too_large else atom.app.R.string.attach_unreadable),
-                    )
-                }
+            try {
+                if (taken && file.length() > 0) importImages(context, listOf(Uri.fromFile(file)), context.getString(atom.app.R.string.attach_camera_name))
+            } finally {
+                withContext(Dispatchers.IO) { file.delete() }
             }
-            if (tooMany) emit(ChatEvent.Toast(atom.app.R.string.attach_image_limit, Attachments.MAX_IMAGES.toString()))
         }
+    }
+
+    private suspend fun importImages(context: Context, uris: List<Uri>, name: String? = null) {
+        var tooMany = false
+        for (uri in uris) {
+            if (_attachments.value.count { it.kind == AttachmentKind.Image } >= Attachments.MAX_IMAGES) {
+                tooMany = true
+                break
+            }
+            when (val r = Attachments.importImage(context, uri)) {
+                is Attachments.Outcome.Added -> _attachments.update { it + (name?.let { n -> r.attachment.copy(name = n) } ?: r.attachment) }
+                is Attachments.Outcome.Rejected -> emit(
+                    ChatEvent.Toast(if (r.reason == Attachments.Reason.TooLarge) atom.app.R.string.attach_too_large else atom.app.R.string.attach_unreadable),
+                )
+            }
+        }
+        if (tooMany) emit(ChatEvent.Toast(atom.app.R.string.attach_image_limit, Attachments.MAX_IMAGES.toString()))
     }
 
     fun addFiles(context: Context, uris: List<Uri>) {

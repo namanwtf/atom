@@ -72,6 +72,9 @@
     <string name="queue_after_task">After this task</string>
     <string name="queue_attachments_only">Attachments</string>
     <string name="attach_image">Image</string>
+    <string name="attach_camera">Take photo</string>
+    <string name="attach_camera_name">Camera photo</string>
+    <string name="attach_no_camera">This phone has no camera app that can take a photo.</string>
     <string name="attach_file">File</string>
     <string name="attach_folder">Folder</string>
     <string name="attach_path">Enter path</string>

@@ -2941,6 +2941,67 @@ def start_shizuku():
     return out.strip()[-300:]
 
 
+def s_chat_camera(res):
+    """zt. Take photo in the chat's + menu: the phone's camera app opens, and the photo taken there comes back as an
+    image attachment in the composer. No model."""
+    launch(wait=4)
+    clear_composer()
+    plus = find("^Attach$")
+    if not res.check(plus is not None, "the + button"):
+        return
+    tap_bounds(plus)
+    time.sleep(1.5)
+    item = find("^Take photo$")
+    if not res.check(item is not None, "Take photo is in the + menu"):
+        return
+    tap_bounds(item)
+    time.sleep(6)
+    top = resumed_activity()
+    if not res.check(PKG not in top, f"a camera app opened ({top[:140]})"):
+        shot(f"e2e_{res.key}_no_camera")
+        return
+    # A camera app's first start can ask for its own permissions or show a tip first.
+    for _ in range(4):
+        b = find("^(While using the app|Only this time|Allow|Next|Got it|OK|Skip)$")
+        if not b:
+            break
+        tap_bounds(b)
+        time.sleep(2)
+    shot(f"e2e_{res.key}_camera")
+    # The shutter: the camera key, else the shutter button by its description. Then the review screen's Done.
+    done = None
+    for attempt in range(4):
+        if attempt == 0:
+            sh("input keyevent KEYCODE_CAMERA")
+        else:
+            b = find("(?i)^(shutter|take photo|capture|take picture)$")
+            if b:
+                tap_bounds(b)
+        time.sleep(4)
+        if PKG in resumed_activity():
+            break
+        done = find("(?i)^(done|ok|save|use photo|confirm)$")
+        if done:
+            tap_bounds(done)
+            time.sleep(4)
+            break
+    shot(f"e2e_{res.key}_back")
+    res.check(PKG in resumed_activity(), f"back in ATOM after the photo ({resumed_activity()[:120]})")
+    chip = None
+    for _ in range(5):
+        chip = find("^Camera photo$")
+        if chip:
+            break
+        time.sleep(1)
+    res.check(chip is not None, "the photo is attached in the composer as Camera photo")
+    leftovers = sh(f"run-as {PKG} sh -c 'ls cache/chat_camera 2>/dev/null'").split()
+    res.check(not leftovers, f"the camera's full-size file was deleted ({leftovers})")
+    remove = find("^Remove$")
+    if remove:
+        tap_bounds(remove)
+        time.sleep(1)
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3127,6 +3188,7 @@ SCENARIOS = [
     # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
     ("zr", "Send a photo: send_file shares it with the SMS app and taps Send itself", s_send_file, False),
     ("zs", "Hidden screen with Shizuku: Settings runs and is read off screen, the main screen stays", s_shizuku_background, False),
+    ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3203,7 +3265,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 
