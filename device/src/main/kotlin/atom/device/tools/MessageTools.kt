@@ -279,7 +279,7 @@ internal class MessageTools(context: Context) {
         const val TYPE_AFTER_MS = 2_500L
 
         /** How long after the tap the message may take to leave the box and show in the chat. */
-        const val CHECK_MS = 4_000L
+        const val CHECK_MS = 8_000L
         const val POLL_MS = 400L
         const val MAX_ROWS = 50
     }
