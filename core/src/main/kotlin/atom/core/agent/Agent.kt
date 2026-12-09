@@ -895,13 +895,17 @@ class Agent(
 
         if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
-        // A message or call to someone the user never named asks first, whatever the tool's own risk.
-        val unnamed = Recipients.recipient(call.name, args)?.takeUnless { Recipients.named(it, userWords()) }
-        if (unnamed != null && !ctx.approve(ApprovalRequest(Recipients.ask(call.name, unnamed, args)))) {
+        // A message or call to someone the user never named asks first, whatever the tool's own risk; so does a
+        // message when the user asked only for a call.
+        val words by lazy(LazyThreadSafetyMode.NONE) { userWords() }
+        val recipient = Recipients.recipient(call.name, args)
+        val question = recipient?.takeUnless { Recipients.named(it, words) }?.let { Recipients.ask(call.name, it, args) }
+            ?: if (recipient != null && Recipients.callOnly(call.name, words)) Recipients.askCallOnly(call.name, recipient, args) else null
+        if (question != null && !ctx.approve(ApprovalRequest(question))) {
             return ToolResult.error("The user declined this action. Do not retry it; ask or choose another approach.")
         }
 
-        val risk = if (unnamed != null) Risk.Act else runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
+        val risk = if (question != null) Risk.Act else runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
         if (risk == Risk.Sensitive) {
             val request = runCatching { tool.approvalRequest(args) }.getOrNull()
                 ?: ApprovalRequest(tool.approvalText(args) ?: describe(call))

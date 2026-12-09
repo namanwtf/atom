@@ -51,4 +51,27 @@ class RecipientsTest {
         assertTrue("did not name" in ask, ask)
         assertTrue(Recipients.ask("phone_call", "Raj", buildJsonObject {}).startsWith("Call Raj?"))
     }
+
+    @Test
+    fun aMessageAsksWhenTheUserAskedOnlyForACall() {
+        // Asked to "Call 5551234", the small model texted that number "I'm on my way." instead.
+        assertTrue(Recipients.callOnly("send_message", "Call 5551234"))
+        assertTrue(Recipients.callOnly("reply_to_notification", "ring mom"))
+        assertTrue(Recipients.callOnly("send_message", "मम्मी को कॉल करो"))
+        val ask = Recipients.askCallOnly("send_message", "5551234", buildJsonObject { put("text", "I'm on my way.") })
+        assertTrue(ask.startsWith("Send \"I'm on my way.\" to 5551234?"), ask)
+        assertTrue("asked for a call" in ask, ask)
+    }
+
+    @Test
+    fun aMessageTheUserAskedForStillGoesInOneStep() {
+        assertFalse(Recipients.callOnly("send_message", "Text 5551234 I'm on my way"))
+        assertFalse(Recipients.callOnly("send_message", "Call mom and tell her I'm running late"))
+        assertFalse(Recipients.callOnly("send_message", "I can't call Raj now, let him know I'll be late"))
+        assertFalse(Recipients.callOnly("send_message", "Message Priya: see you soon"))
+        assertFalse(Recipients.callOnly("send_message", "राहुल को बोलो कि मैं लेट हूँ"))
+        // Without a call word nothing changes, and a call is never held by this check.
+        assertFalse(Recipients.callOnly("send_message", "Priya, I'm on my way"))
+        assertFalse(Recipients.callOnly("phone_call", "Call 5551234"))
+    }
 }

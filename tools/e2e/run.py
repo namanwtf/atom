@@ -813,8 +813,11 @@ def s_bubble(res):
     anchor = mic or send
     sh(f"input tap {max(60, anchor[0] - 260)} {(anchor[1] + anchor[3]) // 2}")
     time.sleep(2)
-    sh("input text 'What%sis%s2%splus%s2?'")
-    time.sleep(2)
+    # One long `input text` can lose its tail on the slow emulator (a run showed "What is 2 plu"), so the text is
+    # typed a few characters at a time and typed again if the field does not hold all of it.
+    typed = type_steadily("What is 2 plus 2?")
+    res.notes.append(f"typed: {typed!r}")
+    time.sleep(1)
     shot(f"{res.key}_typed")
     known = run_ids()
     w = Watch(known)
