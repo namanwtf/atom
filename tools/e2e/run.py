@@ -392,7 +392,14 @@ def post_notification(args):
         log(f"  notification post: {out.strip()[:200]}")
 
 
-def agent_task(res, prompt, timeout, source=None, background=False, must_finish=True):
+def agent_task(res, prompt, timeout, source=None, background=False, must_finish=True, accessibility=True):
+    # The harness's own UI dumps (uiautomator) hold ATOM's accessibility service off while they run, and a crashed
+    # dump can leave it off: a task that needs the screen then fails for the harness's sake, not the app's. Unless
+    # the scenario turned the service off on purpose, it is switched back on before the task starts.
+    if accessibility and not state().get("accessibility"):
+        log("  accessibility service not connected before the task; enabling it again")
+        res.notes.append("harness: accessibility was off before the task and was switched on again")
+        ensure_accessibility(wait_s=10)
     known = run_ids()
     w = Watch(known, source=source)
     freeze_clock()
@@ -1978,7 +1985,7 @@ def s_permissions_denied(res):
                 break
             time.sleep(2)
         res.notes.append(f"accessibility connected after turning it off: {state().get('accessibility')}")
-        run = agent_task(res, "Read my screen and tell me which app is open right now.", 480)
+        run = agent_task(res, "Read my screen and tell me which app is open right now.", 480, accessibility=False)
         if run is None:
             return
         tools = names(run)
