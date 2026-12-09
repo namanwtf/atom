@@ -99,6 +99,16 @@ object Shells {
         }
     }
 
+    /**
+     * True when Shizuku is running and ATOM is allowed, from what is known now: never waits for the binder and never
+     * throws, so gates read at a run's start can call it.
+     */
+    fun shizukuReadyNow(): Boolean = try {
+        Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (e: Throwable) {
+        false
+    }
+
     /** Shows Shizuku's own permission dialog; returns whether Atom was allowed. */
     suspend fun requestShizuku(): Boolean = withTimeoutOrNull(60_000) {
         suspendCancellableCoroutine { cont ->

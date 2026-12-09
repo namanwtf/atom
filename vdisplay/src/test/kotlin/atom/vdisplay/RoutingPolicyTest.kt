@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class RoutingPolicyTest {
     private val base = RouteInput(
         enabled = true,
-        rootAvailable = true,
+        shellAvailable = true,
         supported = true,
         targetPackage = "com.shop",
         foregroundPackage = "com.chat",
@@ -38,7 +38,7 @@ class RoutingPolicyTest {
 
     @Test fun switchOffRootlessUnsupportedSelfAndBlankStayOnMain() {
         assertEquals(RouteReason.Disabled, decide(base.copy(enabled = false)).reason)
-        assertEquals(RouteReason.NoRoot, decide(base.copy(rootAvailable = false)).reason)
+        assertEquals(RouteReason.NoShell, decide(base.copy(shellAvailable = false)).reason)
         assertEquals(RouteReason.Unsupported, decide(base.copy(supported = false)).reason)
         assertEquals(RouteReason.Self, decide(base.copy(targetPackage = "io.atom")).reason)
         assertEquals(RouteReason.NoTarget, decide(base.copy(targetPackage = "  ")).reason)
@@ -48,7 +48,7 @@ class RoutingPolicyTest {
     @Test fun unknownForegroundStillRoutesHidden() = assertTrue(decide(base.copy(foregroundPackage = null)).hidden)
 
     @Test fun inFrontWinsOverMissingRoot() {
-        val d = decide(base.copy(foregroundPackage = "com.shop", rootAvailable = false))
+        val d = decide(base.copy(foregroundPackage = "com.shop", shellAvailable = false))
         assertFalse(d.hidden)
         assertEquals(RouteReason.TargetInFront, d.reason)
     }

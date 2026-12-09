@@ -2916,6 +2916,91 @@ def s_send_file(res):
     sh("input keyevent KEYCODE_HOME")
 
 
+SHIZUKU_PKG = "moe.shizuku.privileged.api"
+
+
+def start_shizuku():
+    """Starts the Shizuku server from adb, the way its own start.sh does: its starter (libshizuku.so in the app's
+    native library folder) copied to /data/local/tmp and run as the shell user. Returns the starter's last lines."""
+    info = sh(f"dumpsys package {SHIZUKU_PKG}")
+    m = re.search(r"legacyNativeLibraryDir=(\S+)", info)
+    lib = m.group(1) if m else ""
+    out = sh(
+        f"for a in x86_64 x86 arm64 arm; do f={lib}/$a/libshizuku.so; if [ -f $f ]; then "
+        "cp $f /data/local/tmp/shizuku_starter && chmod 700 /data/local/tmp/shizuku_starter && "
+        "/data/local/tmp/shizuku_starter; exit; fi; done; echo no starter in " + lib,
+        timeout=60,
+    )
+    return out.strip()[-300:]
+
+
+def s_shizuku_background(res):
+    """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
+    dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
+    screen stays as it was, and background_close removes the display. The tools alone, no model."""
+    apk = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "shizuku.apk")
+    if not sh(f"pm path {SHIZUKU_PKG}").strip():
+        if not os.path.exists(apk):
+            res.skip("Shizuku could not be downloaded for this run")
+            return
+        adb("install", "-r", "-g", apk, timeout=180)
+    if not res.check(bool(sh(f"pm path {SHIZUKU_PKG}").strip()), "Shizuku is installed"):
+        return
+    try:
+        res.notes.append("starter: " + start_shizuku())
+        end = time.time() + 30
+        state_now = call("shizuku")
+        while time.time() < end and state_now == "NotRunning":
+            time.sleep(2)
+            state_now = call("shizuku")
+        res.notes.append(f"Shizuku state after start: {state_now}")
+        if state_now == "NoPermission":
+            call("shizuku_request")
+            end = time.time() + 30
+            while time.time() < end and state_now != "Ready":
+                time.sleep(2)
+                for text, desc, bounds in capture.dump():
+                    if re.match(r"(?i)^allow", text or ""):
+                        tap_bounds(bounds)
+                        break
+                time.sleep(1)
+                state_now = call("shizuku")
+        if not res.check(state_now == "Ready", f"Shizuku runs and ATOM is allowed ({state_now})"):
+            shot(f"e2e_{res.key}_shizuku")
+            return
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(1)
+        call("background", "on")
+        main_before = sh("dumpsys window | grep -E 'mCurrentFocus'").strip()
+        out = run_tool("background_open_app", {"app": "com.android.settings"})
+        log("  background_open_app: " + out[:300])
+        res.check(out.startswith("ok: Opened"), "Settings opened on the background display")
+        displays = sh("dumpsys display | grep -E 'Atom background'")
+        res.check("Atom background" in displays, "the hidden display exists")
+        stacks = sh("am stack list")
+        on_hidden = [line for line in stacks.splitlines() if "com.android.settings" in line and "displayId=0" not in line]
+        res.notes.append("settings tasks: " + " | ".join(l.strip()[:120] for l in stacks.splitlines() if "com.android.settings" in l))
+        res.check(bool(on_hidden), "Settings runs on a display other than the main screen")
+        time.sleep(2)
+        look = run_tool("background_look")
+        log("  background_look: " + look[:300])
+        res.check(look.startswith("ok:") and re.search(r"(?i)network|search settings|battery|display", look) is not None,
+                  "background_look reads the Settings screen")
+        main_after = sh("dumpsys window | grep -E 'mCurrentFocus'").strip()
+        res.notes.append(f"main screen focus before: {main_before[:120]} / after: {main_after[:120]}")
+        res.check("com.android.settings" not in main_after, "the main screen does not show Settings")
+        close = run_tool("background_close")
+        time.sleep(2)
+        res.check(close.startswith("ok:") and "Atom background" not in sh("dumpsys display | grep -E 'Atom background'"),
+                  "background_close removes the hidden display")
+    finally:
+        call("background", "off")
+        # The other scenarios run without Shizuku, as they always have.
+        sh("pkill -f shizuku_server; pkill -f shizuku")
+        sh("am force-stop com.android.settings")
+        sh("input keyevent KEYCODE_HOME")
+
+
 CALL_PROMPT = f"Call {SMS_TO}"
 
 
@@ -3024,6 +3109,7 @@ SCENARIOS = [
     ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
     # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
     ("zr", "Send a photo: send_file shares it with the SMS app and taps Send itself", s_send_file, False),
+    ("zs", "Hidden screen with Shizuku: Settings runs and is read off screen, the main screen stays", s_shizuku_background, False),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3100,7 +3186,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

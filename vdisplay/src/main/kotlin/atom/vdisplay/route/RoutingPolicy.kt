@@ -4,7 +4,7 @@ package atom.vdisplay.route
 enum class RouteReason(val text: String) {
     Hidden("working on a hidden background display, so your screen stays yours"),
     Disabled("Background virtual display is off in Settings → System enhancements"),
-    NoRoot("the background display needs root, which is not granted"),
+    NoShell("the background display needs root or Shizuku, and neither is ready"),
     Unsupported("this Android version cannot host the background display"),
     NoTarget("no target app was named"),
     TargetInFront("the app is already on screen"),
@@ -14,7 +14,8 @@ enum class RouteReason(val text: String) {
 
 data class RouteInput(
     val enabled: Boolean,
-    val rootAvailable: Boolean,
+    /** Root granted or Shizuku ready. */
+    val shellAvailable: Boolean,
     val supported: Boolean,
     val targetPackage: String?,
     /** Package in front on the main display, if known. */
@@ -45,7 +46,7 @@ object RoutingPolicy {
             target == i.selfPackage -> main(RouteReason.Self)
             target in i.launcherPackages || target in i.systemUiPackages -> main(RouteReason.LauncherOrSystemUi)
             target == i.foregroundPackage -> main(RouteReason.TargetInFront)
-            !i.rootAvailable -> main(RouteReason.NoRoot)
+            !i.shellAvailable -> main(RouteReason.NoShell)
             else -> RouteDecision(hidden = true, reason = RouteReason.Hidden)
         }
     }

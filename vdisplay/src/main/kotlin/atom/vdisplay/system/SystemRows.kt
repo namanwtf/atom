@@ -68,6 +68,7 @@ fun BackgroundDisplayRow(icon: ImageVector?) {
     val on by prefs.backgroundDisplay.collectAsStateWithLifecycle()
     SwitchRow(
         title = stringResource(R.string.vd_bg_display),
+        summary = stringResource(R.string.vd_bg_display_sub),
         checked = on,
         onCheckedChange = { value ->
             prefs.setBackgroundDisplay(value)

@@ -2,7 +2,7 @@ package atom.vdisplay.present
 
 import android.view.Display
 import atom.vdisplay.io.Commands
-import atom.vdisplay.io.RootDisplayIo
+import atom.vdisplay.io.ShellDisplayIo
 import atom.vdisplay.io.TaskEntry
 import atom.vdisplay.io.TaskList
 import atom.vdisplay.route.DisplayLease
@@ -34,7 +34,7 @@ object Presenter {
             return Outcome.Failed(e.message ?: "display unavailable")
         }
         if (lease.main) return Outcome.Moved("already on the main screen", lease.targetPackage ?: "")
-        val io = DisplayRouter.rootIo
+        val io = DisplayRouter.shellIo
         val task = TaskList.pick(io.tasks(), lease.displayId, lease.targetPackage)
             ?: return Outcome.Failed("no app is open on the background display")
         val outcome = tryMove(io, task) ?: relaunch(io, task)
@@ -42,7 +42,7 @@ object Presenter {
         return outcome
     }
 
-    private suspend fun tryMove(io: RootDisplayIo, task: TaskEntry): Outcome? {
+    private suspend fun tryMove(io: ShellDisplayIo, task: TaskEntry): Outcome? {
         val main = Display.DEFAULT_DISPLAY
         val attempts: List<Pair<String, suspend () -> Unit>> = listOf(
             "move-stack" to { io.run(Commands.moveStack(task.rootTaskId, main)) },
@@ -56,7 +56,7 @@ object Presenter {
         return null
     }
 
-    private suspend fun onMain(io: RootDisplayIo, task: TaskEntry): Boolean {
+    private suspend fun onMain(io: ShellDisplayIo, task: TaskEntry): Boolean {
         repeat(3) {
             if (io.tasks().any { it.taskId == task.taskId && it.displayId == Display.DEFAULT_DISPLAY }) return true
             delay(150)
@@ -64,7 +64,7 @@ object Presenter {
         return false
     }
 
-    private suspend fun relaunch(io: RootDisplayIo, task: TaskEntry): Outcome {
+    private suspend fun relaunch(io: ShellDisplayIo, task: TaskEntry): Outcome {
         val err = io.launch(Display.DEFAULT_DISPLAY, task.packageName)
         return if (err == null) Outcome.Relaunched(task.packageName) else Outcome.Failed(err)
     }

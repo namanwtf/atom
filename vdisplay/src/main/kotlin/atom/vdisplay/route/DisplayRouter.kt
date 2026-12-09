@@ -6,10 +6,10 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
-import atom.device.root.RootAccess
 import atom.ui.feature.Atom
 import atom.vdisplay.display.HiddenDisplay
-import atom.vdisplay.io.RootDisplayIo
+import atom.vdisplay.io.BackgroundShell
+import atom.vdisplay.io.ShellDisplayIo
 import atom.vdisplay.system.SystemPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
  * and [release] when the run is done; observation and input then go through [screenshot], [tap], [swipe], [type],
  * [key] with the lease, which never touch another display.
  *
- * Routing: hidden display when Settings → System enhancements → Background virtual display is on, root is granted,
+ * Routing: hidden display when Settings → System enhancements → Background virtual display is on, root or Shizuku is ready,
  * and the target app is neither already in front nor the launcher / system UI. Otherwise the main screen.
  *
  * Battery: the display, its frame thread and the display listener exist only while a hidden lease is held; the
@@ -38,7 +38,7 @@ object DisplayRouter {
     private var display: HiddenDisplay? = null
     private var runWatch: Job? = null
     private var runWatchOwner: String? = null
-    private val io by lazy { RootDisplayIo(app) }
+    private val io by lazy { ShellDisplayIo(app) }
 
     /** Installed by the app: accessibility on other displays (see [DisplayAccessibility]). */
     @Volatile
@@ -81,12 +81,12 @@ object DisplayRouter {
     suspend fun acquire(targetPackage: String?, conversationId: String? = null, foregroundPackage: String? = null): DisplayLease {
         val prefs = SystemPrefs.get(app)
         val enabled = prefs.backgroundDisplay.value
-        val rootOk = enabled && (RootAccess.granted || RootAccess.ensure(app))
-        val fg = foregroundPackage ?: if (enabled && rootOk && targetPackage != null) runCatching { io.resumedPackage(Display.DEFAULT_DISPLAY) }.getOrNull() else null
+        val shellOk = enabled && BackgroundShell.ensure(app)
+        val fg = foregroundPackage ?: if (enabled && shellOk && targetPackage != null) runCatching { io.resumedPackage(Display.DEFAULT_DISPLAY) }.getOrNull() else null
         val decision = RoutingPolicy.decide(
             RouteInput(
                 enabled = enabled,
-                rootAvailable = rootOk,
+                shellAvailable = shellOk,
                 supported = true,
                 targetPackage = targetPackage,
                 foregroundPackage = fg,
@@ -179,7 +179,7 @@ object DisplayRouter {
     /** Live preview frames of the hidden display, or null when there is none. */
     internal fun hiddenDisplay(): HiddenDisplay? = display
 
-    internal val rootIo: RootDisplayIo get() = io
+    internal val shellIo: ShellDisplayIo get() = io
 
     // ------------------------------------------------------------------ Lifecycle
 

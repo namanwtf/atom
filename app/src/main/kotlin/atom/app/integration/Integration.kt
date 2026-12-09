@@ -87,7 +87,7 @@ internal object Integration {
             engineProvider = AppCompileEngine(graph),
             models = AppModelChoices(app, graph),
             launcher = AppRunLauncher(graph),
-            backgroundDisplay = { SystemPrefs.get(app).backgroundDisplay.value && RootAccess.granted },
+            backgroundDisplay = { SystemPrefs.get(app).backgroundDisplay.value && atom.vdisplay.io.BackgroundShell.availableNow(app) },
         )
         AtomNotificationListener.postedHook = AtomNotificationListener.PostedHook { r ->
             val events = Automations.notificationEvents

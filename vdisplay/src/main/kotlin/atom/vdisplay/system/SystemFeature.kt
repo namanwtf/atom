@@ -60,12 +60,12 @@ object SystemFeature : AtomFeature {
     }
 
     /**
-     * The background display only acts with root: without it the tools and the prompt hint are left out. Read at
-     * each run's start (tools and hint are gathered per run), from the shared root state, so a grant made after
-     * start-up counts from the next run.
+     * The background display only acts with root or Shizuku: without either the tools and the prompt hint are left
+     * out. Read at each run's start (tools and hint are gathered per run), from the shared state, so a grant made
+     * after start-up counts from the next run.
      */
     private fun backgroundUsable(context: Context): Boolean =
-        BackgroundUse.usable(SystemPrefs.get(context).backgroundDisplay.value, atom.device.root.RootAccess.granted)
+        BackgroundUse.usable(SystemPrefs.get(context).backgroundDisplay.value, atom.vdisplay.io.BackgroundShell.availableNow(context))
 
     override val entries: List<FeatureEntry> = listOf(
         FeatureEntry(FeatureSection.System, R.string.vd_system_title, R.string.vd_system_sub, ScreenIcons.Tune, ROUTE),

@@ -8,23 +8,22 @@ import atom.device.ShellExecutor
 import atom.device.ShellResult
 import atom.device.ShellTier
 import atom.device.Shells
-import atom.device.root.RootAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Root input and launching on a given display through Atom's shared root shell (one `su` process, reused).
- * Each method returns null on success or a short error for the agent.
+ * Input and launching on a given display through Atom's shared privileged shell (one `su` or Shizuku process,
+ * reused): root, or Shizuku without root. Each method returns null on success or a short error for the agent.
  */
-internal class RootDisplayIo(private val context: Context) {
-    private suspend fun root(): ShellExecutor? {
-        if (!RootAccess.granted && !RootAccess.ensure(context)) return null
-        val sh = Shells.detect(context)
-        return sh.takeIf { it.tier == ShellTier.Root }
+internal class ShellDisplayIo(private val context: Context) {
+    private suspend fun shell(): ShellExecutor? {
+        if (!BackgroundShell.ensure(context)) return null
+        val sh = Shells.detect(context, probeRoot = false)
+        return sh.takeIf { it.tier == ShellTier.Root || it.tier == ShellTier.Shizuku }
     }
 
     suspend fun run(command: String, timeoutMs: Long = 15_000): ShellResult {
-        val sh = root() ?: return ShellResult(-1, "", "Root is not available.")
+        val sh = shell() ?: return ShellResult(-1, "", "Neither root nor Shizuku is available.")
         return sh.run(command, timeoutMs)
     }
 
@@ -67,7 +66,7 @@ internal class RootDisplayIo(private val context: Context) {
     suspend fun resumedPackage(displayId: Int): String? =
         TaskList.resumedPackage(run(Commands.RESUMED, 8_000).stdout, displayId)
 
-    /** Runs [atom.vdisplay.display.RootHelper]; null on "ok". */
+    /** Runs [atom.vdisplay.display.RootHelper] (as root or as the shell user); null on "ok". */
     suspend fun helper(vararg args: String): String? {
         val apk = context.applicationInfo.sourceDir
         val r = run(Commands.helper(apk, *args), 10_000)
