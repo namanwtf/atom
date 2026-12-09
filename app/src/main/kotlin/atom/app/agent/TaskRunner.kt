@@ -521,9 +521,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     /** Requests a person made; scheduled and automation runs neither teach nor use learned steps. */
     private fun learnsFrom(source: RunSource): Boolean = source != RunSource.Automation && source != RunSource.Schedule
 
-    private fun learnedFile(): java.io.File = java.io.File(app.filesDir, "atom4_learned_steps.json")
-
-    private val learnedLock = Any()
+    private fun learnedFile(): java.io.File = LearnedSteps.file(app)
 
     /** Keeps the steps of a finished run ([run]: its stored entries) for requests like [prompt]. */
     private fun learn(prompt: String, run: List<StoredMessage>) {
@@ -533,7 +531,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             .map { c -> results[c.id].let { r -> LearnedSteps.Call(c.name, c.argumentsJson, r?.message?.text, r?.isError ?: true) } }
         val routine = LearnedSteps.learn(prompt, calls, System.currentTimeMillis()) ?: return
         runCatching {
-            synchronized(learnedLock) {
+            synchronized(LearnedSteps.lock) {
                 val file = learnedFile()
                 LearnedSteps.save(file, LearnedSteps.add(LearnedSteps.load(file), routine))
             }

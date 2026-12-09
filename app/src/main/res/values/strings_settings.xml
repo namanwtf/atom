@@ -18,11 +18,18 @@
     <string name="set_on_device_sub">Run models on this phone (LiteRT and llama.cpp)</string>
     <!-- Settings > Advanced (power users). -->
     <string name="adv_title">Advanced</string>
-    <string name="adv_row_sub">Output room, step limit, tool results and waits, for power users</string>
+    <string name="adv_row_sub">Output room, step limit, tool results, waits and learned steps, for power users</string>
     <string name="adv_intro">For power users. On Auto (recommended), ATOM sizes every limit from the selected model: its context window, its output limit and whether it can see images. Small on-device models keep their tight limits. A value set here applies to every model; ATOM never asks a model for more output than it reports it can give.</string>
     <string name="adv_auto">Auto (recommended)</string>
     <string name="adv_section_model">Model requests</string>
     <string name="adv_section_time">Time limits</string>
+    <string name="adv_section_learned">Learned steps</string>
+    <string name="adv_learned_clear">Clear learned steps</string>
+    <string name="adv_learned_none">None saved yet. After a phone task ATOM checked and found done, it keeps the steps on this phone to repeat them faster next time.</string>
+    <plurals name="adv_learned_count">
+        <item quantity="one">%d saved on this phone, from tasks ATOM checked and found done. Clearing makes ATOM find its way again.</item>
+        <item quantity="other">%d saved on this phone, from tasks ATOM checked and found done. Clearing makes ATOM find its way again.</item>
+    </plurals>
     <string name="adv_max_output">Max output tokens</string>
     <string name="adv_max_output_sub">Room for reasoning and the answer in one reply. Auto: 2,048 without thinking, up to 128K when the model thinks.</string>
     <string name="adv_max_steps">Agent step limit</string>

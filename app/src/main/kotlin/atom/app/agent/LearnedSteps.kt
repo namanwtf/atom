@@ -127,6 +127,19 @@ internal object LearnedSteps {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Guards the file: a finished run adds to it while Settings may clear it. */
+    val lock = Any()
+
+    fun file(context: android.content.Context): File = File(context.filesDir, "atom4_learned_steps.json")
+
+    /** How many routines are kept on this phone. */
+    fun count(context: android.content.Context): Int = synchronized(lock) { load(file(context)).size }
+
+    /** Forgets every learned routine (Settings > Advanced). */
+    fun clear(context: android.content.Context) {
+        synchronized(lock) { runCatching { file(context).delete() } }
+    }
+
     @Serializable
     private data class FileDto(val routines: List<Routine> = emptyList())
 
