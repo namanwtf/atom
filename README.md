@@ -133,7 +133,14 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.18, the current release**
+**4.0.19, the current release**
+
+- **WhatsApp calls:** "WhatsApp call Mum" or "Video call Priya" starts a WhatsApp voice or video call to the contact and checks the call came up.
+- **Send a photo or file in one step:** "Send my last photo to Rahul" finds the photo and sends it on WhatsApp (or as a picture message), then checks it went. Works for videos, PDFs and other files too.
+- **Texts confirmed right away in Google Messages:** a sent text was sometimes reported as "not confirmed" because Google Messages keeps showing the text in its box for a moment. ATOM now sees the sent message in the chat and reports it sent.
+
+<details>
+<summary><b>Earlier: 4.0.18</b></summary>
 
 - **Calls in one step:** "Call Mum" finds the contact and starts the call, then checks the call screen came up. The first time, ATOM opens the dial pad with the number and taps Call itself; allow **Phone calls** once and later calls start straight away.
 - **Reply from the notification:** "Reply to Sam: on my way" answers a message that just came in (WhatsApp, Telegram, SMS and other chat apps) through its notification, without opening the app. Needs notification access.
@@ -142,6 +149,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **See and clear learned steps:** **Settings > Advanced > Learned steps** shows how many ATOM keeps and clears them with one tap.
 - **The pay, delete and post stop covers every kind of tap:** it now also catches taps aimed at a spot or an area of the screen, not only taps on a named button.
 - **A message typed while ATOM works always runs next:** even when the task before it runs out of steps or hits an error. Only **Stop** keeps it waiting.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.17</b></summary>
