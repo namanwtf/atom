@@ -115,8 +115,9 @@ class SendButtonTest {
     fun whatTheTapDid() {
         assertEquals(ActionOutcome.Confirmed, SendButton.outcome(composerStill = false, shownBefore = 0, shownAfter = 1))
         assertEquals(ActionOutcome.Failed, SendButton.outcome(composerStill = true, shownBefore = 0, shownAfter = 0))
-        // Left the box but not seen in the chat, or seen while the box still holds it: not proven either way.
+        // A new bubble while the box still reports the text (Google Messages after an SMS went out): sent.
+        assertEquals(ActionOutcome.Confirmed, SendButton.outcome(composerStill = true, shownBefore = 0, shownAfter = 1))
+        // Left the box but not seen in the chat: not proven either way.
         assertEquals(ActionOutcome.Unconfirmed, SendButton.outcome(composerStill = false, shownBefore = 1, shownAfter = 1))
-        assertEquals(ActionOutcome.Unconfirmed, SendButton.outcome(composerStill = true, shownBefore = 0, shownAfter = 1))
     }
 }
