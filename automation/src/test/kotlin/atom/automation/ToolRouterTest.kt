@@ -83,7 +83,7 @@ class ToolRouterTest {
     fun callingSomeoneLoadsMessages() {
         for (r in listOf(
             "call mum", "Call Sam", "ring Priya", "call my wife", "give Rahul a call", "phone 5551234", "dial 5551234",
-            "please call Alex now", "make a phone call to the office",
+            "please call Alex now", "make a phone call to the office", "WhatsApp call mum", "video call Priya on WhatsApp",
         )) assertEquals("messages", top(r, minScore = ToolRouter.STRONG), r)
         for (r in listOf("what is this called?", "call it a day", "recall what I said", "call the API with this key")) {
             assertTrue("messages" !in groups(r, minScore = ToolRouter.STRONG), r)

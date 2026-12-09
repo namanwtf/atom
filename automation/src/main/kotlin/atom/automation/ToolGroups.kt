@@ -65,7 +65,7 @@ object ToolGroups {
         "system" to "inspect, freeze or stop apps, protected settings, logs, firewall, refresh rate, charging, location",
         "clock" to "alarms and timers",
         "calendar" to "read, search and change calendar events",
-        "messages" to "send a text (SMS, WhatsApp, Telegram), reply from a notification, make a phone call, SMS, one-time codes, calls, contacts, notifications, messenger triage",
+        "messages" to "send a text (SMS, WhatsApp, Telegram), reply from a notification, make a phone or WhatsApp call, SMS, one-time codes, calls, contacts, notifications, messenger triage",
         "personal" to "location and time, files on the phone, app usage, health, storage and memory use",
         "terminal" to "Linux terminal and Android shell: run commands, sessions, background jobs",
         "files" to "read, write, edit and search files; look at local images",

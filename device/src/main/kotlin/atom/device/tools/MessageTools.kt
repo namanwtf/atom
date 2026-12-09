@@ -13,6 +13,7 @@ import atom.core.tool.ActionOutcome
 import atom.core.tool.Risk
 import atom.core.tool.Tool
 import atom.core.tool.ToolResult
+import atom.core.tool.optBoolean
 import atom.core.tool.optString
 import atom.core.tool.schema
 import atom.core.tool.string
@@ -24,6 +25,7 @@ import atom.device.messaging.MessageLinks
 import atom.device.messaging.MessageLinks.App
 import atom.device.messaging.PhoneNumbers
 import atom.device.messaging.SendButton
+import atom.device.messaging.WhatsAppCall
 import atom.device.screen.UiController
 import atom.device.screen.VisibleNode
 import atom.ui.permission.PermissionAsk
@@ -89,21 +91,34 @@ internal class MessageTools(context: Context) {
     private fun phoneCall() = SimpleTool(
         name = "phone_call",
         description = "Call a contact or number the user asked to call, in one step: finds the contact (or takes a " +
-            "number), starts the call and checks the call screen came up. Use it instead of tapping through the phone app.",
+            "number), starts the call and checks the call screen came up. Phone calls by default; WhatsApp voice or " +
+            "video calls with app whatsapp. Use it instead of tapping through the phone app or WhatsApp.",
         risk = Risk.Act,
         parameters = schema {
             string("to", "Contact name as the user said it, or a phone number.", required = true)
+            string("app", "phone (default) or whatsapp. Use whatsapp when the user says WhatsApp, or for a video call.", enum = listOf("phone", "whatsapp"))
+            boolean("video", "true for a video call (WhatsApp). Default false.")
         },
         usesPhoneUi = true,
     ) { args, _ ->
         val to = args.string("to").trim()
         if (to.isEmpty()) return@SimpleTool ToolResult.error("Give to: who to call.")
+        val video = args.optBoolean("video") == true
+        val whatsApp = when (args.optString("app")?.lowercase()?.filter { it.isLetter() }) {
+            null, "" -> video
+            "phone", "dialer", "sim", "mobile", "cellular" -> false
+            "whatsapp", "wa", "whatsappbusiness" -> true
+            else -> return@SimpleTool ToolResult.error("app must be phone or whatsapp. For another app, open it and use the screen tools.")
+        }
+        if (video && !whatsApp) return@SimpleTool ToolResult.error("Video calls go through WhatsApp: call phone_call again with app whatsapp.")
         val viaContacts = !PhoneNumbers.looksLikeNumber(to)
-        val recipient = when (val found = recipient(to, countryIso(), "called", "phone_call")) {
+        val country = countryIso()
+        val recipient = when (val found = recipient(to, country, "called", "phone_call")) {
             is Found.Error -> return@SimpleTool found.result
             is Found.Person -> found.pick
         }
         val who = recipient.name?.let { "$it (${recipient.number})" } ?: recipient.number
+        if (whatsApp) return@SimpleTool whatsAppCall(who, PhoneNumbers.whatsAppDigits(recipient.number, country), video, viaContacts)
         val tel = Uri.fromParts("tel", recipient.number, null)
         val direct = app.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
         val intent = Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, tel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -131,6 +146,85 @@ internal class MessageTools(context: Context) {
             )
         }
         UiController.tool { svc -> followCall(svc, who, direct, viaContacts) }
+    }
+
+    /**
+     * A WhatsApp call to [digits]: through the contact's WhatsApp call row when WhatsApp synced it, else through the
+     * chat, whose call button is tapped; then the call screen is awaited.
+     */
+    private suspend fun whatsAppCall(who: String, digits: String, video: Boolean, sensitive: Boolean): ToolResult {
+        val kind = if (video) "video call" else "WhatsApp call"
+        val pkg = App.WhatsApp.packages.firstOrNull { installed(it) }
+            ?: return ToolResult.error("WhatsApp is not installed, so $who was not called. Offer a phone call instead.")
+        val row = if (app.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            runCatching { withContext(Dispatchers.IO) { whatsAppRow(digits, WhatsAppCall.mimes(video, business = pkg != App.WhatsApp.packages.first())) } }.getOrNull()
+        } else {
+            null
+        }
+        val intent = if (row != null) {
+            Intent(Intent.ACTION_VIEW).setDataAndType(Uri.withAppendedPath(ContactsContract.Data.CONTENT_URI, row.first.toString()), row.second)
+        } else {
+            Intent(Intent.ACTION_VIEW, Uri.parse(WhatsAppCall.chatLink(digits)))
+        }.setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            withContext(Dispatchers.Main) { (Accessibility.service ?: app).startActivity(intent) }
+        } catch (e: ActivityNotFoundException) {
+            return ToolResult.error("WhatsApp would not open for $who, so nothing was called.")
+        } catch (e: Exception) {
+            return ToolResult.error("Android would not open WhatsApp: ${e.message}. Nothing was called.")
+        }
+        if (Accessibility.service == null) {
+            return result(
+                ActionOutcome.Unconfirmed,
+                (if (row != null) "Started a WhatsApp $kind to $who" else "Opened the WhatsApp chat with $who") +
+                    "; Atom's accessibility service is off, so the call could not be checked. Ask the user to look.",
+                sensitive,
+            )
+        }
+        return UiController.tool { svc -> followWhatsApp(svc, pkg, who, kind, video, sensitive) }
+    }
+
+    /** Taps WhatsApp's call button (the chat's, then the "Start call?" question's) until the call screen shows. */
+    private suspend fun followWhatsApp(svc: AtomAccessibilityService, pkg: String, who: String, kind: String, video: Boolean, sensitive: Boolean): ToolResult {
+        val start = now()
+        var taps = 0
+        var lastTap = 0L
+        while (now() - start < WHATSAPP_WAIT_MS) {
+            delay(POLL_MS)
+            val nodes = UiController.visibleNodes(svc)
+            if (CallScreen.inCall(nodes)) {
+                return result(
+                    ActionOutcome.Confirmed,
+                    "Calling $who on WhatsApp ($kind): the call screen is showing. Tell the user it is ringing; do not call again.",
+                    sensitive,
+                )
+            }
+            if (taps < MAX_WHATSAPP_TAPS && now() - lastTap > TAP_GAP_MS && UiController.foreground(svc) == pkg &&
+                UiController.clickPicked(svc, { WhatsAppCall.button(it, video, again = taps > 0) }) != null
+            ) {
+                taps++
+                lastTap = now()
+            }
+        }
+        return result(
+            ActionOutcome.Unconfirmed,
+            "Opened WhatsApp for a $kind to $who, but the call screen was not seen" +
+                (if (taps == 0) " and no call button was found" else "") +
+                ". Call read_screen to check; if the chat is open, tap its ${if (video) "Video call" else "Voice call"} button. " +
+                "Do not call again unless no call started.",
+            sensitive,
+        )
+    }
+
+    /** The contact data row (its id and MIME type) that starts a WhatsApp call of [mime] to [digits], or null. */
+    private fun whatsAppRow(digits: String, mime: String): Pair<Long, String>? {
+        val columns = arrayOf(ContactsContract.Data._ID, ContactsContract.Data.DATA1)
+        return app.contentResolver.query(
+            ContactsContract.Data.CONTENT_URI, columns, "${ContactsContract.Data.MIMETYPE} = ?", arrayOf(mime), null,
+        )?.use { c ->
+            while (c.moveToNext()) if (WhatsAppCall.sameNumber(c.getString(1), digits)) return@use c.getLong(0) to mime
+            null
+        }
     }
 
     /** After the call was started (or the dial pad opened with the number): taps Call when needed and waits for the call screen. */
@@ -391,6 +485,11 @@ internal class MessageTools(context: Context) {
 
         /** How long the call screen may take to show after the call starts (or Call is tapped). */
         const val CALL_WAIT_MS = 8_000L
+
+        /** WhatsApp may open the chat first, then ask "Start call?": more time and at most two taps, a second apart. */
+        const val WHATSAPP_WAIT_MS = 12_000L
+        const val MAX_WHATSAPP_TAPS = 2
+        const val TAP_GAP_MS = 1_200L
         const val MAX_ROWS = 50
     }
 
