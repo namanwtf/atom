@@ -3036,8 +3036,14 @@ def s_today_apps(res):
         shot(f"e2e_{res.key}_apps")
         res.check("From your apps" in seen, "the From your apps section shows")
         res.check(any(s.startswith("Transsioner") for s in seen), "with the work app")
-        launch("today", wait=4)
+        # Back to the top, where the offer is (reopening Today keeps the scroll position).
         offer = find("^Tell me what needs me today$")
+        for _ in range(6):
+            if offer is not None:
+                break
+            sh("input swipe 540 600 540 1800 300")
+            time.sleep(1.5)
+            offer = find("^Tell me what needs me today$")
         if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
             return
         tap_bounds(offer)
