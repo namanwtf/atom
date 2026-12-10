@@ -10,7 +10,10 @@ import io.github.libxposed.api.XposedInterface
  *
  *  - AOSP and most ROMs: `PhoneWindowManager.powerLongPress` (and OEM subclasses that override it).
  *  - ROMs that route the press straight to the assistant: `launchAssistAction` with the power-button invocation type.
- *  - ColorOS / HyperOS subclasses are looked up by their known class names; anything missing is skipped silently.
+ *  - ColorOS / HyperOS / MagicOS / One UI / OriginOS / HiOS / XOS subclasses are looked up by their known class names;
+ *    anything missing is skipped silently.
+ *  - Once the system has booted, the policy the window manager really uses is asked for its class, and that class and
+ *    its parents are hooked too ([installLive]). That covers a skin whose class name is not in the list.
  *
  * With System default the hookers just proceed, so the hook is inert.
  */
@@ -23,20 +26,59 @@ internal object PowerKeyHooks {
         // ColorOS / OxygenOS / realme UI
         "com.android.server.policy.OplusPhoneWindowManager",
         "com.android.server.policy.PhoneWindowManagerExtImpl",
-        // MagicOS
+        // MagicOS / EMUI
         "com.android.server.policy.HwPhoneWindowManager",
         "com.android.server.policy.HnPhoneWindowManager",
+        "com.android.server.policy.HonorPhoneWindowManager",
+        // OriginOS / Funtouch OS
+        "com.android.server.policy.VivoPhoneWindowManagerImpl",
+        "com.android.server.policy.VivoPhoneWindowManager",
+        // HiOS / XOS / itel OS
+        "com.android.server.policy.TranPhoneWindowManager",
+        "com.android.server.policy.TranPhoneWindowManagerImpl",
+        // One UI
+        "com.android.server.policy.SemPhoneWindowManager",
     )
 
+    /** Classes hooked so far, so the boot-time pass does not hook one twice. */
+    private val hookedClasses = HashSet<String>()
+
+    @Volatile
+    private var powerButtonType: Int? = null
+
     fun install(env: HookEnv, loader: ClassLoader) {
-        val powerButtonType = Reflect.staticInt("com.android.internal.app.AssistUtils", "INVOCATION_TYPE_POWER_BUTTON_LONG_PRESS", loader)
+        powerButtonType = Reflect.staticInt("com.android.internal.app.AssistUtils", "INVOCATION_TYPE_POWER_BUTTON_LONG_PRESS", loader)
         var hooked = 0
         for (name in policyClasses) {
             val cls = env.loadClass(loader, name) ?: continue
-            hooked += env.hookDeclared(cls, "powerLongPress", "power", LongPressHooker(env))
-            if (powerButtonType != null) hooked += env.hookDeclared(cls, "launchAssistAction", "assist", AssistHooker(env, powerButtonType))
+            hooked += hookClass(env, cls)
         }
         env.logOnce("power-installed", "Power-key hooks installed: $hooked")
+    }
+
+    /**
+     * After boot: the window manager's live policy object, whatever its class is called on this skin. Its class and
+     * every parent up to [Object] that was not hooked by name gets the same hooks.
+     */
+    fun installLive(env: HookEnv) {
+        val wms = Reflect.service("window") ?: return
+        val policy = Reflect.get(wms, "mPolicy") ?: return
+        var cls: Class<*>? = policy.javaClass
+        var hooked = 0
+        val names = ArrayList<String>()
+        while (cls != null && cls != Any::class.java) {
+            names += cls.name
+            hooked += hookClass(env, cls)
+            cls = cls.superclass
+        }
+        env.logOnce("power-live", "Live window policy ${names.joinToString(" < ")}; $hooked more power-key hooks")
+    }
+
+    private fun hookClass(env: HookEnv, cls: Class<*>): Int = synchronized(hookedClasses) {
+        if (!hookedClasses.add(cls.name)) return 0
+        var n = env.hookDeclared(cls, "powerLongPress", "power", LongPressHooker(env))
+        powerButtonType?.let { type -> n += env.hookDeclared(cls, "launchAssistAction", "assist", AssistHooker(env, type)) }
+        n
     }
 
     /** Consumes the long press when a target is chosen; returns true if it did. */

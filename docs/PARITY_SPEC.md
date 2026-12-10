@@ -369,9 +369,9 @@ All data is read on demand, in bounded slices, only when the agent calls the too
 - [x] Live Update / promoted status-bar capsule while running ("Working" / "Answering"). [core]
 - [x] Boot, app-update and time-change receivers that reschedule tasks. [core]
 - [x] File sharing out of the app (generated images, exported files) through a secure share provider. [core]
-- [x] Power-key long-press target: System default / Gemini / Atom. [lsposed] *(ColorOS, HyperOS)*
+- [x] Power-key long-press target: System default / Gemini / Atom. [lsposed] *(ColorOS, HyperOS, MagicOS, One UI, OriginOS, HiOS, XOS: known classes plus the live policy class found at boot)*
 - [x] "Automatically set default assistant" keeps the assistant role pointed at the chosen target. [lsposed]
-- [x] Circle to Search by long-pressing the gesture bar. [lsposed] *(ColorOS, HyperOS)*
+- [x] Circle to Search by long-pressing the gesture bar. [lsposed] *(any ROM; the ROM's own screen search is held back on HyperOS, ColorOS, MagicOS, EMUI, OriginOS, HiOS, XOS, One UI)*
 - [x] Circle to Search by two-finger touch-and-hold. [lsposed] *(ColorOS)*
 - [x] HyperOS 4: gesture-handle long-press via Super XiaoAI screen search is redirected to Circle to Search. [lsposed] *(HyperOS)*
 - [x] Google app eligibility and device spoofing so Circle to Search turns on (always on when the module is active; status lines for Google app installed or system priv-app). [lsposed]

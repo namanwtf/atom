@@ -302,15 +302,27 @@ object RomNames {
         fun p(name: String) = prop(name)?.trim()?.takeIf { it.isNotEmpty() && it != "unknown" }
         p("ro.mi.os.version.name")?.let { return "HyperOS $it" }
         p("ro.miui.ui.version.name")?.let { return "MIUI $it" }
+        p("ro.build.version.realmeui")?.let { return "realme UI $it" }
+        p("ro.oxygen.version")?.let { return "OxygenOS $it" }
         p("ro.build.version.oplusrom")?.let { return "ColorOS / OxygenOS $it" }
         p("ro.build.version.opporom")?.let { return "ColorOS $it" }
         p("ro.build.version.magic")?.let { return "MagicOS $it" }
         p("ro.build.version.emui")?.let { return it }
         p("ro.vivo.os.version")?.let { return (p("ro.vivo.os.name") ?: "OriginOS") + " " + it }
         p("ro.build.version.oneui")?.toIntOrNull()?.let { return "One UI ${it / 10000}.${it / 100 % 100}" }
+        p("ro.tranos.version")?.let { v -> return (p("ro.tranos.type")?.let(::tranName) ?: "HiOS / XOS") + " " + v }
         p("ro.lineage.build.version")?.let { return "LineageOS $it" }
         p("ro.build.nothing.version")?.let { return "Nothing OS $it" }
+        p("ro.build.version.flyme")?.let { return "Flyme $it" }
         return null
+    }
+
+    /** Transsion's skin from its type property: "hios", "xos", "itelos". */
+    private fun tranName(type: String): String = when (type.lowercase().replace(" ", "")) {
+        "hios" -> "HiOS"
+        "xos" -> "XOS"
+        "itelos", "itel" -> "itel OS"
+        else -> type
     }
 }
 

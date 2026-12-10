@@ -35,6 +35,16 @@ class AtomXposedModule : XposedModule() {
 
     private companion object {
         /** Processes that host the navigation gesture handle on the ROMs with their own screen search. */
-        val OEM_GESTURE_HOSTS = setOf("com.android.systemui", "com.miui.home", "com.android.launcher", "com.hihonor.android.launcher")
+        val OEM_GESTURE_HOSTS = setOf(
+            "com.android.systemui",
+            "com.miui.home", // HyperOS
+            "com.android.launcher", // ColorOS / OxygenOS / realme UI
+            "com.hihonor.android.launcher", // MagicOS
+            "com.huawei.android.launcher", // EMUI / HarmonyOS
+            "com.bbk.launcher2", // OriginOS / Funtouch OS
+            "com.transsion.hilauncher", // HiOS
+            "com.transsion.XOSLauncher", // XOS
+            "com.sec.android.app.launcher", // One UI
+        )
     }
 }

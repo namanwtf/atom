@@ -175,6 +175,10 @@ class ProblemReportTest {
 
     @Test fun romNames() {
         assertEquals("HyperOS OS2.0", RomNames.detect(mapOf("ro.mi.os.version.name" to "OS2.0", "ro.miui.ui.version.name" to "V140")::get))
+        assertEquals("MagicOS 9.0", RomNames.detect(mapOf("ro.build.version.magic" to "9.0")::get))
+        assertEquals("XOS 15.1", RomNames.detect(mapOf("ro.tranos.type" to "XOS", "ro.tranos.version" to "15.1")::get))
+        assertEquals("HiOS 15.0", RomNames.detect(mapOf("ro.tranos.type" to "hios", "ro.tranos.version" to "15.0")::get))
+        assertEquals("realme UI 6.0", RomNames.detect(mapOf("ro.build.version.realmeui" to "6.0", "ro.build.version.oplusrom" to "V15")::get))
         assertEquals("MIUI V140", RomNames.detect(mapOf("ro.miui.ui.version.name" to "V140")::get))
         assertEquals("One UI 6.1", RomNames.detect(mapOf("ro.build.version.oneui" to "60100")::get))
         assertNull(RomNames.detect { null })
