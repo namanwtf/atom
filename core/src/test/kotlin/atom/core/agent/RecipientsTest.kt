@@ -67,6 +67,20 @@ class RecipientsTest {
     }
 
     @Test
+    fun aRequestThatIsOnlyACallNamesWhoToCall() {
+        assertEquals("5551234", Recipients.callRequestTarget("Call 5551234"))
+        assertEquals("mum", Recipients.callRequestTarget("please ring mum now."))
+        assertEquals("+44 20 7946 0000", Recipients.callRequestTarget("Atom, dial +44 20 7946 0000"))
+        assertEquals("Priya Sharma", Recipients.callRequestTarget("Can you call Priya Sharma?"))
+        assertEquals(null, Recipients.callRequestTarget("call me later"))
+        assertEquals(null, Recipients.callRequestTarget("call it off"))
+        assertEquals(null, Recipients.callRequestTarget("call mum and tell her I'm late"))
+        assertEquals(null, Recipients.callRequestTarget("call Sam about dinner"))
+        assertEquals(null, Recipients.callRequestTarget("Text Sam that I'll call later"))
+        assertEquals(null, Recipients.callRequestTarget("what's the weather"))
+    }
+
+    @Test
     fun aMessageTheUserAskedForStillGoesInOneStep() {
         assertFalse(Recipients.callOnly("send_message", "Text 5551234 I'm on my way"))
         assertFalse(Recipients.callOnly("send_message", "Call mom and tell her I'm running late"))

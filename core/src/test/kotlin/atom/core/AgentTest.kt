@@ -165,6 +165,60 @@ class AgentTest {
         assertEquals(1, tool.runs)
     }
 
+    private class CallTool : Tool {
+        var runs = 0
+        override val risk = Risk.Act
+        override val spec = ToolSpec("phone_call", "Call someone", schema { string("to", "who", required = true) })
+        override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+            runs++
+            return ToolResult.ok("Outcome: done. Calling 5551234: the call screen is showing.")
+        }
+    }
+
+    private fun phoneCall(id: String) = LlmEvent.ToolCallReady(ToolCall(id, "phone_call", """{"to":"5551234"}"""))
+
+    @Test
+    fun aRunAskedOnlyToCallThatEndsWithoutCallingIsSentBackOnce() = runTest {
+        // Asked "Call 5551234", a small model asked "call or text?" instead. It is sent back once and then calls; the
+        // question never reaches the user.
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(LlmEvent.TextDelta("Should I call or text 5551234?"), LlmEvent.Finished(FinishReason.Stop)),
+                listOf(phoneCall("c1"), LlmEvent.Finished(FinishReason.ToolCalls)),
+                listOf(LlmEvent.TextDelta("Calling 5551234."), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+        )
+        val tool = CallTool()
+        val ctx = FixedContext()
+        val events = Agent(engine, ToolRegistry(listOf(tool)), config()).run(listOf(ChatMessage.user("Call 5551234")), ctx).toList()
+
+        assertEquals(1, tool.runs)
+        assertEquals(0, ctx.asked)
+        val done = assertIs<AgentEvent.Done>(events.last())
+        assertEquals("Calling 5551234.", done.text)
+        assertTrue(engine.requests[1].messages.any { "no call has been made" in it.text })
+    }
+
+    @Test
+    fun aRunAskedOnlyToCallIsSentBackAtMostOnce() = runTest {
+        val engine = ScriptedEngine(listOf(listOf(LlmEvent.TextDelta("Which number?"), LlmEvent.Finished(FinishReason.Stop))))
+        val tool = CallTool()
+        val events = Agent(engine, ToolRegistry(listOf(tool)), config()).run(listOf(ChatMessage.user("Call 5551234")), FixedContext()).toList()
+
+        assertEquals(2, engine.requests.size)
+        assertEquals(0, tool.runs)
+        assertEquals("Which number?", assertIs<AgentEvent.Done>(events.last()).text)
+    }
+
+    @Test
+    fun aRequestThatIsMoreThanACallIsNotSentBack() = runTest {
+        val engine = ScriptedEngine(listOf(listOf(LlmEvent.TextDelta("Done."), LlmEvent.Finished(FinishReason.Stop))))
+        Agent(engine, ToolRegistry(listOf(CallTool())), config())
+            .run(listOf(ChatMessage.user("Text 5551234 that I will call later")), FixedContext()).toList()
+
+        assertEquals(1, engine.requests.size)
+    }
+
     @Test
     fun stopsAtStepLimitAndNudgesRepeats() = runTest {
         val engine = ScriptedEngine(listOf(listOf(call("same"), LlmEvent.Finished(FinishReason.ToolCalls))))

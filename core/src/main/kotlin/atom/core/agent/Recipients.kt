@@ -75,6 +75,46 @@ internal object Recipients {
     fun steerToCall(recipient: String): String =
         "Nothing was sent. The user asked for a call, not a message: call phone_call with to=\"$recipient\" instead."
 
+    /**
+     * A request that is only a call: "Call 5551234", "please ring mum", "Atom, dial +44 20 7946 0000 now". Courtesy
+     * words before, and "now", "please", "for me" after, are allowed; anything else (a second task, a message to
+     * pass on) is not.
+     */
+    private val CALL_REQUEST = Regex(
+        "^(?:(?:hey|ok|okay|please|pls|atom|can you|could you|would you|will you)[,\\s]+)*" +
+            "(?:call|ring|dial|phone)(?:\\s+up)?\\s+(.+?)" +
+            "(?:[,\\s]+(?:now|right now|please|for me|asap|immediately))*[.!?\\s]*$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Words after "call" that are not someone to call ("call it off", "call me later"). */
+    private val NOT_A_CALLEE = setOf(
+        "me", "it", "this", "that", "these", "those", "them", "us", "you", "him", "her", "off", "back", "out", "for", "in", "on",
+    )
+
+    /**
+     * Who the user's [request] (their latest message, whole) asks to call when that is all it asks, else null: the
+     * name or number as they wrote it, at most four words. A run asked this that ends without calling anyone is sent
+     * back once ([callNotMade]); asked only to "Call 5551234", a small model once checked contacts and then asked
+     * "Should I proceed with a call or a text message?".
+     */
+    fun callRequestTarget(request: String): String? {
+        val m = CALL_REQUEST.matchEntire(request.trim()) ?: return null
+        val target = m.groupValues[1].trim().trimEnd(',', '.', '!', '?').trim()
+        val words = WORD.findAll(target.lowercase()).map { it.value }.toList()
+        if (words.isEmpty() || words.size > 4) return null
+        if (words.first() in NOT_A_CALLEE || words.any { it in MESSAGE_WORDS }) return null
+        // "call mum and tell her..." or "call Sam about dinner" is more than a call.
+        if (words.any { it in setOf("and", "then", "about", "to", "if", "when", "after", "before", "later", "tomorrow", "tonight") }) return null
+        return target
+    }
+
+    /** What the model is told, once, when a run asked only to call [target] is ending without phone_call. */
+    fun callNotMade(target: String): String =
+        "The user asked you to call $target, and no call has been made. Call phone_call with to=\"$target\" now: it " +
+            "finds the contact or dials the number itself. Do not ask whether to call or text; they asked for a call. " +
+            "Only if phone_call fails, tell the user why."
+
     /** What the user is asked before a [tool] call that sends words when they asked only for a call. */
     fun askCallOnly(tool: String, recipient: String?, args: JsonObject): String {
         val text = (args["text"] as? JsonPrimitive)?.contentOrNull?.trim()?.take(160)

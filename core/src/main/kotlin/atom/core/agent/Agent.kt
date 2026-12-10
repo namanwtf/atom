@@ -300,6 +300,9 @@ class Agent(
         var cutCalls = 0
         // The final-answer request (FINAL_ANSWER) is made at most once per run, whatever path leads to it.
         var askedForAnswer = false
+        // Who the request asks to call when that is all it asks ("Call 5551234"); a run that ends without calling is
+        // sent back once.
+        val callTarget = history.lastOrNull { it.role == atom.core.llm.Role.User && !it.midTurn }?.text?.let(Recipients::callRequestTarget)
 
         // Internal: kept for the model (and the prompt cache) but not a step the user sees, so no tool events.
         preloaded?.let { (call, result) ->
@@ -369,6 +372,18 @@ class Agent(
                 withoutTools(state, state.convo + partial + nudge, config.briefReasoning)
                     ?.takeIf { it.text.isNotBlank() }
                     ?.let { more -> turn = turn.continuedBy(more) }
+            }
+
+            // Asked only to call someone, the model is about to finish without having called (a small model asked "call
+            // or text?"): it is sent back once to call phone_call. The premature answer stays hidden from the user.
+            if (turn.calls.isEmpty() && cut.isEmpty() && !cutOff && callTarget != null && !state.nudgedToCall &&
+                step < config.maxSteps && tools["phone_call"] != null &&
+                state.appended.none { m -> m.toolCalls.any { it.name == "phone_call" } }
+            ) {
+                state.nudgedToCall = true
+                record(state, turn, internal = true)
+                append(state, ChatMessage.user(Recipients.callNotMade(callTarget)).copy(midTurn = true), MessageInfo(internal = true))
+                continue
             }
 
             // The model says it is finished: before that stands, the phone actions it took are checked. An unchecked
@@ -702,6 +717,9 @@ class Agent(
 
         /** Whether a message was already turned back once this run because the user asked only for a call. */
         var steeredToCall = false
+
+        /** Whether the run was sent back once because it was ending without the call the user asked for. */
+        var nudgedToCall = false
     }
 
     private suspend fun FlowCollector<AgentEvent>.append(state: RunState, message: ChatMessage, info: MessageInfo) {
