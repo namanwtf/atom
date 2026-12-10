@@ -195,7 +195,7 @@ class AgentTest {
         assertEquals(1, tool.runs)
         assertEquals(0, ctx.asked)
         val done = assertIs<AgentEvent.Done>(events.last())
-        assertEquals("Calling 5551234.", done.text)
+        assertEquals("Calling 5551234.", done.finalText)
         assertTrue(engine.requests[1].messages.any { "no call has been made" in it.text })
     }
 
@@ -207,7 +207,7 @@ class AgentTest {
 
         assertEquals(2, engine.requests.size)
         assertEquals(0, tool.runs)
-        assertEquals("Which number?", assertIs<AgentEvent.Done>(events.last()).text)
+        assertEquals("Which number?", assertIs<AgentEvent.Done>(events.last()).finalText)
     }
 
     @Test
