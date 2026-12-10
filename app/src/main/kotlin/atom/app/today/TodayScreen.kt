@@ -78,6 +78,11 @@ data class TodayUi(
     val use24h: Boolean,
     val briefOn: Boolean,
     val briefMinute: Int,
+    val storyOn: Boolean = false,
+    val story: List<StoryLine> = emptyList(),
+    /** A story was asked for and none came (no model, or the call failed). */
+    val storyFailed: Boolean = false,
+    val notificationsOn: Boolean = true,
 )
 
 class TodayViewModel(private val app: Context) : ViewModel() {
@@ -87,18 +92,48 @@ class TodayViewModel(private val app: Context) : ViewModel() {
 
     /** "Since the user last looked" is fixed when the screen opens, so results stay listed while it is open. */
     private var seenBefore: Long? = null
+    private var lastInputs: TodayInputs? = null
+
+    /** True while the day's story is being written. */
+    val writing: StateFlow<Boolean> = DayStories.writing
 
     fun load() {
         viewModelScope.launch {
             val seen = seenBefore ?: prefs.seenAt.also { seenBefore = it }
             val (inputs, model) = runCatching { TodaySource.model(app, seen) }.getOrNull() ?: return@launch
-            _ui.value = TodayUi(model, inputs.now, inputs.zone, TodaySource.use24h(app), prefs.briefOn, prefs.briefMinute)
+            lastInputs = inputs
+            _ui.value = TodayUi(
+                model, inputs.now, inputs.zone, TodaySource.use24h(app), prefs.briefOn, prefs.briefMinute,
+                storyOn = prefs.storyOn, story = DayStories.cached(app), notificationsOn = inputs.notices != null,
+            )
             withContext(Dispatchers.IO) {
                 prefs.seenAt = inputs.now
                 // The widget shows the same data; one redraw while the user is here keeps the two in step.
                 TodayWidgets.refresh(app)
             }
+            writeStory(inputs, force = false)
         }
+    }
+
+    private suspend fun writeStory(inputs: TodayInputs, force: Boolean) {
+        val wasEmpty = prefs.storyAt <= 0L
+        val lines = DayStories.refresh(app, inputs, force)
+        if (lines != null) {
+            _ui.value = _ui.value?.copy(story = lines, storyFailed = false)
+        } else if ((force || wasEmpty) && prefs.storyOn && prefs.storyAt <= 0L && inputs.notices?.isNotEmpty() == true) {
+            _ui.value = _ui.value?.copy(storyFailed = true)
+        }
+    }
+
+    fun refreshStory() {
+        val inputs = lastInputs ?: return
+        viewModelScope.launch { writeStory(inputs, force = true) }
+    }
+
+    fun setStory(on: Boolean) {
+        if (on) prefs.storyOn = true else DayStories.turnOff(app)
+        _ui.value = _ui.value?.copy(storyOn = on, story = if (on) DayStories.cached(app) else emptyList(), storyFailed = false)
+        if (on) lastInputs?.let { i -> viewModelScope.launch { writeStory(i, force = true) } }
     }
 
     fun setBrief(on: Boolean) {
@@ -131,6 +166,7 @@ fun TodayScreen(
 ) {
     val context = LocalContext.current
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val writing by vm.writing.collectAsStateWithLifecycle()
     // Reloaded each time the screen comes back (from the calendar app, a permission page, a chat).
     LifecycleResumeEffect(Unit) {
         vm.load()
@@ -156,6 +192,46 @@ fun TodayScreen(
         if (m.isEmpty && !m.calendarNudge && !m.notificationNudge) {
             item(key = "nothing") {
                 Group(Modifier.padding(top = 8.dp)) { AtomRow(title = stringResource(R.string.today_nothing)) }
+            }
+        }
+
+        if (u.notificationsOn) {
+            if (!u.storyOn) {
+                item(key = "g-story-offer") {
+                    Group(Modifier.padding(top = 8.dp)) {
+                        AtomRow(
+                            title = stringResource(R.string.today_story_offer),
+                            summary = stringResource(R.string.today_story_offer_summary),
+                            onClick = { vm.setStory(true) },
+                            end = { Box(Modifier.align(Alignment.CenterVertically)) { RowValue(stringResource(R.string.today_story_turn_on)) } },
+                        )
+                    }
+                }
+            } else {
+                item(key = "h-story") {
+                    Header(stringResource(R.string.today_story), stringResource(R.string.today_story_refresh).takeIf { !writing }) { vm.refreshStory() }
+                }
+                item(key = "g-story") {
+                    Group {
+                        when {
+                            u.story.isNotEmpty() -> u.story.forEach { line ->
+                                AtomRow(
+                                    title = line.text,
+                                    summary = line.app,
+                                    onClick = { onCompose(TodayPrompts.story(line)) },
+                                    end = {
+                                        line.packageName?.let { pkg ->
+                                            EndButton(Icons.Rounded.Notifications, stringResource(R.string.today_open_app, line.app)) { openApp(context, pkg) }
+                                        }
+                                    },
+                                )
+                            }
+                            writing -> AtomRow(title = stringResource(R.string.today_story_writing))
+                            u.storyFailed -> AtomRow(title = stringResource(R.string.today_story_no_model))
+                            else -> AtomRow(title = stringResource(R.string.today_story_nothing))
+                        }
+                    }
+                }
             }
         }
 
@@ -211,6 +287,25 @@ fun TodayScreen(
                             end = {
                                 Box(Modifier.align(Alignment.CenterVertically)) { RowValue(TodayFormat.clockOrDay(g.at, u.now, u.zone, u.use24h)) }
                                 EndButton(Icons.Rounded.ChatBubble, stringResource(R.string.today_open_app, g.app)) { openApp(context, g.packageName) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.apps.isNotEmpty()) {
+            item(key = "h-apps") { Header(stringResource(R.string.today_apps), null) {} }
+            item(key = "g-apps") {
+                Group {
+                    m.apps.forEach { a ->
+                        AtomRow(
+                            title = if (a.count > 1) stringResource(R.string.today_app_count, a.app, a.count) else a.app,
+                            summary = listOf(a.title, a.preview).filter { it.isNotBlank() }.distinct().joinToString(": ").ifBlank { null },
+                            onClick = { onCompose(TodayPrompts.app(a)) },
+                            end = {
+                                Box(Modifier.align(Alignment.CenterVertically)) { RowValue(TodayFormat.clockOrDay(a.at, u.now, u.zone, u.use24h)) }
+                                EndButton(Icons.Rounded.Notifications, stringResource(R.string.today_open_app, a.app)) { openApp(context, a.packageName) }
                             },
                         )
                     }
@@ -284,6 +379,12 @@ fun TodayScreen(
                     value = TodayFormat.clock(DailyTime.next(u.now, u.briefMinute, u.zone), u.zone, u.use24h),
                     enabled = u.briefOn,
                     onClick = { pickTime = true },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.today_story_switch),
+                    summary = stringResource(R.string.today_story_switch_summary),
+                    checked = u.storyOn,
+                    onCheckedChange = vm::setStory,
                 )
             }
         }

@@ -48,6 +48,10 @@ object TodaySample {
                 ChatNotice("s2", now - 6 * MIN, "com.whatsapp", "WhatsApp", "Sam (sample)", "I can book the table", category = "msg"),
                 ChatNotice("s3", now - 25 * MIN, "org.telegram.messenger", "Telegram", "Lee", "Lee: Chapter 5 for Thursday", conversation = "Book club (sample)"),
                 ChatNotice("s4", now - 70 * MIN, "com.google.android.apps.messaging", "Messages", "Priya (sample)", "Landed! See you at 7", category = "msg"),
+                ChatNotice("s5", now - 12 * MIN, "com.transsion.sample.oa", "Transsioner", "Approval pending (sample)", "Purchase order 4411 from Ravi needs your approval today"),
+                ChatNotice("s6", now - 40 * MIN, "com.transsion.sample.oa", "Transsioner", "Leave request (sample)", "Ravi asked for leave on Friday"),
+                ChatNotice("s7", now - 55 * MIN, "com.google.android.gm", "Gmail", "Invoice December (sample)", "Your invoice from Acme is ready", category = "email"),
+                ChatNotice("s8", now - 3 * MIN, "com.spotify.music", "Spotify", "Now playing", "Sample song", category = "transport"),
             ),
             calls = listOf(
                 MissedCall("+15550100", "Mum (sample)", now - 35 * MIN),

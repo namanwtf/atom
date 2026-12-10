@@ -422,7 +422,11 @@ class Agent(
                 control.checkpoint()
                 emit(AgentEvent.ToolStarted(call))
                 val started = System.nanoTime()
-                val result = execute(call, ctx, control)
+                val result = execute(
+                    call, ctx, control,
+                    userWords = { userWords(state) },
+                    firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
+                )
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
                 checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
@@ -695,6 +699,9 @@ class Agent(
         fun estimated(): Int = ContextPacker.measure(config.systemPrompt, convo, config.packing) + toolTokens
 
         fun used(): Int = if (lastReported > 0) lastReported + sinceReport else estimated()
+
+        /** Whether a message was already turned back once this run because the user asked only for a call. */
+        var steeredToCall = false
     }
 
     private suspend fun FlowCollector<AgentEvent>.append(state: RunState, message: ChatMessage, info: MessageInfo) {
@@ -878,7 +885,17 @@ class Agent(
         }
     }
 
-    private suspend fun execute(call: ToolCall, ctx: ToolContext, control: RunControl): ToolResult {
+    /** What the user wrote in this conversation (not ATOM's own notes within a turn), for [Recipients]. */
+    private fun userWords(state: RunState): String =
+        state.convo.filter { it.role == atom.core.llm.Role.User && !it.midTurn }.joinToString("\n") { it.text }
+
+    private suspend fun execute(
+        call: ToolCall,
+        ctx: ToolContext,
+        control: RunControl,
+        userWords: () -> String = { "" },
+        firstCallSteer: () -> Boolean = { false },
+    ): ToolResult {
         val tool = tools[call.name]
             ?: return ToolResult.error("Unknown tool '${call.name}'. Available: ${exposure.specs().joinToString { it.name }}")
         exposure.onCall(call.name)
@@ -891,7 +908,20 @@ class Agent(
 
         if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
-        val risk = runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
+        // A message or call to someone the user never named asks first, whatever the tool's own risk. A message when
+        // the user asked only for a call is turned back to the model once (small models text "Call 5551234" instead of
+        // calling); if the model sends it again, the user is asked.
+        val words by lazy(LazyThreadSafetyMode.NONE) { userWords() }
+        val recipient = Recipients.recipient(call.name, args)
+        val unnamed = recipient?.takeUnless { Recipients.named(it, words) }?.let { Recipients.ask(call.name, it, args) }
+        val callOnly = unnamed == null && recipient != null && Recipients.callOnly(call.name, words)
+        if (callOnly && firstCallSteer()) return ToolResult.error(Recipients.steerToCall(recipient!!))
+        val question = unnamed ?: if (callOnly) Recipients.askCallOnly(call.name, recipient, args) else null
+        if (question != null && !ctx.approve(ApprovalRequest(question))) {
+            return ToolResult.error("The user declined this action. Do not retry it; ask or choose another approach.")
+        }
+
+        val risk = if (question != null) Risk.Act else runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
         if (risk == Risk.Sensitive) {
             val request = runCatching { tool.approvalRequest(args) }.getOrNull()
                 ?: ApprovalRequest(tool.approvalText(args) ?: describe(call))

@@ -7,4 +7,6 @@
     <cache-path name="reports" path="reports/" />
     <!-- take_photo: the camera app writes the photo here; it is read once and deleted. -->
     <cache-path name="captures" path="captures/" />
+    <!-- Take photo in the chat's + menu: the camera app writes here; ATOM keeps a smaller copy and deletes this. -->
+    <cache-path name="chat_camera" path="chat_camera/" />
 </paths>

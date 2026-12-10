@@ -1,5 +1,6 @@
 package atom.automation.system
 
+import atom.core.io.AtRest
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -121,22 +122,15 @@ internal class AutomationRuntime private constructor(context: Context) {
     }
 
     private fun load(): Snapshot = runCatching {
-        if (!file.exists()) Snapshot() else RuleJson.json.decodeFromString(Snapshot.serializer(), file.readText())
+        if (!file.exists()) Snapshot() else RuleJson.json.decodeFromString(Snapshot.serializer(), AtRest.readText(file))
     }.getOrElse {
         runCatching { file.copyTo(File(file.parentFile, "state.broken.json"), overwrite = true) }
         Snapshot()
     }
 
+    /** Sealed with the at-rest key ([AtRest]); written whole or not at all. */
     private fun save(s: Snapshot) {
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, "state.json.tmp")
-            tmp.writeText(RuleJson.json.encodeToString(Snapshot.serializer(), s))
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
-            }
-        }
+        runCatching { AtRest.writeTextAtomic(file, RuleJson.json.encodeToString(Snapshot.serializer(), s)) }
     }
 
     private inner class TaskBridge : TaskPorts {

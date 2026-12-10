@@ -24,6 +24,8 @@ class AtomApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before any store is opened: chats, memory, routines and the notification history are sealed with this key.
+        atom.app.data.AtRestKey.install(this)
         graph = AppGraph(this)
         graph.notifications.createChannels()
         Atom.install(graph.tasks)
@@ -52,6 +54,9 @@ class AtomApp : Application() {
         }
 
         graph.appScope.launch { runCatching { graph.settings.applyNewInstallDefaults() } }
+
+        // Data saved in plain text by an earlier version is sealed with the at-rest key (atom.core.io.AtRest).
+        graph.appScope.launch(Dispatchers.IO) { runCatching { atom.app.data.SealOld.run(this@AtomApp, graph) } }
 
         // Work a crash or kill cut short is restored (and marked interrupted) before anything else touches it.
         graph.appScope.launch { graph.tasks.recover() }

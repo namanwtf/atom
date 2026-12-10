@@ -144,19 +144,22 @@ internal object LearnedSteps {
     @Serializable
     private data class FileDto(val routines: List<Routine> = emptyList())
 
-    fun load(file: File): List<Routine> =
-        runCatching { json.decodeFromString(FileDto.serializer(), file.readText()).routines }.getOrDefault(emptyList())
-
-    fun save(file: File, routines: List<Routine>) {
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(json.encodeToString(FileDto.serializer(), FileDto(routines)))
-            if (!tmp.renameTo(file)) {
-                file.writeText(tmp.readText())
-                tmp.delete()
-            }
+    fun load(file: File): List<Routine> {
+        val text = try {
+            atom.core.io.AtRest.readTextOrNull(file) ?: return emptyList()
+        } catch (e: atom.core.io.AtRest.Unreadable) {
+            // Kept aside rather than overwritten by the next save.
+            atom.core.io.AtRest.setAside(file)
+            return emptyList()
+        } catch (e: Exception) {
+            return emptyList()
         }
+        return runCatching { json.decodeFromString(FileDto.serializer(), text).routines }.getOrDefault(emptyList())
+    }
+
+    /** Sealed with the at-rest key (see atom.core.io.AtRest). */
+    fun save(file: File, routines: List<Routine>) {
+        runCatching { atom.core.io.AtRest.writeTextAtomic(file, json.encodeToString(FileDto.serializer(), FileDto(routines))) }
     }
 
     private val OPENED = Regex("""^Opened (.+?) \(""")

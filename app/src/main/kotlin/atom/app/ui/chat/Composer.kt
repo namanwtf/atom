@@ -86,6 +86,7 @@ internal class ComposerCallbacks(
     val onCancelEdit: () -> Unit,
     val onRemoveAttachment: (Attachment) -> Unit,
     val onPickImages: () -> Unit,
+    val onTakePhoto: () -> Unit,
     val onPickFiles: () -> Unit,
     val onPickFolder: () -> Unit,
     val onEnterPath: () -> Unit,
@@ -283,6 +284,10 @@ private fun AttachButton(callbacks: ComposerCallbacks) {
             MenuAction(stringResource(R.string.attach_image), ChatGlyphs.Image) {
                 open = false
                 callbacks.onPickImages()
+            }
+            MenuAction(stringResource(R.string.attach_camera), ChatGlyphs.Camera) {
+                open = false
+                callbacks.onTakePhoto()
             }
             MenuAction(stringResource(R.string.attach_file), ChatGlyphs.File) {
                 open = false

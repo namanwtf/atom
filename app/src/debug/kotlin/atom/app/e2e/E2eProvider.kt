@@ -261,10 +261,18 @@ class E2eProvider : ContentProvider() {
                 atom.app.today.TodayWidgets.refresh(ctx)
                 "today sample ${if (on) "on" else "off"}"
             }
+            // "today_story" --arg off turns the day's story off and forgets it (it is switched on from the Today screen).
+            "today_story" -> {
+                if (arg.equals("off", ignoreCase = true)) atom.app.today.DayStories.turnOff(ctx) else atom.app.today.TodayPrefs(ctx).storyOn = true
+                "today story ${atom.app.today.TodayPrefs(ctx).storyOn}"
+            }
+            // The model's last story reply, on one line without commas (the runner reads up to the first comma).
+            "today_reply" -> atom.app.today.DayStories.lastReply.orEmpty().replace(",", ";").replace("\n", " / ").take(1500).ifEmpty { "none" }
             "today" -> runBlocking(Dispatchers.IO) {
                 val (_, m) = atom.app.today.TodaySource.model(ctx)
                 // Chats first, without previews: the e2e runner reads the result up to the first comma.
-                "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | " + atom.app.today.BriefText.title(m)
+                "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | apps=" + m.apps.joinToString("; ") { "${it.app} (${it.count})" } +
+                    " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } + " | " + atom.app.today.BriefText.title(m)
             }
             "today_brief" -> runBlocking(Dispatchers.IO) {
                 atom.app.today.MorningBrief.post(ctx)
@@ -393,6 +401,17 @@ class E2eProvider : ContentProvider() {
         checkCaller()
         val ctx = context ?: error("no context")
         val dir = File(ctx.cacheDir, "e2e").apply { mkdirs() }
+        // content://<authority>/plain/<path under files/>: that file opened from its at-rest seal (empty when it is
+        // missing), so tests can check what was saved. Only plain relative paths inside files/ are accepted.
+        val segments = uri.pathSegments
+        if (segments.firstOrNull() == "plain") {
+            val rel = segments.drop(1)
+            require(rel.isNotEmpty() && rel.none { it.isEmpty() || it == "." || it == ".." }) { "bad path" }
+            val source = File(ctx.filesDir, rel.joinToString("/"))
+            val out = File(dir, "plain.txt")
+            out.writeText(if (source.isFile) runCatching { atom.core.io.AtRest.readText(source) }.getOrDefault("") else "")
+            return ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
         val file = File(dir, "state.json")
         file.writeText(state().toString())
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -511,7 +530,7 @@ class E2eProvider : ContentProvider() {
     /** The automation engine's own saved state, as written (it lives in the automation module, internal there). */
     private fun scheduledTasks(): JSONArray {
         val file = File(context!!.filesDir, "atom4_automation/state.json")
-        val raw = runCatching { file.readText() }.getOrNull() ?: return JSONArray()
+        val raw = runCatching { atom.core.io.AtRest.readText(file) }.getOrNull() ?: return JSONArray()
         val tasks = runCatching { JSONObject(raw).optJSONArray("tasks") }.getOrNull() ?: return JSONArray()
         return JSONArray().apply {
             for (i in 0 until tasks.length()) {

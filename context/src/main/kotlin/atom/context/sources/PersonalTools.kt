@@ -239,8 +239,12 @@ internal class PersonalTools(context: Context) {
     ) { args, _ ->
         guarded {
             app.requirePermission(Manifest.permission.READ_CONTACTS, what = "Searching contacts")
+            val query = args.string("name")
+            // A small model asked to "Call 5551234" searched contacts for the number, found no name and gave up. A
+            // number needs no contact: say so, and still name a saved contact that has it.
+            if (query.none(Char::isLetter) && query.count(Char::isDigit) >= 3) return@guarded numberLookup(query)
             val (limit, offset) = limitOffset(args)
-            val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(args.string("name")))
+            val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(query))
             val slice = withContext(Dispatchers.IO) {
                 Slice.fromCursor(
                     cr.query(uri, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY), null, null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
@@ -250,6 +254,19 @@ internal class PersonalTools(context: Context) {
             val withDetails = withContext(Dispatchers.IO) { slice.items.map { (id, name) -> "[contact:$id] $name" + contactDetails(id, short = true) } }
             ToolResult.sensitive(Slice(withDetails, slice.offset, slice.total, slice.limit).render("contacts") { it })
         }
+    }
+
+    private suspend fun numberLookup(number: String): ToolResult {
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+        val names = withContext(Dispatchers.IO) {
+            cr.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { c ->
+                buildList { while (c.moveToNext() && size < 5) c.getString(0)?.takeIf { it.isNotBlank() }?.let(::add) }
+            }.orEmpty().distinct()
+        }
+        val use = "$number is a phone number: to call or text it, pass it as to to phone_call or send_message directly; " +
+            "no contact is needed."
+        return if (names.isEmpty()) ToolResult.ok("No saved contact has the number $number. $use")
+        else ToolResult.sensitive("Saved as: ${names.joinToString()}. $use")
     }
 
     fun contactDetails(id: Long, short: Boolean): String {

@@ -813,8 +813,11 @@ def s_bubble(res):
     anchor = mic or send
     sh(f"input tap {max(60, anchor[0] - 260)} {(anchor[1] + anchor[3]) // 2}")
     time.sleep(2)
-    sh("input text 'What%sis%s2%splus%s2?'")
-    time.sleep(2)
+    # One long `input text` can lose its tail on the slow emulator (a run showed "What is 2 plu"), so the text is
+    # typed a few characters at a time and typed again if the field does not hold all of it.
+    typed = type_steadily("What is 2 plus 2?")
+    res.notes.append(f"typed: {typed!r}")
+    time.sleep(1)
     shot(f"{res.key}_typed")
     known = run_ids()
     w = Watch(known)
@@ -1652,8 +1655,18 @@ def open_conversation(conversation_id, wait=5):
     time.sleep(wait)
 
 
+def saved_file(path):
+    """A file under the app's files/ folder as saved, opened from its at-rest encryption by the debug provider ("" when
+    it is missing). The raw file on disk is sealed, so `run-as cat` would only show ciphertext."""
+    try:
+        return adb("exec-out", "content", "read", "--uri", f"{AUTHORITY}/plain/{path}", timeout=60).decode(errors="replace")
+    except Exception as e:
+        log(f"saved file {path} unreadable: {e}")
+        return ""
+
+
 def saved_conversation(conversation_id):
-    return sh(f"run-as {PKG} cat files/atom4_conversations/{conversation_id}.json 2>/dev/null")
+    return saved_file(f"atom4_conversations/{conversation_id}.json")
 
 
 def on_screen():
@@ -2227,7 +2240,8 @@ def s_share_text(res):
 
 
 def memory_text():
-    return sh(f"run-as {PKG} sh -c 'cat $(find files -name MEMORY.md 2>/dev/null | head -1) 2>/dev/null'")
+    path = sh(f"run-as {PKG} sh -c 'find files -name MEMORY.md 2>/dev/null | head -1'").strip()
+    return saved_file(path[len("files/"):]) if path.startswith("files/") else ""
 
 
 def s_memory(res):
@@ -2458,9 +2472,9 @@ def s_parallel(res):
     """zi. Two tasks at once in two conversations: the running-task notification counts both, and both finish."""
     known = run_ids()
     freeze_clock()
-    send_prompt("Reply with just the word ONE.")
+    send_prompt("Without using any tools, say just the word ONE.")
     time.sleep(4)
-    send_prompt("Reply with just the word TWO.")
+    send_prompt("Without using any tools, say just the word TWO.")
     time.sleep(4)
     sh("input keyevent KEYCODE_HOME")
     both, counted = [], False
@@ -2941,6 +2955,123 @@ def start_shizuku():
     return out.strip()[-300:]
 
 
+def s_chat_camera(res):
+    """zt. Take photo in the chat's + menu: the phone's camera app opens, and the photo taken there comes back as an
+    image attachment in the composer. No model."""
+    launch(wait=4)
+    clear_composer()
+    plus = find("^Attach$")
+    if not res.check(plus is not None, "the + button"):
+        return
+    tap_bounds(plus)
+    time.sleep(1.5)
+    item = find("^Take photo$")
+    if not res.check(item is not None, "Take photo is in the + menu"):
+        return
+    tap_bounds(item)
+    time.sleep(6)
+    top = resumed_activity()
+    if not res.check(PKG not in top, f"a camera app opened ({top[:140]})"):
+        shot(f"e2e_{res.key}_no_camera")
+        return
+    # A camera app's first start can ask for its own permissions or show a tip first.
+    for _ in range(4):
+        b = find("^(While using the app|Only this time|Allow|Next|Got it|OK|Skip)$")
+        if not b:
+            break
+        tap_bounds(b)
+        time.sleep(2)
+    shot(f"e2e_{res.key}_camera")
+    # The shutter: the camera key, else the shutter button by its description. Then the review screen's Done.
+    done = None
+    for attempt in range(4):
+        if attempt == 0:
+            sh("input keyevent KEYCODE_CAMERA")
+        else:
+            b = find("(?i)^(shutter|take photo|capture|take picture)$")
+            if b:
+                tap_bounds(b)
+        time.sleep(4)
+        if PKG in resumed_activity():
+            break
+        done = find("(?i)^(done|ok|save|use photo|confirm)$")
+        if done:
+            tap_bounds(done)
+            time.sleep(4)
+            break
+    shot(f"e2e_{res.key}_back")
+    res.check(PKG in resumed_activity(), f"back in ATOM after the photo ({resumed_activity()[:120]})")
+    chip = None
+    for _ in range(5):
+        chip = find("^Camera photo$")
+        if chip:
+            break
+        time.sleep(1)
+    res.check(chip is not None, "the photo is attached in the composer as Camera photo")
+    leftovers = sh(f"run-as {PKG} sh -c 'ls cache/chat_camera 2>/dev/null'").split()
+    res.check(not leftovers, f"the camera's full-size file was deleted ({leftovers})")
+    remove = find("^Remove$")
+    if remove:
+        tap_bounds(remove)
+        time.sleep(1)
+
+
+def s_today_apps(res):
+    """zu. Today across apps, with clearly fake sample data: a work app's and mail's notifications are listed under
+    From your apps (music is left out), and once "Tell me what needs me today" is on, the model writes the day's
+    story from every app; it shows first on Today."""
+    call("today_sample", "on")
+    try:
+        out = call("today")
+        res.notes.append(f"today: {out[:240]}")
+        res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
+        res.check("Spotify" not in out, "music playing is left out")
+        launch("today", wait=4)
+        shot(f"e2e_{res.key}_today")
+        # The section sits below the calendar and the chats: scroll down to it, then back to the top.
+        seen = set(on_screen())
+        for _ in range(4):
+            if "From your apps" in seen and any(s.startswith("Transsioner") for s in seen):
+                break
+            sh("input swipe 540 1800 540 600 300")
+            time.sleep(1.5)
+            seen.update(on_screen())
+        shot(f"e2e_{res.key}_apps")
+        res.check("From your apps" in seen, "the From your apps section shows")
+        res.check(any(s.startswith("Transsioner") for s in seen), "with the work app")
+        # Back to the top, where the offer is (reopening Today keeps the scroll position).
+        offer = find("^Tell me what needs me today$")
+        for _ in range(6):
+            if offer is not None:
+                break
+            sh("input swipe 540 600 540 1800 300")
+            time.sleep(1.5)
+            offer = find("^Tell me what needs me today$")
+        if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
+            return
+        tap_bounds(offer)
+        story = ""
+        end = time.time() + 420
+        while time.time() < end:
+            time.sleep(10)
+            story = call("today").split("story=", 1)[-1].split(" | ", 1)[0]
+            if story.strip():
+                break
+        log(f"  story: {story[:300]!r}")
+        res.notes.append("model reply: " + call("today_reply")[:600])
+        res.check(bool(story.strip()), f"the model wrote the day's story ({story[:160]!r})")
+        res.check("[" in story and "]" in story, "each line names its app")
+        launch("today", wait=4)
+        shown = on_screen()
+        shot(f"e2e_{res.key}_story")
+        res.check(any(s == "Your day so far" for s in shown), "Your day so far shows on Today")
+        launch(wait=4)
+        res.check(app_alive(), "app alive")
+    finally:
+        call("today_story", "off")
+        call("today_sample", "off")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3127,6 +3258,8 @@ SCENARIOS = [
     # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
     ("zr", "Send a photo: send_file shares it with the SMS app and taps Send itself", s_send_file, False),
     ("zs", "Hidden screen with Shizuku: Settings runs and is read off screen, the main screen stays", s_shizuku_background, False),
+    ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
+    ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3203,7 +3336,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

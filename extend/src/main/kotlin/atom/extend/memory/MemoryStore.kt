@@ -1,5 +1,6 @@
 package atom.extend.memory
 
+import atom.core.io.AtRest
 import atom.extend.Files
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,7 @@ sealed interface MemoryEdit {
 }
 
 /**
- * The single MEMORY.md. Every write goes through one lock and checks the content hash the writer started from,
+ * The single MEMORY.md, sealed at rest ([AtRest]). Every write goes through one lock and checks the content hash the writer started from,
  * so neither the editor nor the agent can silently overwrite a change it has not seen.
  */
 class MemoryStore(dir: File) {
@@ -84,17 +85,26 @@ class MemoryStore(dir: File) {
         if (size > MemoryText.MAX_BYTES) {
             return MemoryEdit.Rejected("MEMORY.md would be ${size / 1024} KiB; the limit is 1 MiB. Shorten or remove old entries.")
         }
-        Files.writeAtomic(file, text)
+        AtRest.writeTextAtomic(file, text)
         _state.value = state(text, _state.value.enabled)
         stamp = file.lastModified() to file.length()
         return MemoryEdit.Saved(_state.value)
     }
 
     private fun readDisk(enabled: Boolean): MemoryState {
-        val text = Files.readOrNull(file) ?: MemoryText.TEMPLATE.also { Files.writeAtomic(file, it) }
+        val text = try {
+            AtRest.readTextOrNull(file)
+        } catch (e: AtRest.Unreadable) {
+            // Kept as MEMORY.md.unreadable instead of being overwritten.
+            AtRest.setAside(file)
+            null
+        } ?: MemoryText.TEMPLATE.also { AtRest.writeTextAtomic(file, it) }
         stamp = file.lastModified() to file.length()
         return state(text, enabled)
     }
+
+    /** Seals a MEMORY.md written before encryption at rest. */
+    suspend fun sealOld(): Boolean = mutex.withLock { runCatching { AtRest.sealInPlace(file) }.getOrDefault(false) }
 
     private fun settings(): Settings =
         Files.readOrNull(settingsFile)?.let { runCatching { json.decodeFromString(Settings.serializer(), it) }.getOrNull() } ?: Settings()

@@ -40,7 +40,40 @@ class TodayPrefs(context: Context) {
         get() = prefs.getBoolean(WIDGETS_ON, false)
         set(value) = prefs.edit().putBoolean(WIDGETS_ON, value).apply()
 
+    /** "Your day so far" is on: the user agreed that today's notifications go to their model ([DayStories]). */
+    var storyOn: Boolean
+        get() = prefs.getBoolean(STORY_ON, false)
+        set(value) = prefs.edit().putBoolean(STORY_ON, value).apply()
+
+    /** The kept story, one "app<TAB>package<TAB>text" line per item, sealed at rest (atom.core.io.AtRest). */
+    var story: List<StoryLine>
+        get() = atom.core.io.AtRest.openTextOr(prefs.getString(STORY, null).orEmpty(), "").lines().mapNotNull { line ->
+            val p = line.split('\t')
+            if (p.size == 3 && p[2].isNotBlank()) StoryLine(p[0], p[2], p[1].ifBlank { null }) else null
+        }
+        set(value) = prefs.edit().putString(
+            STORY,
+            atom.core.io.AtRest.sealText(
+                value.joinToString("\n") { l ->
+                    listOf(l.app, l.packageName.orEmpty(), l.text).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
+                },
+            ),
+        ).apply()
+
+    /** When the kept story was written, and the newest notification it read. */
+    var storyAt: Long
+        get() = prefs.getLong(STORY_AT, 0L)
+        set(value) = prefs.edit().putLong(STORY_AT, value).apply()
+
+    var storyBasis: Long
+        get() = prefs.getLong(STORY_BASIS, 0L)
+        set(value) = prefs.edit().putLong(STORY_BASIS, value).apply()
+
     companion object {
+        private const val STORY_ON = "story_on"
+        private const val STORY = "story"
+        private const val STORY_AT = "story_at"
+        private const val STORY_BASIS = "story_basis"
         private const val NAME = "atom4_today"
         private const val BRIEF_ON = "brief_on"
         private const val BRIEF_MINUTE = "brief_minute"

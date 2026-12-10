@@ -94,7 +94,7 @@ object TodayWidgets {
                 val ids = ids(app)
                 if (ids.isNotEmpty()) {
                     val (inputs, model) = TodaySource.model(app)
-                    val rows = TodayRows.top(model, inputs.now, inputs.zone, TodaySource.use24h(app))
+                    val rows = TodayRows.top(model, inputs.now, inputs.zone, TodaySource.use24h(app), story = DayStories.cached(app))
                     val views = views(app, rows, TodayFormat.day(inputs.now, inputs.zone))
                     runCatching { AppWidgetManager.getInstance(app).updateAppWidget(ids, views) }
                 }

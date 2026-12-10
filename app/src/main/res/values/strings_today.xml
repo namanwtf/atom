@@ -35,6 +35,18 @@
     <string name="today_brief_public">Your day is ready</string>
     <string name="today_ask_atom">Ask ATOM</string>
     <string name="today_widget_label">ATOM Today</string>
+    <string name="today_story">Your day so far</string>
+    <string name="today_story_refresh">Refresh</string>
+    <string name="today_story_offer">Tell me what needs me today</string>
+    <string name="today_story_offer_summary">ATOM reads today\'s notifications from all your apps (work apps, Slack, WhatsApp, mail) and writes the few things that need you. Your model reads them, so they go to its provider. Turn off any time below.</string>
+    <string name="today_story_turn_on">Turn on</string>
+    <string name="today_story_writing">Reading today\'s notifications…</string>
+    <string name="today_story_nothing">Nothing needs you right now.</string>
+    <string name="today_story_no_model">It could not be written just now. Check that a model is chosen and online, then tap Refresh.</string>
+    <string name="today_story_switch">What needs me, with AI</string>
+    <string name="today_story_switch_summary">Your model reads today\'s notifications and writes the few things that need you. At most every 20 minutes, only while ATOM is open and something new came in.</string>
+    <string name="today_apps">From your apps</string>
+    <string name="today_app_count">%1$s · %2$d new</string>
     <string name="today_widget_description">Your next events, chats waiting and what ATOM has coming up.</string>
     <string name="today_widget_empty">Nothing waiting right now.</string>
 </resources>

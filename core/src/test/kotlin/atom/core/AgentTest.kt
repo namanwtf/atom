@@ -109,6 +109,62 @@ class AgentTest {
         assertTrue(finished.result.isError)
     }
 
+    /** Stands in for the phone's send_message: counts what it would have sent. */
+    private class SendTool : Tool {
+        var runs = 0
+        override val risk = Risk.Act
+        override val spec = ToolSpec(
+            "send_message", "Send a text",
+            schema { string("to", "who", required = true); string("text", "what", required = true) },
+        )
+        override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+            runs++
+            return ToolResult.ok("sent")
+        }
+    }
+
+    private fun send(id: String) =
+        LlmEvent.ToolCallReady(ToolCall(id, "send_message", """{"to":"5551234","text":"I'm on my way."}"""))
+
+    @Test
+    fun aTextWhenTheUserAskedOnlyForACallIsTurnedBackThenAsked() = runTest {
+        // A small model texted "Call 5551234" instead of calling. The first try is turned back to the model with
+        // nothing sent and nothing asked; a second try asks the user, and a no sends nothing.
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(send("c1"), LlmEvent.Finished(FinishReason.ToolCalls)),
+                listOf(send("c2"), LlmEvent.Finished(FinishReason.ToolCalls)),
+                listOf(LlmEvent.TextDelta("ok"), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+        )
+        val tool = SendTool()
+        val ctx = FixedContext(approve = false)
+        val events = Agent(engine, ToolRegistry(listOf(tool)), config()).run(listOf(ChatMessage.user("Call 5551234")), ctx).toList()
+
+        val results = events.filterIsInstance<AgentEvent.ToolFinished>().map { it.result }
+        assertEquals(2, results.size)
+        assertTrue(results[0].isError && "phone_call" in results[0].text, results[0].text)
+        assertTrue(results[1].isError && "declined" in results[1].text, results[1].text)
+        assertEquals(1, ctx.asked)
+        assertEquals(0, tool.runs)
+    }
+
+    @Test
+    fun aTextTheUserAskedForGoesOutWithoutAQuestion() = runTest {
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(send("c1"), LlmEvent.Finished(FinishReason.ToolCalls)),
+                listOf(LlmEvent.TextDelta("sent"), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+        )
+        val tool = SendTool()
+        val ctx = FixedContext(approve = false)
+        Agent(engine, ToolRegistry(listOf(tool)), config()).run(listOf(ChatMessage.user("Text 5551234 I'm on my way")), ctx).toList()
+
+        assertEquals(0, ctx.asked)
+        assertEquals(1, tool.runs)
+    }
+
     @Test
     fun stopsAtStepLimitAndNudgesRepeats() = runTest {
         val engine = ScriptedEngine(listOf(listOf(call("same"), LlmEvent.Finished(FinishReason.ToolCalls))))

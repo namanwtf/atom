@@ -96,6 +96,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -276,6 +277,21 @@ fun ChatScreen(
         if (uris.isNotEmpty()) vm.addFiles(context, uris)
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(vm::addFolder) }
+    // Take photo: the camera app writes into a file of ATOM's; its path survives the activity being recreated meanwhile.
+    var cameraFile by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val path = cameraFile
+        cameraFile = null
+        if (path != null) vm.addCameraPhoto(context, java.io.File(path), taken)
+    }
+    fun takePhoto() {
+        val (file, uri) = atom.web.files.ChatCamera.newPhoto(context)
+        cameraFile = file.path
+        runCatching { camera.launch(uri) }.onFailure {
+            cameraFile = null
+            Toast.makeText(context, context.getString(R.string.attach_no_camera), Toast.LENGTH_SHORT).show()
+        }
+    }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri: Uri? ->
         val id = exportId
         exportId = null
@@ -392,6 +408,7 @@ fun ChatScreen(
         onCancelEdit = vm::cancelEdit,
         onRemoveAttachment = vm::removeAttachment,
         onPickImages = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onTakePhoto = ::takePhoto,
         onPickFiles = { filePicker.launch(arrayOf("*/*")) },
         onPickFolder = { folderPicker.launch(null) },
         onEnterPath = { showPath = true },
@@ -1358,7 +1375,14 @@ private fun TodayCard(rows: List<atom.app.today.WidgetRow>, onOpen: () -> Unit) 
         rows.forEach { r ->
             Spacer(Modifier.height(8.dp))
             Column(Modifier.padding(start = 38.dp)) {
-                Text(r.title, fontSize = 13.5.sp, lineHeight = 18.sp, color = colors.onSurface.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    r.title,
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = colors.onSurface.copy(alpha = 0.88f),
+                    maxLines = if (r.kind == atom.app.today.WidgetRow.Kind.Story) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (r.detail.isNotBlank()) {
                     Text(r.detail, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

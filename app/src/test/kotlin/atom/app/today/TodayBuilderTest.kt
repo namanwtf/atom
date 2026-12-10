@@ -337,6 +337,76 @@ class TodayBuilderTest {
         assertTrue(TodayRows.top(TodayModel(), now, utc, use24h = true).isEmpty())
     }
 
+    // ---- From your apps ----------------------------------------------------------------------------
+
+    @Test
+    fun workAppsAndMailShowUnderTheirAppNotNoise() {
+        val now = at("2026-12-08T10:00")
+        val m = TodayBuilder.build(
+            inputs(
+                now,
+                notices = listOf(
+                    chat("t1", now - 30 * min, "Leave request", "Ravi asked for leave on Friday", pkg = "com.transsion.oa", app = "Transsioner", category = null),
+                    chat("t2", now - 10 * min, "Approval pending", "Purchase order 4411 needs you", pkg = "com.transsion.oa", app = "Transsioner", category = null),
+                    chat("g1", now - 20 * min, "Invoice December", "Your invoice is ready", pkg = "com.google.android.gm", app = "Gmail", category = "email"),
+                    chat("n1", now - min, "Playing", "Song", pkg = "com.spotify.music", app = "Spotify", category = "transport"),
+                    chat("n2", now - min, "50% off", "Shop now", pkg = "com.shop", app = "Shop", category = "promo"),
+                    chat("n3", now - min, "Downloading", "file.zip", pkg = "com.android.providers.downloads", app = "Downloads", category = null),
+                    chat("w1", now - min, "Ana", "Lunch?"),
+                ),
+            ),
+        )
+        assertEquals(listOf("Transsioner", "Gmail"), m.apps.map { it.app })
+        assertEquals(2, m.apps[0].count)
+        assertEquals("Approval pending", m.apps[0].title)
+        assertEquals(listOf("Ana"), m.messages.map { it.person })
+        assertEquals("Today: 1 chat waiting, 2 apps with news", BriefText.title(m))
+    }
+
+    @Test
+    fun anAppOpenedSinceIsNotNews() {
+        val now = at("2026-12-08T10:00")
+        val m = TodayBuilder.build(
+            inputs(
+                now,
+                notices = listOf(chat("t1", now - 30 * min, "Leave request", "Ravi", pkg = "com.transsion.oa", app = "Transsioner", category = null)),
+                lastOpened = mapOf("com.transsion.oa" to now - 5 * min),
+            ),
+        )
+        assertTrue(m.apps.isEmpty())
+    }
+
+    @Test
+    fun severalBirthdaysShareOneRowAfterTimedEvents() {
+        val now = at("2026-12-08T10:00")
+        val m = TodayBuilder.build(
+            inputs(
+                now,
+                events = listOf(
+                    allDay(1, "Alejandro Gallardo's birthday", "2026-12-08"),
+                    allDay(2, "Kaajal Vashisht's birthday", "2026-12-08"),
+                    allDay(3, "Varshu Surukutla's birthday", "2026-12-08"),
+                    timed(4, "Design review", "2026-12-08T15:00", 30),
+                ),
+                notices = listOf(chat("t1", now - min, "Approval pending", "PO 4411", pkg = "com.transsion.oa", app = "Transsioner", category = null)),
+            ),
+        )
+        val rows = TodayRows.top(m, now, utc, use24h = true)
+        assertEquals(listOf("Design review", "Transsioner", "Birthdays: Alejandro Gallardo, Kaajal Vashisht, Varshu Surukutla"), rows.map { it.title })
+        assertEquals("Approval pending: PO 4411", rows[1].detail)
+    }
+
+    @Test
+    fun theStoryComesFirstOnTheCard() {
+        val now = at("2026-12-08T10:00")
+        val m = TodayBuilder.build(inputs(now, events = listOf(timed(1, "Standup", "2026-12-08T11:00", 15))))
+        val story = listOf(StoryLine("Transsioner", "Approve PO 4411 for Ravi"), StoryLine("Slack", "Asha asked for the deck"), StoryLine("Gmail", "Invoice"))
+        val rows = TodayRows.top(m, now, utc, use24h = true, story = story)
+        assertEquals(listOf(WidgetRow.Kind.Story, WidgetRow.Kind.Story, WidgetRow.Kind.Event), rows.map { it.kind })
+        assertEquals("Approve PO 4411 for Ravi", rows[0].title)
+        assertEquals("Transsioner", rows[0].detail)
+    }
+
     // ---- Scheduling helpers ------------------------------------------------------------------------
 
     @Test
