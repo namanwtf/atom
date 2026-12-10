@@ -3010,6 +3010,9 @@ def s_chat_camera(res):
     res.check(chip is not None, "the photo is attached in the composer as Camera photo")
     leftovers = sh(f"run-as {PKG} sh -c 'ls cache/chat_camera 2>/dev/null'").split()
     res.check(not leftovers, f"the camera's full-size file was deleted ({leftovers})")
+    # The copy ATOM keeps is encrypted at rest: it starts with the "ATS" marker, not a JPEG's bytes.
+    head = sh(f"run-as {PKG} sh -c 'f=$(ls -t files/atom4_attachments/*.jpg 2>/dev/null | head -1); [ -n \"$f\" ] && head -c 3 \"$f\"'").strip()
+    res.check(head == "ATS", f"the kept photo is encrypted on the phone (starts {head!r})")
     remove = find("^Remove$")
     if remove:
         tap_bounds(remove)

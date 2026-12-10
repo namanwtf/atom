@@ -79,7 +79,9 @@ internal object SendFile {
         val cutoff = System.currentTimeMillis() - KEEP_MS
         dir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
         val copy = File(dir, file.name.ifBlank { "file" })
-        file.copyTo(copy, overwrite = true)
+        // A photo kept with a chat is encrypted at rest: the app it goes to gets the plain picture.
+        val head = ByteArray(8).let { buf -> buf.copyOf(file.inputStream().use { it.read(buf) }.coerceAtLeast(0)) }
+        if (atom.core.io.AtRest.isSealed(head)) copy.writeBytes(atom.core.io.AtRest.open(file.readBytes())) else file.copyTo(copy, overwrite = true)
         return FileProvider.getUriForFile(app, app.packageName + ".device.files", copy)
     }
 }
