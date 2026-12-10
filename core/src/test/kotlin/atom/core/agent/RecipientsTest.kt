@@ -78,6 +78,13 @@ class RecipientsTest {
         assertEquals(null, Recipients.callRequestTarget("call Sam about dinner"))
         assertEquals(null, Recipients.callRequestTarget("Text Sam that I'll call later"))
         assertEquals(null, Recipients.callRequestTarget("what's the weather"))
+        // As the model gets it: the app adds the time, and steps that worked before, as paragraphs of their own.
+        assertEquals("5551234", Recipients.callRequestTarget("Call 5551234\n\n[Current time: Thursday 10 December 2026, 07:01]"))
+        assertEquals(
+            "mum",
+            Recipients.callRequestTarget("call mum\n\n[Current time: Thu 07:01]\n\n[Steps that worked for a similar request before: call with phone_call. Use them as a guide.]"),
+        )
+        assertEquals(null, Recipients.callRequestTarget("Call mum\n\nand tell her I'm late\n\n[Current time: Thu 07:01]"))
     }
 
     @Test

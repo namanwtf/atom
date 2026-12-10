@@ -99,7 +99,7 @@ internal object Recipients {
      * "Should I proceed with a call or a text message?".
      */
     fun callRequestTarget(request: String): String? {
-        val m = CALL_REQUEST.matchEntire(request.trim()) ?: return null
+        val m = CALL_REQUEST.matchEntire(ownWords(request)) ?: return null
         val target = m.groupValues[1].trim().trimEnd(',', '.', '!', '?').trim()
         val words = WORD.findAll(target.lowercase()).map { it.value }.toList()
         if (words.isEmpty() || words.size > 4) return null
@@ -108,6 +108,13 @@ internal object Recipients {
         if (words.any { it in setOf("and", "then", "about", "to", "if", "when", "after", "before", "later", "tomorrow", "tonight") }) return null
         return target
     }
+
+    /** A paragraph the app adds to the user's message for the model: "[Current time: ...]", "[Steps that worked...]". */
+    private val APP_NOTE = Regex("^\\[.*]$", RegexOption.DOT_MATCHES_ALL)
+
+    /** [request] without the paragraphs the app added to it, so only what the user wrote is left. */
+    private fun ownWords(request: String): String =
+        request.split(Regex("\\n\\s*\\n")).map { it.trim() }.filterNot { it.isEmpty() || APP_NOTE.matches(it) }.joinToString("\n\n")
 
     /** What the model is told, once, when a run asked only to call [target] is ending without phone_call. */
     fun callNotMade(target: String): String =
