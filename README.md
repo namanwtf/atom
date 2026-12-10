@@ -140,6 +140,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Your data is encrypted on the phone:** chats, memory, learned routines, schedules, the notification history and the Today summary are encrypted with a key that never leaves your phone. What you already have is converted on the first start.
 - **Take a photo in chat:** **+ > Take photo** opens the camera and attaches the picture.
 - **No text to someone you didn't name:** if ATOM is about to message or call someone you didn't mention, it asks you first.
+- **"Call" means a call:** when you ask ATOM to call someone and say nothing about a message, it calls them. It won't send a text instead without asking you.
 - **Texts go by SMS when an app is missing:** if you didn't ask for a particular app and it isn't installed, ATOM sends the text by SMS instead of giving up.
 
 <details>
