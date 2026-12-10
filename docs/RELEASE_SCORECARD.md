@@ -34,14 +34,15 @@ plus a small AI model running on the same machine), never on a personal computer
 | Unit tests, debug and release builds, release-hygiene checks (CI) | passed on the last commit; once the release build ran out of memory on the test machine and passed on the rerun |
 | New unit tests | encryption (sealed on disk, old files converted, no key, wrong key, damaged file); reading the day's story; who a message may go to; a text when the user asked for a call (turned back once, then asked; a requested text still sends) |
 | Full phone tests (emulator, three machines) | 44 of 51 scenarios passed, 6 failed, 1 skipped. Every 4.0.21 change that a phone test covers passed. Details below |
-| Targeted phone tests on the fixes | below |
+| Targeted phone tests on the fixes | zq, calling, passed on the final code; zo sent its text in one step on the final code. Details below |
 
 ### Phone test results
 
 - **What 4.0.21 changed passed.** zu, Today across apps and the day's story on sample data: passed (the model's
   reply was read into lines). ze, memory: passed, and the saved memory file was read back through the debug-only
   decrypting door, so it is encrypted on disk and readable by ATOM. zt, Take photo: passed. zo, texting a number:
-  passed in the full run and again on the final code. zr, sending a photo: passed. zi, the two-tasks test that once
+  passed in the full run and on the rerun; on the final code the text went out in one step with no question, then the
+  model kept re-checking the Messages app and ran past the time limit. zr, sending a photo: passed. zi, the two-tasks test that once
   texted a test number: passed.
 - **One part of the full run never started:** the emulator's system image failed to download on GitHub's side. It
   was run again on the same code.
@@ -50,9 +51,13 @@ Failures, one by one:
 
 - **zq, calling a number:** the tool alone started the call. With the model, it texted instead of calling (see
   "Call" means a call above). On the next version ATOM asked before that text, both times (the test answers yes to
-  every question by itself). The rerun on the final code is in progress.
+  every question by itself). On the final code it passed: the model again tried to text, ATOM sent nothing and told
+  it to call, and the model called phone_call; the call screen showed, with no question asked. The contact search also
+  now says that a phone number needs no contact (on one rerun the model looked the number up as a name and gave up).
 - **h, the bubble's mini chat:** the test typed its question in one go and the slow emulator kept only "What is 2
-  plu". The test now types a few letters at a time; on the rerun the whole question arrived and was sent. The rerun on the final code is in progress.
+  plu". The test now types a few letters at a time; on both reruns the whole question arrived, Send worked and the
+  run started from the bubble. The small model then took "What is 2 plus 2?" for a task on the screen (it tried to
+  type the sum into the home screen) and ran out of time instead of answering.
 - **zh, a message typed while a task runs:** the message went into the queue in full. The first task asks the model
   to wait four times; the small model kept waiting (12 times), so the queued message had not run when the test
   stopped watching. Nothing in 4.0.21 touches the queue; it passed in 4.0.20.
