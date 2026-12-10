@@ -61,6 +61,9 @@ class RecipientsTest {
         val ask = Recipients.askCallOnly("send_message", "5551234", buildJsonObject { put("text", "I'm on my way.") })
         assertTrue(ask.startsWith("Send \"I'm on my way.\" to 5551234?"), ask)
         assertTrue("asked for a call" in ask, ask)
+        // The model is first told to call instead; nothing is sent.
+        val steer = Recipients.steerToCall("5551234")
+        assertTrue("Nothing was sent" in steer && "phone_call" in steer && "5551234" in steer, steer)
     }
 
     @Test

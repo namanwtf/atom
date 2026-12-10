@@ -71,6 +71,10 @@ internal object Recipients {
         return said.any { it in CALL_WORDS } && said.none { it in MESSAGE_WORDS }
     }
 
+    /** What the model is told, once, when it sends a message where the user asked only for a call. */
+    fun steerToCall(recipient: String): String =
+        "Nothing was sent. The user asked for a call, not a message: call phone_call with to=\"$recipient\" instead."
+
     /** What the user is asked before a [tool] call that sends words when they asked only for a call. */
     fun askCallOnly(tool: String, recipient: String?, args: JsonObject): String {
         val text = (args["text"] as? JsonPrimitive)?.contentOrNull?.trim()?.take(160)
