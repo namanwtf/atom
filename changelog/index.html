@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.6 adds Report a problem, ready-made routines and Make me a website; 4.0.5 brought longer tasks.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.21 brings Today across all your apps, a few lines on what needs you, encryption on the phone and Take photo in chat.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.6 adds Report a problem, ready-made routines and Make me a website; 4.0.5 brought longer tasks.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.21 brings Today across all your apps, a few lines on what needs you, encryption on the phone and Take photo in chat.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.6 adds Report a problem, ready-made routines and Make me a website; 4.0.5 brought longer tasks.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.21 brings Today across all your apps, a few lines on what needs you, encryption on the phone and Take photo in chat.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -49,8 +49,7 @@
     </nav>
   </div>
 </header>
-<!-- RELEASE FLAG: when 4.0.6 is live, change data-latest="4.0.5" to data-latest="4.0.6" on the next line. Nothing else needs editing. -->
-<main id="main" data-latest="4.0.6">
+<main id="main">
 
 <section class="page-head">
   <div class="wrap">
@@ -62,12 +61,271 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.21">
+      <header>
+        <h2>4.0.21</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">10 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Today across all your apps:</strong> Today now lists what came in from your other apps (work apps, mail, Slack and more) under <strong>From your apps</strong>, leaving out music, downloads and system notices. Several birthdays share one line.</li>
+          <li><strong>What needs you, in a few lines:</strong> turn on <strong>Tell me what needs me today</strong> and your model reads the day’s notifications from every app and writes the few things that need you, such as an approval at work or a friend waiting for a reply. Tap a line to ask ATOM to help with it.</li>
+          <li><strong>Your data is encrypted on the phone:</strong> chats, memory, learned routines, schedules, the notification history and the Today summary are encrypted with a key that never leaves your phone. What you already have is converted on the first start.</li>
+          <li><strong>Take a photo in chat:</strong> <strong>+ &gt; Take photo</strong> opens the camera and attaches the picture.</li>
+          <li><strong>No text to someone you didn’t name:</strong> if ATOM is about to message or call someone you didn’t mention, it asks you first.</li>
+          <li><strong>“Call” means a call:</strong> when you ask ATOM to call someone and say nothing about a message, it calls them. It won’t send a text instead without asking you.</li>
+          <li><strong>Texts go by SMS when an app is missing:</strong> if you didn’t ask for a particular app and it isn’t installed, ATOM sends the text by SMS instead of giving up.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.20">
+      <header>
+        <h2>4.0.20</h2>
+        <p class="when">
+          <span class="caption">9 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Send a photo or file works:</strong> in 4.0.19 sending a photo failed before the chat app opened. ATOM now hands the file over correctly, and Google Messages can read it.</li>
+          <li><strong>Tasks on a hidden screen without root:</strong> with Shizuku, ATOM can run a task in another app on a hidden screen while you keep using your phone. Switch on <strong>Settings &gt; Tools &gt; Background virtual display</strong> to use it (rooted phones already had it).</li>
+          <li><strong>Screenshots with marks:</strong> when ATOM looks at a screenshot, it now sees each button marked with its number and a grid of screen positions, so it taps icons without labels, and games, maps and drawings, more accurately.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.19">
+      <header>
+        <h2>4.0.19</h2>
+        <p class="when">
+          <span class="caption">9 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>WhatsApp calls:</strong> “WhatsApp call Mum” or “Video call Priya” starts a WhatsApp voice or video call to the contact and checks the call came up.</li>
+          <li><strong>Send a photo or file in one step:</strong> “Send my last photo to Rahul” finds the photo and sends it on WhatsApp (or as a picture message), then checks it went. Works for videos, PDFs and other files too.</li>
+          <li><strong>Texts confirmed right away in Google Messages:</strong> a sent text was sometimes reported as “not confirmed” because Google Messages keeps showing the text in its box for a moment. ATOM now sees the sent message in the chat and reports it sent.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.18">
+      <header>
+        <h2>4.0.18</h2>
+        <p class="when">
+          <span class="caption">9 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Calls in one step:</strong> “Call Mum” finds the contact and starts the call, then checks the call screen came up. The first time, ATOM opens the dial pad with the number and taps Call itself; allow <strong>Phone calls</strong> once and later calls start straight away.</li>
+          <li><strong>Reply from the notification:</strong> “Reply to Sam: on my way” answers a message that just came in (WhatsApp, Telegram, SMS and other chat apps) through its notification, without opening the app. Needs notification access.</li>
+          <li><strong>Directions in one step:</strong> “Take me to the airport” starts turn-by-turn navigation in Google Maps (driving, walking, two-wheeler or cycling); “by bus” opens the public transport routes.</li>
+          <li><strong>Music in one step:</strong> “Play Arijit Singh on Spotify” starts playing in the app you name (Spotify, YouTube Music, JioSaavn, Gaana and others) and checks it is playing.</li>
+          <li><strong>See and clear learned steps:</strong> <strong>Settings &gt; Advanced &gt; Learned steps</strong> shows how many ATOM keeps and clears them with one tap.</li>
+          <li><strong>The pay, delete and post stop covers every kind of tap:</strong> it now also catches taps aimed at a spot or an area of the screen, not only taps on a named button.</li>
+          <li><strong>A message typed while ATOM works always runs next:</strong> even when the task before it runs out of steps or hits an error. Only <strong>Stop</strong> keeps it waiting.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.17">
+      <header>
+        <h2>4.0.17</h2>
+        <p class="when">
+          <span class="caption">9 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Texts go out in one step:</strong> “Text Sam I’m running late” now sends the message, in SMS, WhatsApp or Telegram, and checks that it left. ATOM no longer asks “shall I send it?” or waits for you to press Send. It asks only when the name fits more than one number.</li>
+          <li><strong>ATOM stops before paying, deleting or posting:</strong> before it taps a button like Pay, Place order, Delete or Post, ATOM shows you what it is about to do and waits for your yes, even when <strong>Ask before taps and typing</strong> is off.</li>
+          <li><strong>Ask about what is in front of you:</strong> “What plant is this?” or “Read this label” opens the camera; you take the photo and ATOM answers from it. The photo is not kept. Needs a model that can see images.</li>
+          <li><strong>Today:</strong> one screen with what is next on your calendar, chats waiting for a reply, missed calls and what ATOM has coming up, plus an “ATOM Today” home-screen widget. An optional morning summary is off until you turn it on.</li>
+          <li><strong>Pop-ups no longer derail a task:</strong> when a “Rate this app” or “Update available” pop-up covers the app, ATOM closes it and carries on.</li>
+          <li><strong>ATOM remembers what worked:</strong> after a phone task that was checked and worked, ATOM keeps the steps (never the text you typed) and uses them as a guide the next time you ask something similar.</li>
+          <li><strong>“Ask ATOM” in the text menu:</strong> select text in any app and pick <strong>Ask ATOM</strong> to start a chat with it.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.16">
+      <header>
+        <h2>4.0.16</h2>
+        <p class="when">
+          <span class="caption">7 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Web search gets results more often:</strong> Bing was answering ATOM’s searches with a page without results, and DuckDuckGo showed ATOM’s off-screen browser a bot check. ATOM now asks both the way a desktop web browser does, which both answer with full results.</li>
+          <li><strong>A search that finds nothing says why:</strong> instead of a bare “no results”, ATOM is told what each search site answered (for example “blocked”, “no answer in time” or “no connection”), so it can explain or try another way. <strong>Settings &gt; Web search and reading &gt; Test</strong> shows the same.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.15">
+      <header>
+        <h2>4.0.15</h2>
+        <p class="when">
+          <span class="caption">6 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>“Hey ATOM” keeps the conversation going:</strong> say “Hey ATOM” again within 10 minutes and it continues the same chat, so you can reply, correct it or add to what you asked. While a job is still running, what you say goes to that job. Tap <strong>New chat</strong> on the panel to start fresh.</li>
+          <li><strong>A fuller, livelier light while you talk to ATOM:</strong> a deep glow of colour flows in from every edge and rises from the bottom of the screen, swells as you speak and keeps moving while ATOM thinks. The thin light shown while ATOM works on your phone stays as it was, so it never gets in the way.</li>
+          <li><strong>Easier to control a running job:</strong> the bar at the top while ATOM works is bigger and solid, with <strong>Talk</strong> and <strong>Stop</strong> right on it. Tap it for large <strong>Type</strong>, <strong>Talk</strong>, <strong>Pause</strong> and <strong>Stop</strong> buttons; approvals open full width with big <strong>Allow</strong> and <strong>Deny</strong> buttons.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.14">
+      <header>
+        <h2>4.0.14</h2>
+        <p class="when">
+          <span class="caption">6 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>A new “Hey ATOM” light:</strong> the glow around the screen is now a thin, bright rim in flowing colour with a soft glow, in place of the old grey frame. The colours move while ATOM listens and the glow swells as you speak. The same light shows while ATOM works on your phone.</li>
+          <li><strong>“Hey ATOM” hears you more reliably:</strong> it was set stricter than it was tested, so shorter or quieter “Hey ATOM”s were often missed; it now answers the way it was tested, and hears you over more room noise. With the screen on it no longer stops listening because of battery saver, a low battery or an app idling with the microphone open, and it recovers by itself if the microphone was briefly unavailable. A new <strong>More sensitive</strong> switch (Settings &gt; Speech &gt; Hey ATOM) makes it answer more often and from farther away.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.13">
+      <header>
+        <h2>4.0.13</h2>
+        <p class="when">
+          <span class="caption">5 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Privacy and voice:</strong> “Hey ATOM” on a locked phone no longer runs the command. It keeps your words and asks you to unlock, and nothing runs until you press send. “Turn off” on the listening notification now stays off. A spoken answer stops when you close the panel or start talking again.</li>
+          <li><strong>Nothing you typed gets lost:</strong> a half-written chat message survives going to Settings or Models and back, and a scheduled task you’re editing survives turning the phone.</li>
+          <li><strong>Saved keys are safer:</strong> a brief phone glitch can no longer wipe your saved API keys and sign-ins.</li>
+          <li><strong>Smart routing behaves:</strong> “Continue” or “yes” stays on the strong model for a big task, easy tasks no longer fail when the offline AI needs downloading again after an update, and voice, bubble and scheduled tasks use Smart routing too.</li>
+          <li><strong>The AI stays out of your terminals:</strong> it can only see and close terminals it opened itself.</li>
+          <li><strong>Phone control:</strong> taps on the background screen land where they should, a busy timed automation no longer wakes the phone over and over, and an automation no longer fires twice when an app re-posts the same notification.</li>
+          <li><strong>Updates when GitHub is busy:</strong> the backup way to check for updates and fetch the offline AI now works when GitHub limits requests.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.12">
+      <header>
+        <h2>4.0.12</h2>
+        <p class="when">
+          <span class="caption">5 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Offline AI, offered up front:</strong> first-run setup now asks, in plain words, whether you want ATOM to run fully offline and answer “Hey ATOM” — a one-time download with the size shown. Say yes and it fetches right there; skip and the app stays light, and you can still turn it on later in Models. It never blocks finishing setup.</li>
+          <li><strong>One app on the downloads page:</strong> the offline AI is no longer a second file sitting next to the app. The app fetches it by itself when you want it, so the downloads page shows only ATOM. Nothing changes on phones that already have it.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.11">
+      <header>
+        <h2>4.0.11</h2>
+        <p class="when">
+          <span class="caption">4 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Smart model routing (you turn it on):</strong> pick a light model for easy work (your free, offline on-device Qwen) and a strong one for hard work, in Settings &gt; Models &gt; Smart model. ATOM reads each request up front and sends it to the right one — a quick alarm, a weather question or reading your messages goes to the light model; coding, sending a message or email, payments, deleting things, or anything big and multi-step goes to the strong one. It stays off until you switch it on.</li>
+          <li><strong>A personal home:</strong> the welcome screen is no longer a fixed list. It builds its suggestions from your own phone — your most-used app, the chat you were last in, the time of day — and never suggests an app you don’t have or a task you never do.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.10">
+      <header>
+        <h2>4.0.10</h2>
+        <p class="when">
+          <span class="caption">29 November 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>ATOM checks its own work:</strong> after each tap, scroll or swipe, ATOM checks the screen really changed. If a tap does nothing, it quietly tries another way, and it only says “done” when something actually happened. At the end it checks the result matches what you asked and says Verified, Not verified or Failed.</li>
+          <li><strong>Every task ends with an answer:</strong> ATOM always tells you how a task went. If it is stopped or cannot finish, it says what it did and what it could not confirm, instead of going silent.</li>
+          <li><strong>It stops on the impossible:</strong> on a request a phone cannot do, ATOM takes stock as it goes and stops with a plain reason, instead of trying forever.</li>
+          <li><strong>See where ATOM taps:</strong> a small light moves to each button just before ATOM taps it, so you can follow along.</li>
+          <li><strong>Evener look:</strong> buttons and cards share one size across the app, so screens line up neatly.</li>
+          <li><strong>The right chat opens:</strong> when ATOM needs you or finishes in the background, tapping the notification opens the conversation it is about, not the last screen you were on.</li>
+          <li><strong>“What was my last notification” just works:</strong> ATOM reads all your notifications when you don’t name an app, instead of giving up.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.9">
+      <header>
+        <h2>4.0.9</h2>
+        <p class="when">
+          <span class="caption">28 November 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>A light that moves:</strong> while ATOM listens, bright comets race round the screen edge and a ripple comes in with every word you say.</li>
+          <li><strong>Frosted glass:</strong> the “Hey ATOM” panel is the same frosted glass as the app, blurring whatever is behind it (Android 12 and later).</li>
+          <li><strong>The chat stays:</strong> after the answer the panel stays open with your conversation and the type bar, so you can keep going. Back, a swipe down, a tap outside or the X closes it. Closing never stops a task that is running.</li>
+          <li>Release titles now say ATOM.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.8">
+      <header>
+        <h2>4.0.8</h2>
+        <p class="when">
+          <span class="caption">28 November 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>“Hey ATOM” on screen:</strong> say “Hey ATOM” and a silver-blue light glows around the screen, your words appear as you speak, and ATOM does the task right there. No guessing after the chime.</li>
+          <li><strong>It sees what you see:</strong> a “Hey ATOM” command can use what is on the screen, so “summarise this” or “reply to this” just works. It is skipped for password fields and secure screens, and one tap turns it off.</li>
+          <li><strong>Type instead:</strong> the panel has a “Type to ATOM” bar. Tap it to stop listening and type, fix a misheard command, or send a follow-up after the answer.</li>
+          <li><strong>One light everywhere:</strong> “Hey ATOM”, the assistant and phone control share the same silver-blue glow.</li>
+          <li><strong>Deep Think finishes its answers:</strong> thinking models get far more room (up to 64K tokens for Claude, GPT and Gemini, more when the provider says so). If an answer still runs out, ATOM asks for the answer straight away and offers Continue.</li>
+          <li><strong>Limits follow your model:</strong> large models get more of the conversation, more screenshots and longer tool results; small ones stay light. Power users can tune them in Settings &gt; LLM providers &gt; Advanced.</li>
+          <li>The notification shows the ATOM octopus and the name “ATOM”.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.7">
+      <header>
+        <h2>4.0.7</h2>
+        <p class="when">
+          <span class="caption">28 November 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>“Hey ATOM” works again:</strong> the wake-word models load and listen. In 4.0.6 they failed to start with a “Node number 2 (CONV_2D) failed to prepare” error.</li>
+          <li><strong>Tiny offline models answer cleanly:</strong> Qwen3 0.6B and other very small models get a short prompt and only the tools a request needs, so “set an alarm for 8:00” sets the alarm instead of printing fragments and stray <code>&lt;/think&gt;</code> text. When a tiny model can’t do a task, ATOM says so and suggests a larger one.</li>
+        </ul>
+      </div>
+    </article>
+
     <article class="release" id="v4.0.6">
       <header>
         <h2>4.0.6</h2>
         <p class="when">
-          <span class="status if-406-coming">Shipping today</span>
-          <span class="status on if-406-live">Current release</span>
           <span class="caption">27 November 2026</span>
         </p>
       </header>
@@ -88,8 +346,7 @@
       <header>
         <h2>4.0.5</h2>
         <p class="when">
-          <span class="status on if-406-coming">Current release</span>
-          <span class="status if-406-live">Previous release</span>
+          <span class="caption">26 November 2026</span>
         </p>
       </header>
       <div>

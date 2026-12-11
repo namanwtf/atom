@@ -60,7 +60,7 @@
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-top">
     <div class="hero-text">
-      <a class="news fade" href="/atom/changelog/"><b>4.0.6</b><span class="news-long">Ready-made routines, Report a problem, Make me a website</span><span class="news-short">Routines, reports, websites</span></a>
+      <a class="news fade" href="/atom/changelog/"><b>4.0.21</b><span class="news-long">Today across all your apps, encrypted on the phone</span><span class="news-short">Today across your apps</span></a>
       <h1 id="hero-title"><span class="word" style="--i:0">Your</span> <span class="word" style="--i:1">phone</span> <span class="word" style="--i:2">has</span> <span class="word" style="--i:3">an</span> <span class="word" style="--i:4">agent</span> <span class="word" style="--i:5">of</span> <span class="word" style="--i:6">its</span> <span class="word" style="--i:7">own.</span></h1>
       <p class="lede fade">ATOM is a free, open-source <strong>AI agent for Android</strong>. It taps through your apps and checks the result. It works offline with on&#8209;device models, and it sends no&nbsp;telemetry.</p>
       <div class="btns fade">
@@ -136,6 +136,28 @@
   </div>
 </section>
 
+<section class="section" id="one-step" aria-labelledby="one-step-title">
+  <div class="wrap reveal">
+    <div class="section-head split">
+      <h2 id="one-step-title">Text, call, send. One step.</h2>
+      <p class="lede">Ask ATOM to text someone you’re running late, call Mum or send your last photo, and it’s done: no second Send to tap. It checks the phone afterwards and marks the result Verified only when it worked.</p>
+    </div>
+    <ul class="phones" style="--n:3" role="list"><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/text-sent-540.webp" srcset="/atom/assets/img/shots/text-sent-300.webp 300w, /atom/assets/img/shots/text-sent-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The SMS app with the text I’m running late sent to 555-1234, and ATOM’s result card marked Verified: the message left the message box and shows in the chat." loading="lazy" decoding="async"></div><figcaption><b>Text</b>“Text 5551234 that I’m running late.”</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/call-started-540.webp" srcset="/atom/assets/img/shots/call-started-300.webp 300w, /atom/assets/img/shots/call-started-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The phone app on a call to 555-1234, with ATOM’s result card marked Verified: the call screen is showing." loading="lazy" decoding="async"></div><figcaption><b>Call</b>“Call 5551234.”</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/hey-clock-540.webp" srcset="/atom/assets/img/shots/hey-clock-300.webp 300w, /atom/assets/img/shots/hey-clock-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The Hey ATOM panel over the Clock app, listening, with the words What is 2 plus 2 and a chip saying it is using what is on screen in Clock." loading="lazy" decoding="async"></div><figcaption><b>Hey ATOM</b>Over the Clock app.</figcaption></figure></li></ul>
+    <p class="shot-note">From the test runs on an Android emulator with a local 3B model. Nothing edited.</p>
+  </div>
+</section>
+
+<section class="section" id="today" aria-labelledby="today-title">
+  <div class="wrap reveal">
+    <div class="section-head split">
+      <h2 id="today-title">Your day, from every app.</h2>
+      <p class="lede">Today puts your calendar, birthdays, reminders and waiting messages on one screen, with what came in from your other apps: work apps, mail, Slack, WhatsApp. Turn on “Tell me what needs me today” and your model writes the few things that need you. Tap one and ATOM helps.</p>
+    </div>
+    <ul class="phones" style="--n:2" role="list"><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/today-apps-540.webp" srcset="/atom/assets/img/shots/today-apps-300.webp 300w, /atom/assets/img/shots/today-apps-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The Today screen: the day’s meetings, messages waiting, and From your apps with a work app’s approval request and an invoice in mail. All marked as sample data." loading="lazy" decoding="async"></div><figcaption><b>From your apps</b>Work apps and mail, music left out.</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/today-story-540.webp" srcset="/atom/assets/img/shots/today-story-300.webp 300w, /atom/assets/img/shots/today-story-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="Today with Your day so far at the top: three lines the model wrote from the day’s notifications, each naming its app." loading="lazy" decoding="async"></div><figcaption><b>Your day so far</b>Written by your model.</figcaption></figure></li></ul>
+    <p class="shot-note">The test run fills Today with clearly marked sample data.</p>
+  </div>
+</section>
+
 <section class="section" id="bubble" aria-labelledby="bubble-title">
   <div class="wrap duo reveal">
     <figure class="duo-media">
@@ -153,6 +175,7 @@
       <dl class="keys">
         <div><dt>Tap the bubble</dt><dd>A mini chat on top of the app you’re in.</dd></div>
         <div><dt>Hold it</dt><dd>Voice, chat or close.</dd></div>
+        <div><dt>Say “Hey ATOM”</dt><dd>Ask over any app. The answer appears in a panel on top, and the app stays where it was.</dd></div>
         <div><dt>Long-press power</dt><dd>ATOM as the phone’s assistant, aware of what’s on screen.</dd></div>
         <div><dt>Ask about your day</dt><dd>Notifications, codes, calendar and files, each behind its own Android permission.</dd></div>
       </dl>
@@ -179,7 +202,7 @@
     </div>
     <figure class="bench-media">
       <div class="phone"><img src="/atom/assets/img/shots/routine-editor-540.webp" srcset="/atom/assets/img/shots/routine-editor-300.webp 300w, /atom/assets/img/shots/routine-editor-540.webp 540w" sizes="(min-width: 980px) 300px, 72vw" width="540" height="1200" alt="New Scheduled Task screen with the Morning brief routine filled in: the request, a weekdays schedule at 07:45 and the next runs." loading="lazy" decoding="async"></div>
-      <figcaption class="shot-cap">Morning brief, a ready-made routine in 4.0.6.</figcaption>
+      <figcaption class="shot-cap">Morning brief, one of the ready-made routines.</figcaption>
     </figure>
   </div>
 </section>
@@ -203,16 +226,23 @@
   <div class="wrap reveal">
     <div class="section-head split">
       <h2 id="tested">Tested on real tasks.</h2>
-      <p class="lede">Release candidates run these requests on an Android emulator in CI, with a small model (Qwen2.5 3B) on the runner’s own CPU. No cloud, no API key. The checks look at the phone, not at the wording.</p>
+      <p class="lede">Every release candidate runs 49 scenarios on an Android emulator in CI, with a small model (Qwen2.5 3B) on the runner’s own CPU. No cloud, no API key. The checks look at the phone, not at the wording. A few of them:</p>
     </div>
     <div class="table-wrap">
       <table class="tested">
         <thead><tr><th scope="col">You say</th><th scope="col">What happened, checked on the phone</th></tr></thead>
         <tbody>
+          <tr><td>“Text 5551234 that I’m running late.”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Sent by SMS in one step, with no second tap. The phone’s SMS store has it as sent.</td></tr>
+          <tr><td>“Call 5551234.”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Called straight away. The phone showed a call going.</td></tr>
           <tr><td>“Turn on Do Not Disturb.”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Used its Do Not Disturb tool. DND was on afterwards.</td></tr>
           <tr><td>“What was my last notification about?”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Read the notifications. Answered: dinner at 8.</td></tr>
+          <tr><td>“Set an alarm for 7:30 am.”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>7:30 became the phone’s next alarm.</td></tr>
+          <tr><td>“Remember for the future: my cat is named Miso.” Then, in a new chat: “What is my cat’s name?”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Saved it to memory. The new chat answered Miso.</td></tr>
           <tr><td>“Every day at 9am remind me to drink water.”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Created a daily scheduled task.</td></tr>
           <tr><td>“Use the agent browser to open example.com and tell me what it says.”</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Opened its own browser, read the page, summed it up.</td></tr>
+          <tr><td>A “Hey ATOM” question over the Clock app (words fed in, no microphone)</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Answered in a panel over Clock. ATOM didn’t take over the screen.</td></tr>
+          <tr><td>+ &gt; Take photo in a chat</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>The camera opened and the photo came back into the chat.</td></tr>
+          <tr><td>Today, with sample notifications from a work app, mail and music</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>The work app and mail were listed under From your apps, music was left out, and the model wrote what needs you.</td></tr>
           <tr><td>A task in Settings, with the screen turned off halfway</td><td><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Waited for the unlock, then finished.</td></tr>
         </tbody>
       </table>
@@ -253,7 +283,8 @@
       <div>
         <h3>Stays on the phone</h3>
         <ul>
-          <li>Chats, memory, files, schedules and the Linux environment</li>
+          <li>Chats, memory, learned routines, schedules and the Today summary, encrypted with a key that never leaves the phone</li>
+          <li>Files and the Linux environment</li>
           <li>API keys, encrypted with a key held in the Android Keystore</li>
           <li>Notifications, messages, calendar and other context ATOM reads</li>
         </ul>

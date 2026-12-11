@@ -56,7 +56,7 @@
     <ol class="crumbs"><li><a href="/atom/">Home</a></li><li aria-current="page">Privacy</li></ol>
     <h1>Privacy policy</h1>
     <p class="lede">ATOM collects nothing about you. It has no account, no telemetry, no analytics and no server of its own. This page explains, in plain words, what stays on your phone, what leaves it and where it goes.</p>
-    <p class="meta-line"><span>Effective <time datetime="2026-11-27">27 November 2026</time></span><span>Applies to the ATOM app (io.github.namanwtf.atom) and this website</span></p>
+    <p class="meta-line"><span>Effective <time datetime="2026-12-11">11 December 2026</time></span><span>Applies to the ATOM app (io.github.namanwtf.atom) and this website</span></p>
   </div>
 </section>
 <section style="padding-top:8px">
@@ -65,7 +65,7 @@
       <h2 id="short">The short version</h2>
       <ul>
         <li>The developer of ATOM receives <strong>no data</strong> from the app. There is no ATOM server to receive it.</li>
-        <li>Your chats, memory, files, schedules and settings are stored <strong>on your phone</strong>.</li>
+        <li>Your chats, memory, files, schedules and settings are stored <strong>on your phone</strong>, and the personal ones are <strong>encrypted</strong> there.</li>
         <li>Your messages go <strong>only to the model provider you choose</strong>, or nowhere if you use an on-device model.</li>
         <li>Every permission is asked <strong>only when a feature first needs it</strong>, and you can say no.</li>
       </ul>
@@ -75,6 +75,7 @@
         <li>Conversations, long-term memory, files in the workspace, scheduled tasks, automations, skills and settings.</li>
         <li>The Linux environment and everything in it.</li>
         <li>API keys, sign-in tokens and MCP tokens, encrypted with a key held in the Android Keystore.</li>
+        <li>Conversations (and, from 4.0.22, the photos kept with them), long-term memory, learned routines, scheduled tasks, the notification history and the Today summary are encrypted (AES-256-GCM). The key is itself sealed by a key in the Android Keystore that can’t be exported, so a copy of these files is unreadable off the phone.</li>
         <li>Context ATOM reads for a task, such as notifications, messages, one-time codes, calendar, contacts, files and location. It is read on the phone when a task needs it. Only what goes into a request to your model provider leaves the phone (see below).</li>
         <li>A history of the changes ATOM makes to the device, kept so you can undo them.</li>
       </ul>
@@ -86,6 +87,7 @@
         <thead><tr><th scope="col">What</th><th scope="col">Goes to</th><th scope="col">When</th></tr></thead>
         <tbody>
           <tr><td>Your messages, and the context, screenshots or files a task includes</td><td>The model provider you picked, such as OpenAI, Anthropic or Google, or your own server</td><td>When you send a message or a task runs. Nothing, with an on-device model</td></tr>
+          <tr><td>The day’s notifications from your apps</td><td>The model provider you picked</td><td>Only if you turn on <em>Tell me what needs me today</em>: at most every 20 minutes, only while ATOM is open and something new came in. Nothing, with an on-device model</td></tr>
           <tr><td>Web searches</td><td>The search engine you set (DuckDuckGo, Bing or Mojeek by default)</td><td>When a task searches the web</td></tr>
           <tr><td>Pages ATOM opens</td><td>The websites themselves</td><td>When the agent browser or page reading opens them</td></tr>
           <tr><td>Update check</td><td>GitHub (api.github.com)</td><td>Only when you open About or tap Check for updates</td></tr>
