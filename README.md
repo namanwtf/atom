@@ -65,7 +65,7 @@ Say **"Hey ATOM"** over any app and ask: it answers in a panel on top, knows whi
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-hands-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-hands-light.png">
-  <img src="docs/assets/plate-hands-dark.png" width="100%" alt="The Hey ATOM panel listening over the Clock app, the floating bubble's hold menu, and the mini chat.">
+  <img src="docs/assets/plate-hands-dark.png" width="100%" alt="From the screenshot run on an Android emulator: the Hey ATOM panel listening over the Clock app and using what is on screen, the floating bubble's hold menu with close, chat and voice on the home screen, and the mini chat opened from the bubble.">
 </picture>
 
 ### 03 &nbsp;It knows your day
@@ -95,7 +95,7 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-models-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-models-light.png">
-  <img src="docs/assets/plate-models-dark.png" width="100%" alt="The per-chat model picker, the list of model providers, and on-device models ready to download.">
+  <img src="docs/assets/plate-models-dark.png" width="100%" alt="The Model providers screen with 14 configured, the On-device models screen with the AI pack ready and Qwen3 0.6B to download, and the Smart model screen with a light and a strong model.">
 </picture>
 
 ### 06 &nbsp;It grows with you
@@ -105,7 +105,7 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-extend-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-extend-light.png">
-  <img src="docs/assets/plate-extend-dark.png" width="100%" alt="Memory, Skills and Subagents screens.">
+  <img src="docs/assets/plate-extend-dark.png" width="100%" alt="The Memory screen with core memory you can edit, the Skills screen with built-in skills and install from GitHub, and the Subagent screen with explore, coder and plan.">
 </picture>
 
 <br>
