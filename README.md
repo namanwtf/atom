@@ -25,14 +25,21 @@
 
 ### Tested on real tasks
 
-Release candidates run these requests on an Android emulator in CI, against a small model (Qwen2.5 3B) on the runner's own CPU. No cloud, no API key. The checks look at the phone, not at the wording.
+Every release candidate runs 49 scenarios on an Android emulator in CI, against a small model (Qwen2.5 3B) on the runner's own CPU. No cloud, no API key. The checks look at the phone, not at the wording. A few of them:
 
 | You say | What happened, checked on the phone |
 |---|---|
+| "Text 5551234 that I'm running late." | Sent by SMS in one step, with no second tap. The phone's SMS store has it as sent. |
+| "Call 5551234." | Called straight away. The phone showed a call going. |
 | "Turn on Do Not Disturb." | Used its Do Not Disturb tool. DND was on afterwards. |
-| "What was my last notification about?" | Read the notifications. Answered: dinner at 8. |
+| "Set an alarm for 7:30 am." | 7:30 became the phone's next alarm. |
 | "Every day at 9am remind me to drink water." | Created a daily scheduled task. |
+| "Remember for the future: my cat is named Miso." Then, in a new chat: "What is my cat's name?" | Saved it to memory. The new chat answered Miso. |
+| "What was my last notification about?" | Read the notifications. Answered: dinner at 8. |
 | "Use the agent browser to open example.com and tell me what it says." | Opened its own browser, read the page, summed it up. |
+| A "Hey ATOM" question over the Clock app (words fed in, no microphone) | Answered in a panel over Clock. ATOM didn't take over the screen. |
+| **+ > Take photo** in a chat | The camera opened, the photo came back into the chat and was stored encrypted. |
+| Today, with sample notifications from a work app, mail and music | The work app and mail were listed under **From your apps**, music was left out, and the model wrote what needs you. |
 | A task in Settings, with the screen turned off halfway | Waited for the unlock, then finished. |
 
 All scenarios, including the ones an emulator can't pass: [docs/TESTING.md](docs/TESTING.md).
@@ -41,17 +48,37 @@ All scenarios, including the ones an emulator can't pass: [docs/TESTING.md](docs
 
 ## What it does
 
-### 01 &nbsp;It uses your phone the way you do
+### 01 &nbsp;It gets things done on your phone
 
-ATOM opens apps, reads the screen, taps, types and scrolls, then looks again to confirm the result. If it can't confirm that something worked, it tells you. A bubble floats over any app: tap it for a mini chat, hold it for quick actions, or make ATOM your phone's assistant. When a task needs your context (notifications, messages and one-time codes, calendar, contacts, files, location), ATOM asks for that one permission the first time.
+Ask ATOM to text someone you're running late, call Mum or send your last photo to Rahul, and it does it in one step: no second Send to tap. For everything else it opens apps, reads the screen, taps, types and scrolls. Then it looks again, and marks the result **Verified** only when the phone shows it worked. If it can't confirm something, it says so.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-steps-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-steps-light.png">
+  <img src="docs/assets/plate-steps-dark.png" width="100%" alt="Cropped from real test runs: a text sent by SMS in one step and marked Verified, a call started straight away and marked Verified, and an alarm ATOM set and checked.">
+</picture>
+
+### 02 &nbsp;Always one word away
+
+Say **"Hey ATOM"** over any app and ask: it answers in a panel on top, knows which app you're in, and the app stays where it was. A bubble floats over your apps too: tap it for a mini chat, hold it for quick actions, or make ATOM your phone's assistant. When a task needs your context (notifications, messages and one-time codes, calendar, contacts, files, location), ATOM asks for that one permission the first time.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-hands-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-hands-light.png">
-  <img src="docs/assets/plate-hands-dark.png" width="100%" alt="Close-ups of the floating bubble on the home screen, its hold menu with voice, chat and close, and the mini chat with a question typed in.">
+  <img src="docs/assets/plate-hands-dark.png" width="100%" alt="The Hey ATOM panel listening over the Clock app, the floating bubble's hold menu, and the mini chat.">
 </picture>
 
-### 02 &nbsp;A real workbench in your pocket
+### 03 &nbsp;It knows your day
+
+**Today** puts your calendar, birthdays, reminders and the messages waiting for you on one screen, together with what came in from your other apps: work apps, mail, Slack, WhatsApp. Turn on **Tell me what needs me today** and your model reads the day's notifications and writes the few things that need you, such as an approval at work or a friend waiting for a reply. Tap a line and ATOM helps with it. Today is also a home-screen widget.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-today-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-today-light.png">
+  <img src="docs/assets/plate-today-dark.png" width="100%" alt="The Today screen with the day's calendar and messages, From your apps with a work app and mail, and Your day so far written by the model. The data is a clearly marked sample from the test run.">
+</picture>
+
+### 04 &nbsp;A real workbench in your pocket
 
 A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, in PRoot (no root needed) or a chroot (with root). Git, SSH, curl, jq and ripgrep come with the base install, and Python and Node are added on request. ATOM writes code, runs it, reads the errors and fixes them. Its own browser shows every step, and you can take over. Scheduled tasks and phone-event automations run in the background and report back.
 
@@ -61,9 +88,9 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
   <img src="docs/assets/plate-bench-dark.png" width="100%" alt="Cropped from real runs: shell commands and their output in ATOM's terminal, a daily reminder created from one sentence, and the agent browser's steps on example.com with a Take over button.">
 </picture>
 
-### 03 &nbsp;Any model. Or no cloud at all.
+### 05 &nbsp;Any model. Or no cloud at all.
 
-**14 providers built in:** OpenAI, Anthropic, Gemini (AI Studio and Vertex AI), DeepSeek, Qwen (Alibaba Bailian), Kimi, MiMo, MiniMax, StepFun, SiliconFlow, OpenRouter, xAI, Groq and Mistral. Plus **any OpenAI- or Anthropic-compatible endpoint**, such as llama.cpp or Ollama on your own computer. You can sign in with a ChatGPT or Grok subscription instead of an API key. Or go **fully offline** with on-device models (LiteRT-LM and llama.cpp) from an optional 32 MB pack.
+**14 providers built in:** OpenAI, Anthropic, Gemini (AI Studio and Vertex AI), DeepSeek, Qwen (Alibaba Bailian), Kimi, MiMo, MiniMax, StepFun, SiliconFlow, OpenRouter, xAI, Groq and Mistral. Plus **any OpenAI- or Anthropic-compatible endpoint**, such as llama.cpp or Ollama on your own computer. You can sign in with a ChatGPT or Grok subscription instead of an API key. Or go **fully offline** with on-device models (LiteRT-LM and llama.cpp) from an optional 32 MB pack. With **Smart model** on, easy requests go to a light model (even the free on-device one) and hard ones to the strong model you pick.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-models-dark.png">
@@ -71,9 +98,9 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
   <img src="docs/assets/plate-models-dark.png" width="100%" alt="The per-chat model picker, the list of model providers, and on-device models ready to download.">
 </picture>
 
-### 04 &nbsp;It grows with you
+### 06 &nbsp;It grows with you
 
-**Memory** you can read and edit. **Skills** installed from any public GitHub repo. **MCP** servers, with a switch for each tool. **Subagents** (explore, coder, plan, or your own) that work in parallel. **Voice**: dictation, spoken answers and an on-device "Hey ATOM" wake word. **Images**: generate and edit them with the image model you choose.
+**Memory** you can read and edit. **Skills** installed from any public GitHub repo. **MCP** servers, with a switch for each tool. **Subagents** (explore, coder, plan, or your own) that work in parallel. **Voice**: dictation, spoken answers and an on-device "Hey ATOM" wake word. **Images**: generate and edit them with the image model you choose. **Characters**: chat with a persona from the library, or import a character card.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-extend-dark.png">
@@ -109,7 +136,7 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
 
 | Stays on your phone | Leaves your phone |
 |---|---|
-| Chats, memory, learned routines and the notification history, encrypted with a key that never leaves the phone | Your messages, to the model provider **you** pick (nothing, with an on-device model) |
+| Chats, photos you keep in them, memory, learned routines, schedules, the notification history and the Today summary, encrypted with a key that never leaves the phone | Your messages, to the model provider **you** pick (nothing, with an on-device model) |
 | API keys, encrypted with a key held in the Android Keystore | Web searches, to the search engine you set (DuckDuckGo, Bing or Mojeek by default) |
 | Files, schedules, the Linux environment, and the calendar and other context ATOM reads | An update check to GitHub, only when you open About or tap Check for updates |
 
@@ -129,6 +156,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Operating apps goes through Android's accessibility service.** It's slower than your thumb, and apps that hide their screen from accessibility can't be operated.
 - **Linux runs in PRoot** when the phone isn't rooted. It's slower than native, and some software won't run.
 - **Tested on emulators.** CI covers every change, but battery life and smoothness on real phones aren't measured there. Please [tell us what you see](https://github.com/namanwtf/atom/issues).
+- **Phone makers' battery savers.** Xiaomi (HyperOS), OPPO, realme and OnePlus (ColorOS), Honor (MagicOS), Huawei (EMUI), vivo (OriginOS), Tecno, Infinix and itel (HiOS, XOS), Samsung (One UI) and Asus can stop apps in the background. **Settings > Permissions > Start in the background** opens the right page on those phones, so schedules and "Hey ATOM" keep working. These pages are taken from each maker's settings and haven't all been tried on a real phone yet.
 - **ARM64 phones on Android 14 or newer**, English interface only.
 
 ## What's new
@@ -310,17 +338,6 @@ A fresh review of the whole app found and fixed about 30 bugs. The ones you'd no
 - Better built-in search: DuckDuckGo Lite, Bing and Mojeek before it gives up, then the agent browser.
 - Keeps working with the screen off. Screen tasks wait for you to unlock.
 
-</details>
-
-<details>
-<summary><b>See 4.0.6 in screenshots</b></summary>
-<br>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-next-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-next-light.png">
-  <img src="docs/assets/plate-next-dark.png" width="100%" alt="Ready-made routines on the Scheduled tasks screen, the Report a problem screen, and the live preview of a sample site.">
-</picture>
-<sub>From the 4.0.6 build. The sample site in the preview was written by the screenshot script.</sub>
 </details>
 
 ## Install in 3 steps
