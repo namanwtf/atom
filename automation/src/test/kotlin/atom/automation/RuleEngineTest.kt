@@ -48,6 +48,7 @@ class RuleEngineTest {
     private var device: DeviceState = StaticDeviceState(Instant.parse("2026-11-25T23:30:00Z"), zone, batteryPercent = 50, charging = false, wifiSsid = "Home")
     private val calls = mutableListOf<Pair<String, JsonObject>>()
     private val stepCaps = mutableListOf<Set<Capability>>()
+    private val authored = mutableListOf<String>()
     private val prompts = mutableListOf<RunRequest>()
     private val deferred = mutableListOf<Pair<Int, WaitFor>>()
     private val notes = mutableListOf<String>()
@@ -59,6 +60,11 @@ class RuleEngineTest {
             calls += name to args
             stepCaps += capabilities
             return if (name == "broken") ToolResult.error("nope") else ToolResult.ok("ok")
+        }
+
+        override suspend fun invoke(name: String, args: JsonObject, capabilities: Set<Capability>, userWords: String): ToolResult {
+            authored += userWords
+            return invoke(name, args, capabilities)
         }
     }
 
@@ -134,7 +140,7 @@ class RuleEngineTest {
 
     @Test fun aToolStepNeverRunsNotificationTextAsACommand() = runTest {
         // Whoever sends the message writes event.text; spliced into a command it would run as part of it.
-        val (_, e) = engine(this)
+        val (state, e) = engine(this)
         e.save(
             Rule(
                 name = "log",
@@ -145,6 +151,40 @@ class RuleEngineTest {
         e.onEvent(TriggerEvent.Notification("com.whatsapp", "WhatsApp", "Unknown", "hi; rm -rf /sdcard"))
         runCurrent()
         assertTrue(calls.none { (_, args) -> "rm -rf" in args.toString() }, calls.toString())
+        // The step does not run at all, and the run says why.
+        assertTrue(calls.isEmpty(), calls.toString())
+        val run = state.value.ruleRuns.single()
+        assertEquals(RuleOutcome.Failed, run.outcome)
+        assertTrue("not run" in run.steps.single() && "{{event.text}}" in run.steps.single(), run.steps.toString())
+    }
+
+    @Test fun aToolStepMayStillUseTheTimeAndBattery() = runTest {
+        val (_, e) = engine(this)
+        e.save(
+            Rule(
+                name = "note",
+                trigger = Trigger.ChargerConnected,
+                actions = listOf(Action.Tool("set_charge_limit", JsonObject(mapOf("percent" to JsonPrimitive("{{battery}}"))))),
+            ),
+        )
+        e.onEvent(TriggerEvent.ChargerConnected)
+        runCurrent()
+        assertEquals("50", (calls.single().second["percent"] as JsonPrimitive).content)
+    }
+
+    @Test fun aToolStepPassesTheRulesOwnWordsForRecipients() = runTest {
+        val (_, e) = engine(this)
+        e.save(
+            Rule(
+                name = "Good night",
+                sentence = "At 11pm text Mum good night",
+                trigger = Trigger.ChargerConnected,
+                actions = listOf(Action.Tool("send_message", JsonObject(mapOf("to" to JsonPrimitive("Mum"), "text" to JsonPrimitive("Good night"))))),
+            ),
+        )
+        e.onEvent(TriggerEvent.ChargerConnected)
+        runCurrent()
+        assertTrue("text Mum good night" in authored.single(), authored.toString())
     }
 
     @Test fun anAgentStepGetsNotificationTextOnlyAsOutsideData() = runTest {
@@ -161,6 +201,10 @@ class RuleEngineTest {
         runCurrent()
         val request = prompts.single()
         assertFalse("5551234" in request.prompt, request.prompt)
+        assertEquals("Summarise this message: [the notification text, given below as outside data]", request.prompt)
+        val outside = request.outside!!
+        assertTrue("5551234" in outside.text, outside.text)
+        assertTrue(outside.private)
     }
 
     @Test fun agentRunsRightAwayWhenAlreadyCharging() = runTest {

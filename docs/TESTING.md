@@ -57,7 +57,8 @@ still printed.
 
 ### Scenarios
 
-Each scenario starts a fresh conversation the way a voice command does (MainActivity's `EXTRA_PROMPT`), waits for the
+Each scenario starts a fresh conversation the way a voice command does (the debug build's
+`atom.app.debug.EXTRA_RUN_PROMPT`; a prompt another app sends only fills the composer), waits for the
 run to finish with a bounded timeout, and then checks tool calls and device state, never the model's exact words.
 Confirmations the agent asks for are approved, as the person at the phone would.
 

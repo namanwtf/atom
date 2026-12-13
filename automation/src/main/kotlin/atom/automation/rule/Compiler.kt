@@ -102,7 +102,7 @@ class LlmRuleCompiler(
             appendLine("""- notify {"title", "text"}""")
             appendLine("""- wait {"seconds": 1-600}""")
             appendLine("""- stop_unless {"condition": {a condition object}}""")
-            appendLine("Strings may contain {{event.app}}, {{event.title}}, {{event.text}}, {{time}}, {{battery}}.")
+            appendLine("Strings may contain {{time}} and {{battery}}. Agent prompts and notify strings may also contain {{event.app}}, {{event.title}}, {{event.text}}; tool args never may (someone else wrote that text), so use an agent action when the notification's text is needed.")
             appendLine("Prefer tool actions over agent actions whenever a listed tool fits. Never invent tool names.")
             if (tools.isNotEmpty()) {
                 appendLine()

@@ -7,7 +7,8 @@ import kotlinx.serialization.json.JsonObject
 enum class Role { System, User, Assistant, Tool }
 
 sealed interface ContentPart {
-    data class Text(val text: String) : ContentPart
+    /** [origin] says who wrote it; only [TextOrigin.User] text counts as the user's own words. */
+    data class Text(val text: String, val origin: TextOrigin = TextOrigin.User) : ContentPart
     data class Image(val mimeType: String, val base64: String) : ContentPart
 }
 
@@ -27,6 +28,21 @@ data class SearchSuggestions(
 
     /** The web search link for [query], for UIs that draw their own chips. */
     fun searchUrl(query: String): String = "https://www.google.com/search?q=" + java.net.URLEncoder.encode(query, "UTF-8")
+}
+
+/** Who wrote a piece of text the model is shown. */
+enum class TextOrigin {
+    /** The user, or ATOM itself. */
+    User,
+
+    /**
+     * Someone other than the user: what was on screen, a web page. The model sees it as data; it never counts as the
+     * user's words (naming someone to contact, asking for something), see `atom.core.agent.OutsideText`.
+     */
+    Outside,
+
+    /** Someone else's text that is also private, such as a notification the phone received. */
+    OutsidePrivate,
 }
 
 data class ChatMessage(
@@ -49,6 +65,9 @@ data class ChatMessage(
     val midTurn: Boolean = false,
 ) {
     val text: String get() = parts.filterIsInstance<ContentPart.Text>().joinToString("") { it.text }
+
+    /** The text without the parts someone else wrote ([TextOrigin.Outside]): for a user message, the user's own words. */
+    val ownText: String get() = parts.filterIsInstance<ContentPart.Text>().filter { it.origin == TextOrigin.User }.joinToString("") { it.text }
 
     companion object {
         fun system(text: String) = ChatMessage(Role.System, listOf(ContentPart.Text(text)))
