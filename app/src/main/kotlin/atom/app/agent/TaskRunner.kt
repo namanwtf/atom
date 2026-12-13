@@ -628,10 +628,13 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             if (isRunning(id)) continue
             val saved = graph.conversations.load(id)
             if (saved == null) {
-                graph.journal.finish(id)
+                // A chat that cannot be read right now keeps its journal for the next start.
+                if (!graph.conversations.isUnreadable(id)) graph.journal.finish(id)
                 continue
             }
-            val replayed = graph.journal.replay(id, saved) ?: saved
+            val replay = runCatching { graph.journal.replay(id, saved) }
+            if (replay.isFailure) continue
+            val replayed = replay.getOrNull() ?: saved
             val closed = replayed.messages + ModelHistory.closeOpenCalls(replayed.messages, INTERRUPTED_RESULT)
             val notice = StoredMessage.notice(app.getString(atom.app.R.string.run_interrupted))
             runCatching { graph.conversations.save(replayed.copy(messages = closed + notice, updatedAt = System.currentTimeMillis())) }
@@ -1086,6 +1089,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private suspend fun prepare() {
             val now = System.currentTimeMillis()
             val loaded = request.base ?: graph.conversations.load(id)
+            // A saved chat that cannot be read right now is never started over as a blank one (which would replace it).
+            if (loaded == null && graph.conversations.isUnreadable(id)) {
+                throw IllegalStateException(app.getString(atom.app.R.string.run_chat_unreadable))
+            }
             val base = loaded ?: Conversation.empty(id, now)
             val withUser = if (request.prompt != null) {
                 base.copy(

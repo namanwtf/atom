@@ -106,4 +106,41 @@ class AtRestTest {
         file.writeBytes(bytes.copyOf(10))
         assertFailsWith<AtRest.Unreadable> { AtRest.readText(file) }
     }
+
+    @Test
+    fun aKeyThatIsMissingForAMomentIsNotMistakenForDamage() {
+        val key = newKey()
+        AtRest.install { key }
+        val file = File(dir, "MEMORY.md")
+        AtRest.writeTextAtomic(file, "# Memory\n- likes tea\n")
+        AtRest.install { null }
+        assertFailsWith<AtRest.KeyUnavailable> { AtRest.readText(file) }
+        AtRest.install { key }
+        assertEquals("# Memory\n- likes tea\n", AtRest.readText(file))
+    }
+
+    @Test
+    fun aCopySetAsideIsNeverReplacedByALaterOne() {
+        val file = File(dir, "MEMORY.md")
+        file.writeText("first")
+        AtRest.setAside(file)
+        file.writeText("second")
+        AtRest.setAside(file)
+        assertEquals("first", File(dir, "MEMORY.md.unreadable").readText())
+        assertEquals("second", File(dir, "MEMORY.md.unreadable.1").readText())
+    }
+
+    @Test
+    fun deletingRemovesTheCopiesSetAsideAndNothingElse() {
+        val file = File(dir, "abc.json")
+        file.writeText("one"); AtRest.setAside(file)
+        file.writeText("two"); AtRest.setAside(file)
+        val other = File(dir, "abcd.json.unreadable").apply { writeText("someone else") }
+        val note = File(dir, "abc.json.unreadable.notes").apply { writeText("not a copy") }
+        AtRest.dropSetAside(file)
+        assertFalse(File(dir, "abc.json.unreadable").exists())
+        assertFalse(File(dir, "abc.json.unreadable.1").exists())
+        assertTrue(other.exists())
+        assertTrue(note.exists())
+    }
 }

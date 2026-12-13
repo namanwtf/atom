@@ -104,4 +104,29 @@ class UndoJournalTest {
         repeat(4) { j.record("t", "L$it", "a", "b", "control:x", "a") }
         assertEquals(listOf(3L, 4L), j.entries.value.map { it.id })
     }
+
+    private fun entry(id: Long) = JournalEntry(id, 1L, "set_toggle", "Wi-Fi", "off", "on", "control:wifi")
+
+    @Test
+    fun theJournalFileIsSealedAndAMissingKeyNeverEmptiesIt() {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val dir = java.nio.file.Files.createTempDirectory("undo").toFile()
+        val file = java.io.File(dir, "journal.json")
+        try {
+            atom.core.io.AtRest.install { key }
+            FileJournalStore(file).save(listOf(entry(1)))
+            assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("Wi-Fi"), "not readable on disk")
+            assertEquals(1, FileJournalStore(file).load().size)
+
+            atom.core.io.AtRest.install { null }
+            val blocked = FileJournalStore(file)
+            assertEquals(emptyList(), blocked.load())
+            blocked.save(listOf(entry(2)))
+
+            atom.core.io.AtRest.install { key }
+            assertEquals(listOf(1L), FileJournalStore(file).load().map { it.id }, "the saved journal was not replaced")
+        } finally {
+            atom.core.io.AtRest.uninstall()
+        }
+    }
 }

@@ -45,22 +45,33 @@ interface JournalStore {
     fun save(entries: List<JournalEntry>)
 }
 
+/**
+ * The journal file, sealed at rest ([atom.core.io.AtRest]; a plain file from an earlier version is read as it is and
+ * sealed on the next save). While the key is unavailable the file is not written over.
+ */
 class FileJournalStore(private val file: File) : JournalStore {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Set when the file could not be opened because the key was missing: saving would replace what it holds. */
+    @Volatile
+    private var blocked = false
+
     override fun load(): List<JournalEntry> = try {
-        if (file.exists()) json.decodeFromString<List<JournalEntry>>(file.readText()) else emptyList()
+        blocked = false
+        if (file.exists()) json.decodeFromString<List<JournalEntry>>(atom.core.io.AtRest.readText(file)) else emptyList()
+    } catch (e: atom.core.io.AtRest.KeyUnavailable) {
+        blocked = true
+        emptyList()
     } catch (e: Exception) {
+        runCatching { atom.core.io.AtRest.setAside(file) } // damaged: kept beside, never written over
         emptyList()
     }
 
     override fun save(entries: List<JournalEntry>) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(entries))
-        if (!tmp.renameTo(file)) {
-            file.writeText(tmp.readText())
-            tmp.delete()
-        }
+        // What was loaded is empty while blocked, so writing now would replace the saved journal. The new entries stay
+        // in memory for this session; the file opens again on the next start.
+        if (blocked) return
+        atom.core.io.AtRest.writeTextAtomic(file, json.encodeToString(entries))
     }
 }
 

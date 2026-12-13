@@ -1,5 +1,6 @@
 package atom.extend
 
+import atom.core.io.AtRest
 import atom.extend.memory.MemoryEdit
 import atom.extend.memory.MemoryStore
 import atom.extend.memory.MemoryText
@@ -161,5 +162,39 @@ class MemoryTest {
         assertEquals(doc, MemoryText.merge(doc, "  \n", heading), "nothing to bring over")
         assertTrue(MemoryText.isEmpty(MemoryText.TEMPLATE))
         assertFalse(MemoryText.isEmpty(doc))
+    }
+
+    @Test
+    fun aKeyMissingForAMomentNeverBlanksMemory(): Unit = runBlocking {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val dir = tempDir()
+        try {
+            AtRest.install { key }
+            assertIs<MemoryEdit.Saved>(MemoryStore(dir).append("- Likes tea", "Notes"))
+            val sealed = File(dir, "MEMORY.md").readBytes()
+
+            AtRest.install { null }
+            val store = MemoryStore(dir)
+            assertTrue(store.current().unavailable)
+            assertIs<MemoryEdit.Rejected>(store.append("- Something new", "Notes"))
+            assertIs<MemoryEdit.Rejected>(store.clear(null))
+            assertTrue(sealed.contentEquals(File(dir, "MEMORY.md").readBytes()), "the saved file is left exactly as it was")
+            assertFalse(File(dir, "MEMORY.md.unreadable").exists())
+
+            AtRest.install { key }
+            assertFalse(store.current().unavailable)
+            assertTrue("Likes tea" in store.current().text)
+        } finally {
+            AtRest.uninstall()
+        }
+    }
+
+    @Test
+    fun clearingMemoryAlsoDeletesCopiesSetAside(): Unit = runBlocking {
+        val dir = tempDir()
+        val store = MemoryStore(dir)
+        File(dir, "MEMORY.md.unreadable").writeText("- an old copy")
+        assertIs<MemoryEdit.Saved>(store.clear(null))
+        assertFalse(File(dir, "MEMORY.md.unreadable").exists())
     }
 }
