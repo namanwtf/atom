@@ -90,7 +90,9 @@ object AssistPrompt {
             val app = listOfNotNull(context.appLabel, context.packageName?.let { "($it)" }).joinToString(" ")
             if (app.isNotEmpty()) append("\nApp: ").append(app)
             if (!context.url.isNullOrBlank()) append("\nURL: ").append(context.url)
-            if (context.text.isNotEmpty()) append("\nVisible text:\n").append(context.text)
+            // What the screen shows was written by others: marked as outside data, so a number or an instruction on
+            // screen never counts as the user's own words (it is kept that way in the saved chat too).
+            if (context.text.isNotEmpty()) append("\n").append(atom.core.agent.OutsideText.frame("the screen", "Visible text:\n" + context.text))
         }
     }
 

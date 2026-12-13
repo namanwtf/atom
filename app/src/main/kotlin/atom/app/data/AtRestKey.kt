@@ -42,7 +42,7 @@ object AtRestKey {
             // One lock file, so two components starting at once can never create two different keys.
             RandomAccessFile(File(context.noBackupFilesDir, "$FILE.lock"), "rw").channel.use { ch ->
                 ch.lock().use {
-                    val raw = if (file.isFile) unwrap(file.readBytes()) else create(file)
+                    val raw = if (file.isFile) unwrapOrRenew(file) else create(file)
                     SecretKeySpec(raw, "AES").also { cached = it }
                 }
             }
@@ -64,8 +64,26 @@ object AtRestKey {
         return raw
     }
 
+    /**
+     * The data key from [file]. When it can never be opened again (the Keystore key was removed or invalidated, or
+     * the file does not match it), the old file is kept beside as `.lost` and a new key is made: files sealed with the
+     * old one then read as damaged and are set aside (never deleted) instead of leaving everything unavailable for
+     * good. A failure that may pass (a busy Keystore) is thrown, so the next read tries again.
+     */
+    private fun unwrapOrRenew(file: File): ByteArray = try {
+        unwrap(file.readBytes())
+    } catch (e: Exception) {
+        if (!KeyVault.isPermanentDecryptFailure(e)) throw e
+        Log.w(TAG, "data key can no longer be opened (${e.javaClass.simpleName}); starting a new one")
+        var lost = File(file.parentFile, "$FILE.lost")
+        var n = 1
+        while (lost.exists()) lost = File(file.parentFile, "$FILE.lost.${n++}")
+        check(file.renameTo(lost)) { "could not keep the old data key" }
+        create(file)
+    }
+
     private fun unwrap(sealed: ByteArray): ByteArray {
-        val key = keystoreKey(create = false) ?: error("the Keystore key is gone")
+        val key = keystoreKey(create = false) ?: throw KeyVault.VaultKeyMissingException()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, IV))
         return cipher.doFinal(sealed, IV, sealed.size - IV)

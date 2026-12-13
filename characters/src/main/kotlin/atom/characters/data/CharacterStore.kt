@@ -210,12 +210,22 @@ class CharacterStore(
         }
     }
 
-    /** Returns false when the text is over [STORY_LIMIT]. */
+    /** Whether the story memory exists but cannot be opened right now (the key is unavailable). */
+    suspend fun storyUnavailable(characterId: String): Boolean = readStory(characterId) == null
+
+    /**
+     * Returns false when the text is over [STORY_LIMIT], or while a saved story memory cannot be opened
+     * ([storyUnavailable]): writing then would replace what it holds with text written without seeing it.
+     */
     suspend fun setStoryMemory(characterId: String, text: String): Boolean = mutex.withLock {
         if (text.toByteArray().size > STORY_LIMIT) return false
         val file = storyFile(characterId) ?: return false
+        if (readStory(characterId) == null) return false
         withContext(io) {
-            if (text.isBlank()) file.delete() else {
+            if (text.isBlank()) {
+                file.delete()
+                atom.core.io.AtRest.dropSetAside(file)
+            } else {
                 storyDir.mkdirs()
                 atom.core.io.AtRest.writeTextAtomic(file, text) // sealed at rest
             }

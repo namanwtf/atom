@@ -295,7 +295,8 @@ class Agent(
         // its own first message is the task the parent model wrote, never the user's words.
         val inherited = kotlinx.coroutines.currentCoroutineContext()[RunTrust]
         val trust = inherited ?: RunTrust({ userWords(state) }, Taint())
-        trust.taint.seed(history) { name -> tools[name]?.let(Egress::isMcp) == true }
+        // A subagent's task text was written by the model, not the user: it gives no addresses.
+        trust.taint.seed(history, userGave = inherited == null) { name -> tools[name]?.let(Egress::isMcp) == true }
         val guard = LoopGuard()
         val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.ownText)
         var stuckAt: Int? = null
@@ -330,6 +331,7 @@ class Agent(
                 tools = specs,
                 maxOutputTokens = config.maxOutputTokens,
                 reasoning = config.reasoning,
+                hostedToolsOff = trust.taint.privateData != null,
             )
             var turn = try {
                 streamWithRetry(request)

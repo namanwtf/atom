@@ -67,7 +67,9 @@ data class ChatMessage(
     val text: String get() = parts.filterIsInstance<ContentPart.Text>().joinToString("") { it.text }
 
     /** The text without the parts someone else wrote ([TextOrigin.Outside]): for a user message, the user's own words. */
-    val ownText: String get() = parts.filterIsInstance<ContentPart.Text>().filter { it.origin == TextOrigin.User }.joinToString("") { it.text }
+    val ownText: String get() = atom.core.agent.OutsideText.strip(
+        parts.filterIsInstance<ContentPart.Text>().filter { it.origin == TextOrigin.User }.joinToString("") { it.text },
+    )
 
     companion object {
         fun system(text: String) = ChatMessage(Role.System, listOf(ContentPart.Text(text)))
@@ -92,6 +94,11 @@ data class LlmRequest(
     val maxOutputTokens: Int = 2048,
     val temperature: Double? = null,
     val reasoning: ReasoningEffort? = null,
+    /**
+     * Search the provider runs on its own (outside ATOM's tools, so no question can be asked) stays off: set once the
+     * run has read private data, whose words a hosted search could carry off the phone.
+     */
+    val hostedToolsOff: Boolean = false,
 )
 
 enum class FinishReason { Stop, ToolCalls, Length, Cancelled }

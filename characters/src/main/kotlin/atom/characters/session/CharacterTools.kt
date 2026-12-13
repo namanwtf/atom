@@ -46,6 +46,9 @@ object CharacterTools {
             return@tool ToolResult.error("No character with id \"$id\". Use list_characters.")
         }
         val text = args.optString("text").orEmpty()
+        if (s.storyUnavailable(id)) {
+            return@tool ToolResult.error("This character's story memory can't be opened right now. Don't change it in this task.")
+        }
         when (args.optString("action")) {
             "read" -> ToolResult.ok(s.storyMemory(id).ifBlank { "(Story memory is empty.)" })
             "append" -> {

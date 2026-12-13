@@ -138,7 +138,7 @@ object Transcript {
                 s.isVisibleUser -> {
                     // A message sent to the running task: the run went on after it, so the part before it did not end.
                     close(continued = s.steering)
-                    out += ChatItem.User("u$i", i, msg.text, s.attachments, s.steering, s.edited)
+                    out += ChatItem.User("u$i", i, atom.core.agent.OutsideText.strip(msg.text).trimEnd(), s.attachments, s.steering, s.edited)
                     turn = TurnBuilder("t$i", i)
                 }
                 // Hidden: agent-internal turns (loop-guard nudges, the run's own tool preload) are for the model only.
