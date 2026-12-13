@@ -12,6 +12,7 @@
     <string name="run_not_verified">Not verified · %1$s</string>
     <string name="run_check_failed">Failed · %1$s</string>
     <string name="run_failed">Runtime failed</string>
+    <string name="run_chat_unreadable">This chat can\'t be opened right now, so nothing was added to it. Try again in a moment.</string>
     <string name="run_no_text">The run completed without a text response.</string>
     <string name="run_save_failed">Couldn\'t save the conversation. Please try again.</string>
     <string name="run_regenerate_interrupted">Regeneration was interrupted. The original reply has been kept.</string>

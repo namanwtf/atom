@@ -227,6 +227,8 @@ object Capabilities {
             check = { c -> yes(c.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(c.packageName) == true) },
             open = { Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
         ),
+        // HyperOS, ColorOS, MagicOS, OriginOS, HiOS, XOS, One UI...: the maker's own auto-start / background switch.
+        OemBackgroundCap(),
         SpecialCap(
             "mock_location", "Mock location app", "Optional: GPS spoofing, only while you switch it on.",
             "Developer options → Select mock location app → ATOM", CapGroup.Advanced, optional = true,

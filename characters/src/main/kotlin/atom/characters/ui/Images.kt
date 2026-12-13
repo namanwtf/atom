@@ -2,14 +2,12 @@ package atom.characters.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.util.LruCache
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,18 +22,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import atom.characters.R
 import atom.characters.model.Character
 import atom.characters.model.CharacterOrigin
 import atom.characters.session.CharacterSession
@@ -93,26 +89,24 @@ internal object CharacterImages {
         }.getOrNull()
     }
 
-    /** A plain card image for exporting characters that have none: the monogram (or Lumen's orb) on black. */
-    suspend fun placeholderPng(c: Character): ByteArray = withContext(Dispatchers.Default) {
-        val w = 512
-        val h = 683
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        canvas.drawColor(android.graphics.Color.BLACK)
-        if (c.origin == CharacterOrigin.BuiltIn) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(w / 2f, h / 2f, w * 0.42f, intArrayOf(0xFFFFFFFF.toInt(), 0x55FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
-            }
-            canvas.drawCircle(w / 2f, h / 2f, w * 0.42f, paint)
+    /** A card image for exporting characters that have none: Lumen's portrait, or the monogram on black. */
+    suspend fun placeholderPng(context: Context, c: Character): ByteArray = withContext(Dispatchers.Default) {
+        val bitmap = if (c.origin == CharacterOrigin.BuiltIn) {
+            BitmapFactory.decodeResource(context.resources, R.drawable.lumen_portrait)
         } else {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
-                textSize = 260f
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            val w = 512
+            val h = 683
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bitmap ->
+                val canvas = android.graphics.Canvas(bitmap)
+                canvas.drawColor(android.graphics.Color.BLACK)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.WHITE
+                    textSize = 260f
+                    textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+                canvas.drawText(monogram(c), w / 2f, h / 2f - (paint.ascent() + paint.descent()) / 2, paint)
             }
-            canvas.drawText(monogram(c), w / 2f, h / 2f - (paint.ascent() + paint.descent()) / 2, paint)
         }
         ByteArrayOutputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -126,24 +120,22 @@ internal object CharacterImages {
 
 /**
  * A round avatar of the character for other screens (the home chat header, empty state and conversation list):
- * the same art as the library cards, clipped to a circle.
+ * the same art as the library cards, clipped to a circle. Lumen shows a close-up of its face, which stays readable
+ * at 24 dp.
  */
 @Composable
-fun CharacterAvatar(character: Character, modifier: Modifier = Modifier) = CharacterArt(character, modifier, corner = 999.dp)
+fun CharacterAvatar(character: Character, modifier: Modifier = Modifier) =
+    CharacterArt(character, modifier, corner = 999.dp, closeUp = true)
 
 /**
- * The character's art in a rounded card: the stored image (decoded off the main thread at display size), the orb
- * for the built-in companion, or a monogram. Static: nothing animates.
+ * The character's art in a rounded card: the stored image (decoded off the main thread at display size), Lumen's
+ * portrait for the built-in companion (its face close up when [closeUp]), or a monogram. Static: nothing animates.
  */
 @Composable
-internal fun CharacterArt(c: Character, modifier: Modifier = Modifier, corner: Dp = 22.dp) {
+internal fun CharacterArt(c: Character, modifier: Modifier = Modifier, corner: Dp = 22.dp, closeUp: Boolean = false) {
     val file = remember(c.image, c.imageVersion) { CharacterSession.store.imageFile(c) }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(corner)
-    val colors = MaterialTheme.colorScheme
-    // The built-in companion's orb is a white glow: in the light theme it sits on the inverse (graphite) surface,
-    // as on its exported card, so it does not vanish into the light grey.
-    val orbOnDark = file == null && c.origin == CharacterOrigin.BuiltIn && colors.surface.luminance() > 0.5f
-    val background = if (orbOnDark) colors.inverseSurface else colors.surfaceContainerHigh
+    val background = MaterialTheme.colorScheme.surfaceContainerHigh
     BoxWithConstraints(modifier.clip(shape).background(background)) {
         val boxWidth = maxWidth
         val widthPx = with(LocalDensity.current) { boxWidth.toPx() }.roundToInt().coerceIn(64, 1440)
@@ -155,7 +147,12 @@ internal fun CharacterArt(c: Character, modifier: Modifier = Modifier, corner: D
         when {
             file != null && image != null -> Image(image, contentDescription = c.displayName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             file != null -> Unit
-            c.origin == CharacterOrigin.BuiltIn -> Orb(Modifier.fillMaxSize())
+            c.origin == CharacterOrigin.BuiltIn -> Image(
+                painterResource(if (closeUp) R.drawable.lumen_avatar else R.drawable.lumen_portrait),
+                contentDescription = c.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     CharacterImages.monogram(c),
@@ -165,22 +162,5 @@ internal fun CharacterArt(c: Character, modifier: Modifier = Modifier, corner: D
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Orb(modifier: Modifier) {
-    Canvas(modifier) {
-        val r = size.minDimension * 0.42f
-        drawCircle(
-            Brush.radialGradient(
-                0f to Color.White,
-                0.35f to Color.White.copy(alpha = 0.33f),
-                1f to Color.Transparent,
-                center = Offset(size.width / 2, size.height / 2),
-                radius = r,
-            ),
-            radius = r,
-        )
     }
 }

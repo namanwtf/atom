@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import atom.core.io.AtRest
 import atom.core.llm.ContentPart
 import java.io.File
 import java.util.Base64
@@ -18,6 +19,9 @@ import kotlinx.coroutines.withContext
 /**
  * Turns what the user picked or shared into attachments. Images are downscaled copies kept by the app (they are
  * sent as pixels); files and folders become filesystem paths the agent opens with its own file and terminal tools.
+ *
+ * The image copies are encrypted at rest ([AtRest]) like the chats they belong to: read them with [readImage], never
+ * straight from the file. A copy saved before encryption is read as it is and sealed at the next start ([sealOld]).
  */
 object Attachments {
     const val MAX_IMAGES = 4
@@ -37,8 +41,29 @@ object Attachments {
 
     private fun imageDir(context: Context): File = File(context.filesDir, "atom4_attachments").apply { mkdirs() }
 
+    /** The plain bytes of a kept image copy (opened when sealed), or null when it cannot be read. */
+    fun readImage(path: String): ByteArray? = runCatching {
+        val file = File(path)
+        if (!file.isFile || file.length() > MAX_IMAGE_BYTES + 64) null else AtRest.open(file.readBytes())
+    }.getOrNull()
+
+    /** Seals image copies saved before encryption at rest. The number sealed just now. */
+    fun sealOld(context: Context): Int =
+        imageDir(context).listFiles()?.count { f -> f.isFile && !f.name.startsWith(".") && runCatching { AtRest.sealInPlace(f) }.getOrDefault(false) } ?: 0
+
     suspend fun importImage(context: Context, uri: Uri): Outcome = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
+        // One of ATOM's own sealed copies ("Continue editing" in the viewer): decoded from its opened bytes.
+        if (uri.scheme == ContentResolver.SCHEME_FILE) {
+            val file = uri.path?.let(::File)
+            if (file != null && file.isFile && file.length() <= MAX_IMAGE_BYTES + 64) {
+                val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@withContext Outcome.Rejected(Reason.Unreadable)
+                if (AtRest.isSealed(bytes)) {
+                    val plain = runCatching { AtRest.open(bytes) }.getOrNull() ?: return@withContext Outcome.Rejected(Reason.Unreadable)
+                    return@withContext saveDownscaled(context, ImageDecoder.createSource(java.nio.ByteBuffer.wrap(plain)), file.name)
+                }
+            }
+        }
         val size = sizeOf(resolver, uri)
         if (size != null && size > MAX_IMAGE_BYTES) return@withContext Outcome.Rejected(Reason.TooLarge)
         val name = displayName(resolver, uri)
@@ -57,7 +82,13 @@ object Attachments {
             }
         }.getOrNull() ?: return Outcome.Rejected(Reason.Unreadable)
         val file = File(imageDir(context), UUID.randomUUID().toString() + ".jpg")
-        val written = runCatching { file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) } }.isSuccess
+        val written = runCatching {
+            val jpeg = java.io.ByteArrayOutputStream().use { out ->
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out))
+                out.toByteArray()
+            }
+            file.writeBytes(AtRest.seal(jpeg))
+        }.isSuccess
         bitmap.recycle()
         if (!written) {
             file.delete()
@@ -87,7 +118,9 @@ object Attachments {
         val clean = path.trim()
         val file = File(clean)
         if (clean.startsWith("/") && file.isFile && isImagePath(clean) && file.length() <= MAX_IMAGE_BYTES) {
-            val outcome = saveDownscaled(context, ImageDecoder.createSource(file), file.name)
+            val plain = readImage(clean)
+            val source = if (plain != null) ImageDecoder.createSource(java.nio.ByteBuffer.wrap(plain)) else ImageDecoder.createSource(file)
+            val outcome = saveDownscaled(context, source, file.name)
             if (outcome is Outcome.Added) return@withContext outcome.attachment
         }
         fromPath(clean)
@@ -162,9 +195,8 @@ object Attachments {
     }
 
     suspend fun loadImage(path: String): ContentPart.Image? = withContext(Dispatchers.IO) {
-        val file = File(path)
-        if (!file.isFile || file.length() > MAX_IMAGE_BYTES) return@withContext null
-        runCatching { ContentPart.Image("image/jpeg", Base64.getEncoder().encodeToString(file.readBytes())) }.getOrNull()
+        val bytes = readImage(path) ?: return@withContext null
+        runCatching { ContentPart.Image("image/jpeg", Base64.getEncoder().encodeToString(bytes)) }.getOrNull()
     }
 
     fun deleteImages(attachments: List<Attachment>) {

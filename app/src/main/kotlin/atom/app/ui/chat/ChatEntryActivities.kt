@@ -33,6 +33,28 @@ class ChatLinkActivity : Activity() {
 }
 
 /**
+ * Runs a prompt ATOM itself scheduled, such as the Today brief's "Brief me" button. Not exported, so no other app can
+ * start it; a PendingIntent can, even after the process was gone, and it hands the prompt on to [MainActivity] with a
+ * token this process issued ([atom.app.ui.TrustedPrompts]).
+ */
+class PromptActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        intent.getStringExtra(EXTRA_PROMPT)?.takeIf { it.isNotBlank() }?.let { startActivity(MainActivity.promptIntent(this, it)) }
+        finish()
+    }
+
+    companion object {
+        private const val EXTRA_PROMPT = "atom.app.EXTRA_SCHEDULED_PROMPT"
+
+        fun intent(context: Context, prompt: String): Intent =
+            Intent(context, PromptActivity::class.java)
+                .putExtra(EXTRA_PROMPT, prompt)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+}
+
+/**
  * Share-to-Atom: accepts one or many items of any type. Images become image attachments, other files become
  * paths (copied into Atom's shared folder, since share grants are temporary), text prefills the composer. Text
  * selected in another app arrives the same way, from its text menu.

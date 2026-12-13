@@ -31,6 +31,18 @@ internal object DebugLaunch {
     private const val FAILED_ID = "debug-demo-failed"
     private const val SITE_DEMO_ID = "debug-demo-site"
 
+    /**
+     * The end-to-end tests' prompt (tools/e2e/run.py), started as if spoken:
+     *
+     *     am start -n <pkg>/atom.app.ui.MainActivity --es atom.app.debug.EXTRA_RUN_PROMPT "..."
+     *
+     * Release builds have no such extra: a prompt from outside only fills the composer there.
+     */
+    fun trustedPrompt(intent: Intent): String? =
+        intent.getStringExtra(EXTRA_RUN_PROMPT)?.also { intent.removeExtra(EXTRA_RUN_PROMPT) }
+
+    private const val EXTRA_RUN_PROMPT = "atom.app.debug.EXTRA_RUN_PROMPT"
+
     fun handle(activity: ComponentActivity, intent: Intent) {
         val action = intent.getStringExtra(EXTRA_DEMO) ?: return
         intent.removeExtra(EXTRA_DEMO)

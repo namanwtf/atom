@@ -51,11 +51,13 @@ internal fun rememberLocalImage(path: String, maxPx: Int): ImageBitmap? {
     val image by produceState<ImageBitmap?>(null, path, maxPx) {
         value = withContext(Dispatchers.IO) {
             runCatching {
+                // Kept copies are encrypted at rest: decoded from their opened bytes.
+                val bytes = atom.app.data.Attachments.readImage(path) ?: return@runCatching null
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, bounds)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 var sample = 1
                 while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
             }.getOrNull()
         }
     }

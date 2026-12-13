@@ -14,8 +14,6 @@ import atom.core.llm.PromptedTools
 import atom.core.llm.ToolSpec
 import atom.core.llm.ReasoningEffort
 import atom.core.llm.ToolCall
-import atom.core.tool.ApprovalRequest
-import atom.core.tool.Risk
 import atom.core.tool.ToolArgumentException
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolExposure
@@ -293,13 +291,22 @@ class Agent(
         preloaded: Pair<ToolCall, ToolResult>? = null,
     ): Flow<AgentEvent> = flow {
         val state = RunState(history)
+        // A subagent shares its parent's record of what was read, and judges recipients by the parent user's words:
+        // its own first message is the task the parent model wrote, never the user's words.
+        val inherited = kotlinx.coroutines.currentCoroutineContext()[RunTrust]
+        val trust = inherited ?: RunTrust({ userWords(state) }, Taint())
+        // A subagent's task text was written by the model, not the user: it gives no addresses.
+        trust.taint.seed(history, userGave = inherited == null) { name -> tools[name]?.let(Egress::isMcp) == true }
         val guard = LoopGuard()
-        val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.text)
+        val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.ownText)
         var stuckAt: Int? = null
         // Steps in a row whose tool call the output limit cut off.
         var cutCalls = 0
         // The final-answer request (FINAL_ANSWER) is made at most once per run, whatever path leads to it.
         var askedForAnswer = false
+        // Who the request asks to call when that is all it asks ("Call 5551234"); a run that ends without calling is
+        // sent back once.
+        val callTarget = if (inherited != null) null else history.lastOrNull { it.role == atom.core.llm.Role.User && !it.midTurn }?.ownText?.let(Recipients::callRequestTarget)
 
         // Internal: kept for the model (and the prompt cache) but not a step the user sees, so no tool events.
         preloaded?.let { (call, result) ->
@@ -324,6 +331,7 @@ class Agent(
                 tools = specs,
                 maxOutputTokens = config.maxOutputTokens,
                 reasoning = config.reasoning,
+                hostedToolsOff = trust.taint.privateData != null,
             )
             var turn = try {
                 streamWithRetry(request)
@@ -369,6 +377,18 @@ class Agent(
                 withoutTools(state, state.convo + partial + nudge, config.briefReasoning)
                     ?.takeIf { it.text.isNotBlank() }
                     ?.let { more -> turn = turn.continuedBy(more) }
+            }
+
+            // Asked only to call someone, the model is about to finish without having called (a small model asked "call
+            // or text?"): it is sent back once to call phone_call. The premature answer stays hidden from the user.
+            if (turn.calls.isEmpty() && cut.isEmpty() && !cutOff && callTarget != null && !state.nudgedToCall &&
+                step < config.maxSteps && tools["phone_call"] != null &&
+                state.appended.none { m -> m.toolCalls.any { it.name == "phone_call" } }
+            ) {
+                state.nudgedToCall = true
+                record(state, turn, internal = true)
+                append(state, ChatMessage.user(Recipients.callNotMade(callTarget)).copy(midTurn = true), MessageInfo(internal = true))
+                continue
             }
 
             // The model says it is finished: before that stands, the phone actions it took are checked. An unchecked
@@ -423,10 +443,10 @@ class Agent(
                 emit(AgentEvent.ToolStarted(call))
                 val started = System.nanoTime()
                 val result = execute(
-                    call, ctx, control,
-                    userWords = { userWords(state) },
+                    call, ctx, control, trust,
                     firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
                 )
+                trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
                 checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
@@ -702,6 +722,9 @@ class Agent(
 
         /** Whether a message was already turned back once this run because the user asked only for a call. */
         var steeredToCall = false
+
+        /** Whether the run was sent back once because it was ending without the call the user asked for. */
+        var nudgedToCall = false
     }
 
     private suspend fun FlowCollector<AgentEvent>.append(state: RunState, message: ChatMessage, info: MessageInfo) {
@@ -885,15 +908,19 @@ class Agent(
         }
     }
 
-    /** What the user wrote in this conversation (not ATOM's own notes within a turn), for [Recipients]. */
+    /**
+     * What the user wrote in this conversation, for [Recipients]: not ATOM's own notes within a turn, not a summary of
+     * earlier messages (the model wrote it, from tool results too), and not text someone else wrote
+     * ([atom.core.llm.TextOrigin.Outside]: a notification, the screen).
+     */
     private fun userWords(state: RunState): String =
-        state.convo.filter { it.role == atom.core.llm.Role.User && !it.midTurn }.joinToString("\n") { it.text }
+        state.convo.filter { it.role == atom.core.llm.Role.User && !it.midTurn && !Compactor.isSummary(it) }.joinToString("\n") { it.ownText }
 
     private suspend fun execute(
         call: ToolCall,
         ctx: ToolContext,
         control: RunControl,
-        userWords: () -> String = { "" },
+        trust: RunTrust,
         firstCallSteer: () -> Boolean = { false },
     ): ToolResult {
         val tool = tools[call.name]
@@ -908,27 +935,7 @@ class Agent(
 
         if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
-        // A message or call to someone the user never named asks first, whatever the tool's own risk. A message when
-        // the user asked only for a call is turned back to the model once (small models text "Call 5551234" instead of
-        // calling); if the model sends it again, the user is asked.
-        val words by lazy(LazyThreadSafetyMode.NONE) { userWords() }
-        val recipient = Recipients.recipient(call.name, args)
-        val unnamed = recipient?.takeUnless { Recipients.named(it, words) }?.let { Recipients.ask(call.name, it, args) }
-        val callOnly = unnamed == null && recipient != null && Recipients.callOnly(call.name, words)
-        if (callOnly && firstCallSteer()) return ToolResult.error(Recipients.steerToCall(recipient!!))
-        val question = unnamed ?: if (callOnly) Recipients.askCallOnly(call.name, recipient, args) else null
-        if (question != null && !ctx.approve(ApprovalRequest(question))) {
-            return ToolResult.error("The user declined this action. Do not retry it; ask or choose another approach.")
-        }
-
-        val risk = if (question != null) Risk.Act else runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
-        if (risk == Risk.Sensitive) {
-            val request = runCatching { tool.approvalRequest(args) }.getOrNull()
-                ?: ApprovalRequest(tool.approvalText(args) ?: describe(call))
-            if (!ctx.approve(request)) {
-                return ToolResult.error("The user declined this action. Do not retry it; ask or choose another approach.")
-            }
-        }
+        ToolGate.admit(call.name, tool, args, ctx, trust, firstCallSteer) { describe(call) }?.let { return it }
 
         // The screen went off or locked mid-task: wait for it here, not inside the tool's timeout, so the model never
         // sees a misleading "timed out" for an action that simply waited for the user to unlock.
@@ -939,7 +946,8 @@ class Agent(
 
         val limit = tool.timeoutMs?.takeIf { it > 0 } ?: config.toolTimeoutMs
         return try {
-            withTimeout(limit) { tool.run(args, ctx) }
+            // The trust state rides along, so a subagent this tool starts shares it.
+            kotlinx.coroutines.withContext(trust) { withTimeout(limit) { tool.run(args, ctx) } }
         } catch (e: TimeoutCancellationException) {
             ToolResult.error("'${call.name}' timed out after ${limit / 1000}s. Its outcome is unknown; check the state before retrying.")
         } catch (e: CancellationException) {

@@ -80,6 +80,15 @@
         </activity-alias>
 
         <!-- Notification "Open": selects the run's conversation, then shows the app. -->
+        <!-- ATOM's own scheduled prompts (the Today brief); not exported, so other apps cannot start a run. -->
+        <activity
+            android:name=".ui.chat.PromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".ui.chat.ChatLinkActivity"
             android:exported="false"

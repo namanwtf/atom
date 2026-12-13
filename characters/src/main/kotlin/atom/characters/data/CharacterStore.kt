@@ -54,6 +54,12 @@ class CharacterStore(
     private val _bindings = MutableStateFlow<Map<String, ChatBinding>>(emptyMap())
     private val _loaded = MutableStateFlow(false)
 
+    /**
+     * Files that could not be opened because the key was missing at load. They are never written while blocked: what
+     * is in memory for them is empty, and writing it would replace what the file holds.
+     */
+    private val blocked = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     val characters: StateFlow<List<Character>> = _characters.asStateFlow()
     val persona: StateFlow<Persona> = _persona.asStateFlow()
     val bindings: StateFlow<Map<String, ChatBinding>> = _bindings.asStateFlow()
@@ -73,14 +79,18 @@ class CharacterStore(
             withContext(io) {
                 root.mkdirs()
                 val list = if (libraryFile.isFile) {
-                    runCatching { json.decodeFromString(ListSerializer(Character.serializer()), libraryFile.readText()) }.getOrDefault(emptyList())
+                    readStored(libraryFile)?.let { text ->
+                        runCatching { json.decodeFromString(ListSerializer(Character.serializer()), text) }.getOrDefault(emptyList())
+                    }.orEmpty()
                 } else {
                     listOf(DefaultCharacter.create(clock())).also { writeLibrary(it) }
                 }
                 _characters.value = sorted(list)
-                _persona.value = runCatching { json.decodeFromString(Persona.serializer(), personaFile.readText()) }.getOrDefault(Persona())
-                _bindings.value = runCatching { json.decodeFromString(ListSerializer(ChatBinding.serializer()), chatsFile.readText()) }
-                    .getOrDefault(emptyList()).associateBy { it.conversationId }
+                _persona.value = readStored(personaFile)
+                    ?.let { runCatching { json.decodeFromString(Persona.serializer(), it) }.getOrNull() } ?: Persona()
+                _bindings.value = readStored(chatsFile)
+                    ?.let { runCatching { json.decodeFromString(ListSerializer(ChatBinding.serializer()), it) }.getOrNull() }
+                    .orEmpty().associateBy { it.conversationId }
             }
             _loaded.value = true
         }
@@ -147,7 +157,7 @@ class CharacterStore(
                 null
             } else {
                 imageDir.mkdirs()
-                "$id.png".also { writeAtomic(File(imageDir, it), png) }
+                "$id.png".also { writeAtomic(File(imageDir, it), png, seal = false) }
             }
         }
         return save(c.copy(image = name, imageVersion = clock()))
@@ -185,22 +195,37 @@ class CharacterStore(
 
     // ------------------------------------------------------------------ Story memory
 
-    suspend fun storyMemory(characterId: String): String = withContext(io) {
+    suspend fun storyMemory(characterId: String): String = readStory(characterId).orEmpty()
+
+    /** The story text, or null while the key is unavailable (the file is then left exactly as it is). */
+    private suspend fun readStory(characterId: String): String? = withContext(io) {
         val file = storyFile(characterId)?.takeIf { it.isFile } ?: return@withContext ""
         try {
             atom.core.io.AtRest.readText(file)
+        } catch (e: atom.core.io.AtRest.KeyUnavailable) {
+            null
         } catch (e: atom.core.io.AtRest.Unreadable) {
             atom.core.io.AtRest.setAside(file) // kept, never overwritten by the next append
             ""
         }
     }
 
-    /** Returns false when the text is over [STORY_LIMIT]. */
+    /** Whether the story memory exists but cannot be opened right now (the key is unavailable). */
+    suspend fun storyUnavailable(characterId: String): Boolean = readStory(characterId) == null
+
+    /**
+     * Returns false when the text is over [STORY_LIMIT], or while a saved story memory cannot be opened
+     * ([storyUnavailable]): writing then would replace what it holds with text written without seeing it.
+     */
     suspend fun setStoryMemory(characterId: String, text: String): Boolean = mutex.withLock {
         if (text.toByteArray().size > STORY_LIMIT) return false
         val file = storyFile(characterId) ?: return false
+        if (readStory(characterId) == null) return false
         withContext(io) {
-            if (text.isBlank()) file.delete() else {
+            if (text.isBlank()) {
+                file.delete()
+                atom.core.io.AtRest.dropSetAside(file)
+            } else {
                 storyDir.mkdirs()
                 atom.core.io.AtRest.writeTextAtomic(file, text) // sealed at rest
             }
@@ -209,7 +234,7 @@ class CharacterStore(
     }
 
     suspend fun appendStoryMemory(characterId: String, text: String): Boolean {
-        val current = storyMemory(characterId)
+        val current = readStory(characterId) ?: return false
         val next = if (current.isBlank()) text.trim() else current.trimEnd() + "\n" + text.trim()
         return setStoryMemory(characterId, next)
     }
@@ -278,10 +303,10 @@ class CharacterStore(
                 File(staging, "story").mkdirs()
                 val restored = list.map { c -> if (images.containsKey(c.id)) c.copy(image = "${c.id}.png") else c.copy(image = null) }
                 images.forEach { (id, bytes) -> File(staging, "images/$id.png").writeBytes(bytes) }
-                stories.forEach { (id, text) -> File(staging, "story/$id.md").writeText(text) }
-                File(staging, "characters.json").writeText(json.encodeToString(ListSerializer(Character.serializer()), restored))
-                File(staging, "persona.json").writeText(json.encodeToString(Persona.serializer(), persona))
-                File(staging, "chats.json").writeText(json.encodeToString(ListSerializer(ChatBinding.serializer()), chats))
+                stories.forEach { (id, text) -> atom.core.io.AtRest.writeTextAtomic(File(staging, "story/$id.md"), text) }
+                atom.core.io.AtRest.writeTextAtomic(File(staging, "characters.json"), json.encodeToString(ListSerializer(Character.serializer()), restored))
+                atom.core.io.AtRest.writeTextAtomic(File(staging, "persona.json"), json.encodeToString(Persona.serializer(), persona))
+                atom.core.io.AtRest.writeTextAtomic(File(staging, "chats.json"), json.encodeToString(ListSerializer(ChatBinding.serializer()), chats))
                 val old = File(root.parentFile, root.name + ".old")
                 old.deleteTreeNoFollow()
                 if (root.exists() && !root.renameTo(old)) error("Could not replace character data")
@@ -290,6 +315,7 @@ class CharacterStore(
                     error("Could not replace character data")
                 }
                 old.deleteTreeNoFollow()
+                blocked.clear()
                 _characters.value = sorted(restored)
                 _persona.value = persona
                 _bindings.value = chats.associateBy { it.conversationId }
@@ -343,9 +369,28 @@ class CharacterStore(
 
     private fun storyFile(characterId: String): File? = if (isSafeId(characterId)) File(storyDir, "$characterId.md") else null
 
-    private fun writeAtomic(target: File, bytes: ByteArray) {
+    /**
+     * The text of [file], sealed or (from an earlier version) plain. Null when it is missing, when it is damaged (it is
+     * then set aside, never deleted), or when the key is unavailable (it is then marked blocked).
+     */
+    private fun readStored(file: File): String? {
+        if (!file.isFile) return null
+        return try {
+            atom.core.io.AtRest.readText(file)
+        } catch (e: atom.core.io.AtRest.KeyUnavailable) {
+            blocked += file.name
+            null
+        } catch (e: atom.core.io.AtRest.Unreadable) {
+            atom.core.io.AtRest.setAside(file)
+            null
+        }
+    }
+
+    /** Sealed at rest. A file blocked at load is left alone: this change is kept in memory only, for this session. */
+    private fun writeAtomic(target: File, bytes: ByteArray, seal: Boolean = true) {
+        if (target.name in blocked) return
         val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeBytes(bytes)
+        tmp.writeBytes(if (seal) atom.core.io.AtRest.seal(bytes) else bytes)
         if (!tmp.renameTo(target)) {
             target.delete()
             if (!tmp.renameTo(target)) error("Could not write ${target.name}")

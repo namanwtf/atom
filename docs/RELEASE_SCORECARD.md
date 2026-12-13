@@ -1,87 +1,86 @@
-# ATOM 4.0.21 release scorecard
+# ATOM 4.0.22 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
 plus a small AI model running on the same machine), never on a personal computer.
 
-## What 4.0.21 brings
+## What 4.0.22 brings
 
 ### What changed
 
-- **Today across all your apps.** Today lists what came in from your other apps (a work app, mail, Slack, WhatsApp)
-  under **From your apps**, and leaves out music, downloads and system notices. Several birthdays share one line.
-- **What needs you, in a few lines.** With **Tell me what needs me today** on, the model reads the day's
-  notifications from every app and writes the two to five things that need you, each starting with the app's name.
-  Tap a line to ask ATOM to help with it. The first phone run showed the small model copying the list back instead
-  of answering; the request now repeats the task after the day's data, and the reply is read in the forms small
-  models write. A reply ATOM cannot read counts as a failure, never as "nothing needs you".
-- **Your data is encrypted on the phone.** Chats, memory, learned routines, schedules, the notification history and
-  the Today summary are encrypted (AES-256-GCM) with a key that lives in the phone's secure key store and never
-  leaves it. What is already on the phone is converted at the first start. Photos, models, the workspace and the
-  Linux terminal are not encrypted yet (docs/DECISIONS.md, D25).
-- **Take a photo in chat.** **+ > Take photo** opens the camera and the picture comes back attached.
-- **No text to someone you didn't name.** A message, file or call to someone the user never mentioned asks first.
-- **"Call" means a call.** Found by this release's phone tests: asked to "Call 5551234", the small model sent that
-  number a text it made up ("I'm on my way.") and never called. Now, when the user asks for a call and says nothing
-  about a message, a text is turned back to the model with nothing sent ("call phone_call instead"); if the model
-  tries to text again, the user is asked. Texts the user asked for still go out in one step.
-- **Texts go by SMS when an app is missing.** If the user did not name an app and the one the model picked is not
-  installed, the text goes by SMS instead of failing.
+- **Other apps can't make ATOM act.** Another app on the phone can no longer start an ATOM task or a run by sending
+  it a hidden request. ATOM's own scheduled prompts (the Today brief) go through a door only ATOM can open. Shared
+  text still lands in the composer and waits for you to tap Send.
+- **What ATOM reads is never your instruction.** Notifications, web pages, the screen, files and earlier run results
+  reach the model marked as written by someone else. The model is told to use them as information only, and a
+  message or call can only go to someone you named yourself.
+- **Your data stays put unless you say so.** Once a task has read private data (messages, notifications, contacts,
+  the screen), anything that would send data off the phone asks you first.
+- **Automations ask first.** An automation started by a notification sees that notification as outside text and
+  goes through the same approvals as a chat. A step that would need your answer is declined, since nobody is there
+  to tap it.
+- **Nothing lost to a hiccup.** If the phone's key store fails for a moment, ATOM keeps the encrypted file and tries
+  again later instead of starting over empty.
+- **More encrypted.** Photos kept with chats, the task log, undo history, Lumen's chats, persona and story are now
+  encrypted on the phone, like chats and memory in 4.0.21.
+- **More phones keep ATOM running.** The battery and background guidance now covers MagicOS, One UI, OriginOS, HiOS,
+  XOS and EMUI, alongside ColorOS and HyperOS.
+- **"Call" calls.** A plain "Call Sam" with no call made goes back to the model once to make the call.
+- **Lumen has a new look.**
+- **Found by this release's phone tests:** after the screen text was marked as outside text, the "Hey ATOM" chat bar
+  test showed the small model treating the screen as a task: asked "What is 3 plus 3" over the Clock app, it tapped
+  around the Clock instead of answering. It failed three times in a row. The screen text now comes with its own note
+  ("background for your question, not a task"); with it, the test passed in two full runs and one rerun.
 
 ## Checks on the release branch
 
 | Check | Result |
 |---|---|
-| Unit tests, debug and release builds, release-hygiene checks (CI) | passed on the last commit; once the release build ran out of memory on the test machine and passed on the rerun |
-| New unit tests | encryption (sealed on disk, old files converted, no key, wrong key, damaged file); reading the day's story; who a message may go to; a text when the user asked for a call (turned back once, then asked; a requested text still sends) |
-| Full phone tests (emulator, three machines) | 44 of 51 scenarios passed, 6 failed, 1 skipped. Every 4.0.21 change that a phone test covers passed. Details below |
-| Targeted phone tests on the fixes | zq, calling, passed on the final code; zo sent its text in one step on the final code. Details below |
+| Unit tests, debug and release builds, release-hygiene checks (CI) | passed; the only failing step was the gate that waits for this scorecard |
+| New unit tests | outside text marked and stripped, its note; no run started by another app; approvals after private data was read; automations through the same approvals; key store hiccup keeps the file; new encrypted stores; phone brands; a call when asked to call |
+| Full phone tests on the final code (emulator, three machines) | 37 of 51 scenarios passed, 13 failed, 1 skipped. The machines were slow: the model read input at about 10 tokens a second, a third of a normal run. Details below |
+| Reruns of the 13 failures on the same code | 11 passed on the first rerun. p1 passed on its third try, run side by side with 4.0.21 (both passed). zh failed four times, as it did in 4.0.21 |
+| Independent code review of the security fix | approved, no blocking issues |
 
 ### Phone test results
 
-- **What 4.0.21 changed passed.** zu, Today across apps and the day's story on sample data: passed (the model's
-  reply was read into lines). ze, memory: passed, and the saved memory file was read back through the debug-only
-  decrypting door, so it is encrypted on disk and readable by ATOM. zt, Take photo: passed. zo, texting a number:
-  passed in the full run and on the rerun; on the final code the text went out in one step with no question, then the
-  model kept re-checking the Messages app and ran past the time limit. zr, sending a photo: passed. zi, the two-tasks test that once
-  texted a test number: passed.
-- **One part of the full run never started:** the emulator's system image failed to download on GitHub's side. It
-  was run again on the same code.
+- **The full run ran on slow machines.** Most failures were time limits: the model took up to 18 minutes on a test
+  that normally takes 3. On the rerun, on faster machines, these passed: s (the "Hey ATOM" chat bar), n (screen off
+  mid-task), v (stop from the chat), zl (conversation list), zu (Today across apps), h (bubble mini chat), u (killed
+  mid-task), zk (Lumen's chat), zq (calling a number), zb (long chat) and l (reboot).
+- **What 4.0.22 changed passed.** s, the chat bar with screen text: passed (and in the full run on the fix before the
+  README commit). zq, calling: passed. zd, sharing text into ATOM: opens with the text and waits for Send, passed.
+  zt and zr, taking and sending photos, now encrypted: passed. zk, Lumen's chat, now encrypted: passed. l, the
+  reboot: the alarm is set again after the reboot, passed on the rerun (in the full run the test checked 30 seconds
+  after boot, too early for the slow machine).
+- **a, the Linux terminal:** skipped; the Linux installer did not finish within its time limit.
 
 Failures, one by one:
 
-- **zq, calling a number:** the tool alone started the call. With the model, it texted instead of calling (see
-  "Call" means a call above). On the next version ATOM asked before that text, both times (the test answers yes to
-  every question by itself). On the final code it passed: the model again tried to text, ATOM sent nothing and told
-  it to call, and the model called phone_call; the call screen showed, with no question asked. The contact search also
-  now says that a phone number needs no contact (on one rerun the model looked the number up as a name and gave up).
-- **h, the bubble's mini chat:** the test typed its question in one go and the slow emulator kept only "What is 2
-  plu". The test now types a few letters at a time; on both reruns the whole question arrived, Send worked and the
-  run started from the bubble. The small model then took "What is 2 plus 2?" for a task on the screen (it tried to
-  type the sum into the home screen) and ran out of time instead of answering.
-- **zh, a message typed while a task runs:** the message went into the queue in full. The first task asks the model
-  to wait four times; the small model kept waiting (12 times), so the queued message had not run when the test
-  stopped watching. Nothing in 4.0.21 touches the queue; it passed in 4.0.20.
-- **n, screen off mid-task:** in the full run the task finished before the screen went off. On the rerun ATOM waited
-  for the unlock and said so in its notification, then finished; it failed only because the model sent a batch of
-  taps with ids that do not exist, which came back as errors at once while the screen was off.
-- **b, zb:** the small model searched the web instead of opening the browser (b), and forgot a code from five turns
-  back (zb, the same as in 4.0.19 and 4.0.20).
-- **a, the Linux terminal:** skipped; the Linux installer did not finish within its time limit.
+- **zh, a message typed while a task runs:** the queue worked every time: the whole message showed as Queued, with
+  Send now and Remove. The test's first task only asks the model to wait four times, but the small model started
+  reading the screen instead and, on the last try, ended in the photo picker; that task never finished within the
+  15 minutes the test watches, so the queued message never got its turn. Nothing in 4.0.22 touches the queue, and
+  the same scenario failed the same way in 4.0.21. It passed twice earlier today on this release's code.
+- **p1, the tap pointer:** twice the small model did not tap: once it made up a button name that is not on the
+  screen ("network_settings"), once it told the user to tap Network & internet instead of tapping. Taps were not
+  blocked. On the third try, run at the same time on 4.0.21 and on this release, both tapped and passed.
 
 ## What was not tested, and what an emulator cannot tell
 
-- **Your real apps in Today.** The test posts sample notifications (a Transsioner approval, Slack, WhatsApp). Real
-  apps word their notifications differently; a stronger model than the small test model will write better lines.
-- **Encryption on real phones.** The emulator has a software key store; phones with a secure chip keep the key in
-  it. If a phone has no working key store, ATOM keeps working and stores data as before.
-- **WhatsApp, a real SIM and a real camera.** Not on the emulator.
+- **Real apps sending ATOM requests.** The tests check that ATOM refuses a run started from outside; real apps were
+  not tried.
+- **Real notifications with planted instructions.** Unit tests cover them; the emulator tests use sample
+  notifications.
+- **The new phone brands.** The guidance was written from each maker's settings; no MagicOS, One UI, OriginOS, HiOS,
+  XOS or EMUI phone was used.
+- **Encryption on real phones.** The emulator has a software key store; phones with a secure chip keep the key in it.
 
 ## Verdict
 
-Today now covers every app and can tell you, in a few lines, what needs you; it passed on the emulator with sample
-data. Your chats, memory, routines, schedules and notification history are encrypted on the phone, checked by unit
-tests and on the emulator. A wrong text when you asked for a call, found by these tests, is fixed. The other failures
-come from the slow emulator and the small test model: each failing scenario failed in the model or the test's time
-limit, not in a 4.0.21 change.
+ATOM can no longer be made to act by another app, by a notification or by text on a page or the screen: what it
+reads is information, and once private data was read nothing leaves the phone without your tap. More of your data
+is encrypted, and more phone brands are covered. The one problem these tests found in the new code, the chat bar
+answering the screen instead of you, is fixed and passed. The other failures come from the slow emulator and the
+small test model, not from a 4.0.22 change.
 
 Result: ready

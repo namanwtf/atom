@@ -21,7 +21,13 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object AtRest {
     /** Thrown when sealed data cannot be opened (missing key, damaged file). The data is left where it is. */
-    class Unreadable(message: String, cause: Throwable? = null) : IOException(message, cause)
+    open class Unreadable(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+    /**
+     * The key is not available right now (the key store did not answer), so sealed data cannot be opened yet. Often
+     * brief: callers must neither set the data aside nor write over it, only try again later.
+     */
+    class KeyUnavailable(message: String) : Unreadable(message)
 
     @Volatile
     private var keys: (() -> SecretKey?)? = null
@@ -67,7 +73,7 @@ object AtRest {
     /** The plain bytes of [data]: opened when sealed, unchanged when it was never sealed. */
     fun open(data: ByteArray): ByteArray {
         if (!isSealed(data)) return data
-        val key = key() ?: throw Unreadable("the key for saved data is not available")
+        val key = key() ?: throw KeyUnavailable("the key for saved data is not available right now")
         if (data.size < MAGIC.size + IV + TAG_BITS / 8) throw Unreadable("saved data is cut short")
         return try {
             val cipher = Cipher.getInstance(TRANSFORM)
@@ -142,8 +148,22 @@ object AtRest {
      * destroying it; if the key comes back it can still be recovered by hand.
      */
     fun setAside(file: File) {
-        val aside = File(file.parentFile, file.name + ".unreadable")
-        aside.delete()
+        setAsideInner(file)
+    }
+
+    /** Deletes every copy of [file] that [setAside] kept, for when the user deletes what the file held. */
+    fun dropSetAside(file: File) {
+        file.parentFile?.listFiles()?.forEach { f ->
+            val rest = f.name.removePrefix(file.name + ".unreadable")
+            if (rest != f.name && (rest.isEmpty() || (rest.startsWith(".") && rest.drop(1).all(Char::isDigit)))) f.delete()
+        }
+    }
+
+    private fun setAsideInner(file: File) {
+        // An earlier copy set aside is never replaced: each gets a name of its own.
+        var aside = File(file.parentFile, file.name + ".unreadable")
+        var n = 1
+        while (aside.exists()) aside = File(file.parentFile, file.name + ".unreadable." + n++)
         file.renameTo(aside)
     }
 }

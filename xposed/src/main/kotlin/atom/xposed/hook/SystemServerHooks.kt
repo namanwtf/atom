@@ -33,5 +33,6 @@ internal object SystemServerHooks {
         env.guard("role") { AssistantRoleKeeper.install(env, context) }
         env.guard("a11y") { AccessibilityGuard.install(env, context) }
         env.guard("gestures") { GestureTriggers.install(env, context) }
+        env.guard("power-live") { PowerKeyHooks.installLive(env) }
     }
 }

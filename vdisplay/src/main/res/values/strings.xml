@@ -36,7 +36,7 @@
     <string name="vd_power_system">System default assistant</string>
     <string name="vd_power_gemini">Gemini</string>
     <string name="vd_power_atom">ATOM</string>
-    <string name="vd_power_sub">ColorOS, HyperOS and AOSP-based ROMs</string>
+    <string name="vd_power_sub">HyperOS, ColorOS, MagicOS, One UI, OriginOS, HiOS, XOS and other Android phones</string>
     <string name="vd_auto_assistant">Automatically set default assistant</string>
     <string name="vd_auto_assistant_sub">Keeps the assistant role on the power-key target if the system changes it</string>
 

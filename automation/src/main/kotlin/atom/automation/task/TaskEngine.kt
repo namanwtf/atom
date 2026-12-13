@@ -275,7 +275,9 @@ class TaskEngine(
             append("\n\n(Scheduled task \"").append(task.name).append("\", ").append(ScheduleText.relative(now, now, zone)).append(".)")
             val memo = task.memo?.takeIf { it.isNotBlank() }
             if (memo != null) {
-                append("\n\nPrevious run's result, for comparison:\n").append(memo.take(memoChars.coerceIn(MEMO_CHARS, MAX_MEMO_CHARS)))
+                // The result may retell notifications or pages it read: outside data, never the user's own words.
+                append("\n\nPrevious run's result, for comparison:\n")
+                append(atom.core.agent.OutsideText.frame("the previous run", memo.take(memoChars.coerceIn(MEMO_CHARS, MAX_MEMO_CHARS))))
             }
             if (task.notify == NotifyMode.OnChange && memo != null) {
                 append("\n\nIf nothing meaningful changed since the previous result, reply with exactly $NO_CHANGE.")

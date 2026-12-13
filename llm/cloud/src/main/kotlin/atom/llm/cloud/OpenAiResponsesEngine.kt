@@ -85,7 +85,7 @@ internal class OpenAiResponsesEngine(
         val instructions = request.messages.filter { it.role == Role.System }.joinToString("\n\n") { it.text }
         if (instructions.isNotBlank() || family == Family.CHATGPT) put("instructions", instructions)
         put("input", input(request.messages, replayReasoning = reasoning))
-        val webSearch = options.hostedWebSearch
+        val webSearch = options.hostedWebSearch && !request.hostedToolsOff
         if (request.tools.isNotEmpty() || webSearch) {
             putJsonArray("tools") {
                 for (tool in request.tools) addJsonObject {

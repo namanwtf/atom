@@ -29,6 +29,7 @@ object PermissionRows {
         "notification_listener" to "Notification access",
         "usage_access" to "Usage access",
         "battery" to "Background running permission",
+        "oem_background" to "Start in the background",
         "exact_alarms" to "Exact alarms",
         "nearby" to "Local network access",
         "app_list" to "Application list reading",
