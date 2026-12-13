@@ -107,7 +107,7 @@ internal fun DetailScreen(id: String, nav: FeatureNav) {
         }
     }
     val exportPng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        if (uri != null) scope.launch { toastExport(context, writeTo(context, uri) { store.exportPng(id) { CharacterImages.placeholderPng(it) } }) }
+        if (uri != null) scope.launch { toastExport(context, writeTo(context, uri) { store.exportPng(id) { CharacterImages.placeholderPng(context, it) } }) }
     }
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch { toastExport(context, writeTo(context, uri) { store.exportJson(id)?.toByteArray() }) }
@@ -132,7 +132,7 @@ internal fun DetailScreen(id: String, nav: FeatureNav) {
         // ---------------- hero: avatar with "Change avatar", name, "By <creator>", Favorite
         item {
             Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CharacterArt(c, Modifier.size(112.dp), corner = 56.dp)
+                CharacterArt(c, Modifier.size(112.dp), corner = 56.dp, closeUp = true)
                 AtomTextButton(stringResource(R.string.characters_change_avatar), {
                     pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 })
