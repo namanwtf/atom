@@ -38,7 +38,7 @@ plus a small AI model running on the same machine), never on a personal computer
 | Unit tests, debug and release builds, release-hygiene checks (CI) | passed; the only failing step was the gate that waits for this scorecard |
 | New unit tests | outside text marked and stripped, its note; no run started by another app; approvals after private data was read; automations through the same approvals; key store hiccup keeps the file; new encrypted stores; phone brands; a call when asked to call |
 | Full phone tests on the final code (emulator, three machines) | 37 of 51 scenarios passed, 13 failed, 1 skipped. The machines were slow: the model read input at about 10 tokens a second, a third of a normal run. Details below |
-| Reruns of the 13 failures on the same code | 11 passed on the first rerun. zh and p1 failed again and are being run once more. |
+| Reruns of the 13 failures on the same code | 11 passed on the first rerun. p1 passed on its third try, run side by side with 4.0.21 (both passed). zh failed four times, as it did in 4.0.21 |
 | Independent code review of the security fix | approved, no blocking issues |
 
 ### Phone test results
@@ -56,8 +56,14 @@ plus a small AI model running on the same machine), never on a personal computer
 
 Failures, one by one:
 
-- **zh, a message typed while a task runs:** being run again.
-- **p1, the tap pointer:** being run again.
+- **zh, a message typed while a task runs:** the queue worked every time: the whole message showed as Queued, with
+  Send now and Remove. The test's first task only asks the model to wait four times, but the small model started
+  reading the screen instead and, on the last try, ended in the photo picker; that task never finished within the
+  15 minutes the test watches, so the queued message never got its turn. Nothing in 4.0.22 touches the queue, and
+  the same scenario failed the same way in 4.0.21. It passed twice earlier today on this release's code.
+- **p1, the tap pointer:** twice the small model did not tap: once it made up a button name that is not on the
+  screen ("network_settings"), once it told the user to tap Network & internet instead of tapping. Taps were not
+  blocked. On the third try, run at the same time on 4.0.21 and on this release, both tapped and passed.
 
 ## What was not tested, and what an emulator cannot tell
 
@@ -77,4 +83,4 @@ is encrypted, and more phone brands are covered. The one problem these tests fou
 answering the screen instead of you, is fixed and passed. The other failures come from the slow emulator and the
 small test model, not from a 4.0.22 change.
 
-Result: pending (zh and p1 rerun)
+Result: ready
