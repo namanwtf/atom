@@ -78,7 +78,11 @@ enum class WaitFor { @SerialName("none") None, @SerialName("charging") Charging,
 
 @Serializable
 sealed interface Action {
-    /** Runs the agent. Strings may use {{event}}, {{event.app}}, {{event.title}}, {{event.text}}, {{time}}, {{battery}}. */
+    /**
+     * Runs the agent. Strings may use {{event}}, {{event.app}}, {{event.title}}, {{event.text}}, {{time}}, {{battery}};
+     * the event values reach the run as outside data, never as the user's words. A [Tool] step's args may use only
+     * {{time}} and {{battery}} (see [atom.automation.rule.Templates.OUTSIDE]).
+     */
     @Serializable @SerialName("agent") data class Agent(
         val prompt: String,
         @SerialName("wait_for") val waitFor: WaitFor = WaitFor.None,

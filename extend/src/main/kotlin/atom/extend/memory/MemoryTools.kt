@@ -49,6 +49,7 @@ object MemoryTools {
         Risk.Read,
     ) { args, _ ->
         val state = store.current()
+        if (state.unavailable) return@tool secret("Memory can't be opened right now (the phone's key store is not answering). Try again later.", error = true)
         val lines = state.text.lines()
         val sections = MemoryText.sections(state.text)
         val sectionName = args.optString("section")?.takeIf { it.isNotBlank() }

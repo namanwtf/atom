@@ -230,18 +230,19 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         source: RunSource,
         attachments: List<String>,
         capabilities: Set<atom.automation.Capability>?,
+        context: atom.ui.feature.TurnContext? = null,
     ): String? {
         if (conversationId != null && isRunning(conversationId)) return null
         val id = conversationId ?: Conversation.newId()
         if (attachments.isEmpty()) {
-            return launchTurn(TurnRequest(id, base = null, prompt = prompt, attachments = emptyList(), source = source, capabilities = capabilities))
+            return launchTurn(TurnRequest(id, base = null, prompt = prompt, attachments = emptyList(), source = source, capabilities = capabilities, context = context))
         }
         if (!claim(id)) return null
         scope.launch {
             // Image files are sent as pixels (downscaled copies); anything else is passed as a path reference.
             val atts = attachments.mapNotNull { Attachments.fromPathForModel(app, it) }
             release(id)
-            launchTurn(TurnRequest(id, base = null, prompt = prompt, attachments = atts, source = source, capabilities = capabilities))
+            launchTurn(TurnRequest(id, base = null, prompt = prompt, attachments = atts, source = source, capabilities = capabilities, context = context))
         }
         return id
     }
@@ -627,10 +628,13 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             if (isRunning(id)) continue
             val saved = graph.conversations.load(id)
             if (saved == null) {
-                graph.journal.finish(id)
+                // A chat that cannot be read right now keeps its journal for the next start.
+                if (!graph.conversations.isUnreadable(id)) graph.journal.finish(id)
                 continue
             }
-            val replayed = graph.journal.replay(id, saved) ?: saved
+            val replay = runCatching { graph.journal.replay(id, saved) }
+            if (replay.isFailure) continue
+            val replayed = replay.getOrNull() ?: saved
             val closed = replayed.messages + ModelHistory.closeOpenCalls(replayed.messages, INTERRUPTED_RESULT)
             val notice = StoredMessage.notice(app.getString(atom.app.R.string.run_interrupted))
             runCatching { graph.conversations.save(replayed.copy(messages = closed + notice, updatedAt = System.currentTimeMillis())) }
@@ -1085,6 +1089,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private suspend fun prepare() {
             val now = System.currentTimeMillis()
             val loaded = request.base ?: graph.conversations.load(id)
+            // A saved chat that cannot be read right now is never started over as a blank one (which would replace it).
+            if (loaded == null && graph.conversations.isUnreadable(id)) {
+                throw IllegalStateException(app.getString(atom.app.R.string.run_chat_unreadable))
+            }
             val base = loaded ?: Conversation.empty(id, now)
             val withUser = if (request.prompt != null) {
                 base.copy(
@@ -1110,7 +1118,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         /**
          * Adds the request's [atom.ui.feature.TurnContext] to this turn's user message in what the model sees: its
-         * text, and its picture when the model can see images. The stored record never holds either.
+         * text as a separate outside-data part (never the user's own words), and its picture when the model can see
+         * images. The stored record never holds either.
          */
         private fun withTurnContext(built: ModelHistory.View, vision: Boolean): ModelHistory.View {
             val context = request.context ?: return built
@@ -1121,9 +1130,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             val note = if (image != null) "\nThe attached screenshot is from the same moment." else ""
             val messages = built.messages.toMutableList()
             val msg = messages[pos]
-            val text = msg.parts.filterIsInstance<ContentPart.Text>().joinToString("\n") { it.text }
             val parts = buildList<ContentPart> {
-                add(ContentPart.Text(text + "\n\n" + context.text + note))
+                addAll(msg.parts.filterIsInstance<ContentPart.Text>())
+                add(atom.core.agent.OutsideText.part(context.source, context.text + note, context.private))
                 addAll(msg.parts.filterIsInstance<ContentPart.Image>())
                 if (image != null) add(ContentPart.Image("image/jpeg", java.util.Base64.getEncoder().encodeToString(image)))
             }

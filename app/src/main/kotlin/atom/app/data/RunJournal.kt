@@ -9,7 +9,9 @@ import kotlinx.serialization.json.Json
 /**
  * A small append-only checkpoint per running conversation: one JSON line per finished step, so a crash or a kill
  * loses at most the step in flight. The full conversation file is written once when the run ends and the journal
- * is deleted. Leftover journals are folded back in on the next start and the run is marked interrupted.
+ * is deleted. Leftover journals are folded back in on the next start and the run is marked interrupted. Each line
+ * is sealed at rest like the chat it belongs to ([atom.core.io.AtRest.sealText]); plain lines from earlier versions
+ * are still read.
  */
 class RunJournal(private val dir: File) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -40,7 +42,15 @@ class RunJournal(private val dir: File) {
     suspend fun replay(conversationId: String, saved: Conversation): Conversation? = withContext(Dispatchers.IO) {
         val file = fileFor(conversationId)?.takeIf { it.isFile } ?: return@withContext null
         val records = file.readLines().mapNotNull { line ->
-            runCatching { json.decodeFromString(Record.serializer(), line) }.getOrNull()
+            // While the key is unavailable nothing is replayed (the journal stays for the next start).
+            val plain = try {
+                atom.core.io.AtRest.openText(line)
+            } catch (e: atom.core.io.AtRest.KeyUnavailable) {
+                throw e
+            } catch (e: atom.core.io.AtRest.Unreadable) {
+                return@mapNotNull null
+            }
+            runCatching { json.decodeFromString(Record.serializer(), plain) }.getOrNull()
         }
         val base = records.firstOrNull { it.op == OP_BEGIN }?.base ?: saved.messages.size
         val messages = saved.messages.take(base).toMutableList()
@@ -58,7 +68,7 @@ class RunJournal(private val dir: File) {
         val file = fileFor(conversationId) ?: return
         runCatching {
             dir.mkdirs()
-            val line = json.encodeToString(Record.serializer(), record) + "\n"
+            val line = atom.core.io.AtRest.sealText(json.encodeToString(Record.serializer(), record)) + "\n"
             if (append) file.appendText(line) else file.writeText(line)
         }
     }

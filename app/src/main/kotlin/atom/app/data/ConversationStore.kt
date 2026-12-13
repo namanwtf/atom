@@ -154,6 +154,15 @@ class ConversationStore(private val dir: File) {
     /** Ids of conversations just saved, updated or deleted. */
     val changes: SharedFlow<String> = _changes.asSharedFlow()
 
+    /**
+     * Set while the index could only be built in part, because the at-rest key was not available: it is kept in memory
+     * only, the index file is left as it is (a marker says to rebuild it), and the next use tries again.
+     */
+    private var partial = false
+
+    /** Conversations read or written in this process: a save over one of them needs no check of the file first. */
+    private val known: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /** Plain text per conversation for search, built on the first search and kept in step with saves. */
     private val searchText = HashMap<String, Pair<Long, String>>()
 
@@ -173,7 +182,11 @@ class ConversationStore(private val dir: File) {
             mutex.withLock {
                 loadIndexLocked()
                 dir.mkdirs()
+                // Never written over a saved chat this process could not read: one that cannot be opened yet (the key
+                // is briefly unavailable) stops the save; a damaged one is set aside first.
+                if (conversation.id !in known && file.isFile && readOrThrowKey(file) == null) AtRest.setAside(file)
                 writeAtomic(file, json.encodeToString(ConversationDto.serializer(), conversation.toDto()))
+                known += conversation.id
                 searchText[conversation.id] = conversation.updatedAt to plainText(conversation)
                 publishIndexLocked(index.value.orEmpty().filterNot { it.id == conversation.id } + conversation.summary())
             }
@@ -199,11 +212,22 @@ class ConversationStore(private val dir: File) {
         saved
     }
 
+    /** True when [id] is saved but cannot be read now (the key is unavailable, or the file is damaged). */
+    suspend fun isUnreadable(id: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val file = fileFor(id) ?: return@withLock false
+            file.isFile && runCatching { readOrThrowKey(file) == null }.getOrDefault(true)
+        }
+    }
+
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         writing {
             mutex.withLock {
                 loadIndexLocked()
-                fileFor(id)?.delete()
+                fileFor(id)?.let { file ->
+                    file.delete()
+                    AtRest.dropSetAside(file) // copies kept when the chat could not be opened go with it
+                }
                 searchText.remove(id)
                 publishIndexLocked(index.value.orEmpty().filterNot { it.id == id })
             }
@@ -251,24 +275,55 @@ class ConversationStore(private val dir: File) {
     }
 
     private fun loadIndexLocked() {
-        if (index.value != null) return
-        val fromFile = runCatching {
+        if (index.value != null && !partial) return
+        var keyMissing = false
+        val fromFile = if (staleMarker.exists()) null else try {
             json.decodeFromString(ListSerializer(SummaryDto.serializer()), AtRest.readText(indexFile))
                 .map { ConversationSummary(it.id, it.title, it.updatedAt, it.pinned, it.preview) }
-        }.getOrNull()
-        index.value = sort(fromFile ?: rebuildIndex())
+        } catch (e: AtRest.KeyUnavailable) {
+            keyMissing = true
+            null
+        } catch (e: Exception) {
+            null
+        }
+        if (fromFile != null) {
+            partial = false
+            index.value = sort(fromFile)
+            return
+        }
+        val (rebuilt, complete) = rebuildIndex()
+        // A list built while the key was missing lacks the sealed chats: shown, but never saved as the index.
+        partial = keyMissing || !complete
+        if (!partial && (rebuilt.isNotEmpty() || staleMarker.exists())) {
+            writeIndexFile(rebuilt)
+            staleMarker.delete()
+        }
+        index.value = sort(rebuilt)
     }
 
-    private fun rebuildIndex(): List<ConversationSummary> {
+    /** Every readable conversation's summary, and whether all of them could be read (false: the key was missing). */
+    private fun rebuildIndex(): Pair<List<ConversationSummary>, Boolean> {
         val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".json") && f != indexFile }.orEmpty()
-        val rebuilt = files.mapNotNull { f -> readConversation(f)?.summary() }
-        if (rebuilt.isNotEmpty()) writeIndexFile(rebuilt)
-        return rebuilt
+        var complete = true
+        val rebuilt = files.mapNotNull { f ->
+            try {
+                readOrThrowKey(f)?.summary()
+            } catch (e: AtRest.KeyUnavailable) {
+                complete = false
+                null
+            }
+        }
+        return rebuilt to complete
     }
 
     private fun publishIndexLocked(list: List<ConversationSummary>) {
         val sorted = sort(list)
-        writeIndexFile(sorted)
+        if (partial) {
+            // The full index cannot be known yet: the old file stays, and the marker has it rebuilt from the chats.
+            runCatching { dir.mkdirs(); staleMarker.writeText("") }
+        } else {
+            writeIndexFile(sorted)
+        }
         index.value = sorted
     }
 
@@ -281,10 +336,26 @@ class ConversationStore(private val dir: File) {
         writeAtomic(indexFile, json.encodeToString(ListSerializer(SummaryDto.serializer()), dto))
     }
 
-    private fun readConversation(file: File): Conversation? =
-        runCatching { json.decodeFromString(ConversationDto.serializer(), AtRest.readText(file)).toModel() }.getOrNull()
+    private fun readConversation(file: File): Conversation? = runCatching { readOrThrowKey(file) }.getOrNull()
+
+    /** The conversation in [file], or null when it is missing or damaged; throws while the key is unavailable. */
+    private fun readOrThrowKey(file: File): Conversation? {
+        if (!file.isFile) return null
+        val text = try {
+            AtRest.readText(file)
+        } catch (e: AtRest.KeyUnavailable) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
+        return runCatching { json.decodeFromString(ConversationDto.serializer(), text).toModel() }.getOrNull()
+            ?.also { known += it.id }
+    }
 
     private val indexFile get() = File(dir, INDEX_NAME)
+
+    /** Present while the index file is out of date (written to while the key was missing): rebuild it from the chats. */
+    private val staleMarker get() = File(dir, STALE_NAME)
 
     /** Ids are generated UUIDs; anything else is rejected so a crafted id can never escape [dir]. */
     private fun fileFor(id: String): File? = if (isValidId(id)) File(dir, "$id.json") else null
@@ -294,6 +365,7 @@ class ConversationStore(private val dir: File) {
 
     companion object {
         private const val INDEX_NAME = "index.json"
+        private const val STALE_NAME = "index.stale"
 
         fun isValidId(id: String): Boolean = id.isNotEmpty() && id.length <= 64 && id.all { it.isLetterOrDigit() || it == '-' }
 

@@ -134,7 +134,7 @@ object MorningBrief {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val briefMe = PendingIntent.getActivity(
-            context, REQ_BRIEF_ME, MainActivity.promptIntent(context, BriefText.PROMPT),
+            context, REQ_BRIEF_ME, atom.app.ui.chat.PromptActivity.intent(context, BriefText.PROMPT),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = base(context)

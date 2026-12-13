@@ -11,7 +11,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-data class MemoryState(val text: String, val hash: String, val enabled: Boolean) {
+/**
+ * [unavailable]: MEMORY.md is sealed and the key cannot be had right now; [text] is empty, nothing may be written over
+ * the file, and the next read tries again.
+ */
+data class MemoryState(val text: String, val hash: String, val enabled: Boolean, val unavailable: Boolean = false) {
     val shortHash: String get() = hash.take(12)
 }
 
@@ -63,6 +67,7 @@ class MemoryStore(dir: File) {
         if (oldText.isEmpty()) return MemoryEdit.Rejected("old_text must not be empty.")
         return mutex.withLock {
             val cur = current()
+            if (cur.unavailable) return@withLock UNAVAILABLE
             if (expectedHash != null && !matches(cur.hash, expectedHash)) return@withLock MemoryEdit.Conflict(cur)
             when (val n = MemoryText.occurrences(cur.text, oldText)) {
                 0 -> MemoryEdit.Rejected("old_text was not found. Read the memory again and copy the exact text.")
@@ -72,10 +77,14 @@ class MemoryStore(dir: File) {
         }
     }
 
-    suspend fun clear(expectedHash: String?): MemoryEdit = edit(expectedHash) { MemoryText.TEMPLATE }
+    /** Empties memory, and deletes the copies kept when it could not be opened, so nothing of it stays behind. */
+    suspend fun clear(expectedHash: String?): MemoryEdit = edit(expectedHash) { MemoryText.TEMPLATE }.also { result ->
+        if (result is MemoryEdit.Saved) runCatching { AtRest.dropSetAside(file) }
+    }
 
     private suspend fun edit(expectedHash: String?, change: (String) -> String): MemoryEdit = mutex.withLock {
         val cur = current()
+        if (cur.unavailable) return@withLock UNAVAILABLE
         if (expectedHash != null && !matches(cur.hash, expectedHash)) return@withLock MemoryEdit.Conflict(cur)
         write(change(cur.text))
     }
@@ -94,8 +103,14 @@ class MemoryStore(dir: File) {
     private fun readDisk(enabled: Boolean): MemoryState {
         val text = try {
             AtRest.readTextOrNull(file)
+        } catch (e: AtRest.KeyUnavailable) {
+            // Often only for a moment: the file stays exactly as it is, nothing is written, and the next read (the
+            // stamp is left unset) tries again. Memory reads as unavailable meanwhile, never as blank.
+            stamp = -1L to -1L
+            return MemoryState("", "", enabled, unavailable = true)
         } catch (e: AtRest.Unreadable) {
-            // Kept as MEMORY.md.unreadable instead of being overwritten.
+            // Damaged, or sealed with a key that is gone for good: kept as MEMORY.md.unreadable (never replacing an
+            // earlier such copy) instead of being overwritten.
             AtRest.setAside(file)
             null
         } ?: MemoryText.TEMPLATE.also { AtRest.writeTextAtomic(file, it) }
@@ -112,6 +127,10 @@ class MemoryStore(dir: File) {
     private fun state(text: String, enabled: Boolean) = MemoryState(text, Files.sha256(text), enabled)
 
     companion object {
+        private val UNAVAILABLE = MemoryEdit.Rejected(
+            "Memory can't be opened right now (the phone's key store is not answering). Nothing was changed; try again in a moment.",
+        )
+
         /** Full hashes, or a prefix of at least 8 characters as shown to the model. */
         fun matches(hash: String, given: String): Boolean {
             val g = given.trim().lowercase()

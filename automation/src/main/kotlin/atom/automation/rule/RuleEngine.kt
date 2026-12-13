@@ -2,6 +2,7 @@ package atom.automation.rule
 
 import atom.automation.AutomationState
 import atom.automation.RunLauncher
+import atom.automation.OutsideData
 import atom.automation.RunRequest
 import atom.automation.ToolInvoker
 import atom.automation.schedule.MissedRunPolicy
@@ -182,9 +183,14 @@ class RuleEngine(
                         outcome = RuleOutcome.Deferred
                         break@loop
                     }
-                    val prompt = Templates.render(a.prompt, vars)
+                    // Text someone else wrote (a notification) goes to the run as outside data, never as the user's
+                    // own request: it cannot name someone to message or ask for anything.
+                    val split = Templates.splitOutside(a.prompt, vars)
+                    val outside = split.data?.let { OutsideData(it, if (split.private) "a notification" else "the trigger", split.private) }
                     val conv = runCatching {
-                        ports.launcher().start(RunRequest(prompt, null, RunSource.Automation, a.capabilities, null, null, rule.name, showProgress = false))
+                        ports.launcher().start(
+                            RunRequest(split.prompt, null, RunSource.Automation, a.capabilities, null, null, rule.name, showProgress = false, outside = outside),
+                        )
                     }.getOrNull()
                     if (conv == null) {
                         steps += "$n. Could not start the agent"
@@ -205,7 +211,16 @@ class RuleEngine(
                         failed = true
                         continue@loop
                     }
-                    val result = runCatching { invoker.invoke(a.tool, renderArgs(a.args, vars), rule.stepCapabilities) }
+                    // Someone else's text (a notification, a device name) never goes into a tool's arguments: in a
+                    // command it would run as part of it.
+                    val outside = Templates.outsideIn(a.args)
+                    if (outside.isNotEmpty()) {
+                        steps += "$n. ${a.tool}: not run. ${outsideNote(outside)}"
+                        failed = true
+                        continue@loop
+                    }
+                    val authored = listOf(rule.sentence, rule.name, a.args.toString()).filter { it.isNotBlank() }.joinToString("\n")
+                    val result = runCatching { invoker.invoke(a.tool, renderArgs(a.args, vars), rule.stepCapabilities, authored) }
                         .getOrElse { atom.core.tool.ToolResult.error(it.message ?: "error") }
                     steps += "$n. ${a.tool}: " + (if (result.sensitive) "done" else result.text.trim().take(160))
                     if (result.isError) failed = true
@@ -258,10 +273,15 @@ class RuleEngine(
             when (a) {
                 is Action.Tool -> {
                     val known = names?.contains(a.tool)
-                    out += DryLine("$n. Would run ${a.tool} ${renderArgs(a.args, vars)}" + if (known == false) " - tool not available" else "", known != false && tools != null)
+                    val outside = Templates.outsideIn(a.args)
+                    out += if (outside.isNotEmpty()) {
+                        DryLine("$n. Would not run ${a.tool}: ${outsideNote(outside)}", false)
+                    } else {
+                        DryLine("$n. Would run ${a.tool} ${renderArgs(a.args, vars)}" + if (known == false) " - tool not available" else "", known != false && tools != null)
+                    }
                 }
                 is Action.Agent -> out += DryLine(
-                    "$n. Would ask ATOM: \"${Templates.render(a.prompt, vars)}\"" + when (a.waitFor) {
+                    "$n. Would ask ATOM: \"${Templates.splitOutside(a.prompt, vars).prompt}\"" + when (a.waitFor) {
                         WaitFor.None -> ""
                         WaitFor.Charging -> if (device.charging == true) " (charging now, so right away)" else " after the phone starts charging"
                         WaitFor.Idle -> " once the phone is idle"
@@ -283,6 +303,11 @@ class RuleEngine(
         const val AGENT_TIMEOUT_MS = 10 * 60_000L
 
         fun renderArgs(args: JsonObject, vars: Map<String, String>): JsonObject = render(args, vars) as JsonObject
+
+        /** Why a tool step that uses [names] (outside variables) does not run. */
+        fun outsideNote(names: List<String>): String =
+            "It would put text someone else wrote (${names.joinToString { "{{$it}}" }}) into the step, and outside " +
+                "text never goes into a tool's arguments. Use an \"Ask ATOM\" step for that instead."
 
         private fun render(e: JsonElement, vars: Map<String, String>): JsonElement = when (e) {
             is JsonObject -> JsonObject(e.mapValues { render(it.value, vars) })

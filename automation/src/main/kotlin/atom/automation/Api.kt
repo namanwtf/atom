@@ -52,7 +52,18 @@ data class RunRequest(
     val title: String,
     /** Show the live "Working" notification while running; false keeps the run silent. */
     val showProgress: Boolean,
+    /**
+     * Text someone else wrote that the run may read but never take as the user's words: the notification that
+     * started an automation. The launcher shows it to the model as outside data, never inside [prompt].
+     */
+    val outside: OutsideData? = null,
 )
+
+/**
+ * Text from outside for a run ([RunRequest.outside]). [source] names it in a few words ("a notification"); [private]
+ * marks private data, after which the run asks before sending anything off the phone.
+ */
+data class OutsideData(val text: String, val source: String, val private: Boolean)
 
 /**
  * Starts unattended runs. The default goes straight through [Atom.host] and can only hint the capability limits in
@@ -66,9 +77,20 @@ fun interface RunLauncher {
 object HostRunLauncher : RunLauncher {
     override fun start(request: RunRequest): String? {
         val header = "[${request.title} · allowed: ${Capability.describe(request.capabilities)}]\n"
-        return Atom.host.start(header + request.prompt, request.conversationId, request.source)
+        val outside = request.outside ?: return Atom.host.start(header + request.prompt, request.conversationId, request.source)
+        return Atom.host.start(header + request.prompt, request.conversationId, request.source, outside.turnContext())
     }
 }
+
+/** [OutsideData] as the turn context a run shows the model as outside data; the chat keeps a notice saying so. */
+fun OutsideData.turnContext(): atom.ui.feature.TurnContext =
+    atom.ui.feature.TurnContext(
+        text = text,
+        imageJpeg = null,
+        note = "This run also read text from $source, as outside data (not your words):\n$text",
+        source = source,
+        private = private,
+    )
 
 data class ModelChoice(val id: String, val label: String)
 
@@ -109,6 +131,14 @@ interface ToolInvoker {
      * step capabilities); otherwise returns an error saying why.
      */
     suspend fun invoke(name: String, args: JsonObject, capabilities: Set<Capability>): ToolResult
+
+    /**
+     * As [invoke], with the same approvals a chat run's call passes ([atom.core.agent.ToolGate]). [userWords] is what
+     * the user wrote for this step (the automation's sentence and the step as saved), so a message to someone named
+     * there goes out; a call that would ask is declined, since nobody is there to answer.
+     */
+    suspend fun invoke(name: String, args: JsonObject, capabilities: Set<Capability>, userWords: String): ToolResult =
+        invoke(name, args, capabilities)
 }
 
 /** Lets UI-automation tasks run while the phone is locked (virtual display). */

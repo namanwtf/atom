@@ -128,16 +128,21 @@ class MainActivity : ComponentActivity() {
     /** Prompts (voice commands), conversation links (overlay, automations), routes (overlay settings links), assist. */
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        intent.getStringExtra(EXTRA_PROMPT)?.takeIf { it.isNotBlank() }?.let { prompt ->
-            intent.removeExtra(EXTRA_PROMPT)
-            if (keyguardLocked()) {
-                // Nothing starts behind the lock screen: the words wait in a new chat's composer, and the system asks
-                // the user to unlock. They run only once the user unlocks and sends them.
-                graph.postChatRequest(ChatRequest.Share(prompt, emptyList()))
-                askToUnlock()
-            } else {
-                graph.tasks.start(base = null, prompt = prompt)
+        // Any app can open this activity with a prompt, so only one ATOM issued itself (a token) runs; any other
+        // prompt waits in the composer for the user to read and send. Debug builds also take the end-to-end tests' one.
+        val outside = intent.getStringExtra(EXTRA_PROMPT)
+        val trusted = TrustedPrompts.take(intent.getStringExtra(EXTRA_PROMPT_TOKEN)) ?: DebugLaunch.trustedPrompt(intent)
+        intent.removeExtra(EXTRA_PROMPT)
+        intent.removeExtra(EXTRA_PROMPT_TOKEN)
+        when (val action = IncomingPrompt.decide(outside, trusted, locked = (outside != null || trusted != null) && keyguardLocked())) {
+            is PromptAction.Run -> graph.tasks.start(base = null, prompt = action.prompt)
+            is PromptAction.Fill -> {
+                // Nothing starts behind the lock screen either: the words wait in a new chat's composer, and the system
+                // asks the user to unlock. They run only once the user sends them.
+                graph.postChatRequest(ChatRequest.Share(action.prompt, emptyList()))
+                if (action.unlock) askToUnlock()
             }
+            null -> Unit
         }
         val conversationId = intent.getStringExtra(OverlayHooks.EXTRA_CONVERSATION_ID)
             ?: intent.getStringExtra(AutomationFeature.EXTRA_CONVERSATION_ID)
@@ -175,7 +180,11 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val SPLASH_MAX_MS = 1_500L
+        /** A prompt from any app: it only fills the composer. */
         private const val EXTRA_PROMPT = "atom.app.EXTRA_PROMPT"
+
+        /** A prompt ATOM issued itself ([TrustedPrompts]): it runs. */
+        private const val EXTRA_PROMPT_TOKEN = "atom.app.EXTRA_PROMPT_TOKEN"
         private const val EXTRA_ROUTE = "atom.app.EXTRA_ROUTE"
         private const val EXTRA_COMPOSE = "atom.app.EXTRA_COMPOSE"
 
@@ -185,9 +194,13 @@ class MainActivity : ComponentActivity() {
                 .putExtra(EXTRA_COMPOSE, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
+        /**
+         * Starts a run of [prompt] now, as if the user sent it (voice commands). The token lives in this process only,
+         * so the intent must be started right away; a PendingIntent uses [atom.app.ui.chat.PromptActivity.intent].
+         */
         fun promptIntent(context: Context, prompt: String): Intent =
             Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_PROMPT, prompt)
+                .putExtra(EXTRA_PROMPT_TOKEN, TrustedPrompts.issue(prompt))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         /** Opens the chat on [conversationId] (just the app when null). */

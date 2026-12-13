@@ -159,6 +159,15 @@ class OverlayLogicTest {
         assertTrue("URL: https://example.com" in prompt)
         assertTrue("Visible text:\nPrice: 12\nBuy now" in prompt)
         assertTrue("screenshot" in prompt)
+        // What the screen shows is outside data, never the user's own words.
+        val own = atom.core.llm.ChatMessage.user(prompt).ownText
+        assertTrue("What is this?" in own)
+        assertTrue("URL: https://example.com" in own)
+        assertFalse("Buy now" in own)
+        // The note after the screen text says it is background for the question, and is not the user's words either.
+        assertTrue("answer the question" in prompt)
+        assertFalse("background" in own)
+        assertTrue(own.trimEnd().endsWith("URL: https://example.com"), own)
     }
 
     @Test

@@ -199,6 +199,52 @@ object Templates {
     }
 
     fun render(text: String, vars: Map<String, String>): String = TOKEN.replace(text) { m -> vars[m.groupValues[1]] ?: "" }
+
+    /**
+     * Variables whose value someone else wrote: a notification's sender and text, an app's, Wi-Fi network's or
+     * Bluetooth device's name, and the event line that can hold them. They never go into a tool step's arguments,
+     * and an agent step gets them only as outside data ([splitOutside]).
+     */
+    val OUTSIDE: Set<String> = setOf("event", "event.app", "event.title", "event.text", "ssid", "device")
+
+    private val LABELS = mapOf(
+        "event" to "the event",
+        "event.app" to "the app name",
+        "event.title" to "the notification title",
+        "event.text" to "the notification text",
+        "ssid" to "the Wi-Fi name",
+        "device" to "the Bluetooth device name",
+    )
+
+    /** The outside variables [text] uses, in order of first use. */
+    fun outsideIn(text: String): List<String> =
+        TOKEN.findAll(text).map { it.groupValues[1] }.filter { it in OUTSIDE }.distinct().toList()
+
+    /** The outside variables any string in [args] uses. */
+    fun outsideIn(args: kotlinx.serialization.json.JsonElement): List<String> = when (args) {
+        is kotlinx.serialization.json.JsonObject -> args.values.flatMap { outsideIn(it) }.distinct()
+        is kotlinx.serialization.json.JsonArray -> args.flatMap { outsideIn(it) }.distinct()
+        is kotlinx.serialization.json.JsonPrimitive -> if (args.isString) outsideIn(args.content) else emptyList()
+        else -> emptyList()
+    }
+
+    /** An agent prompt with its outside values kept apart: [prompt] names them; [data] holds them, or is null. */
+    class Split(val prompt: String, val data: String?, val private: Boolean)
+
+    /**
+     * Renders [text] with the user's own values (time, battery) in place, and each outside variable replaced by a
+     * pointer to the outside data, which [Split.data] lists. Only what [text] uses is passed on.
+     */
+    fun splitOutside(text: String, vars: Map<String, String>): Split {
+        val used = outsideIn(text)
+        val prompt = TOKEN.replace(text) { m ->
+            val name = m.groupValues[1]
+            if (name in OUTSIDE) "[${LABELS[name] ?: name}, given below as outside data]" else vars[name] ?: ""
+        }
+        val lines = used.mapNotNull { name -> vars[name]?.let { "${LABELS[name] ?: name}: $it" } }
+        val private = used.any { it == "event.title" || it == "event.text" }
+        return Split(prompt, lines.joinToString("\n").ifEmpty { null }, private)
+    }
 }
 
 fun Action.describe(): String = when (this) {

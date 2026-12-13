@@ -7,7 +7,8 @@ involved: the app talks to a llama.cpp server on the runner, which the emulator 
 The app is driven through its debug-only hook (app/src/debug, atom.app.e2e.E2eProvider):
   content call --uri content://<pkg>.e2e --method <configure|clear|stop|approve|deny|linux_install>
   content read --uri content://<pkg>.e2e/state        JSON: runs, tool calls, answers, scheduled tasks
-Prompts go in through MainActivity's existing EXTRA_PROMPT, exactly like a voice command.
+Prompts go in through the debug build's EXTRA_RUN_PROMPT, started like a voice command. (Release builds have no such
+extra: a prompt another app sends with atom.app.EXTRA_PROMPT only fills the composer.)
 
 Scenarios assert on tool calls and device state, never on exact model wording. Every scenario ends with a screenshot
 printed into the log (tools/screenshots/extract.py turns a log back into images) and a crash-buffer check.
@@ -142,7 +143,7 @@ def run_ids():
 
 
 def send_prompt(prompt):
-    out = sh(f"am start -n {ACTIVITY} -a android.intent.action.MAIN --es atom.app.EXTRA_PROMPT {shlex.quote(prompt)}")
+    out = sh(f"am start -n {ACTIVITY} -a android.intent.action.MAIN --es atom.app.debug.EXTRA_RUN_PROMPT {shlex.quote(prompt)}")
     if "Error" in out:
         log(f"prompt intent failed: {out.strip()[:300]}")
 
@@ -1779,7 +1780,7 @@ def s_kill_reopen(res):
     freeze_clock()
     prompt = "Check the device status, then list my installed apps, then tell me the battery level and the time."
     # A new task of its own, as a voice command or a shortcut starts ATOM.
-    sh(f"am start -f 0x10008000 -n {ACTIVITY} -a android.intent.action.MAIN --es atom.app.EXTRA_PROMPT {shlex.quote(prompt)}")
+    sh(f"am start -f 0x10008000 -n {ACTIVITY} -a android.intent.action.MAIN --es atom.app.debug.EXTRA_RUN_PROMPT {shlex.quote(prompt)}")
     run = first_activity(w, res.key)
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
@@ -2204,7 +2205,8 @@ def s_deny_approval(res):
 
 
 def s_share_text(res):
-    """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs."""
+    """zd. Sharing text from another app into ATOM: ATOM opens with the text in the composer, and sending it runs. A
+    prompt another app sends straight to ATOM only fills the composer too: nothing runs by itself."""
     text = "Without using any tools, what is 7 times 6? Answer with just the number."
     sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT " + shlex.quote(text)
        + f" -n {PKG}/atom.app.ui.chat.ShareReceiverActivity")
@@ -2235,6 +2237,17 @@ def s_share_text(res):
     f = composer_field()
     shot(f"e2e_{res.key}_selected")
     res.check(f is not None and "penguins" in f[0], f"text selected in another app is in the composer ({f and f[0]!r})")
+    # A prompt another app sends straight to ATOM (atom.app.EXTRA_PROMPT) is no command: it waits in the composer
+    # and nothing runs until the user sends it.
+    clear_composer()
+    known = run_ids()
+    sh(f"am start -n {ACTIVITY} -a android.intent.action.MAIN --es atom.app.EXTRA_PROMPT "
+       + shlex.quote("Without using any tools, say the word otter."))
+    time.sleep(10)
+    f = composer_field()
+    shot(f"e2e_{res.key}_outside_prompt")
+    res.check(f is not None and "otter" in f[0], f"another app's prompt is in the composer ({f and f[0]!r})")
+    res.check(run_ids() == known, "no run started from another app's prompt")
     # Leave the composer empty, so the next scenario does not type into this text.
     clear_composer()
 
@@ -3241,7 +3254,7 @@ SCENARIOS = [
     ("za", "Hey ATOM: Back keeps the run, X stops it, screen off closes the result", s_hey_close_midrun),
     ("zb", "Long chat: five typed turns, recalls the first, survives a kill", s_long_conversation),
     ("zc", "Deny an approval: the command does not run, the run ends", s_deny_approval),
-    ("zd", "Share or select text into ATOM: composer prefilled, sending runs it", s_share_text),
+    ("zd", "Share or select text into ATOM: composer prefilled, sending runs it; another app's prompt only fills it", s_share_text),
     ("ze", "Memory across conversations: remembered, recalled in a new chat", s_memory),
     ("zf", "Background result notification opens its conversation", s_result_notification),
     ("zg", "Approval in the background: Open to review, Allow in ATOM", s_approve_from_shade),

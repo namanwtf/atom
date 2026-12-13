@@ -85,7 +85,8 @@ internal class GeminiEngine(
                 }
             }
         put("contents", contents(request.messages, needsSignature = !LEGACY_MODEL.containsMatchIn(modelId)))
-        if (request.tools.isNotEmpty() || options.googleSearch) {
+        val googleSearch = options.googleSearch && !request.hostedToolsOff
+        if (request.tools.isNotEmpty() || googleSearch) {
             putJsonArray("tools") {
                 if (request.tools.isNotEmpty()) addJsonObject {
                     putJsonArray("functionDeclarations") {
@@ -96,7 +97,7 @@ internal class GeminiEngine(
                         }
                     }
                 }
-                if (options.googleSearch) addJsonObject { putJsonObject("googleSearch") {} }
+                if (googleSearch) addJsonObject { putJsonObject("googleSearch") {} }
             }
         }
         putJsonObject("generationConfig") {

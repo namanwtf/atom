@@ -53,10 +53,19 @@ data class HostRun(
 
 /**
  * Context for a run's first turn that the model sees but the conversation does not keep, e.g. what was on screen when
- * the user said "Hey ATOM". [text] follows the prompt; [imageJpeg] goes with it as a picture when the model can see
- * images. The stored conversation keeps only [note]. Held in memory for that run only.
+ * the user said "Hey ATOM", or the notification that started an automation. [text] follows the prompt as outside data
+ * (someone else wrote it: it never counts as the user's words, see `atom.core.agent.OutsideText`); [imageJpeg] goes
+ * with it as a picture when the model can see images. The stored conversation keeps only [note]. Held in memory for
+ * that run only. [source] names where the text came from in a few words; [private] marks private data (a
+ * notification), after which sending anything off the phone asks first.
  */
-class TurnContext(val text: String, val imageJpeg: ByteArray?, val note: String)
+class TurnContext(
+    val text: String,
+    val imageJpeg: ByteArray?,
+    val note: String,
+    val source: String = "what was on screen",
+    val private: Boolean = false,
+)
 
 /**
  * The single entry point for starting and controlling agent runs from anywhere in the app: the bubble, the

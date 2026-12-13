@@ -128,6 +128,7 @@ object ExtendFeature : AtomFeature {
     private fun memoryHint(): String? {
         val state = ExtendRuntime.memory.current()
         if (!state.enabled) return null
+        if (state.unavailable) return "## Memory\nThe user's memory can't be opened right now. Don't save to it in this task."
         return MemoryText.promptBlock(state.text, Extend.contextWindow.currentContextWindow())
     }
 

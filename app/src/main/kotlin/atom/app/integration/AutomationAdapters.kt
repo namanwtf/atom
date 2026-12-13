@@ -17,9 +17,13 @@ import atom.automation.ModelChoice
 import atom.automation.ModelChoiceProvider
 import atom.automation.RunLauncher
 import atom.automation.RunRequest
+import atom.automation.turnContext
 import atom.automation.ToolInvoker
 import atom.automation.ToolOrigin
 import atom.automation.EngineSelection as CompileEngine
+import atom.core.agent.RunTrust
+import atom.core.agent.Taint
+import atom.core.agent.ToolGate
 import atom.core.llm.ToolSpec
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
@@ -31,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 
@@ -62,7 +67,8 @@ class AppRunLauncher(private val graph: AppGraph) : RunLauncher {
         val id = request.conversationId ?: Conversation.newId()
         if (graph.tasks.isRunning(id)) return null
         runCatching { runBlocking(Dispatchers.IO) { prepare(id, request) } }
-        return graph.tasks.start(header(request) + request.prompt, id, request.source, emptyList(), request.capabilities)
+        // Text someone else wrote (the notification) goes as outside data beside the prompt, never inside it.
+        return graph.tasks.start(header(request) + request.prompt, id, request.source, emptyList(), request.capabilities, request.outside?.turnContext())
     }
 
     private suspend fun prepare(id: String, request: RunRequest) {
@@ -138,8 +144,10 @@ class AppCompileEngine(private val graph: AppGraph) : EngineProvider {
 /**
  * Calls agent tools by name outside a chat run, with the same tool set a run gets, limited like a run: a tool
  * switched off on the Tool list, or outside the automation's step capabilities, is refused (the scheduled-task and
- * automation tools are never open to a step). Phone-UI tools take the phone-control lease like a run would; tools
- * that ask for approval are declined (nobody is there to answer).
+ * automation tools are never open to a step). Every call passes the same approvals as a chat run's
+ * ([ToolGate]: shell and other sensitive calls, messages to people the user did not name); nobody is there to
+ * answer, so a call that would ask is declined and does not run. Phone-UI tools take the phone-control lease like a
+ * run would.
  */
 class AppToolInvoker(private val context: Context, private val graph: AppGraph) : ToolInvoker {
     @Volatile
@@ -148,7 +156,10 @@ class AppToolInvoker(private val context: Context, private val graph: AppGraph) 
     override fun available(): List<ToolSpec> =
         (lastFull ?: allowed(quickTools(), Capability.STEP_DEFAULT)).map { it.spec }
 
-    override suspend fun invoke(name: String, args: JsonObject, capabilities: Set<Capability>): ToolResult {
+    override suspend fun invoke(name: String, args: JsonObject, capabilities: Set<Capability>): ToolResult =
+        invoke(name, args, capabilities, userWords = "")
+
+    override suspend fun invoke(name: String, args: JsonObject, capabilities: Set<Capability>, userWords: String): ToolResult {
         val all = fullTools()
         val tool = allowed(all, capabilities).firstOrNull { it.spec.name == name }
         if (tool == null) {
@@ -163,9 +174,16 @@ class AppToolInvoker(private val context: Context, private val graph: AppGraph) 
             override val taskId: String = runId
             override suspend fun confirm(action: String): Boolean = false
         }
+        val trust = RunTrust({ userWords }, Taint())
+        ToolGate.admit(name, tool, args, ctx, trust) { "$name($args)" }?.let { declined ->
+            return ToolResult.error(
+                "$name needs your approval, so this step did not run (automation steps run with nobody there to " +
+                    "approve). Use an \"Ask ATOM\" step, which asks you first. ${declined.text}",
+            )
+        }
         if (tool.usesPhoneUi) graph.tasks.lease.acquire(runId)
         return try {
-            withTimeout(tool.timeoutMs ?: DEFAULT_TIMEOUT_MS) { tool.run(args, ctx) }
+            withTimeout(tool.timeoutMs ?: DEFAULT_TIMEOUT_MS) { withContext(trust) { tool.run(args, ctx) } }
         } catch (e: TimeoutCancellationException) {
             ToolResult.error("$name timed out.")
         } catch (e: CancellationException) {
