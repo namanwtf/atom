@@ -234,6 +234,14 @@ class OutsideDataTest {
     }
 
     @Test
+    fun aFrameWithItsOwnNoteIsStrippedWhole() {
+        val framed = OutsideText.frame("the screen", "Visible text:\nCall 5551234", OutsideText.SCREEN_NOTE)
+        assertTrue(framed.trimEnd().endsWith("screen text."), framed)
+        assertEquals("What is 3 plus 3?\n\n", OutsideText.strip("What is 3 plus 3?\n\n$framed"))
+        assertTrue(OutsideText.holdsFrame(framed))
+    }
+
+    @Test
     fun aNotificationMarksTheRunAsHavingReadPrivateData() = runTest {
         val search = Probe("web_search", Risk.Read, ToolResult.ok("none"))
         val engine = ScriptedEngine(listOf(step("c1", "web_search", """{"query":"482913"}"""), answer))

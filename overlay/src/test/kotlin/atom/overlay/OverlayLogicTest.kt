@@ -164,6 +164,10 @@ class OverlayLogicTest {
         assertTrue("What is this?" in own)
         assertTrue("URL: https://example.com" in own)
         assertFalse("Buy now" in own)
+        // The note after the screen text says it is background for the question, and is not the user's words either.
+        assertTrue("answer the question" in prompt)
+        assertFalse("background" in own)
+        assertTrue(own.trimEnd().endsWith("URL: https://example.com"), own)
     }
 
     @Test
