@@ -136,7 +136,7 @@ A terminal with several sessions, and Linux on the phone: **Alpine or Debian**, 
 
 | Stays on your phone | Leaves your phone |
 |---|---|
-| Chats, photos you keep in them, memory, learned routines, schedules, the notification history and the Today summary, encrypted with a key that never leaves the phone | Your messages, to the model provider **you** pick (nothing, with an on-device model) |
+| Chats, photos you keep in them, memory, learned routines, schedules, the notification history, the Today summary and Lumen's chats, encrypted with a key that never leaves the phone | Your messages, to the model provider **you** pick (nothing, with an on-device model) |
 | API keys, encrypted with a key held in the Android Keystore | Web searches, to the search engine you set (DuckDuckGo, Bing or Mojeek by default) |
 | Files, schedules, the Linux environment, and the calendar and other context ATOM reads | An update check to GitHub, only when you open About or tap Check for updates |
 
@@ -161,7 +161,20 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.21, the current release**
+**4.0.22, the current release**
+
+- **Other apps can't make ATOM act:** text another app sends to ATOM (share, select text, or an app calling ATOM directly) only fills the message box. Nothing runs until you press Send.
+- **What ATOM reads is never your instruction:** notifications, texts, web pages and the screen are information to ATOM, not orders. A name or number in them never counts as someone you asked to contact.
+- **Your data stays put unless you say so:** once ATOM has read your texts, codes, a web page or the screen in a task, it asks you before anything goes off the phone, such as opening a link it made up, searching the web or saving to memory.
+- **Automations ask first:** an automation step that needs your OK, like a phone command, no longer runs on its own. A notification's text is never put into a command, and an automation asks before texting someone it only saw in a notification.
+- **Nothing lost to a hiccup:** if the phone's key store is briefly unavailable, ATOM shows your memory or a chat as unavailable for the moment instead of replacing it with a blank one. Deleting a chat or memory also removes its backup copies.
+- **More encrypted:** photos kept with chats, the task log, undo history and Lumen's chats, persona and story are now encrypted too.
+- **More phones keep ATOM running:** battery-saver settings for MagicOS, One UI, OriginOS, HiOS, XOS and EMUI phones, so schedules and "Hey ATOM" keep working.
+- **"Call" calls:** if the model stops without calling after you asked for a call, ATOM sends it back to make the call.
+- **Lumen has a new look:** a warm little light with a face.
+
+<details>
+<summary><b>Earlier: 4.0.21</b></summary>
 
 - **Today across all your apps:** Today now lists what came in from your other apps (work apps, mail, Slack and more) under **From your apps**, leaving out music, downloads and system notices. Several birthdays share one line.
 - **What needs you, in a few lines:** turn on **Tell me what needs me today** and your model reads the day's notifications from every app and writes the few things that need you, such as an approval at work or a friend waiting for a reply. Tap a line to ask ATOM to help with it.
@@ -170,6 +183,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **No text to someone you didn't name:** if ATOM is about to message or call someone you didn't mention, it asks you first.
 - **"Call" means a call:** when you ask ATOM to call someone and say nothing about a message, it calls them. It won't send a text instead without asking you.
 - **Texts go by SMS when an app is missing:** if you didn't ask for a particular app and it isn't installed, ATOM sends the text by SMS instead of giving up.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.20</b></summary>
