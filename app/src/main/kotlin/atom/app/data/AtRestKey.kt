@@ -75,6 +75,11 @@ object AtRestKey {
     } catch (e: Exception) {
         if (!KeyVault.isPermanentDecryptFailure(e)) throw e
         Log.w(TAG, "data key can no longer be opened (${e.javaClass.simpleName}); starting a new one")
+        // An invalidated Keystore key can never be used again: it is removed so a new one can take its place. A key
+        // that is merely not returned right now never reaches here (see [keystoreKey]).
+        if (generateSequence<Throwable>(e) { it.cause }.take(16).any { it is android.security.keystore.KeyPermanentlyInvalidatedException }) {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
+        }
         var lost = File(file.parentFile, "$FILE.lost")
         var n = 1
         while (lost.exists()) lost = File(file.parentFile, "$FILE.lost.${n++}")
@@ -92,6 +97,9 @@ object AtRestKey {
     private fun keystoreKey(create: Boolean): SecretKey? {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        // Present but not returned (often for a moment after boot or unlock): never treated as gone, and never
+        // replaced, or the data key it wraps could not be opened again.
+        if (ks.containsAlias(ALIAS)) throw java.security.KeyStoreException("the Keystore key is present but not available right now")
         if (!create) return null
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(
