@@ -172,7 +172,7 @@ class Taint {
     }
 
     /** How a saved chat shows a tool result whose call was cut off (ModelHistory in the app). */
-    private val EARLIER_RESULT = Regex("""^\[Earlier result of ([^\]]+)]\n""")
+    private val EARLIER_RESULT = Regex("""^\[Earlier result of ([^\]]+)\]\n""")
 
     private fun sourceOf(framed: String): String =
         Regex("<outside_data from=\"([^\"]*)\"").find(framed)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: "outside"

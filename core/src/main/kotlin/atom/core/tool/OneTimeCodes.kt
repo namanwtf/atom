@@ -18,7 +18,8 @@ object OneTimeCodes {
     /** The clock; tests replace it. */
     @Volatile var clock: () -> Long = System::currentTimeMillis
 
-    private val TOKEN = Regex("""\{code:(\d+)}""")
+    // Both braces escaped: Android's regex engine (ICU) rejects a bare "}", although the JVM accepts it.
+    private val TOKEN = Regex("""\{code:(\d+)\}""")
 
     fun token(n: Int) = "{code:$n}"
 
