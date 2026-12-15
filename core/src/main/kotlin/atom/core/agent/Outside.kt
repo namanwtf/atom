@@ -114,13 +114,24 @@ class Taint {
      * Marks what a conversation the run starts from already holds. Addresses in the user's own words count as given
      * (not when [userGave] is false: a subagent's task text was written by the model). What was read counts from the
      * current turn on (the user's latest message): an earlier turn's reads were shown to the user, who then wrote again.
+     * A turn that never reached its answer (ATOM was closed mid-task, or the run was stopped) counts as current too: its
+     * reads were not all shown, and the next message usually carries on with it. A private result kept only as its
+     * [Scrubber] placeholder still counts as private data read: the model may have repeated it in its own words.
      */
     fun seed(history: List<ChatMessage>, userGave: Boolean = true, isMcp: (String) -> Boolean) {
-        val turn = history.indexOfLast { it.role == Role.User && !it.midTurn }.coerceAtLeast(0)
+        val turn = currentTurnStart(history)
         history.forEachIndexed { i, m ->
             val current = i >= turn
             for (p in m.parts) {
                 if (p !is ContentPart.Text) continue
+                val earlier = EARLIER_RESULT.find(p.text)
+                if (m.role == Role.User && m.midTurn && earlier != null) {
+                    // A tool's result kept as text (its call was cut off): the tool's words, never the user's.
+                    val tool = earlier.groupValues[1]
+                    if (current && Scrubber.MARKER in p.text) readPrivate("private data ($tool)")
+                    if (current && !Egress.isOwn(tool) && (isMcp(tool) || Egress.readsOutside(tool))) readOutside("text from outside ($tool)")
+                    continue
+                }
                 when (p.origin) {
                     TextOrigin.User -> if (m.role == Role.User) {
                         if (userGave) saw(OutsideText.strip(p.text))
@@ -131,12 +142,37 @@ class Taint {
                 }
             }
             val name = m.toolName
+            if (current && m.role == Role.Tool && Scrubber.isScrubbed(m)) readPrivate("private data (${name ?: "a tool"})")
             if (current && m.role == Role.Tool && name != null) {
                 if (Egress.givesAddresses(name)) saw(m.text)
                 if (!Egress.isOwn(name) && (isMcp(name) || Egress.readsOutside(name))) readOutside("text from outside ($name)")
             }
         }
     }
+
+    /**
+     * Where the turn whose reads still count begins: the user's latest message, or earlier while the turn before it
+     * ended without an answer (its last message is a tool call or result, not the model's reply).
+     */
+    private fun currentTurnStart(history: List<ChatMessage>): Int {
+        fun startBefore(end: Int): Int = (end - 1 downTo 0).firstOrNull { history[it].role == Role.User && !history[it].midTurn } ?: -1
+        var turn = startBefore(history.size)
+        if (turn < 0) return 0
+        while (turn > 0) {
+            val last = (turn - 1 downTo 0).firstOrNull { history[it].role != Role.System && !(history[it].role == Role.User && history[it].midTurn) }
+                ?: break
+            val m = history[last]
+            val answered = m.role == Role.Assistant && m.toolCalls.isEmpty()
+            if (answered || m.role == Role.User) break
+            val earlier = startBefore(turn)
+            if (earlier < 0) break
+            turn = earlier
+        }
+        return turn
+    }
+
+    /** How a saved chat shows a tool result whose call was cut off (ModelHistory in the app). */
+    private val EARLIER_RESULT = Regex("""^\[Earlier result of ([^\]]+)]\n""")
 
     private fun sourceOf(framed: String): String =
         Regex("<outside_data from=\"([^\"]*)\"").find(framed)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: "outside"
