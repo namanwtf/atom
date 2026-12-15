@@ -276,9 +276,10 @@ class Pace:
         if tokens < self.MIN_TOKENS or seconds <= 0:
             return
         self.samples.append(tokens / seconds)
-        recent = sorted(self.samples[-3:])
-        typical = recent[len(recent) // 2]
-        self.factor = min(self.MAX, max(1.0, self.REF / typical))
+        # The slowest of the last three: one quick reading (the warm-up reads a long cached prompt fast) must not
+        # take back the time a slow machine needs.
+        slowest = min(self.samples[-3:])
+        self.factor = min(self.MAX, max(1.0, self.REF / slowest))
 
     def scale(self, seconds):
         return int(seconds * self.factor)
