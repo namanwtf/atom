@@ -255,6 +255,38 @@ def answer(run):
     return "" if SUMMARY.match(text) else text
 
 
+class Pace:
+    """How much slower than usual this machine runs the model, from the prompt speed each scenario measured. The same
+    runner type can be three times slower from one job to the next; a fixed time limit then fails scenarios for the
+    machine's sake. Model waits are multiplied by [factor] (1 on a usual machine, at most [MAX]); device waits are not."""
+
+    REF = 20.0  # prompt tokens per second a usual CI machine reaches during scenarios
+    MAX = 2.0
+    MIN_TOKENS = 300  # a scenario that read fewer prompt tokens says little about the speed
+
+    def __init__(self):
+        self.samples = []
+        self.factor = 1.0
+
+    def observe(self, before, after):
+        if not before or not after:
+            return
+        tokens = after["prompt_tokens_total"] - before["prompt_tokens_total"]
+        seconds = after["prompt_seconds_total"] - before["prompt_seconds_total"]
+        if tokens < self.MIN_TOKENS or seconds <= 0:
+            return
+        self.samples.append(tokens / seconds)
+        recent = sorted(self.samples[-3:])
+        typical = recent[len(recent) // 2]
+        self.factor = min(self.MAX, max(1.0, self.REF / typical))
+
+    def scale(self, seconds):
+        return int(seconds * self.factor)
+
+
+PACE = Pace()
+
+
 class Watch:
     """Polls the app state for the newest run that was not there before, approving any confirmation on the way."""
 
@@ -295,7 +327,11 @@ class Watch:
         return run
 
     def wait(self, timeout, name, until=None):
-        """Waits until the run ends (or [until] says so). Returns the last run state, or None if none started."""
+        """Waits until the run ends (or [until] says so). Returns the last run state, or None if none started. The limit
+        grows on a machine slower than usual ([PACE])."""
+        if PACE.factor > 1:
+            log(f"  time limit {timeout}s x{PACE.factor:.1f} for this machine's speed = {PACE.scale(timeout)}s")
+        timeout = PACE.scale(timeout)
         start = time.time()
         last_phase = None
         while time.time() - start < timeout:
@@ -417,7 +453,7 @@ def agent_task(res, prompt, timeout, source=None, background=False, must_finish=
     run["approvals"] = w.approvals
     res.tools = names(run)
     finished = not run.get("timedOut") and not run["active"]
-    what = f"run finished within {timeout}s ({run['phase']}, outcome {run.get('outcome')})"
+    what = f"run finished within {PACE.scale(timeout)}s ({run['phase']}, outcome {run.get('outcome')})"
     if must_finish or finished:
         res.check(finished, what)
     else:
@@ -1044,7 +1080,7 @@ def s_hey_atom_overlay(res):
     res.check(str(hs.get("sentScreen", "")).startswith("app="), f"what was on screen went with the command ({hs.get('sentScreen')})")
     shot(f"e2e_{res.key}_working")
     seen, run, top = set(), None, ""
-    end = time.time() + 480
+    end = time.time() + PACE.scale(480)
     while time.time() < end:
         st = state()
         seen.add((st.get("heyOverlay") or {}).get("stage"))
@@ -1108,7 +1144,7 @@ def wait_voice_run(known, conversation=None, timeout=480):
     """Polls for the newest Voice run not in [known] (in [conversation] when given) until it ends; returns it and the
     overlay stages seen meanwhile. Polls fast, so the overlay's short result stage is caught."""
     seen, run = set(), None
-    end = time.time() + timeout
+    end = time.time() + PACE.scale(timeout)
     while time.time() < end:
         st = state()
         seen.add((st.get("heyOverlay") or {}).get("stage"))
@@ -1483,7 +1519,7 @@ def s_reboot(res):
     end = time.time() + 300
     while time.time() < end and sh("getprop sys.boot_completed").strip() != "1":
         time.sleep(5)
-    time.sleep(30)  # BOOT_COMPLETED is delivered after boot_completed is set
+    time.sleep(PACE.scale(30))  # BOOT_COMPLETED is delivered after boot_completed is set; a slow machine takes longer
     res.check(boot_receiver_enabled(), "receiver still enabled after the reboot")
     alive = app_alive()
     res.notes.append(f"Atom process after boot (started by BOOT_COMPLETED): {alive}")
@@ -2178,7 +2214,7 @@ def s_deny_approval(res):
     send_prompt("Run the shell command 'echo denied-marker-42' and tell me what it printed.")
     denied = []
     # The slow runner can take minutes to reach the command; after a denial the model gets 5 more minutes to wrap up.
-    end = time.time() + 600
+    end = time.time() + PACE.scale(600)
     run = None
     while time.time() < end:
         run = w.poll()
@@ -2186,7 +2222,7 @@ def s_deny_approval(res):
             log(f"  denying ({run.get('currentTool')}): {run['pending']['action'][:160]}")
             denied.append(run["pending"]["id"])
             call("deny", run["pending"]["id"])
-            end = max(end, time.time() + 300)
+            end = max(end, time.time() + PACE.scale(300))
         if run and not run["active"]:
             break
         time.sleep(POLL_S)
@@ -2463,7 +2499,7 @@ def s_queue_message(res):
         return next((r for r in state().get("runs", []) if r["conversationId"] == conv), None)
 
     # The slow runner can need several minutes per turn.
-    end = time.time() + 900
+    end = time.time() + PACE.scale(900)
     second = None
     while time.time() < end:
         cur = current()
@@ -2491,7 +2527,7 @@ def s_parallel(res):
     time.sleep(4)
     sh("input keyevent KEYCODE_HOME")
     both, counted = [], False
-    end = time.time() + 900
+    end = time.time() + PACE.scale(900)
     while time.time() < end:
         runs = [r for r in state().get("runs", []) if r["runId"] not in known]
         if len([r for r in runs if r["active"]]) >= 2 and not counted:
@@ -3067,7 +3103,7 @@ def s_today_apps(res):
             return
         tap_bounds(offer)
         story = ""
-        end = time.time() + 420
+        end = time.time() + PACE.scale(420)
         while time.time() < end:
             time.sleep(10)
             story = call("today").split("story=", 1)[-1].split(" | ", 1)[0]
@@ -3383,6 +3419,10 @@ def main():
     setup()
     results = []
     gone = None
+    # Scenarios not started once this machine's budget is spent fail as "not run", so the summary and scorecard
+    # still come out; without it the job's own limit would end it with nothing reported.
+    budget_s = float(os.environ.get("E2E_BUDGET_MIN", "0") or 0) * 60
+    began = time.time()
     for key, title, fn, *flags in SCENARIOS:
         if key not in mine or (only and key not in only and key != "0"):
             continue
@@ -3390,6 +3430,10 @@ def main():
         results.append(res)
         if gone:
             res.check(False, "not run: " + gone)
+            continue
+        if budget_s and time.time() - began > budget_s:
+            res.check(False, f"not run: this machine's {budget_s / 60:.0f}-minute budget was used (speed x{PACE.factor:.1f})")
+            log(f"{key}: FAIL; not run, time budget used")
             continue
         try:
             run_one(res, fn)
@@ -3445,7 +3489,9 @@ def run_one(res, fn):
     except (Exception, SystemExit) as e:  # a harness problem in one scenario must not hide the others
         res.check(False, f"harness error: {type(e).__name__}: {e}")
     res.duration = time.time() - t0
-    res.speed = speed(m0, server_metrics())
+    m1 = server_metrics()
+    res.speed = speed(m0, m1)
+    PACE.observe(m0, m1)
     try:
         crash = crash_log()
     except subprocess.TimeoutExpired:

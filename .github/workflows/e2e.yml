@@ -46,8 +46,10 @@ jobs:
       (github.event.action != 'labeled' && (contains(github.event.pull_request.labels.*.name, 'e2e') || startsWith(github.base_ref, 'release/') || startsWith(github.head_ref, 'release/'))) ||
       (github.event.action == 'labeled' && github.event.label.name == 'e2e')
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    # The scenarios are split over two machines that run at the same time: on one they took longer than the
+    # The runner gives the scenarios a 130-minute budget (E2E_BUDGET_MIN) and reports those it did not reach; the
+    # job limit leaves room for setup and the report. Time limits inside grow on a slow machine (Pace in run.py).
+    timeout-minutes: 180
+    # The scenarios are split over three machines that run at the same time: on one they took longer than the
     # 120-minute limit, so the last ones never ran.
     strategy:
       fail-fast: false
@@ -178,6 +180,7 @@ jobs:
         env:
           E2E_ONLY: ${{ inputs.only }}
           E2E_SHARD: ${{ matrix.shard }}/3
+          E2E_BUDGET_MIN: "130"
         with:
           api-level: 35
           target: google_apis
