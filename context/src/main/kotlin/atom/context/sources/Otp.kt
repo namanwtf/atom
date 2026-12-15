@@ -1,5 +1,7 @@
 package atom.context.sources
 
+import atom.core.tool.OneTimeCodes
+
 /**
  * Pulls only the one-time code out of a message. A code is a 4-8 digit token (or "123-456") in a message that talks
  * about a code; amounts, dates, phone and account numbers are skipped, and the candidate nearest a keyword wins.
@@ -46,5 +48,33 @@ object Otp {
             digits to distance
         }.toList()
         return found.minByOrNull { it.second }?.first
+    }
+
+    /** [text] with its one-time code, if it has one, replaced by a stand-in the model can type but not read. */
+    fun mask(text: String): String = extract(text)?.let { hide(text, it) } ?: text
+
+    /**
+     * Each of [parts] with the one code found across all of them replaced by its stand-in (a notification's title
+     * can say "Verification code" while the digits are in its text).
+     */
+    fun maskAll(vararg parts: String): List<String> {
+        val code = extract(parts.joinToString("\n")) ?: return parts.toList()
+        return parts.map { hide(it, code) }
+    }
+
+    /** Each of [parts] with its one-time code replaced by [REDACTED] (as Today shows it), for summaries that never need to type it. */
+    fun redactAll(vararg parts: String): List<String> {
+        val code = extract(parts.joinToString("\n")) ?: return parts.toList()
+        return parts.map { replace(it, code, REDACTED) }
+    }
+
+    const val REDACTED = "••••"
+
+    private fun hide(text: String, code: String): String = replace(text, code, OneTimeCodes.hold(code))
+
+    private fun replace(text: String, code: String, with: String): String {
+        // "123-456" and "123 456" are the same code as 123456.
+        val written = Regex("(?<!\\d)" + code.toCharArray().joinToString("[- ]?") { Regex.escape(it.toString()) } + "(?!\\d)")
+        return written.replace(text, Regex.escapeReplacement(with))
     }
 }

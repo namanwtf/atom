@@ -32,7 +32,8 @@ internal class ReadItem(context: Context, private val personal: PersonalTools, p
                     "notif" -> {
                         if (!Notifications.accessGranted(app)) throw Missing(atom.ui.permission.PermissionAsks.toolMessage(app, JitAsks.notificationAccess(app), "Reading notifications"))
                         Notifications.history(app).byId(id)?.let {
-                            "${it.appLabel} (${it.packageName}) at ${When.at(it.postedAt)}${it.conversation?.let { c -> " in $c" }.orEmpty()}\n${it.title}\n${it.text}"
+                            val (title, body) = Otp.maskAll(it.title, it.text)
+                            "${it.appLabel} (${it.packageName}) at ${When.at(it.postedAt)}${it.conversation?.let { c -> " in $c" }.orEmpty()}\n$title\n$body"
                         }
                     }
                     "sms", "contact", "call", "media" -> personal.read(kind, id)

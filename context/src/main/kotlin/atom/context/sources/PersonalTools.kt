@@ -21,6 +21,7 @@ import android.provider.Telephony
 import atom.context.search.Slice
 import atom.context.search.likeArg
 import atom.context.search.one
+import atom.core.tool.OneTimeCodes
 import atom.core.tool.Risk
 import atom.core.tool.Tool
 import atom.core.tool.ToolResult
@@ -137,37 +138,61 @@ internal class PersonalTools(context: Context) {
 
     private fun otp() = CtxTool(
         name = "sms_verification_code",
-        description = "Find one-time verification codes in recent SMS (default last 30 minutes). Returns only the " +
-            "codes with sender and age, never the rest of the message.",
+        description = "Find one-time verification codes in recent texts and notifications (default last 30 minutes). " +
+            "To keep them private, each code comes back as a stand-in such as {code:1}: give that stand-in as " +
+            "type_text's text (or paste_text's) and the real digits are typed into the field. Never write a stand-in " +
+            "in a reply. reveal=true returns the digits only when the user asked to see or hear the code itself.",
         risk = Risk.Read,
         parameters = schema {
             integer("minutes", "How far back, 1-1440. Default 30.")
-            string("sender", "Only messages from this sender (part of the name or number).")
+            string("sender", "Only codes from this sender or app (part of the name or number).")
+            boolean("reveal", "Return the digits instead of stand-ins. Only when the user asked to see or hear the code. Default false.")
         },
     ) { args, _ ->
         guarded {
-            app.requirePermission(Manifest.permission.READ_SMS, what = "Reading verification codes")
-            val since = System.currentTimeMillis() - (args.optInt("minutes") ?: 30).coerceIn(1, 1_440) * 60_000L
+            val minutes = (args.optInt("minutes") ?: 30).coerceIn(1, 1_440)
+            val since = System.currentTimeMillis() - minutes * 60_000L
             val sender = args.optString("sender")?.takeIf { it.isNotBlank() }
-            val sel = StringBuilder("${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}")
-            val selArgs = mutableListOf(since.toString())
-            if (sender != null) {
-                sel.append(" AND ${Telephony.Sms.ADDRESS} LIKE ? ESCAPE '\\'")
-                selArgs += likeArg(sender)
-            }
-            val codes = withContext(Dispatchers.IO) {
-                cr.query(Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE), sel.toString(), selArgs.toTypedArray(), "${Telephony.Sms.DATE} DESC")
-                    ?.use { c ->
-                        val out = mutableListOf<String>()
-                        while (c.moveToNext() && out.size < 10) {
-                            val code = Otp.extract(c.getString(1).orEmpty()) ?: continue
-                            out += "$code — from ${c.getString(0)}, ${When.ago(c.getLong(2))}"
+            val reveal = args.optBoolean("reveal") == true
+            val smsAllowed = app.checkSelfPermission(Manifest.permission.READ_SMS) == 0
+            val notifAllowed = atom.context.notifications.Notifications.accessGranted(app)
+            if (!smsAllowed && !notifAllowed) app.requirePermission(Manifest.permission.READ_SMS, what = "Reading verification codes")
+            // (code, from, time), newest first; the same code seen in a text and its notification is listed once.
+            val found = withContext(Dispatchers.IO) {
+                val out = mutableListOf<Triple<String, String, Long>>()
+                if (smsAllowed) {
+                    val sel = StringBuilder("${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}")
+                    val selArgs = mutableListOf(since.toString())
+                    if (sender != null) {
+                        sel.append(" AND ${Telephony.Sms.ADDRESS} LIKE ? ESCAPE '\\'")
+                        selArgs += likeArg(sender)
+                    }
+                    cr.query(Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE), sel.toString(), selArgs.toTypedArray(), "${Telephony.Sms.DATE} DESC")
+                        ?.use { c ->
+                            while (c.moveToNext() && out.size < 10) {
+                                val code = Otp.extract(c.getString(1).orEmpty()) ?: continue
+                                out += Triple(code, c.getString(0).orEmpty(), c.getLong(2))
+                            }
                         }
-                        out
-                    }.orEmpty()
+                }
+                if (notifAllowed) {
+                    val rows = runCatching { atom.context.notifications.Notifications.history(app).search(null, null, since, 0, 200).first }.getOrDefault(emptyList())
+                    for (r in rows) {
+                        if (r.packageName == app.packageName) continue
+                        if (sender != null && listOf(r.appLabel, r.title, r.packageName).none { it.contains(sender, ignoreCase = true) }) continue
+                        val code = Otp.extract(r.title + "\n" + r.text) ?: continue
+                        if (out.none { it.first == code }) out += Triple(code, r.appLabel, r.postedAt)
+                    }
+                }
+                out.sortedByDescending { it.third }.take(10)
             }
-            if (codes.isEmpty()) ToolResult.ok("No verification code in SMS from the last ${(args.optInt("minutes") ?: 30)} minutes.")
-            else ToolResult.sensitive("Codes (newest first):\n" + codes.joinToString("\n"))
+            if (found.isEmpty()) {
+                val where = listOfNotNull("texts".takeIf { smsAllowed }, "notifications".takeIf { notifAllowed }).joinToString(" or ")
+                return@guarded ToolResult.ok("No verification code in $where from the last $minutes minutes.")
+            }
+            val lines = found.map { (code, from, at) -> "${if (reveal) code else OneTimeCodes.hold(code)} — from $from, ${When.ago(at)}" }
+            val head = if (reveal) "Codes (newest first):" else "Codes (newest first), as stand-ins to type with type_text:"
+            ToolResult.sensitive(head + "\n" + lines.joinToString("\n"))
         }
     }
 
@@ -207,7 +232,7 @@ internal class PersonalTools(context: Context) {
                     offset, limit,
                 ) { c ->
                     val dir = if (c.getInt(4) == Telephony.Sms.MESSAGE_TYPE_SENT) "to" else "from"
-                    "[sms:${c.getLong(0)}] ${When.at(c.getLong(3))} $dir ${c.getString(1)}: ${one(c.getString(2), 200)}"
+                    "[sms:${c.getLong(0)}] ${When.at(c.getLong(3))} $dir ${c.getString(1)}: ${one(Otp.mask(c.getString(2).orEmpty()), 200)}"
                 }
             }
             ToolResult.sensitive(slice.render("messages") { it })
@@ -541,7 +566,7 @@ internal class PersonalTools(context: Context) {
         "sms" -> {
             app.requirePermission(Manifest.permission.READ_SMS, what = "Reading SMS")
             cr.query(ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id), arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE), null, null, null)
-                ?.use { c -> if (c.moveToFirst()) "SMS ${if (c.getInt(3) == Telephony.Sms.MESSAGE_TYPE_SENT) "to" else "from"} ${c.getString(0)} at ${When.at(c.getLong(2))}:\n${c.getString(1)}" else null }
+                ?.use { c -> if (c.moveToFirst()) "SMS ${if (c.getInt(3) == Telephony.Sms.MESSAGE_TYPE_SENT) "to" else "from"} ${c.getString(0)} at ${When.at(c.getLong(2))}:\n${Otp.mask(c.getString(1).orEmpty())}" else null }
         }
         "contact" -> {
             app.requirePermission(Manifest.permission.READ_CONTACTS, what = "Reading contacts")

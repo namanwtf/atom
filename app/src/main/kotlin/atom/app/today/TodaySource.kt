@@ -161,7 +161,11 @@ object TodaySource {
 
     private fun notices(context: Context, now: Long): List<ChatNotice> {
         val (rows, _) = Notifications.history(context).search(null, null, now - DAY_MS, 0, 500)
-        return rows.map { ChatNotice(it.key, it.postedAt, it.packageName, it.appLabel, it.title, it.text, it.conversation, it.category) }
+        // A one-time code is noise in the day's summary and never needs to reach the model from here.
+        return rows.map {
+            val (title, text) = Otp.redactAll(it.title, it.text)
+            ChatNotice(it.key, it.postedAt, it.packageName, it.appLabel, title, text, it.conversation, it.category)
+        }
     }
 
     /** When each app was last on screen over the last two days (usage access). */
