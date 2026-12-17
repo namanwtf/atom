@@ -277,7 +277,7 @@ internal class RootDataTools(context: Context) {
         val chats = rows.groupBy { it.conversation ?: it.title }.entries.sortedByDescending { e -> e.value.maxOf { it.postedAt } }
         return chats.take(25).joinToString("\n") { (chat, msgs) ->
             "• ${one(chat, 60)} — ${msgs.size} notification${if (msgs.size == 1) "" else "s"}, last ${When.ago(msgs.maxOf { it.postedAt })}\n" +
-                msgs.sortedBy { it.postedAt }.takeLast(4).joinToString("\n") { "    ${one(it.text, 160)}" }
+                msgs.sortedBy { it.postedAt }.takeLast(4).joinToString("\n") { "    ${one(atom.context.sources.Otp.maskAll(it.title, it.text)[1], 160)}" }
         }
     }
 

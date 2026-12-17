@@ -12,6 +12,7 @@ import atom.context.search.one
 import atom.context.sources.CtxTool
 import atom.context.sources.JitAsks
 import atom.context.sources.Missing
+import atom.context.sources.Otp
 import atom.ui.permission.PermissionAsks
 import atom.context.sources.When
 import atom.context.sources.guarded
@@ -77,7 +78,8 @@ internal class NotificationTools(context: Context) {
             if (active.isEmpty()) return@guarded ToolResult.ok("No notifications are showing.")
             ToolResult.sensitive(
                 "${active.size} notifications:\n" + active.joinToString("\n") {
-                    "${When.ago(it.postedAt)} ${it.appLabel}: ${one(it.title, 80)}${if (it.text.isNotBlank()) " — " + one(it.text, 220) else ""}"
+                    val (title, body) = Otp.maskAll(it.title, it.text)
+                    "${When.ago(it.postedAt)} ${it.appLabel}: ${one(title, 80)}${if (body.isNotBlank()) " — " + one(body, 220) else ""}"
                 },
             )
         }
@@ -116,7 +118,8 @@ internal class NotificationTools(context: Context) {
             val stored = withContext(Dispatchers.IO) { h.count() }
             val slice = Slice(rows, offset, total, limit)
             val text = slice.render("notifications") {
-                "[notif:${it.id}] ${When.at(it.postedAt)} ${it.appLabel}${it.conversation?.let { c -> " · $c" }.orEmpty()}: ${one(it.title, 80)} — ${one(it.text, 200)}"
+                val (title, body) = Otp.maskAll(it.title, it.text)
+                "[notif:${it.id}] ${When.at(it.postedAt)} ${it.appLabel}${it.conversation?.let { c -> " · $c" }.orEmpty()}: ${one(title, 80)} — ${one(body, 200)}"
             }
             ToolResult.sensitive(if (stored == 0) "$text\n(History is empty: it records from the moment notification access was granted.)" else text)
         }

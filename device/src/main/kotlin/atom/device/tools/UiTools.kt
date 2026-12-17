@@ -2,6 +2,7 @@ package atom.device.tools
 
 import android.content.Context
 import atom.core.tool.ApprovalRequest
+import atom.core.tool.OneTimeCodes
 import atom.core.tool.Risk
 import atom.core.tool.Tool
 import atom.core.tool.ToolArgumentException
@@ -59,7 +60,7 @@ internal class UiTools(private val context: Context) {
         val sh = UiController.shell
         if (Accessibility.service == null && ShellUi.usable(sh)) {
             return@SimpleTool try {
-                val text = ShellUi.read(context, sh!!, screenChars)
+                val text = OneTimeCodes.hide(ShellUi.read(context, sh!!, screenChars))
                 if (wantShot) {
                     val shot = ShellUi.screenshot(context, sh, full, marks)
                     ToolResult(text + "\n" + shot.note, images = listOf(shot.image))
@@ -71,7 +72,7 @@ internal class UiTools(private val context: Context) {
             }
         }
         UiController.tool { svc ->
-            val text = UiController.read(svc, screenChars)
+            val text = OneTimeCodes.hide(UiController.read(svc, screenChars))
             if (!wantShot) return@tool ToolResult.ok(text)
             try {
                 val shot = Screenshots.capture(svc, full, marks)
@@ -163,7 +164,8 @@ internal class UiTools(private val context: Context) {
         name = "type_text",
         description = "Type into a text field: id from read_screen (a line marked edit), or the focused field " +
             "if id is omitted. Replaces the field's text unless append=true; clear with text=\"\". submit=true then " +
-            "presses Enter/Search. The field is read back to confirm.",
+            "presses Enter/Search. The field is read back to confirm. A one-time code stand-in such as {code:1} " +
+            "is typed as the real code.",
         risk = Risk.Act,
         parameters = schema {
             string("text", "Text to enter.", required = true)
@@ -173,7 +175,7 @@ internal class UiTools(private val context: Context) {
         },
         usesPhoneUi = true,
     ) { args, _ ->
-        val text = args.string("text")
+        val text = OneTimeCodes.fill(args.string("text"))
         UiController.tool { svc ->
             val typed = UiController.typeText(
                 svc,
@@ -182,7 +184,7 @@ internal class UiTools(private val context: Context) {
                 append = args.optBoolean("append") == true,
                 submit = args.optBoolean("submit") == true,
             )
-            UiController.outcome(svc, typed.summary, verified = typed.verified)
+            UiController.outcome(svc, OneTimeCodes.hide(typed.summary), verified = typed.verified)
         }
     }
 
@@ -198,14 +200,19 @@ internal class UiTools(private val context: Context) {
         usesPhoneUi = true,
     ) { args, _ ->
         UiController.tool { svc ->
-            args.optString("text")?.let { t ->
+            args.optString("text")?.let { raw ->
+                val t = OneTimeCodes.fill(raw)
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    svc.getSystemService(android.content.ClipboardManager::class.java)
-                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Atom", t))
+                    val clip = android.content.ClipData.newPlainText("Atom", t)
+                    // A one-time code stays out of the clipboard preview and the keyboard's clipboard history.
+                    if (t != raw && android.os.Build.VERSION.SDK_INT >= 33) {
+                        clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                    }
+                    svc.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
                 }
             }
             val typed = UiController.paste(svc, args.optString("id"))
-            UiController.outcome(svc, typed.summary, verified = typed.verified)
+            UiController.outcome(svc, OneTimeCodes.hide(typed.summary), verified = typed.verified)
         }
     }
 

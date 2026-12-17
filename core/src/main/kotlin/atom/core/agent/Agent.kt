@@ -2,6 +2,7 @@ package atom.core.agent
 
 import atom.core.llm.SearchSuggestions
 import atom.core.llm.ChatMessage
+import atom.core.llm.ContentPart
 import atom.core.llm.FinishReason
 import atom.core.llm.LlmEngine
 import atom.core.llm.LlmErrors
@@ -13,6 +14,7 @@ import atom.core.llm.PromptedToolEngine
 import atom.core.llm.PromptedTools
 import atom.core.llm.ToolSpec
 import atom.core.llm.ReasoningEffort
+import atom.core.llm.TextOrigin
 import atom.core.llm.ToolCall
 import atom.core.tool.ToolArgumentException
 import atom.core.tool.ToolContext
@@ -316,7 +318,7 @@ class Agent(
 
         for (step in 1..config.maxSteps) {
             control.checkpoint()
-            deliverSteering(state, control)
+            deliverSteering(state, control, trust)
             exposure.onStep(step)
             var specs = exposure.specs()
             // A small shared window that the tools have overfilled (enable_tools, groups from history): the oldest
@@ -356,7 +358,7 @@ class Agent(
                 val nudge = ChatMessage.user(ANSWER_NOW).copy(midTurn = true)
                 val answered = withoutTools(state, state.convo + nudge, config.briefReasoning)?.takeIf { it.text.isNotBlank() }
                 if (answered == null) {
-                    if (deliverSteering(state, control)) continue
+                    if (deliverSteering(state, control, trust)) continue
                     emit(AgentEvent.Done("", StopReason.OutputLimit, step, state.appended.toList()))
                     return@flow
                 }
@@ -365,7 +367,7 @@ class Agent(
                 append(state, nudge, MessageInfo(internal = true))
                 val checked = finish(state, checks, answered.text, specs, control, canRetry = false, mayCheck = false) as Finish.Final
                 record(state, answered.copy(text = checked.text, calls = emptyList()))
-                if (deliverSteering(state, control)) continue
+                if (deliverSteering(state, control, trust)) continue
                 val reason = if (answered.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
                 emit(AgentEvent.Done(checked.text, reason, step, state.appended.toList(), checked.verdict))
                 return@flow
@@ -416,7 +418,7 @@ class Agent(
                     append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
                     continue
                 }
-                if (deliverSteering(state, control)) continue
+                if (deliverSteering(state, control, trust)) continue
                 val reason = if (turn.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
                 if (turn.text.isBlank() && config.askForAnswer && !askedForAnswer && turn.finish != FinishReason.Length) {
                     askedForAnswer = true
@@ -427,7 +429,7 @@ class Agent(
                     if (answered != null) {
                         append(state, nudge, MessageInfo(internal = true))
                         record(state, answered.copy(calls = emptyList()))
-                        if (deliverSteering(state, control)) continue
+                        if (deliverSteering(state, control, trust)) continue
                         val answeredReason = if (answered.finish == FinishReason.Length) StopReason.OutputLimit else StopReason.Completed
                         emit(AgentEvent.Done(answered.text, answeredReason, step, state.appended.toList(), taskVerdict))
                         return@flow
@@ -699,6 +701,9 @@ class Agent(
         val convo = history.toMutableList()
         val sensitive = MutableList(history.size) { false }
         val appended = ArrayList<ChatMessage>()
+
+        /** The user's own words sent while this run worked ([deliverSteering]). */
+        val steered = ArrayList<String>()
         var inTokens = 0
         var outTokens = 0
 
@@ -735,9 +740,27 @@ class Agent(
         emit(AgentEvent.Appended(message, info))
     }
 
-    private suspend fun FlowCollector<AgentEvent>.deliverSteering(state: RunState, control: RunControl): Boolean {
+    /**
+     * Adds what the user sent while the run works. The user's own words count as theirs (a person named there may be
+     * messaged, an address there opens without asking); text sent along that someone else wrote (the screen, framed
+     * by [OutsideText]) marks the run as having read outside text, as it would at the start of a turn.
+     */
+    private suspend fun FlowCollector<AgentEvent>.deliverSteering(state: RunState, control: RunControl, trust: RunTrust): Boolean {
         val messages = control.drainSteering()
-        for (m in messages) append(state, m.copy(midTurn = true), MessageInfo(steering = true))
+        for (m in messages) {
+            val own = m.ownText
+            if (own.isNotBlank()) {
+                state.steered += own
+                trust.taint.saw(own)
+            }
+            m.parts.filterIsInstance<ContentPart.Text>().forEach { p ->
+                when {
+                    p.origin == TextOrigin.OutsidePrivate -> trust.taint.readPrivate("private data (sent while it worked)")
+                    p.origin == TextOrigin.Outside || OutsideText.holdsFrame(p.text) -> trust.taint.readOutside("text from outside (sent while it worked)")
+                }
+            }
+            append(state, m.copy(midTurn = true), MessageInfo(steering = true))
+        }
         return messages.isNotEmpty()
     }
 
@@ -914,7 +937,8 @@ class Agent(
      * ([atom.core.llm.TextOrigin.Outside]: a notification, the screen).
      */
     private fun userWords(state: RunState): String =
-        state.convo.filter { it.role == atom.core.llm.Role.User && !it.midTurn && !Compactor.isSummary(it) }.joinToString("\n") { it.ownText }
+        (state.convo.filter { it.role == atom.core.llm.Role.User && !it.midTurn && !Compactor.isSummary(it) }.map { it.ownText } + state.steered)
+            .joinToString("\n")
 
     private suspend fun execute(
         call: ToolCall,

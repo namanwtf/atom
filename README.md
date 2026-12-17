@@ -161,7 +161,15 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.22, the current release**
+**4.0.23, the current release**
+
+- **One-time codes stay hidden from the AI:** when ATOM signs you in with a code from your texts or notifications, it types the code into the app itself. The AI model only sees a stand-in like {code:1}, never the digits, so nothing it reads can trick it into passing your code on. Ask "what's my code?" and ATOM still tells you. A code older than 15 minutes is never typed.
+- **What you type while ATOM works counts as yours:** a name or number you type to "Hey ATOM" during a task counts as your own request. The screen sent along with it still counts as someone else's words.
+- **Safe after a restart:** texts or private data ATOM read before a restart still count when the task carries on, so it still asks before anything leaves the phone.
+- **Lumen's story is never blanked:** if the story can't be opened for a moment, ATOM shows nothing and changes nothing, and says so, instead of showing an empty story you might save over.
+
+<details>
+<summary><b>Earlier: 4.0.22</b></summary>
 
 - **Other apps can't make ATOM act:** text another app sends to ATOM (share, select text, or an app calling ATOM directly) only fills the message box. Nothing runs until you press Send.
 - **What ATOM reads is never your instruction:** notifications, texts, web pages and the screen are information to ATOM, not orders. A name or number in them never counts as someone you asked to contact.
@@ -172,6 +180,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **More phones keep ATOM running:** battery-saver settings for MagicOS, One UI, OriginOS, HiOS, XOS and EMUI phones, so schedules and "Hey ATOM" keep working.
 - **"Call" calls:** if the model stops without calling after you asked for a call, ATOM sends it back to make the call.
 - **Lumen has a new look:** a warm little light with a face.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.21</b></summary>

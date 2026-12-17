@@ -171,6 +171,8 @@
     <string name="characters_delete_character">Delete character</string>
     <string name="characters_story_reload">Reload</string>
     <string name="characters_story_save">Save memory</string>
+    <string name="characters_story_unavailable">The story can\'t be opened right now, so it isn\'t shown and nothing in it has changed. Try again in a moment.</string>
+    <string name="characters_story_not_saved">Story memory not saved: it can\'t be opened right now. Try again in a moment.</string>
     <string name="characters_story_conflict">Story memory was updated by a conversation. Your draft is preserved; reload to see the new version, or save to keep your draft.</string>
     <string name="characters_editor_scripts_note">Third-party scripts and extension UIs in character cards are not executed, and their data is preserved when exporting.</string>
 </resources>

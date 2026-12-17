@@ -93,7 +93,12 @@ internal fun StoryMemoryScreen(id: String, nav: FeatureNav) {
     var saved by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf<String?>(null) }
     var conflict by remember { mutableStateOf(false) }
+    // The story exists but cannot be opened right now (the phone's key store did not answer): nothing is shown to edit,
+    // so nothing can be typed over what only looks empty.
+    var unavailable by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
+        unavailable = store.storyUnavailable(id)
+        if (unavailable) return@LaunchedEffect
         val current = store.storyMemory(id)
         saved = current
         if (text == null) text = current
@@ -119,9 +124,14 @@ internal fun StoryMemoryScreen(id: String, nav: FeatureNav) {
             val t = latest ?: return@onDispose
             val base = latestSaved ?: return@onDispose
             if (!latestConflict && t != base && t.toByteArray().size <= CharacterStore.STORY_LIMIT) {
+                val app = context.applicationContext
                 SaveScope.scope.launch {
                     // A chat may have written story memory since the editor last looked: keep that version then.
-                    if (StoryDraft.check(base, store.storyMemory(id), t) != StoryDraft.Result.Conflict) store.setStoryMemory(id, t)
+                    if (StoryDraft.check(base, store.storyMemory(id), t) != StoryDraft.Result.Conflict && !store.setStoryMemory(id, t)) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            Toast.makeText(app, R.string.characters_story_not_saved, Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
         }
@@ -141,12 +151,17 @@ internal fun StoryMemoryScreen(id: String, nav: FeatureNav) {
                 saved = t
                 conflict = false
                 Toast.makeText(context, R.string.characters_saved, Toast.LENGTH_SHORT).show()
+            } else if (store.storyUnavailable(id)) {
+                // The draft stays in the field; saving again once the story opens keeps it.
+                Toast.makeText(context, R.string.characters_story_not_saved, Toast.LENGTH_LONG).show()
             }
         }
     }
 
     fun reload() {
         scope.launch {
+            unavailable = store.storyUnavailable(id)
+            if (unavailable) return@launch
             val current = store.storyMemory(id)
             saved = current
             text = current
@@ -155,6 +170,20 @@ internal fun StoryMemoryScreen(id: String, nav: FeatureNav) {
     }
 
     LargeTitleScreen(title = stringResource(R.string.characters_story_memory), onBack = nav::back) {
+        if (unavailable && text == null) {
+            item {
+                Text(
+                    stringResource(R.string.characters_story_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.extras.warning,
+                    modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
+                )
+            }
+            item {
+                AtomTextButton(stringResource(R.string.characters_story_reload), ::reload, Modifier.fillMaxWidth(), primary = true)
+            }
+            return@LargeTitleScreen
+        }
         val t = text ?: return@LargeTitleScreen
         item {
             Text(

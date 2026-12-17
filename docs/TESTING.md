@@ -179,6 +179,12 @@ python3 only, which the E2E setup uses because the emulator runs PRoot through a
 way the agent would; the Screenshots workflow makes its demo website with it). Runner: `tools/e2e/run.py` (scenario keys can be passed
 as arguments, e.g. `run.py c d`).
 
+**Time limits follow the machine.** The same runner type can read prompts three times slower from one job to the next.
+After each scenario the runner records how fast the model read its prompt; when the recent median is under 20 tokens a
+second, every wait on the model grows by 20 divided by that speed, at most twice (`Pace` in `run.py`, logged as
+"time limit … x1.6 for this machine's speed"). Device waits (boot, unlock) do not grow. Each machine has a 130-minute
+budget (`E2E_BUDGET_MIN`): scenarios it did not reach fail as "not run", so the summary always comes out.
+
 ## On-device model (LiteRT-LM)
 
 `ondevice-model.yml` installs the LiteRT-LM Python runtime at the version the app ships (`litertlm` in
