@@ -73,7 +73,7 @@ object AppRules {
         if (rules.isEmpty()) return null
         named(args, rules)?.let { return judge(it, ctx) }
         val onScreen = runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)
-        if (!onScreen) return null
+        if (!onScreen || tool.spec.name in LEAVES_THE_APP) return null
         val svc = Accessibility.service ?: return null
         val fg = withTimeoutOrNull(1_500) { runCatching { UiController.foreground(svc) }.getOrNull() } ?: return null
         val entry = rules.firstOrNull { it.packageName == fg } ?: return null
@@ -113,6 +113,9 @@ object AppRules {
         }
         return null
     }
+
+    /** Steps that open another app or leave the one in front (Home, Back, a panel): allowed over any app. */
+    private val LEAVES_THE_APP = setOf("open_app", "launch_app", "background_open_app", "global_action", "open_panel", "open_url", "wait")
 
     private val APP_ARGS = listOf("app", "package", "package_name", "packageName", "app_name")
     private const val MATCH_SCORE = 65
