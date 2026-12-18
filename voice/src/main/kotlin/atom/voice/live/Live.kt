@@ -94,6 +94,8 @@ sealed interface LiveState {
         val muted: Boolean = false,
         /** Microphone loudness 0..1, for the pal's glow. */
         val level: Float = 0f,
+        /** Gemini's real-time voice (true) or the user's chosen model through ATOM's own speech (false). */
+        val realtime: Boolean = false,
     ) : LiveState
 
     /** Why the last session ended, shown until the next one starts. */
@@ -105,6 +107,12 @@ enum class LiveEnd { Stopped, TimeUp, NoKey, NoMic, NoModel, Failed }
 interface LiveHost {
     /** The screen as a JPEG, about [maxSide] pixels on its long side; see [LiveFrame]. */
     suspend fun frame(maxSide: Int): LiveFrame
+
+    /**
+     * The provider of the model the user chose for ATOM ("gemini", "openai", "deepseek"..., "on-device"), or null.
+     * Live follows it: Gemini talks in real time; every other model works through ATOM's own speech.
+     */
+    suspend fun chatProvider(): String? = null
 
     /** The phone tools the model may call in a live session. */
     suspend fun tools(): List<ToolSpec>

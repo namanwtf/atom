@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +75,8 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
         else permission.launch(Manifest.permission.RECORD_AUDIO)
     }
     LaunchedEffect(autostart) { if (autostart && !Live.running) start() }
+    // Which voice Live will use, from the model chosen for ATOM.
+    val realtime by produceState<Boolean?>(null) { value = runCatching { Live.host?.chatProvider() }.getOrNull() == "gemini" }
     BackHandler { nav.back() }
 
     val c = MaterialTheme.colorScheme
@@ -92,6 +95,16 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 PixelLumen(palMood(state) ?: PalMood.Asleep, Modifier.size(132.dp))
+            }
+            val engine = (state as? LiveState.On)?.realtime ?: realtime
+            engine?.let {
+                Text(
+                    stringResource(if (it) R.string.live_engine_realtime else R.string.live_engine_chat),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
             when (val s = state) {
                 is LiveState.On -> {

@@ -164,7 +164,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             jobs.forEach { it.cancel() }
             return end.takeIf { it.isCompleted }?.await() ?: LiveState.Ended(LiveEnd.Failed, "no answer from the model")
         }
-        Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS))
+        Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS, realtime = true))
 
         // The microphone. Without a platform echo canceller the model would hear itself, so the microphone pauses
         // while ATOM speaks (the user cannot talk over it then).

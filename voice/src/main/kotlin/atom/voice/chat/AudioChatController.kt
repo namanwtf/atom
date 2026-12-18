@@ -53,9 +53,15 @@ class AudioChatController(
     private val context: Context,
     private val scope: CoroutineScope,
     conversationId: String?,
+    /** Live mode always talks hands-free and speaks its answers, whatever the audio chat settings say. */
+    handsFree: Boolean? = null,
+    speakAnswers: Boolean? = null,
 ) {
     private val config get() = Speech.config.value
-    private var machine = AudioChatMachine(handsFree = config.audioChatHandsFree, speakAnswers = config.audioChatSpeakAnswers)
+    private var machine = AudioChatMachine(
+        handsFree = handsFree ?: config.audioChatHandsFree,
+        speakAnswers = speakAnswers ?: config.audioChatSpeakAnswers,
+    )
     private val voice = VoiceInput(context, scope)
     private val effects = Channel<List<AudioChatMachine.Effect>>(Channel.UNLIMITED)
 

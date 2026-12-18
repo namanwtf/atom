@@ -1,0 +1,95 @@
+package atom.voice.live
+
+import android.content.Context
+import atom.ui.feature.StepState
+import atom.voice.asr.VoiceInputState
+import atom.voice.audio.MicCapture
+import atom.voice.chat.AudioChatController
+import atom.voice.chat.AudioChatMachine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * Live with the model the user chose for ATOM (any provider, or on-device): the user's words are recognised, sent
+ * to a normal ATOM run (which reads the screen and works the phone with its usual tools and approvals), and the
+ * answer is spoken. Slower to answer than a real-time voice model, but it works with every model.
+ *
+ * It keeps listening across the whole session: a quiet spell or a missed word starts listening again, until the
+ * user stops it (Stop, holding the pal) or the time is up.
+ */
+internal class ChatLiveSession(private val context: Context) {
+    private val end = CompletableDeferred<LiveState.Ended>()
+
+    suspend fun run(): LiveState.Ended {
+        if (!Live.running) return LiveState.Ended(LiveEnd.Stopped)
+        if (!MicCapture.hasPermission(context)) return LiveState.Ended(LiveEnd.NoMic)
+        Live.stopper = { end.complete(LiveState.Ended(LiveEnd.Stopped)) }
+        try {
+            return coroutineScope { session() }
+        } finally {
+            Live.stopper = null
+        }
+    }
+
+    private suspend fun CoroutineScope.session(): LiveState.Ended {
+        val child = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val chat = AudioChatController(context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true)
+        Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS, realtime = false))
+        chat.start()
+
+        // What the pal and the Live screen show.
+        child.launch {
+            combine(chat.ui, chat.voiceState) { ui, voice -> ui to voice }.collect { (ui, voice) ->
+                val state = ui.state
+                Live.update { on ->
+                    on.copy(
+                        heard = (ui.partial.takeIf { state == AudioChatMachine.State.Listening && it.isNotBlank() } ?: ui.heard).takeLast(SHOWN_CHARS),
+                        said = if (state is AudioChatMachine.State.Speaking || state is AudioChatMachine.State.Thinking) ui.answer.takeLast(SHOWN_CHARS) else on.said,
+                        doing = if (state is AudioChatMachine.State.Thinking) ui.steps.lastOrNull { it.state == StepState.Running }?.tool else null,
+                        speaking = state is AudioChatMachine.State.Speaking,
+                        level = if (on.muted) 0f else (voice as? VoiceInputState.Active)?.level ?: 0f,
+                    )
+                }
+                // Keep listening for the whole session; muted stays quiet until unmuted.
+                if (!end.isCompleted && !Live.muted && (state is AudioChatMachine.State.Ended || state == AudioChatMachine.State.Ready)) {
+                    delay(RELISTEN_MS)
+                    if (!end.isCompleted && !Live.muted) {
+                        if (chat.ui.value.state is AudioChatMachine.State.Ended) chat.restart() else if (chat.ui.value.state == AudioChatMachine.State.Ready) chat.start()
+                    }
+                }
+            }
+        }
+
+        // Tap the pal: mute stops listening (and talking); unmute listens again.
+        child.launch {
+            Live.state.map { (it as? LiveState.On)?.muted == true }.distinctUntilChanged().collect { muted ->
+                if (muted) chat.end() else if (chat.ui.value.state is AudioChatMachine.State.Ended) chat.restart()
+            }
+        }
+
+        child.launch {
+            delay(Live.MAX_MS)
+            end.complete(LiveState.Ended(LiveEnd.TimeUp))
+        }
+
+        val result = end.await()
+        chat.end()
+        chat.leave()
+        delay(RELEASE_MS) // lets the controller let go of the microphone and stop speaking before its scope ends
+        child.coroutineContext[Job]?.cancel()
+        return result
+    }
+
+    private companion object {
+        const val SHOWN_CHARS = 280
+        const val RELISTEN_MS = 400L
+        const val RELEASE_MS = 300L
+    }
+}

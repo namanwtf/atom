@@ -3,6 +3,7 @@ package atom.app.integration
 import android.content.Context
 import android.content.Intent
 import atom.app.AppGraph
+import atom.app.data.EngineSelection
 import atom.app.ui.MainActivity
 import atom.core.agent.RunTrust
 import atom.core.agent.Taint
@@ -80,6 +81,12 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         }
         s.taint.record(name, mcp = false, result)
         return result
+    }
+
+    override suspend fun chatProvider(): String? = when (val s = graph.settings.current().selection) {
+        is EngineSelection.Cloud -> s.providerId
+        is EngineSelection.Local -> "on-device"
+        null -> null
     }
 
     override fun ended() {

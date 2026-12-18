@@ -49,7 +49,10 @@ class LiveService : Service() {
         }
         job = scope.launch {
             val result = try {
-                LiveSession(this@LiveService, host).run()
+                // The model the user chose decides: Gemini talks in real time with its own voice model; any other
+                // model (or on-device) works through ATOM's speech recognition and voice.
+                if (runCatching { host.chatProvider() }.getOrNull() == REALTIME_PROVIDER) LiveSession(this@LiveService, host).run()
+                else ChatLiveSession(this@LiveService).run()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 LiveState.Ended(LiveEnd.Failed, e.javaClass.simpleName)
@@ -96,6 +99,7 @@ class LiveService : Service() {
 
     companion object {
         const val ACTION_STOP = "atom.voice.action.STOP_LIVE"
+        private const val REALTIME_PROVIDER = "gemini"
         private const val NOTIFICATION_ID = 0x41564c49 // "AVLI"
     }
 }
