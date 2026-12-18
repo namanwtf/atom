@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import kotlin.math.sqrt
 
 /** What the pixel Lumen is doing. */
-enum class PalMood { Listening, Talking, Working, Done, NeedsYou, Asleep }
+enum class PalMood { Listening, Talking, Working, Done, NeedsYou, Asleep, Muted }
 
 /**
  * Lumen as a small pixel sprite (a 20×20 grid drawn in code, no image files): a little sun with a face that
@@ -28,7 +28,7 @@ enum class PalMood { Listening, Talking, Working, Done, NeedsYou, Asleep }
  * on-screen companion.
  */
 @Composable
-fun PixelLumen(mood: PalMood, modifier: Modifier = Modifier, description: String? = null) {
+fun PixelLumen(mood: PalMood, modifier: Modifier = Modifier, level: Float = 0f, description: String? = null) {
     val t by rememberInfiniteTransition(label = "pal").animateFloat(
         initialValue = 0f,
         targetValue = LOOP_MS,
@@ -36,7 +36,7 @@ fun PixelLumen(mood: PalMood, modifier: Modifier = Modifier, description: String
         label = "t",
     )
     val semantics = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
-    Canvas(modifier.aspectRatio(1f).then(semantics)) { drawPal(mood, t) }
+    Canvas(modifier.aspectRatio(1f).then(semantics)) { drawPal(mood, t, level) }
 }
 
 private const val LOOP_MS = 4_800f
@@ -52,7 +52,7 @@ private val Alert = Color(0xFFE5533D)
 private val Sleepy = Color(0xFF9DB4E0)
 
 /** One frame of the sprite at time [t] (ms within the loop). Pure drawing: the same mood and time give the same frame. */
-internal fun DrawScope.drawPal(mood: PalMood, t: Float) {
+internal fun DrawScope.drawPal(mood: PalMood, t: Float, level: Float = 0f) {
     val cell = size.minDimension / GRID
     val step = (t / 150f).toInt() // a "pixel animation" tick, 150 ms
     val bob = when (mood) {
@@ -61,7 +61,7 @@ internal fun DrawScope.drawPal(mood: PalMood, t: Float) {
         PalMood.Done -> if ((t / 300f).toInt() % 2 == 0) -1 else 0
         PalMood.NeedsYou -> if ((t / 400f).toInt() % 2 == 0) 0 else -1
         PalMood.Asleep -> if ((t / 1_600f).toInt() % 2 == 0) 0 else 1
-        PalMood.Working -> 0
+        PalMood.Working, PalMood.Muted -> 0
     }
 
     fun px(x: Int, y: Int, c: Color, alpha: Float = 1f) {
@@ -71,8 +71,9 @@ internal fun DrawScope.drawPal(mood: PalMood, t: Float) {
 
     // Soft glow behind the sprite.
     val glow = when (mood) {
-        PalMood.Asleep -> 0.18f
-        PalMood.Listening -> 0.30f + 0.10f * (if ((t / 800f).toInt() % 2 == 0) 1f else 0f)
+        PalMood.Asleep, PalMood.Muted -> 0.18f
+        // Brighter as the user speaks, so they can see they are heard.
+        PalMood.Listening -> 0.28f + 0.08f * (if ((t / 800f).toInt() % 2 == 0) 1f else 0f) + 0.4f * level.coerceIn(0f, 1f)
         else -> 0.38f
     }
     drawCircle(
@@ -89,7 +90,8 @@ internal fun DrawScope.drawPal(mood: PalMood, t: Float) {
     rays.forEachIndexed { i, ray ->
         val a = when (mood) {
             PalMood.Working -> if (i == step % 8 || i == (step + 4) % 8) 1f else 0.25f
-            PalMood.Asleep -> 0.15f
+            PalMood.Asleep, PalMood.Muted -> 0.15f
+            PalMood.Listening -> 0.55f + 0.45f * level.coerceIn(0f, 1f)
             PalMood.Talking -> if ((i + step) % 2 == 0) 0.9f else 0.5f
             PalMood.Done -> if (step % 2 == 0) 1f else 0.6f
             else -> 0.75f
@@ -132,6 +134,11 @@ internal fun DrawScope.drawPal(mood: PalMood, t: Float) {
         PalMood.Done -> listOf(8 to 13, 9 to 14, 10 to 14, 11 to 13).forEach { (x, y) -> px(x, y + bob, Ink) }
         PalMood.NeedsYou -> { px(9, 13 + bob, Ink); px(10, 13 + bob, Ink); px(9, 14 + bob, Ink); px(10, 14 + bob, Ink) }
         PalMood.Asleep -> px(10, 13 + bob, Ink, 0.7f)
+        // Zipped: a line with stitches, "not listening".
+        PalMood.Muted -> {
+            listOf(8, 9, 10, 11).forEach { px(it, 13, Ink) }
+            px(8, 12, Ink, 0.6f); px(10, 12, Ink, 0.6f); px(9, 14, Ink, 0.6f); px(11, 14, Ink, 0.6f)
+        }
         else -> { px(9, 13 + bob, Ink); px(10, 13 + bob, Ink) }
     }
 

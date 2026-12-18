@@ -22,4 +22,6 @@
     <string name="live_open_settings">Speech settings</string>
     <string name="live_notification_title">ATOM Live</string>
     <string name="live_notification_text">Listening and watching the screen</string>
+    <string name="live_pal_hint">ATOM Live. Tap to mute or unmute, hold to stop, drag to move.</string>
+    <string name="live_muted">Muted: tap the sun to unmute</string>
 </resources>

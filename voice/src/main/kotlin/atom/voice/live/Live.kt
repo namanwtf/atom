@@ -56,6 +56,11 @@ object Live {
         if (!running) set(LiveState.Ended(reason))
     }
 
+    /** Mutes or unmutes the microphone of the running session. */
+    fun toggleMute() = update { it.copy(muted = !it.muted, level = 0f) }
+
+    val muted: Boolean get() = (state.value as? LiveState.On)?.muted == true
+
     fun stop() {
         stopper?.invoke() ?: run { if (running) set(LiveState.Ended(LiveEnd.Stopped)) }
     }
@@ -66,6 +71,7 @@ fun palMood(s: LiveState): atom.ui.components.PalMood? = when (s) {
     LiveState.Off -> null
     LiveState.Connecting -> atom.ui.components.PalMood.Working
     is LiveState.On -> when {
+        s.muted -> atom.ui.components.PalMood.Muted
         s.doing != null -> atom.ui.components.PalMood.Working
         s.speaking -> atom.ui.components.PalMood.Talking
         else -> atom.ui.components.PalMood.Listening
@@ -78,7 +84,17 @@ sealed interface LiveState {
     data object Connecting : LiveState
 
     /** [heard]: the user's last words; [said]: ATOM's; [doing]: the phone action under way, if any. */
-    data class On(val endsAt: Long, val heard: String = "", val said: String = "", val doing: String? = null, val speaking: Boolean = false) : LiveState
+    data class On(
+        val endsAt: Long,
+        val heard: String = "",
+        val said: String = "",
+        val doing: String? = null,
+        val speaking: Boolean = false,
+        /** The user muted the microphone: ATOM hears nothing until unmuted. */
+        val muted: Boolean = false,
+        /** Microphone loudness 0..1, for the pal's glow. */
+        val level: Float = 0f,
+    ) : LiveState
 
     /** Why the last session ended, shown until the next one starts. */
     data class Ended(val reason: LiveEnd, val detail: String? = null) : LiveState
