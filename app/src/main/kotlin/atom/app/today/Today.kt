@@ -70,6 +70,10 @@ data class TodayInputs(
     val finished: List<FinishedRun> = emptyList(),
     /** When the user last looked at the Today screen; results after it are new. */
     val seenAt: Long = 0L,
+    /** Bookings the user already added to the calendar or dismissed ([Booking.key]). */
+    val bookingsHandled: Set<String> = emptySet(),
+    /** Dates like 03/04 read month first (US style). */
+    val monthFirst: Boolean = false,
 )
 
 data class EventRow(val id: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String?, val now: Boolean)
@@ -123,9 +127,12 @@ data class TodayModel(
     val apps: List<AppActivity> = emptyList(),
     /** Apps with new items, also those past the shown limit. */
     val appCount: Int = 0,
+    /** Bookings from the notifications that are still ahead and not yet in the calendar, soonest first. */
+    val bookings: List<Booking> = emptyList(),
 ) {
     /** Nothing to show in any section (nudges do not count). */
-    val isEmpty: Boolean get() = nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty() && apps.isEmpty()
+    val isEmpty: Boolean get() =
+        nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty() && apps.isEmpty() && bookings.isEmpty()
 }
 
 object TodayBuilder {
@@ -219,6 +226,7 @@ object TodayBuilder {
             atom = (results + upcoming).take(MAX_ATOM),
             apps = apps.take(MAX_APPS),
             appCount = apps.size,
+            bookings = Bookings.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.bookingsHandled).sortedBy { it.start },
         )
     }
 
@@ -305,6 +313,18 @@ object TodayBuilder {
 
 /** Short clock and day labels (pure, so tests can pin the zone and the 12/24-hour choice). */
 object TodayFormat {
+    /** "Today 7:30 PM", "Tomorrow", "Sat 20 Dec 7:30 PM": when a booking takes place. */
+    fun bookingWhen(b: Booking, now: Long, zone: ZoneId, use24h: Boolean): String {
+        val day = Instant.ofEpochMilli(b.start).atZone(zone).toLocalDate()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val dayText = when (day) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            else -> day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "EEE d MMM" else "EEE d MMM yyyy", Locale.US))
+        }
+        return if (b.allDay) dayText else dayText + " " + clock(b.start, zone, use24h)
+    }
+
     fun clock(millis: Long, zone: ZoneId, use24h: Boolean): String =
         Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a", Locale.US))
 

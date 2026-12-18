@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Notifications
@@ -128,6 +129,12 @@ class TodayViewModel(private val app: Context) : ViewModel() {
     fun refreshStory() {
         val inputs = lastInputs ?: return
         viewModelScope.launch { writeStory(inputs, force = true) }
+    }
+
+    /** The booking was added to the calendar or dismissed: it leaves the list now and stays gone. */
+    fun handleBooking(key: String) {
+        prefs.handleBooking(key)
+        _ui.value = _ui.value?.let { u -> u.copy(model = u.model.copy(bookings = u.model.bookings.filter { it.key != key })) }
     }
 
     fun setStory(on: Boolean) {
@@ -259,6 +266,25 @@ fun TodayScreen(
                             summary = listOfNotNull(time, e.location).joinToString(" · "),
                             onClick = { onCompose(TodayPrompts.prepare(e, u.zone, u.use24h)) },
                             end = { EndButton(Icons.Rounded.Event, stringResource(R.string.today_open_calendar)) { openEvent(context, e) } },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.bookings.isNotEmpty()) {
+            item(key = "h-bookings") { Header(stringResource(R.string.today_bookings), null) {} }
+            item(key = "g-bookings") {
+                Group {
+                    m.bookings.forEach { b ->
+                        AtomRow(
+                            title = b.title,
+                            summary = stringResource(R.string.today_booking_summary, TodayFormat.bookingWhen(b, u.now, u.zone, u.use24h), b.app),
+                            onClick = { if (addToCalendar(context, b)) vm.handleBooking(b.key) },
+                            end = {
+                                Box(Modifier.align(Alignment.CenterVertically)) { RowValue(stringResource(R.string.today_booking_add)) }
+                                EndButton(Icons.Rounded.Close, stringResource(R.string.today_booking_dismiss)) { vm.handleBooking(b.key) }
+                            },
                         )
                     }
                 }
@@ -470,6 +496,19 @@ private fun openEvent(context: Context, e: EventRow) {
         .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.end)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
+}
+
+/** Opens the calendar app's new-event screen filled in; the user saves it there. False when no calendar app took it. */
+private fun addToCalendar(context: Context, b: Booking): Boolean {
+    val end = if (b.allDay) b.start + 24 * 3_600_000L else b.start + 2 * 3_600_000L
+    val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, b.title)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, b.start)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, b.allDay)
+        .putExtra(CalendarContract.Events.DESCRIPTION, b.detail.take(2_000))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return runCatching { context.startActivity(intent) }.isSuccess
 }
 
 private fun openApp(context: Context, packageName: String) {

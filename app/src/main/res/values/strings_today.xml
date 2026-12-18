@@ -46,6 +46,10 @@
     <string name="today_story_switch">What needs me, with AI</string>
     <string name="today_story_switch_summary">Your model reads today\'s notifications and writes the few things that need you. At most every 20 minutes, only while ATOM is open and something new came in.</string>
     <string name="today_apps">From your apps</string>
+    <string name="today_bookings">Bookings to add</string>
+    <string name="today_booking_summary">%1$s · from %2$s</string>
+    <string name="today_booking_add">Add to calendar</string>
+    <string name="today_booking_dismiss">Not a booking, hide it</string>
     <string name="today_app_count">%1$s · %2$d new</string>
     <string name="today_widget_description">Your next events, chats waiting and what ATOM has coming up.</string>
     <string name="today_widget_empty">Nothing waiting right now.</string>
