@@ -47,6 +47,26 @@ object AccessibilityRestore {
         prefs(context).edit().putBoolean(KEY_WAS_ON, true).apply()
     }
 
+    /** ATOM itself is rewriting the setting (a restore): the service letting go then is not the user's doing. */
+    @Volatile
+    private var rewriting = false
+
+    /**
+     * The service let go while ATOM was running. If it is no longer switched on in Android's settings, the user
+     * switched it off (in Settings, a shortcut or another app): it is never switched back on behind their back, until
+     * they turn it on again. When Android itself drops it (an update, a crash), ATOM is not running to see it, so
+     * that case stays restorable.
+     */
+    internal fun noteUnbound(context: Context) {
+        if (rewriting) return
+        val ours = ComponentName(context, AtomAccessibilityService::class.java).flattenToString()
+        val current = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull()
+        val listed = servicesWithout(current, ours).size != splitServices(current).size
+        if (!listed) prefs(context).edit().putBoolean(KEY_WAS_ON, false).apply()
+    }
+
     /** True when ATOM can switch phone control on by itself, without the user opening settings. */
     fun canRestore(context: Context): Boolean =
         hasSecureSettings(context) || Shells.currentTier() != ShellTier.App
@@ -59,8 +79,7 @@ object AccessibilityRestore {
      * system to bind the service. Repeated failures are not retried for [RETRY_AFTER_MS].
      *
      * With [onlyIfListed] (app start, nobody asked for a phone task) only a service that is still switched on in
-     * Android's settings but not running is repaired: one the user switched off there stays off until they ask
-     * ATOM for something on the phone.
+     * Android's settings but not running is repaired. One the user switched off is never restored ([noteUnbound]).
      */
     suspend fun restoreIfLost(context: Context, onlyIfListed: Boolean = false): Outcome = mutex.withLock {
         remember(context)
@@ -75,12 +94,17 @@ object AccessibilityRestore {
         // Listed but not bound: the system lost it. Writing the list without us and then with us rebinds it.
         val listed = others.size != splitServices(current).size
         if (onlyIfListed && !listed) return@withLock Outcome.NotAllowed
-        val wrote = write(context, others, ours, listed)
-        if (!wrote) {
-            lastFailAt = SystemClock.elapsedRealtime()
-            return@withLock if (canRestore(context)) Outcome.Failed else Outcome.NotAllowed
+        rewriting = true
+        val bound = try {
+            val wrote = write(context, others, ours, listed)
+            if (!wrote) {
+                lastFailAt = SystemClock.elapsedRealtime()
+                return@withLock if (canRestore(context)) Outcome.Failed else Outcome.NotAllowed
+            }
+            withTimeoutOrNull(CONNECT_WAIT_MS) { Accessibility.connected.first { it } } == true
+        } finally {
+            rewriting = false
         }
-        val bound = withTimeoutOrNull(CONNECT_WAIT_MS) { Accessibility.connected.first { it } } == true
         if (!bound) lastFailAt = SystemClock.elapsedRealtime()
         if (bound) Outcome.Restored else Outcome.Failed
     }
