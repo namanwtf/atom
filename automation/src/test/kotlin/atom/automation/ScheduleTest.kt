@@ -28,6 +28,19 @@ class ScheduleTest {
     private fun at(s: String, zone: ZoneId = ny): Instant = LocalDateTime.parse(s).atZone(zone).toInstant()
     private fun local(i: Instant, zone: ZoneId = ny) = i.atZone(zone).toLocalDateTime().toString()
 
+    @Test fun oneOffLocalTimes() {
+        val now = LocalDateTime.of(2026, 12, 18, 15, 0).atZone(ny).toInstant()
+        fun at(text: String) = (ScheduleText.parse(text, now, ny) as Schedule.Once).atMillis
+        fun local(day: Int, h: Int, m: Int = 0) = LocalDateTime.of(2026, 12, day, h, m).atZone(ny).toInstant().toEpochMilli()
+        assertEquals(local(18, 18), at("at 18:00"))
+        assertEquals(local(18, 18), at("today 6pm"))
+        assertEquals(local(19, 9), at("tomorrow at 9am"))
+        assertEquals(local(19, 9), at("once at 9:00"), "a time already past today means tomorrow")
+        assertEquals(local(20, 7, 30), at("at 2026-12-20 07:30"))
+        assertEquals(Instant.parse("2026-12-01T09:00:00Z").toEpochMilli(), at("at 2026-12-01T09:00:00Z"))
+        assertFailsWith<IllegalArgumentException> { ScheduleText.parse("today 9am", now, ny) }
+    }
+
     @Test fun cronParsesListsRangesStepsAndNames() {
         val c = Cron.parse("*/15 9-17 * jan-mar mon-fri")
         assertEquals("2026-01-05T09:00", local(c.next(at("2026-01-03T12:00"), ny)!!))

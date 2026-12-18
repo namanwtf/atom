@@ -87,7 +87,9 @@ internal object AutomationTools {
         SimpleTool(
             "scheduled_task_create",
             "Create a scheduled task: Atom runs the prompt on a schedule and notifies the result. Schedule examples: " +
-                "'daily 21:00', 'weekdays 07:45', 'weekly mon,thu 09:00', 'every 2h', 'in 30m', 'cron 0 9 * * 1-5'.",
+                "'daily 21:00', 'weekdays 07:45', 'weekly mon,thu 09:00', 'every 2h', 'cron 0 9 * * 1-5'; once: 'in 30m', " +
+                "'at 18:00' (the next 18:00, local time), 'tomorrow 9am'. For a follow-up (\"remind me if Rahul hasn't " +
+                "replied by 6\"), schedule it once and write a prompt that checks first and only then reminds.",
             schema {
                 string("name", "Short task name", required = true)
                 string("prompt", "What Atom should do on each run", required = true)

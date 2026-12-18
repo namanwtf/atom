@@ -159,8 +159,9 @@ object ScheduleText {
     /**
      * Parses "daily 21:00", "weekdays 8am", "weekly mon,wed 09:30", "weekends 10:00", "every 30m", "every 2h",
      * "every 1d", "once in 45m", "in 2h", "at 2026-12-01T09:00:00Z", "cron 0 9 * * 1-5" or a bare cron expression.
+     * One-off local times: "at 18:00" (the next 18:00), "today 6pm", "tomorrow at 9am", "at 2026-12-01 09:00".
      */
-    fun parse(text: String, now: Instant = Instant.now()): Schedule {
+    fun parse(text: String, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Schedule {
         val t = text.trim().lowercase().replace(Regex("\\s+"), " ")
         if (t.isEmpty()) throw IllegalArgumentException("Empty schedule")
         fun rest(prefix: String) = t.removePrefix(prefix).trim()
@@ -183,14 +184,38 @@ object ScheduleText {
                 val d = durationMinutes(t.removePrefix("once in ").removePrefix("in ").trim())
                 Schedule.Once(now.toEpochMilli() + d * 60_000L)
             }
-            t.startsWith("at ") || t.startsWith("once at ") ->
-                Schedule.Once(Instant.parse(text.trim().substringAfter("at ").trim().uppercase()).toEpochMilli())
+            t.startsWith("at ") || t.startsWith("once at ") || t.startsWith("today ") || t.startsWith("tomorrow ") ->
+                Schedule.Once(onceAt(text, t, now, zone))
             t.split(' ').size == 5 -> Schedule.CronSchedule(Cron.parse(t).expression)
             else -> throw IllegalArgumentException("Unrecognised schedule '$text'")
         }
     }
 
     fun parseOrNull(text: String, now: Instant = Instant.now()): Schedule? = runCatching { parse(text, now) }.getOrNull()
+
+    /** A single run at an exact instant, a local date and time, or a local time today, tomorrow or next. */
+    private fun onceAt(raw: String, t: String, now: Instant, zone: ZoneId): Long {
+        val body = t.removePrefix("once ").removePrefix("at ").trim()
+        runCatching { return Instant.parse(raw.trim().substringAfter("at ").trim().uppercase()).toEpochMilli() }
+        runCatching {
+            return java.time.LocalDateTime.parse(body.uppercase().replace(' ', 'T')).atZone(zone).toInstant().toEpochMilli()
+        }
+        val day = when {
+            body.startsWith("today") -> 0L
+            body.startsWith("tomorrow") -> 1L
+            else -> null
+        }
+        val timeText = body.removePrefix("today").removePrefix("tomorrow").trim().removePrefix("at").trim()
+        val minutes = timeOfDay(timeText)
+        val clock = LocalTime.of(minutes / 60, minutes % 60)
+        val today = now.atZone(zone).toLocalDate()
+        var at = today.plusDays(day ?: 0L).atTime(clock).atZone(zone)
+        if (!at.toInstant().isAfter(now)) {
+            if (day == 0L) throw IllegalArgumentException("$timeText today has already passed")
+            if (day == null) at = today.plusDays(1).atTime(clock).atZone(zone)
+        }
+        return at.toInstant().toEpochMilli()
+    }
 
     fun days(text: String): Set<DayOfWeek> {
         val out = mutableSetOf<DayOfWeek>()
