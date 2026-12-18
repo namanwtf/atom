@@ -56,6 +56,15 @@ class RuleJsonTest {
         assertTrue(r.warnings.any { "set_charge_limt" in it })
     }
 
+    @Test fun oneTimeFlagIsReadLeniently() {
+        fun once(v: String) = RuleJson.parse("""{"name":"x","trigger":"screen_on","once":$v,"actions":[{"type":"notify","title":"t"}]}""").rule!!.once
+        assertEquals(true, once("true"))
+        assertEquals(true, once("\"yes\""))
+        assertEquals(false, once("false"))
+        assertEquals(false, once("\"later\""))
+        assertEquals(false, RuleJson.parse("""{"name":"x","trigger":"screen_on","actions":[{"type":"notify","title":"t"}]}""").rule!!.once)
+    }
+
     @Test fun unknownToolBecomesAgentStep() {
         val r = RuleJson.parse("""{"name":"x","trigger":"screen_on","actions":[{"type":"tool","tool":"launch_rocket","args":{}}]}""", tools)
         assertTrue(r.ok)

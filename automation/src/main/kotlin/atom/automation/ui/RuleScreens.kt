@@ -153,7 +153,7 @@ internal fun RulesScreen(nav: FeatureNav) {
                         val last = snap.ruleRuns.filter { it.ruleId == r.id }.maxByOrNull { it.at }
                         GroupRow(
                             r.name,
-                            subtitle = Triggers.describe(r.trigger) + " · " + r.actions.size + (if (r.actions.size == 1) " step" else " steps") + " · " + cost.level.label +
+                            subtitle = (if (r.once) "One time · " else "") + Triggers.describe(r.trigger) + " · " + r.actions.size + (if (r.actions.size == 1) " step" else " steps") + " · " + cost.level.label +
                                 (last?.let { " · Last: ${it.outcome.label}" } ?: ""),
                             onClick = { nav.open(R_RULE + r.id) },
                             trailing = { AtomSwitch(r.enabled, { rt.rules.setEnabled(r.id, it) }) },

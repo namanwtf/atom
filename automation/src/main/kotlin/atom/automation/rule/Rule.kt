@@ -16,6 +16,8 @@ data class Rule(
     /** What the user wrote; kept so they can see where the rule came from. */
     val sentence: String = "",
     val enabled: Boolean = true,
+    /** Runs a single time ("next time Rahul texts..."): switched off as soon as it fires with its conditions met. */
+    val once: Boolean = false,
     val trigger: Trigger,
     val conditions: List<Condition> = emptyList(),
     val actions: List<Action>,

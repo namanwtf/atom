@@ -107,6 +107,34 @@ class RuleEngineTest {
         assertEquals(RuleOutcome.Completed, state.historyOf(saved.id).first().outcome)
     }
 
+    @Test fun oneTimeRuleSwitchesItselfOffAfterItRuns() = runTest {
+        val (state, e) = engine(this)
+        val once = e.save(Rule(name = "once", once = true, trigger = Trigger.ChargerConnected, actions = listOf(Action.Notify("plugged"))))
+        e.onEvent(TriggerEvent.ChargerConnected)
+        runCurrent()
+        e.onEvent(TriggerEvent.ChargerConnected)
+        runCurrent()
+        assertEquals(listOf("plugged|"), notes)
+        assertFalse(state.rule(once.id)!!.enabled)
+    }
+
+    @Test fun oneTimeRuleWaitsForItsConditions() = runTest {
+        val (state, e) = engine(this)
+        val once = e.save(
+            Rule(
+                name = "once",
+                once = true,
+                trigger = Trigger.ChargerConnected,
+                conditions = listOf(Condition.Charging(true)),
+                actions = listOf(Action.Notify("plugged")),
+            ),
+        )
+        e.onEvent(TriggerEvent.ChargerConnected)
+        runCurrent()
+        assertTrue(notes.isEmpty())
+        assertTrue(state.rule(once.id)!!.enabled, "conditions not met: still waiting")
+    }
+
     @Test fun conditionsGateTheRule() = runTest {
         val (state, e) = engine(this)
         e.save(nightCharge)

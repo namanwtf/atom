@@ -194,6 +194,7 @@ internal object AutomationTools {
             ToolResult.ok(buildString {
                 append("Saved \"${saved.name}\" [${saved.id}]").append(if (saved.enabled) " (on)" else " (off)").append(".\n")
                 append("When: ${Triggers.describe(saved.trigger)}\n")
+                if (saved.once) append("Runs once, then switches itself off.\n")
                 saved.conditions.forEach { append("Only if: ${atom.automation.rule.Conditions.describe(it)}\n") }
                 saved.actions.forEachIndexed { i, s -> append("${i + 1}. ${s.describe()}\n") }
                 append("Battery: ${BatteryEstimator.estimate(saved).level.label}\n")
@@ -205,7 +206,7 @@ internal object AutomationTools {
             val rules = rt.state.value.rules
             if (rules.isEmpty()) return@SimpleTool ToolResult.ok("No automations.")
             ToolResult.ok(rules.joinToString("\n") { r ->
-                "- ${r.name} [${r.id}] ${if (r.enabled) "on" else "off"}: ${Triggers.describe(r.trigger)} -> " +
+                "- ${r.name} [${r.id}] ${if (r.enabled) "on" else "off"}${if (r.once) ", one time" else ""}: ${Triggers.describe(r.trigger)} -> " +
                     r.actions.joinToString("; ") { it.describe() }
             })
         },
@@ -245,7 +246,7 @@ internal object AutomationTools {
             return "Create an automation (it could not be compiled: ${result.errors.joinToString("; ").ifBlank { "unknown error" }})"
         }
         return buildString {
-            append("Create automation \"${rule.name}\"\n")
+            append("Create automation \"${rule.name}\"").append(if (rule.once) " (runs once, then switches off)" else "").append("\n")
             append("When: ${Triggers.describe(rule.trigger)}\n")
             rule.conditions.forEach { append("Only if: ${atom.automation.rule.Conditions.describe(it)}\n") }
             rule.actions.forEachIndexed { i, s ->

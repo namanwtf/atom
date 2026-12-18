@@ -143,6 +143,13 @@ object RuleJson {
         val actions = list(m["actions"] ?: m["then"] ?: m["do"] ?: m["steps"])
         m.remove("then"); m.remove("do"); m.remove("steps")
         m["actions"] = JsonArray(actions.map { repairAction(asTyped(it), issues) })
+        val once = m["once"]
+        val onceValue = (once as? JsonPrimitive)?.content?.trim()?.lowercase()
+        when (onceValue) {
+            "true", "yes", "1" -> m["once"] = JsonPrimitive(true)
+            "false", "no", "0" -> m["once"] = JsonPrimitive(false)
+            else -> m.remove("once")
+        }
         val stepCaps = m["step_capabilities"]
         if (stepCaps is JsonArray) {
             m["step_capabilities"] = JsonArray(stepCaps.mapNotNull { str(it)?.let(Capability::fromTag)?.tag?.let(::JsonPrimitive) })
