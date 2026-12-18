@@ -13,6 +13,9 @@
     <!-- Chat answers keep being read aloud in the background, only while speaking. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Live's camera view, asked the first time the user turns it on; used only while that view is open. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
         <!-- Find the device's real speech recognizer (Android 11+ package visibility). -->

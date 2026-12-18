@@ -31,6 +31,11 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // Cloud speech services (HTTP + WebSocket).
     implementation(libs.okhttp)
+    // Live's camera view: the back camera's picture goes to the real-time model instead of the screen.
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

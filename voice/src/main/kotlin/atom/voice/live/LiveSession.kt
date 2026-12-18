@@ -51,6 +51,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             return session()
         } finally {
             Live.stopper = null
+            LiveCamera.show(false)
             runCatching { host.ended() }
         }
     }
@@ -215,8 +216,17 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             var last = 0
             var lastKind = ""
             var lastSent = 0L
+            var camera = false
             while (true) {
-                when (val f = runCatching { host.frame(FRAME_SIDE) }.getOrDefault(LiveFrame.Unavailable)) {
+                // The camera view, when the user opened it, stands in for the screen; the model is told of each switch.
+                val cam = LiveCamera.frame()
+                if ((cam != null) != camera) {
+                    camera = cam != null
+                    send(proto.note(if (camera) NOTE_CAMERA_ON else NOTE_CAMERA_OFF))
+                    last = 0
+                    lastKind = ""
+                }
+                when (val f = cam ?: runCatching { host.frame(FRAME_SIDE) }.getOrDefault(LiveFrame.Unavailable)) {
                     is LiveFrame.Image -> {
                         val hash = f.jpeg.contentHashCode()
                         val now = System.currentTimeMillis()
@@ -358,6 +368,10 @@ internal class LiveSession(private val context: Context, private val host: LiveH
 
         const val NOTE_PRIVATE = "(ATOM: the app now on screen blocks screenshots, so you cannot see it. Ask the user what it shows if you need to know.)"
         const val NOTE_NO_SCREEN = "(ATOM: the screen cannot be seen right now: it is off or locked, or phone control is off.)"
+        const val NOTE_CAMERA_ON =
+            "(ATOM: the user turned on the camera. The pictures now show what the phone's camera sees, not the screen. " +
+                "Phone actions still work on the screen.)"
+        const val NOTE_CAMERA_OFF = "(ATOM: the camera is off again. The pictures show the phone's screen.)"
         const val NOTE_ONE_MINUTE = "(ATOM: one minute left in this live session. Finish the current step and tell the user briefly.)"
 
         val INSTRUCTIONS = """
