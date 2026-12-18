@@ -99,6 +99,8 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
 
     override fun screenIntent(context: Context): Intent = MainActivity.routeIntent(context, VoiceRoutes.LIVE)
 
+    override fun startIntent(context: Context): Intent = MainActivity.routeIntent(context, VoiceRoutes.LIVE_START)
+
     private suspend fun start(): Session {
         val tools = DeviceTools.create(context, graph.shell())
             .filter { it.spec.name in LIVE_TOOLS && ToolSwitches.isToolOn(it.spec.name) }

@@ -63,6 +63,22 @@ object Live {
         else -> null
     }
 
+    /**
+     * "Go live", "start Live mode", "Hey ATOM, live please": words that open Live itself instead of asking the
+     * model, so saying them to "Hey ATOM" switches to Live at once.
+     */
+    fun isStartCommand(text: String): Boolean {
+        val t = text.lowercase().replace(PUNCTUATION, " ").replace(SPACES, " ").trim()
+        return t.isNotEmpty() && START.matches(t)
+    }
+
+    private val PUNCTUATION = Regex("[.,!?;:]")
+    private val SPACES = Regex("\\s+")
+    private val START = Regex(
+        "(?:hey )?(?:atom )?(?:please )?(?:(?:let'?s |lets )?go|start|open|turn on|begin|switch to)? ?(?:a |the )?" +
+            "(?:atom )?live(?: mode| session)?(?: please| now)?",
+    )
+
     /** Mutes or unmutes the microphone of the running session. */
     fun toggleMute() = update { it.copy(muted = !it.muted, level = 0f) }
 
@@ -136,6 +152,9 @@ interface LiveHost {
 
     /** Opens the Live screen (the notification's tap). */
     fun screenIntent(context: android.content.Context): android.content.Intent? = null
+
+    /** Opens the Live screen and starts a session there ("go live" said to "Hey ATOM"). */
+    fun startIntent(context: android.content.Context): android.content.Intent? = null
 }
 
 sealed interface LiveFrame {
