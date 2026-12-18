@@ -92,12 +92,14 @@ object Accessibility {
 
     internal fun remember(context: Context) {
         appPackage = context.packageName
+        AccessibilityRestore.remember(context)
     }
 
     internal fun attach(s: AtomAccessibilityService) {
         service = s
         appPackage = s.packageName
         _connected.value = true
+        AccessibilityRestore.markOn(s)
     }
 
     internal fun detach(s: AtomAccessibilityService) {

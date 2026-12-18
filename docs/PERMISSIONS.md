@@ -44,6 +44,7 @@ The Permissions page has two groups: **Needed for core features** (accessibility
 | `PACKAGE_USAGE_STATS` (Usage access) | `app_usage`, per-app storage ranking | When the agent first needs screen time or app storage |
 | Notification access (listener service) | Current notifications, 7-day history, messenger triage, notification automations | When the agent first reads notifications, or from the automation editor |
 | `WRITE_SETTINGS` | Brightness, screen timeout, auto-rotate without root | Permissions page |
+| `WRITE_SECURE_SETTINGS` | Switches phone control (the accessibility service) back on after Android turned it off, only if you had it on before | Never asked: granted once over Shizuku or root, the first time ATOM restores phone control that way |
 | `ACCESS_NOTIFICATION_POLICY` | Lists Atom on the Do Not Disturb access page (silent/vibrate/DND without root) | Permissions page |
 | `SCHEDULE_EXACT_ALARM` | Scheduled tasks and timed automations start on the minute | Scheduled tasks health banner and the automation editor, when you tap it |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Background runs not cut off by Doze | Only from the Scheduled tasks health banner, when you tap it. The Permissions page opens the battery list instead |

@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import atom.core.tool.ActionOutcome
 import atom.core.tool.ToolResult
 import atom.device.Accessibility
+import atom.device.AccessibilityRestore
 import atom.device.AtomAccessibilityService
 import atom.device.ShellExecutor
 import atom.device.ShellTier
@@ -108,7 +109,10 @@ internal object UiController {
 
     /** The screen tools (read_screen, tap, type, scroll, swipe, global actions): they wait for an unlocked screen. */
     suspend fun tool(block: suspend (AtomAccessibilityService) -> ToolResult): ToolResult {
-        val svc = Accessibility.service ?: return ToolResult.error(NOT_CONNECTED)
+        // Android sometimes switches phone control off (updates, crashes); switch it back on before giving up.
+        val svc = Accessibility.service
+            ?: AccessibilityRestore.restoreIfLost().let { Accessibility.service }
+            ?: return ToolResult.error(NOT_CONNECTED)
         // Agent runs wait for an unlocked screen before the call, outside its timeout (PhoneScreen). Here, inside the
         // timeout, only a quick check: a screen that locked in between fails clearly instead of waiting.
         if (!ScreenGate.usable(svc)) return ToolResult.error(ScreenGate.LOCKED_NOW)

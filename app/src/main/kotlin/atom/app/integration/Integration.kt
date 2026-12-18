@@ -59,6 +59,11 @@ internal object Integration {
         )
         // Live: talk while ATOM watches the screen; the phone tools and frames come from here.
         atom.voice.live.Live.host = AppLiveHost(app, graph)
+        graph.appScope.launch {
+            // Give the system a moment to bind the service on its own before switching it back on.
+            kotlinx.coroutines.delay(4_000)
+            atom.device.AccessibilityRestore.restoreIfLost(app)
+        }
         // "Hey Atom" models and runtime come from the optional on-device AI pack.
         Wake.modelSource = PackWakeModels
         Wake.openPackSettings = { NavRequests.open(Routes.ON_DEVICE) }
