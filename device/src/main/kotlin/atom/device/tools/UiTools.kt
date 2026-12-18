@@ -175,7 +175,9 @@ internal class UiTools(private val context: Context) {
         },
         usesPhoneUi = true,
     ) { args, _ ->
-        val text = OneTimeCodes.fill(args.string("text"))
+        val raw = args.string("text")
+        val text = OneTimeCodes.fill(raw)
+        val passwordOk = mayTypePassword(raw)
         UiController.tool { svc ->
             val typed = UiController.typeText(
                 svc,
@@ -183,9 +185,20 @@ internal class UiTools(private val context: Context) {
                 text,
                 append = args.optBoolean("append") == true,
                 submit = args.optBoolean("submit") == true,
+                passwordOk = passwordOk,
             )
             UiController.outcome(svc, OneTimeCodes.hide(typed.summary), verified = typed.verified)
         }
+    }
+
+    /**
+     * A password field takes only what the user wrote in this chat, a one-time code ATOM found (a stand-in), or
+     * nothing (clearing it). Anything else, such as a password read from a note or a page, is handed to the user.
+     */
+    private suspend fun mayTypePassword(raw: String): Boolean {
+        if (raw.isEmpty() || OneTimeCodes.hasToken(raw)) return true
+        val own = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return true
+        return own.contains(raw)
     }
 
     private fun paste() = SimpleTool(
@@ -199,6 +212,8 @@ internal class UiTools(private val context: Context) {
         },
         usesPhoneUi = true,
     ) { args, _ ->
+        // Pasting what is already on the clipboard (no text) is the user's own copy; text the model gives is checked.
+        val passwordOk = args.optString("text")?.let { mayTypePassword(it) } ?: true
         UiController.tool { svc ->
             args.optString("text")?.let { raw ->
                 val t = OneTimeCodes.fill(raw)
@@ -211,7 +226,7 @@ internal class UiTools(private val context: Context) {
                     svc.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
                 }
             }
-            val typed = UiController.paste(svc, args.optString("id"))
+            val typed = UiController.paste(svc, args.optString("id"), passwordOk)
             UiController.outcome(svc, OneTimeCodes.hide(typed.summary), verified = typed.verified)
         }
     }

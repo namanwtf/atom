@@ -511,7 +511,15 @@ internal object UiController {
 
     class Typed(val summary: String, val verified: Boolean)
 
-    suspend fun typeText(svc: AtomAccessibilityService, id: String?, text: String, append: Boolean, submit: Boolean): Typed {
+    /** Told to the model when it would type or paste into a password field what the user did not give it. */
+    const val PASSWORD_HANDOVER = "This is a password field. ATOM only types a password the user wrote in this chat. " +
+        "Stop here and ask the user to type the password themselves (they tap the field), then carry on when they say so."
+
+    /**
+     * [passwordOk]: the text may go into a password field (the user wrote it in this chat, or it clears the field).
+     * Otherwise a password field is handed to the user ([PASSWORD_HANDOVER]).
+     */
+    suspend fun typeText(svc: AtomAccessibilityService, id: String?, text: String, append: Boolean, submit: Boolean, passwordOk: Boolean = true): Typed {
         var readBack = true
         val (summary, needsKeyEnter) = withContext(ui) {
             withBag { bag ->
@@ -523,6 +531,7 @@ internal object UiController {
                 }
                 val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
                     ?: throw UiError("${id ?: "The focused element"} is not a text field. Use an id marked 'edit' from read_screen.")
+                if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
                 if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
 
                 val current = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
@@ -578,7 +587,7 @@ internal object UiController {
     }
 
     /** Pastes the clipboard into [id] or the focused field and reads the field back. */
-    suspend fun paste(svc: AtomAccessibilityService, id: String?): Typed = withContext(ui) {
+    suspend fun paste(svc: AtomAccessibilityService, id: String?, passwordOk: Boolean = true): Typed = withContext(ui) {
         withBag { bag ->
             val start = if (id != null) {
                 resolve(svc, id)
@@ -588,6 +597,7 @@ internal object UiController {
             }
             val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
                 ?: throw UiError("${id ?: "The focused element"} is not a text field.")
+            if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val before = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
             if (!field.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
