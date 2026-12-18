@@ -60,9 +60,10 @@ internal object Integration {
         // Live: talk while ATOM watches the screen; the phone tools and frames come from here.
         atom.voice.live.Live.host = AppLiveHost(app, graph)
         graph.appScope.launch {
-            // Give the system a moment to bind the service on its own before switching it back on.
+            // Give the system a moment to bind the service on its own, then repair it only if it is still switched on
+            // in Android's settings (switched off by the user, it stays off until a phone task needs it).
             kotlinx.coroutines.delay(4_000)
-            atom.device.AccessibilityRestore.restoreIfLost(app)
+            atom.device.AccessibilityRestore.restoreIfLost(app, onlyIfListed = true)
         }
         // Prices for the cost meter: parsed once, off the main thread, before the first chat needs them.
         graph.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { atom.app.agent.ModelPrices.preload(app) }

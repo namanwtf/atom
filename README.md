@@ -167,7 +167,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Live uses your model:** Live talks through the model you chose for ATOM. With a Gemini or OpenAI key it uses their real-time voice, so replies start while you are still finishing your thought.
 - **A pixel Lumen keeps you company:** while Live runs, a small pixel Lumen floats on screen. Drag it anywhere, tap it to mute, hold it to stop. It shows what ATOM says and glows when you speak.
 - **App rules:** tell ATOM to never use an app (it won't open, read or act in it, and Live doesn't see it), or to ask you first. Settings > App rules. The rules are checked by the app itself before every step, whatever the AI decides.
-- **Phone control turns itself back on:** if Android switches ATOM's phone control off after an update or a crash, ATOM turns it back on by itself when Shizuku or root is set up.
+- **Phone control turns itself back on:** if Android switches ATOM's phone control off after an update or a crash, ATOM turns it back on by itself the next time you ask it to do something on the phone (needs Shizuku or root).
 - **What a chat costs:** each chat shows its estimated cost at the model's public list price. Models without a known price are counted, never guessed.
 - **Passwords stay yours:** ATOM only types a password you wrote in the chat. Otherwise it hands the sign-in to you.
 

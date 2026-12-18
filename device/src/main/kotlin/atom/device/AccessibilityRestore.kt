@@ -51,14 +51,18 @@ object AccessibilityRestore {
     fun canRestore(context: Context): Boolean =
         hasSecureSettings(context) || Shells.currentTier() != ShellTier.App
 
-    /** For screens that read [Accessibility.connected]: the context the device module last saw. */
+    /** Before a screen step the user asked for: the context the device module last saw. */
     suspend fun restoreIfLost(): Outcome = app?.let { restoreIfLost(it) } ?: Outcome.Failed
 
     /**
      * Restores phone control when it was on before and is now off or not bound. Waits a few seconds for the
      * system to bind the service. Repeated failures are not retried for [RETRY_AFTER_MS].
+     *
+     * With [onlyIfListed] (app start, nobody asked for a phone task) only a service that is still switched on in
+     * Android's settings but not running is repaired: one the user switched off there stays off until they ask
+     * ATOM for something on the phone.
      */
-    suspend fun restoreIfLost(context: Context): Outcome = mutex.withLock {
+    suspend fun restoreIfLost(context: Context, onlyIfListed: Boolean = false): Outcome = mutex.withLock {
         remember(context)
         if (Accessibility.service != null) return@withLock Outcome.AlreadyOn
         if (!prefs(context).getBoolean(KEY_WAS_ON, false)) return@withLock Outcome.NeverOn
@@ -70,6 +74,7 @@ object AccessibilityRestore {
         val others = servicesWithout(current, ours)
         // Listed but not bound: the system lost it. Writing the list without us and then with us rebinds it.
         val listed = others.size != splitServices(current).size
+        if (onlyIfListed && !listed) return@withLock Outcome.NotAllowed
         val wrote = write(context, others, ours, listed)
         if (!wrote) {
             lastFailAt = SystemClock.elapsedRealtime()
