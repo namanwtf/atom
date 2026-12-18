@@ -36,6 +36,7 @@ class AtomAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
+        runCatching { AccessibilityRestore.noteUnbound(this) }
         Accessibility.serviceHook?.let { runCatching { it.onDisconnected(this) } }
         Accessibility.detach(this)
         UiController.reset()
