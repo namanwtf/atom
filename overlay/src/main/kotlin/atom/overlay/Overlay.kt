@@ -117,6 +117,7 @@ internal object OverlayRuntime {
             prefs.migrateAutoSpeak()
             RunHub.start()
             Bubble.sync()
+            atom.overlay.live.LivePal.start()
         }
     }
 

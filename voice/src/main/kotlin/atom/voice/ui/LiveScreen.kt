@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.ui.components.CircleIconButton
 import atom.ui.components.CompactButton
+import atom.ui.components.PalMood
+import atom.ui.components.PixelLumen
 import atom.ui.components.PrimaryButton
 import atom.ui.feature.FeatureNav
 import atom.voice.R
@@ -53,6 +55,7 @@ import atom.voice.audio.MicCapture
 import atom.voice.live.Live
 import atom.voice.live.LiveEnd
 import atom.voice.live.LiveState
+import atom.voice.live.palMood
 import kotlinx.coroutines.delay
 
 /**
@@ -87,6 +90,9 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
             Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PixelLumen(palMood(state) ?: PalMood.Asleep, Modifier.size(132.dp))
+            }
             when (val s = state) {
                 is LiveState.On -> {
                     Status(s)

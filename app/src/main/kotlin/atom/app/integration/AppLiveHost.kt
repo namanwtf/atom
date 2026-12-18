@@ -41,10 +41,11 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
 
     override suspend fun frame(maxSide: Int): LiveFrame {
         val shot = LiveFrames.frame(maxSide) ?: return LiveFrame.Unavailable
+        val jpeg = shot.jpeg
         return when {
             shot.secure -> LiveFrame.Private
-            shot.jpeg == null -> LiveFrame.Same
-            else -> LiveFrame.Image(shot.jpeg)
+            jpeg == null -> LiveFrame.Same
+            else -> LiveFrame.Image(jpeg)
         }
     }
 

@@ -61,6 +61,18 @@ object Live {
     }
 }
 
+/** What the on-screen pixel Lumen shows for [s]; null when nothing should be on screen. */
+fun palMood(s: LiveState): atom.ui.components.PalMood? = when (s) {
+    LiveState.Off -> null
+    LiveState.Connecting -> atom.ui.components.PalMood.Working
+    is LiveState.On -> when {
+        s.doing != null -> atom.ui.components.PalMood.Working
+        s.speaking -> atom.ui.components.PalMood.Talking
+        else -> atom.ui.components.PalMood.Listening
+    }
+    is LiveState.Ended -> if (s.reason == LiveEnd.Stopped || s.reason == LiveEnd.TimeUp) atom.ui.components.PalMood.Done else atom.ui.components.PalMood.NeedsYou
+}
+
 sealed interface LiveState {
     data object Off : LiveState
     data object Connecting : LiveState
