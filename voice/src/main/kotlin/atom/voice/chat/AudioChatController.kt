@@ -56,6 +56,8 @@ class AudioChatController(
     /** Live mode always talks hands-free and speaks its answers, whatever the audio chat settings say. */
     handsFree: Boolean? = null,
     speakAnswers: Boolean? = null,
+    /** What goes with each spoken turn besides the words (Live's camera picture), or null for nothing. */
+    private val turnContext: (() -> atom.ui.feature.TurnContext?)? = null,
 ) {
     private val config get() = Speech.config.value
     private var machine = AudioChatMachine(
@@ -183,7 +185,10 @@ class AudioChatController(
         }
         val existing = ui.value.conversationId
         val before = existing?.let { id -> host.runs.value.firstOrNull { it.conversationId == id } }
-        val id = runCatching { host.start(text, existing, RunSource.Voice) }.getOrNull()
+        val extra = runCatching { turnContext?.invoke() }.getOrNull()
+        val id = runCatching {
+            if (extra != null) host.start(text, existing, RunSource.Voice, extra) else host.start(text, existing, RunSource.Voice)
+        }.getOrNull()
             ?: existing?.also { runCatching { host.steer(it, text) } }
         if (id == null) {
             fail("Could not start")

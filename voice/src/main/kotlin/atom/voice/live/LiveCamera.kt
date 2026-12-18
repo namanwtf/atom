@@ -41,5 +41,19 @@ object LiveCamera {
         return if (now - latestAt > STALE_MS) LiveFrame.Same else LiveFrame.Image(jpeg)
     }
 
+    /**
+     * For Live with the user's own model: the camera picture to send with what the user just said, while the view
+     * is open. The model sees it as a picture from outside (it never counts as the user's words).
+     */
+    fun turnContext(now: Long = System.currentTimeMillis()): atom.ui.feature.TurnContext? {
+        val image = (frame(now) as? LiveFrame.Image)?.jpeg ?: return null
+        return atom.ui.feature.TurnContext(
+            text = "The user is showing you this through the phone's back camera (not the screen). Answer about what it shows.",
+            imageJpeg = image,
+            note = "(camera picture)",
+            source = "the phone's camera",
+        )
+    }
+
     private const val STALE_MS = 3_000L
 }

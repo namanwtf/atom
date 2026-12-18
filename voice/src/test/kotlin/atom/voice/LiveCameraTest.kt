@@ -36,4 +36,15 @@ class LiveCameraTest {
         LiveCamera.show(true)
         assertEquals(LiveFrame.Same, LiveCamera.frame(now = 1_100))
     }
+
+    @Test
+    fun chatModelsGetThePictureWithTheTurn() {
+        assertNull(LiveCamera.turnContext(now = 1_000), "no camera, nothing extra")
+        LiveCamera.show(true)
+        LiveCamera.offer(byteArrayOf(3), now = 1_000)
+        val ctx = LiveCamera.turnContext(now = 1_500)!!
+        assertContentEquals(byteArrayOf(3), ctx.imageJpeg)
+        assertEquals("the phone's camera", ctx.source)
+        assertNull(LiveCamera.turnContext(now = 9_000), "a stalled camera adds no old picture")
+    }
 }

@@ -40,7 +40,10 @@ internal class ChatLiveSession(private val context: Context) {
 
     private suspend fun CoroutineScope.session(): LiveState.Ended {
         val child = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
-        val chat = AudioChatController(context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true)
+        val chat = AudioChatController(
+            context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true,
+            turnContext = { LiveCamera.turnContext() },
+        )
         Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS, realtime = false))
         chat.start()
 

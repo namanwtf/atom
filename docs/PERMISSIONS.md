@@ -25,7 +25,7 @@ The Permissions page has two groups: **Needed for core features** (accessibility
 | --- | --- | --- |
 | `POST_NOTIFICATIONS` | Running-task notification with Stop, background results, scheduled task results, download and install progress | The first time a task is still running after a few seconds, or you turn on a scheduled task or automation that reports, start a model download or a Linux install |
 | `RECORD_AUDIO` | Voice input, audio chat, "Hey Atom" | When you tap the mic, open audio chat or switch on "Hey Atom" |
-| `CAMERA` | Live's camera view: the real-time model sees what the back camera sees, only while that view is open | The first time you tap Show the camera in Live |
+| `CAMERA` | Live's camera view: your model sees what the back camera sees, only while that view is open | The first time you tap Show the camera in Live |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | `time_and_location` tool; place and Wi-Fi-name automations | When the agent first needs your location (not for time-only questions), or when you add a place trigger |
 | `ACCESS_BACKGROUND_LOCATION` | Place automations that fire while Atom is closed | Only from the automation editor, after foreground location, when a rule uses a place trigger |
 | `READ_CONTACTS` | `contacts_search`, contact names in SMS and call searches | When the agent first looks up a person |

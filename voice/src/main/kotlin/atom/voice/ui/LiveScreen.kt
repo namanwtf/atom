@@ -113,7 +113,7 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
             Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val showCamera = cameraOn && (state as? LiveState.On)?.realtime == true
+            val showCamera = cameraOn && state is LiveState.On
             if (showCamera) {
                 LiveCameraView(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(20.dp)))
             } else {
@@ -134,8 +134,8 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
             when (val s = state) {
                 is LiveState.On -> {
                     Status(s)
-                    // The camera needs a model that sees pictures as they come: the real-time voices.
-                    if (s.realtime) {
+                    // Real-time voices see the camera as it moves; other models get the picture with each thing said.
+                    run {
                         CompactButton(
                             stringResource(if (cameraOn) R.string.live_camera_off else R.string.live_camera_on),
                             onClick = { if (cameraOn) LiveCamera.show(false) else openCamera() },
