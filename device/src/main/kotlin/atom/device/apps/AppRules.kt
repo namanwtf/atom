@@ -42,6 +42,7 @@ object AppRules {
     }
 
     fun init(context: Context) {
+        atom.core.agent.ToolGate.policy = { tool, args, ctx -> check(tool, args, ctx) }
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p

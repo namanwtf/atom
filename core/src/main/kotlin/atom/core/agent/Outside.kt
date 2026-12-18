@@ -316,6 +316,13 @@ object ToolGate {
     const val DECLINED = "The user declined this action. Do not retry it; ask or choose another approach."
 
     /**
+     * The user's own rules from other modules (per-app rules), checked first: null lets the call on, otherwise the
+     * result the model gets. Runs here, before the tool's timeout starts, so a question waits as long as the user.
+     */
+    @Volatile
+    var policy: (suspend (Tool, JsonObject, ToolContext) -> ToolResult?)? = null
+
+    /**
      * Null when the call may run; otherwise the result to give the model instead. [firstCallSteer] turns a text
      * back once when the user asked only for a call; [describe] is the default approval text.
      */
@@ -328,6 +335,7 @@ object ToolGate {
         firstCallSteer: () -> Boolean = { false },
         describe: () -> String,
     ): ToolResult? {
+        policy?.let { rule -> rule(tool, args, ctx)?.let { return it } }
         // A message or call to someone the user never named asks first, whatever the tool's own risk. A message when
         // the user asked only for a call is turned back to the model once (small models text "Call 5551234" instead of
         // calling); if the model sends it again, the user is asked.
