@@ -39,6 +39,12 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Exists only during a Live session (talk while ATOM watches the screen); stops itself when it ends. -->
+        <service
+            android:name="atom.voice.live.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <!-- Exists only while a chat answer is being read aloud; stops itself when speaking ends. -->
         <service
             android:name="atom.voice.tts.ReadAloudService"

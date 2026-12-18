@@ -15,6 +15,10 @@ import atom.voice.speech.Speech
 object VoiceRoutes {
     const val SETTINGS = "voice/settings"
     const val AUDIO_CHAT = "voice/chat"
+    const val LIVE = "voice/live"
+
+    /** Opens Live and starts a session right away (the Quick Settings tile). */
+    const val LIVE_START = "$LIVE?start=1"
 
     /** Audio chat continuing [conversationId] (a new conversation when null). */
     fun audioChat(conversationId: String? = null): String =
@@ -38,12 +42,14 @@ object VoiceFeature : AtomFeature {
     override val entries: List<FeatureEntry> = listOf(
         FeatureEntry(FeatureSection.General, R.string.speech_title, R.string.speech_subtitle, AtomIcons.Mic, VoiceRoutes.SETTINGS),
         FeatureEntry(FeatureSection.General, R.string.speech_audio_chat_title, R.string.speech_audio_chat_subtitle, AtomIcons.Mic, VoiceRoutes.AUDIO_CHAT),
+        FeatureEntry(FeatureSection.General, R.string.live_title, R.string.live_subtitle, AtomIcons.Mic, VoiceRoutes.LIVE),
     )
 
     @Composable
     override fun Screen(route: String, nav: FeatureNav) {
         when {
             route == VoiceRoutes.SETTINGS -> SpeechSettingsScreen(nav)
+            route.startsWith(VoiceRoutes.LIVE) -> LiveScreen(nav, autostart = route.contains("start=1"))
             route.startsWith(VoiceRoutes.AUDIO_CHAT) -> {
                 val id = route.substringAfter("?c=", "").takeIf { it.isNotEmpty() }?.let { Uri.decode(it) }
                 AudioChatScreen(nav, id)

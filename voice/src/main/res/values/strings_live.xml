@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_title">Live</string>
+    <string name="live_subtitle">Talk while ATOM sees your screen and does it for you</string>
+    <string name="live_intro">Talk to ATOM while it watches your screen and works your phone. Go to any app: ATOM keeps listening until you stop it or say goodbye. A session ends after 10 minutes.</string>
+    <string name="live_privacy">While Live is on, your voice and your screen go to Google Gemini with your own key. Apps that block screenshots, like banking, are never sent. Paying and passwords stay with you: ATOM tells you what to tap.</string>
+    <string name="live_start">Start Live</string>
+    <string name="live_stop">Stop</string>
+    <string name="live_connecting">Connecting…</string>
+    <string name="live_listening">Listening</string>
+    <string name="live_talking">Talking</string>
+    <string name="live_working">Working: %1$s</string>
+    <string name="live_time_left">%1$d:%2$02d left</string>
+    <string name="live_you">You</string>
+    <string name="live_atom">ATOM</string>
+    <string name="live_end_stopped">Live ended.</string>
+    <string name="live_end_time">Live ended after 10 minutes.</string>
+    <string name="live_end_no_key">Live needs a Google Gemini key. Add one in Speech settings (Gemini), or add the Gemini chat model.</string>
+    <string name="live_end_no_mic">Live needs the microphone. Allow it and try again.</string>
+    <string name="live_end_no_model">This Gemini key can\'t use a live voice model.</string>
+    <string name="live_end_failed">Live stopped: %1$s</string>
+    <string name="live_open_settings">Speech settings</string>
+    <string name="live_notification_title">ATOM Live</string>
+    <string name="live_notification_text">Listening and watching the screen</string>
+</resources>

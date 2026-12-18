@@ -1,0 +1,109 @@
+package atom.voice.live
+
+import atom.core.llm.ToolSpec
+import atom.core.tool.ToolResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * Live mode: the user talks, ATOM watches the screen and works the phone while it talks back. The voice module owns
+ * the session (microphone, speech, the connection); the app gives it the screen and the phone tools through
+ * [LiveHost], with the same approvals a chat run has.
+ */
+object Live {
+    /** How long one session may last; it ends on its own after this. */
+    const val MAX_MS = 10 * 60 * 1000L
+
+    @Volatile
+    var host: LiveHost? = null
+
+    private val _state = MutableStateFlow<LiveState>(LiveState.Off)
+    val state: StateFlow<LiveState> = _state.asStateFlow()
+
+    internal fun set(s: LiveState) {
+        _state.value = s
+    }
+
+    internal fun update(change: (LiveState.On) -> LiveState.On) {
+        while (true) {
+            val now = _state.value as? LiveState.On ?: return
+            if (_state.compareAndSet(now, change(now))) return
+        }
+    }
+
+    /** Set by the running session; ends it as stopped by the user. */
+    @Volatile
+    internal var stopper: (() -> Unit)? = null
+
+    val running: Boolean get() = state.value is LiveState.Connecting || state.value is LiveState.On
+
+    /** Starts a session (the screen calls this while ATOM is in front, as Android requires for the microphone). */
+    fun start(context: android.content.Context) {
+        if (running) return
+        set(LiveState.Connecting)
+        val intent = android.content.Intent(context, LiveService::class.java)
+        try {
+            context.startForegroundService(intent)
+        } catch (e: RuntimeException) {
+            set(LiveState.Ended(LiveEnd.Failed, e.javaClass.simpleName))
+        }
+    }
+
+    /** Shows why a session could not start (no microphone permission). */
+    fun stopWith(reason: LiveEnd) {
+        if (!running) set(LiveState.Ended(reason))
+    }
+
+    fun stop() {
+        stopper?.invoke() ?: run { if (running) set(LiveState.Ended(LiveEnd.Stopped)) }
+    }
+}
+
+sealed interface LiveState {
+    data object Off : LiveState
+    data object Connecting : LiveState
+
+    /** [heard]: the user's last words; [said]: ATOM's; [doing]: the phone action under way, if any. */
+    data class On(val endsAt: Long, val heard: String = "", val said: String = "", val doing: String? = null, val speaking: Boolean = false) : LiveState
+
+    /** Why the last session ended, shown until the next one starts. */
+    data class Ended(val reason: LiveEnd, val detail: String? = null) : LiveState
+}
+
+enum class LiveEnd { Stopped, TimeUp, NoKey, NoMic, NoModel, Failed }
+
+interface LiveHost {
+    /** The screen as a JPEG, about [maxSide] pixels on its long side; see [LiveFrame]. */
+    suspend fun frame(maxSide: Int): LiveFrame
+
+    /** The phone tools the model may call in a live session. */
+    suspend fun tools(): List<ToolSpec>
+
+    /**
+     * Runs one tool with the approvals a chat run has. Nobody can tap an approval mid-conversation, so a call that
+     * would ask (paying, deleting, a message to someone the user did not name) is declined and the result says to
+     * ask the user to do it. [userWords]: what the user said this session.
+     */
+    suspend fun call(name: String, args: JsonObject, userWords: String): ToolResult
+
+    /** Called once when the session ends, to let go of the phone. */
+    fun ended() {}
+
+    /** Opens the Live screen (the notification's tap). */
+    fun screenIntent(context: android.content.Context): android.content.Intent? = null
+}
+
+sealed interface LiveFrame {
+    class Image(val jpeg: ByteArray) : LiveFrame
+
+    /** The app on screen blocks screenshots (banking, passwords): nothing of it is sent. */
+    data object Private : LiveFrame
+
+    /** No new frame this time (screenshots are rate-limited); the last one still stands. */
+    data object Same : LiveFrame
+
+    /** The screen is off or locked, or ATOM's phone control is off. */
+    data object Unavailable : LiveFrame
+}

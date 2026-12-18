@@ -45,6 +45,22 @@ object ScreenGlance {
 }
 
 /**
+ * One frame for Live mode, about once a second while a session runs: [jpeg] is null when this frame could not be
+ * taken (screenshots are rate-limited) or, with [secure], when the app in front protects its window.
+ */
+class LiveFrameShot(val jpeg: ByteArray?, val secure: Boolean)
+
+object LiveFrames {
+    /** Null when ATOM's phone control is off or the screen is off or locked. */
+    suspend fun frame(maxSide: Int, quality: Int = 60): LiveFrameShot? {
+        val svc = Accessibility.service ?: return null
+        if (!ScreenGate.usable(svc)) return null
+        val g = runCatching { Screenshots.glimpse(svc, maxSide, quality) }.getOrNull() ?: return LiveFrameShot(null, secure = false)
+        return LiveFrameShot(g.jpeg, g.secure)
+    }
+}
+
+/**
  * The screen at the end of a run that drove the phone, for the task-level check ([atom.core.agent.RunControl.finalState]):
  * the app in front and its outline, read once on request. Null when it cannot be read; with a password field on
  * screen only the app is named.

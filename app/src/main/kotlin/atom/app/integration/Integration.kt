@@ -57,6 +57,8 @@ internal object Integration {
             proofreader = ChatProofreader(graph),
             wakePreferences = AppWakePreferences(graph),
         )
+        // Live: talk while ATOM watches the screen; the phone tools and frames come from here.
+        atom.voice.live.Live.host = AppLiveHost(app, graph)
         // "Hey Atom" models and runtime come from the optional on-device AI pack.
         Wake.modelSource = PackWakeModels
         Wake.openPackSettings = { NavRequests.open(Routes.ON_DEVICE) }
