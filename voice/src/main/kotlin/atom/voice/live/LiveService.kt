@@ -51,8 +51,11 @@ class LiveService : Service() {
             val result = try {
                 // The model the user chose decides: Gemini talks in real time with its own voice model; any other
                 // model (or on-device) works through ATOM's speech recognition and voice.
-                if (runCatching { host.chatProvider() }.getOrNull() == REALTIME_PROVIDER) LiveSession(this@LiveService, host).run()
-                else ChatLiveSession(this@LiveService).run()
+                // Without a key for it (a subscription sign-in, say), the real-time voice steps aside for ATOM's own.
+                val realtime = Live.realtimeFor(runCatching { host.chatProvider() }.getOrNull())
+                val first = realtime?.let { LiveSession(this@LiveService, host, it).run() }
+                if (first == null || first.reason == LiveEnd.NoKey || first.reason == LiveEnd.NoModel) ChatLiveSession(this@LiveService).run()
+                else first
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 LiveState.Ended(LiveEnd.Failed, e.javaClass.simpleName)
@@ -99,7 +102,6 @@ class LiveService : Service() {
 
     companion object {
         const val ACTION_STOP = "atom.voice.action.STOP_LIVE"
-        private const val REALTIME_PROVIDER = "gemini"
         private const val NOTIFICATION_ID = 0x41564c49 // "AVLI"
     }
 }

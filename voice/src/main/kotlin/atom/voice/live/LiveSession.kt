@@ -38,7 +38,7 @@ import okio.ByteString
  * run one at a time through [host]. Ends when the user stops it, says goodbye, the time is up or the connection
  * drops; everything (microphone, speaker, socket, the phone) is let go before [run] returns.
  */
-internal class LiveSession(private val context: Context, private val host: LiveHost) {
+internal class LiveSession(private val context: Context, private val host: LiveHost, private val proto: LiveProtocol) {
     private val end = CompletableDeferred<LiveState.Ended>()
     private val heard = StringBuilder()
     @Volatile private var speaking = false
@@ -57,8 +57,10 @@ internal class LiveSession(private val context: Context, private val host: LiveH
 
     private suspend fun session(): LiveState.Ended {
         if (!MicCapture.hasPermission(context)) return LiveState.Ended(LiveEnd.NoMic)
-        val key = runCatching { SecretResolver(Speech.credentials).find(SpeechSecret.GeminiApiKey) }.getOrNull()
-            ?: return LiveState.Ended(LiveEnd.NoKey)
+        val key = runCatching {
+            if (proto === GeminiLive) SecretResolver(Speech.credentials).find(SpeechSecret.GeminiApiKey)
+            else Speech.credentials?.providerKey(proto.provider)?.trim()?.takeIf { it.isNotEmpty() }
+        }.getOrNull() ?: return LiveState.Ended(LiveEnd.NoKey)
         val model = try {
             model(key)
         } catch (e: SpeechException) {
@@ -71,7 +73,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
         val messages = Channel<String>(Channel.UNLIMITED)
         val opened = CompletableDeferred<Unit>()
         val ws = Speech.http.newWebSocket(
-            Request.Builder().url(GeminiLive.SOCKET_URL).header(GeminiLive.KEY_HEADER, key).build(),
+            Request.Builder().url(proto.socketUrl(model)).apply { proto.headers(key).forEach { (k, v) -> header(k, v) } }.build(),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     opened.complete(Unit)
@@ -109,7 +111,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
                 return end.takeIf { it.isCompleted }?.await() ?: LiveState.Ended(LiveEnd.Failed, "no connection")
             }
             val tools = host.tools() + END_TOOL
-            ws.send(GeminiLive.setup(model, INSTRUCTIONS, tools).toString())
+            proto.setup(model, INSTRUCTIONS, tools).forEach { ws.send(it.toString()) }
             return coroutineScope { connected(ws, messages, player) }
         } finally {
             player.release()
@@ -120,7 +122,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
     private suspend fun CoroutineScope.connected(ws: WebSocket, messages: Channel<String>, player: PcmPlayer): LiveState.Ended {
         val ready = CompletableDeferred<Unit>()
         val speech = Channel<Pair<Int, ByteArray>>(Channel.UNLIMITED)
-        val calls = Channel<GeminiLive.Event.Call>(Channel.UNLIMITED)
+        val calls = Channel<LiveEvent.Call>(Channel.UNLIMITED)
         val cancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val jobs = ArrayList<Job>()
 
@@ -132,30 +134,33 @@ internal class LiveSession(private val context: Context, private val host: LiveH
         jobs += guard {
             for (raw in messages) {
                 val message = runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: continue
-                for (event in GeminiLive.parse(message)) when (event) {
-                    GeminiLive.Event.Ready -> ready.complete(Unit)
-                    is GeminiLive.Event.Speech -> speech.trySend(playGeneration.get() to event.pcm)
-                    GeminiLive.Event.TurnDone -> {
+                for (event in proto.parse(message)) when (event) {
+                    LiveEvent.Ready -> ready.complete(Unit)
+                    is LiveEvent.Speech -> speech.trySend(playGeneration.get() to event.pcm)
+                    LiveEvent.TurnDone -> {
                         speech.trySend(playGeneration.get() to TURN_END)
                         Live.update { it.copy(said = it.said.trim()) }
                     }
-                    GeminiLive.Event.Interrupted -> {
+                    LiveEvent.Interrupted -> {
                         // The user spoke over ATOM: drop what is still queued and stop talking at once.
                         playGeneration.incrementAndGet()
                         player.release()
                         setSpeaking(false)
                     }
-                    is GeminiLive.Event.Heard -> {
+                    is LiveEvent.Heard -> {
                         synchronized(heard) { heard.append(event.text) }
                         Live.update { it.copy(heard = (it.heard + event.text).takeLast(SHOWN_CHARS), said = if (it.speaking) it.said else "") }
                     }
-                    is GeminiLive.Event.Said -> Live.update { it.copy(said = (it.said + event.text).takeLast(SHOWN_CHARS), heard = it.heard.trim()) }
-                    is GeminiLive.Event.Call -> calls.trySend(event)
-                    is GeminiLive.Event.Cancelled -> {
+                    is LiveEvent.Said -> Live.update { it.copy(said = (it.said + event.text).takeLast(SHOWN_CHARS), heard = it.heard.trim()) }
+                    is LiveEvent.Call -> calls.trySend(event)
+                    is LiveEvent.Cancelled -> {
                         cancelled += event.ids
                         if (runningId in event.ids) running?.cancel()
                     }
-                    GeminiLive.Event.GoingAway -> Unit // the socket closes shortly after; onClosed ends the session
+                    LiveEvent.GoingAway -> Unit // the socket closes shortly after; onClosed ends the session
+                    is LiveEvent.Problem -> if (event.fatal || !ready.isCompleted) {
+                        end.complete(LiveState.Ended(LiveEnd.Failed, event.message.take(160)))
+                    }
                 }
             }
         }
@@ -174,7 +179,10 @@ internal class LiveSession(private val context: Context, private val host: LiveH
                 var shown = 0f
                 MicCapture.capture(context, echoCancel = true) { frame, _, level ->
                     val muted = Live.muted
-                    if (!muted && (echoCancel || !speaking)) send(GeminiLive.audio(Wav.shortsToBytes(frame)))
+                    if (!muted && (echoCancel || !speaking)) {
+                        val pcm = if (proto.inputRate == MicCapture.SAMPLE_RATE) frame else resample(frame, MicCapture.SAMPLE_RATE, proto.inputRate)
+                        send(proto.audio(Wav.shortsToBytes(pcm)))
+                    }
                     // The pal's glow follows the voice; small changes are not worth a redraw.
                     val l = if (muted) 0f else level
                     if (kotlin.math.abs(l - shown) > 0.08f) {
@@ -198,7 +206,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
                     continue
                 }
                 setSpeaking(true)
-                player.play(GeminiLive.OUTPUT_RATE, 1, pcm)
+                player.play(proto.outputRate, 1, pcm)
             }
         }
 
@@ -206,22 +214,27 @@ internal class LiveSession(private val context: Context, private val host: LiveH
         jobs += guard {
             var last = 0
             var lastKind = ""
+            var lastSent = 0L
             while (true) {
                 when (val f = runCatching { host.frame(FRAME_SIDE) }.getOrDefault(LiveFrame.Unavailable)) {
                     is LiveFrame.Image -> {
                         val hash = f.jpeg.contentHashCode()
-                        if (hash != last) send(GeminiLive.frame(f.jpeg))
-                        last = hash
+                        val now = System.currentTimeMillis()
+                        if (hash != last && now - lastSent >= proto.frameEveryMs) {
+                            send(proto.frame(f.jpeg))
+                            last = hash
+                            lastSent = now
+                        }
                         lastKind = "image"
                     }
                     LiveFrame.Private -> {
-                        if (lastKind != "private") send(GeminiLive.note(NOTE_PRIVATE))
+                        if (lastKind != "private") send(proto.note(NOTE_PRIVATE))
                         last = 0
                         lastKind = "private"
                     }
                     LiveFrame.Same -> Unit
                     LiveFrame.Unavailable -> {
-                        if (lastKind != "none") send(GeminiLive.note(NOTE_NO_SCREEN))
+                        if (lastKind != "none") send(proto.note(NOTE_NO_SCREEN))
                         last = 0
                         lastKind = "none"
                     }
@@ -235,7 +248,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             for (call in calls) {
                 if (call.id in cancelled) continue
                 if (call.name == END_TOOL.name) {
-                    send(GeminiLive.toolResponse(call.id, call.name, "Ending.", isError = false))
+                    proto.toolResponse(call.id, call.name, "Ending.", isError = false).forEach { send(it) }
                     delay(END_GRACE_MS) // let the goodbye be heard
                     end.complete(LiveState.Ended(LiveEnd.Stopped))
                     break
@@ -260,14 +273,14 @@ internal class LiveSession(private val context: Context, private val host: LiveH
                 Live.update { it.copy(doing = null) }
                 if (call.id in cancelled) continue
                 val (text, isError) = result ?: ("Cancelled." to true)
-                send(GeminiLive.toolResponse(call.id, call.name, text.take(RESULT_CHARS), isError))
+                proto.toolResponse(call.id, call.name, text.take(RESULT_CHARS), isError).forEach { send(it) }
             }
         }
 
         // The time limit, with a minute's warning so the model can wrap up.
         jobs += guard {
             delay(Live.MAX_MS - WARN_MS)
-            send(GeminiLive.note(NOTE_ONE_MINUTE))
+            send(proto.note(NOTE_ONE_MINUTE))
             delay(WARN_MS)
             end.complete(LiveState.Ended(LiveEnd.TimeUp))
         }
@@ -299,13 +312,27 @@ internal class LiveSession(private val context: Context, private val host: LiveH
         }
     }
 
-    /** The newest live model this key can use; looked up once per app run. */
+    /** The newest live model this key can use; Gemini's is looked up once per app run. */
     private suspend fun model(key: String): String? {
+        if (proto !== GeminiLive) return OpenAiRealtime.MODEL.takeIf { proto === OpenAiRealtime }
         cachedModel?.let { return it }
         val raw = Speech.http.text(Request.Builder().url(GeminiLive.MODELS_URL).header(GeminiLive.KEY_HEADER, key).build())
         val picked = GeminiLive.pickModel(Json.parseToJsonElement(raw).jsonObject)
         cachedModel = picked
         return picked
+    }
+
+    /** Linear resampling of 16-bit mono audio (the microphone's 16 kHz to a model's 24 kHz). */
+    private fun resample(input: ShortArray, from: Int, to: Int): ShortArray {
+        val out = ShortArray((input.size.toLong() * to / from).toInt())
+        for (i in out.indices) {
+            val pos = i.toDouble() * from / to
+            val a = pos.toInt().coerceAtMost(input.size - 1)
+            val b = (a + 1).coerceAtMost(input.size - 1)
+            val f = pos - a
+            out[i] = (input[a] * (1 - f) + input[b] * f).toInt().toShort()
+        }
+        return out
     }
 
     companion object {
@@ -335,7 +362,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
 
         val INSTRUCTIONS = """
             You are ATOM, the user's phone assistant, in a live voice session. The user talks to you while you watch
-            their screen (a picture about once a second) and work their phone with the tools.
+            their screen (a new picture whenever it changes) and work their phone with the tools.
 
             How to talk:
             - Speak in the user's language. Keep replies short and natural: one or two sentences, like a friend

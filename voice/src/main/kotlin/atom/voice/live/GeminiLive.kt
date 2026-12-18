@@ -18,15 +18,23 @@ import java.util.Base64
  * PCM and the screen as JPEG frames; the model answers with 24 kHz PCM speech and asks for tool calls. Pure JSON in
  * and out, so it is tested without a phone or a key.
  */
-object GeminiLive {
+object GeminiLive : LiveProtocol {
     const val HOST = "generativelanguage.googleapis.com"
     const val INPUT_RATE = 16_000
     const val OUTPUT_RATE = 24_000
+    override val provider = "gemini"
+    override val inputRate = INPUT_RATE
+    override val outputRate = OUTPUT_RATE
+    override val frameEveryMs = 1_000L
 
     /** The key goes in the [KEY_HEADER] header, not the address, so it never shows up in a logged URL. */
     const val SOCKET_URL = "https://$HOST/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
     const val MODELS_URL = "https://$HOST/v1beta/models?pageSize=1000"
     const val KEY_HEADER = "x-goog-api-key"
+
+    override fun socketUrl(model: String) = SOCKET_URL
+
+    override fun headers(key: String) = mapOf(KEY_HEADER to key)
 
     /**
      * The best model for a live voice session from a models list: one that supports bidiGenerateContent, a
@@ -50,7 +58,9 @@ object GeminiLive {
     private fun versionOf(name: String): Double =
         Regex("""(\d+(?:\.\d+)?)""").find(name.substringAfter("gemini-", ""))?.value?.toDoubleOrNull() ?: 0.0
 
-    fun setup(model: String, instructions: String, tools: List<ToolSpec>): JsonObject = buildJsonObject {
+    override fun setup(model: String, instructions: String, tools: List<ToolSpec>): List<JsonObject> = listOf(setupMessage(model, instructions, tools))
+
+    fun setupMessage(model: String, instructions: String, tools: List<ToolSpec>): JsonObject = buildJsonObject {
         putJsonObject("setup") {
             put("model", if (model.startsWith("models/")) model else "models/$model")
             putJsonObject("generationConfig") {
@@ -82,16 +92,18 @@ object GeminiLive {
         }
     }
 
-    fun audio(pcm16: ByteArray): JsonObject = realtime("audio", "audio/pcm;rate=$INPUT_RATE", pcm16)
+    override fun audio(pcm16: ByteArray): JsonObject = realtime("audio", "audio/pcm;rate=$INPUT_RATE", pcm16)
 
-    fun frame(jpeg: ByteArray): JsonObject = realtime("video", "image/jpeg", jpeg)
+    override fun frame(jpeg: ByteArray): JsonObject = realtime("video", "image/jpeg", jpeg)
 
     /** A note from ATOM, not the user (the screen became private, the session is about to end). */
-    fun note(text: String): JsonObject = buildJsonObject {
+    override fun note(text: String): JsonObject = buildJsonObject {
         putJsonObject("realtimeInput") { put("text", text) }
     }
 
-    fun toolResponse(id: String, name: String, result: String, isError: Boolean): JsonObject = buildJsonObject {
+    override fun toolResponse(id: String, name: String, result: String, isError: Boolean): List<JsonObject> = listOf(toolResponseMessage(id, name, result, isError))
+
+    fun toolResponseMessage(id: String, name: String, result: String, isError: Boolean): JsonObject = buildJsonObject {
         putJsonObject("toolResponse") {
             putJsonArray("functionResponses") {
                 add(buildJsonObject {
@@ -112,43 +124,30 @@ object GeminiLive {
         }
     }
 
-    /** One server message, as the session needs it. */
-    sealed interface Event {
-        data object Ready : Event
-        class Speech(val pcm: ByteArray) : Event
-        data object Interrupted : Event
-        data object TurnDone : Event
-        class Heard(val text: String) : Event
-        class Said(val text: String) : Event
-        class Call(val id: String, val name: String, val args: JsonObject) : Event
-        class Cancelled(val ids: List<String>) : Event
-        data object GoingAway : Event
-    }
-
-    fun parse(message: JsonObject): List<Event> {
-        val out = ArrayList<Event>()
-        if (message.containsKey("setupComplete")) out += Event.Ready
+    override fun parse(message: JsonObject): List<LiveEvent> {
+        val out = ArrayList<LiveEvent>()
+        if (message.containsKey("setupComplete")) out += LiveEvent.Ready
         (message["serverContent"] as? JsonObject)?.let { c ->
-            (c["inputTranscription"] as? JsonObject)?.text()?.let { out += Event.Heard(it) }
-            (c["outputTranscription"] as? JsonObject)?.text()?.let { out += Event.Said(it) }
+            (c["inputTranscription"] as? JsonObject)?.text()?.let { out += LiveEvent.Heard(it) }
+            (c["outputTranscription"] as? JsonObject)?.text()?.let { out += LiveEvent.Said(it) }
             ((c["modelTurn"] as? JsonObject)?.get("parts") as? JsonArray).orEmpty().forEach { p ->
                 val inline = (p as? JsonObject)?.get("inlineData") as? JsonObject ?: return@forEach
                 val mime = (inline["mimeType"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                 val data = (inline["data"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
-                if (mime.startsWith("audio/")) runCatching { Base64.getDecoder().decode(data) }.getOrNull()?.let { out += Event.Speech(it) }
+                if (mime.startsWith("audio/")) runCatching { Base64.getDecoder().decode(data) }.getOrNull()?.let { out += LiveEvent.Speech(it) }
             }
-            if ((c["interrupted"] as? JsonPrimitive)?.contentOrNull == "true") out += Event.Interrupted
-            if ((c["turnComplete"] as? JsonPrimitive)?.contentOrNull == "true") out += Event.TurnDone
+            if ((c["interrupted"] as? JsonPrimitive)?.contentOrNull == "true") out += LiveEvent.Interrupted
+            if ((c["turnComplete"] as? JsonPrimitive)?.contentOrNull == "true") out += LiveEvent.TurnDone
         }
         ((message["toolCall"] as? JsonObject)?.get("functionCalls") as? JsonArray).orEmpty().forEach { f ->
             val o = f as? JsonObject ?: return@forEach
             val name = (o["name"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
-            out += Event.Call((o["id"] as? JsonPrimitive)?.contentOrNull.orEmpty(), name, o["args"] as? JsonObject ?: JsonObject(emptyMap()))
+            out += LiveEvent.Call((o["id"] as? JsonPrimitive)?.contentOrNull.orEmpty(), name, o["args"] as? JsonObject ?: JsonObject(emptyMap()))
         }
         (message["toolCallCancellation"] as? JsonObject)?.let { c ->
-            out += Event.Cancelled((c["ids"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull })
+            out += LiveEvent.Cancelled((c["ids"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull })
         }
-        if (message.containsKey("goAway")) out += Event.GoingAway
+        if (message.containsKey("goAway")) out += LiveEvent.GoingAway
         return out
     }
 

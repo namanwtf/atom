@@ -76,7 +76,7 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
     }
     LaunchedEffect(autostart) { if (autostart && !Live.running) start() }
     // Which voice Live will use, from the model chosen for ATOM.
-    val realtime by produceState<Boolean?>(null) { value = runCatching { Live.host?.chatProvider() }.getOrNull() == "gemini" }
+    val realtime by produceState<Boolean?>(null) { value = Live.realtimeFor(runCatching { Live.host?.chatProvider() }.getOrNull()) != null }
     BackHandler { nav.back() }
 
     val c = MaterialTheme.colorScheme

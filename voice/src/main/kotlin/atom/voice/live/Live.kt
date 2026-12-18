@@ -56,6 +56,13 @@ object Live {
         if (!running) set(LiveState.Ended(reason))
     }
 
+    /** The real-time voice for the provider of the model the user chose, or null to use ATOM's own speech. */
+    fun realtimeFor(provider: String?): LiveProtocol? = when (provider) {
+        GeminiLive.provider -> GeminiLive
+        OpenAiRealtime.provider -> OpenAiRealtime
+        else -> null
+    }
+
     /** Mutes or unmutes the microphone of the running session. */
     fun toggleMute() = update { it.copy(muted = !it.muted, level = 0f) }
 
