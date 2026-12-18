@@ -74,11 +74,34 @@ object AppRules {
         named(args, rules)?.let { return judge(it, ctx) }
         val onScreen = runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)
         if (!onScreen || tool.spec.name in LEAVES_THE_APP) return null
-        val svc = Accessibility.service ?: return null
+        // Phone control lost: switch it back on here, then judge the screen, so the restore never skips the rules.
+        val svc = Accessibility.service
+            ?: atom.device.AccessibilityRestore.restoreIfLost().let { Accessibility.service }
+            ?: return null
+        hiddenOnScreen(svc)?.let { return ToolResult.error(if (it === UNKNOWN) UNKNOWN_MESSAGE else neverMessage(it.label)) }
         val fg = withTimeoutOrNull(1_500) { runCatching { UiController.foreground(svc) }.getOrNull() } ?: return null
         val entry = rules.firstOrNull { it.packageName == fg } ?: return null
         return judge(entry, ctx)
     }
+
+    /**
+     * The never-use rule the screen falls under now: any app window on it (split screen, pop-up), or, while the
+     * user has never-use rules, a screen whose app cannot be told ([UNKNOWN]). Null when nothing on it is blocked.
+     */
+    suspend fun hiddenOnScreen(svc: android.accessibilityservice.AccessibilityService): Entry? {
+        val nevers = _rules.value.filter { it.rule == Rule.Never }
+        if (nevers.isEmpty()) return null
+        val packages = withTimeoutOrNull(1_500) { runCatching { UiController.visiblePackages(svc) }.getOrNull() }.orEmpty()
+        if (packages.isEmpty() || packages.all { it == "unknown" }) return UNKNOWN
+        return nevers.firstOrNull { it.packageName in packages }
+    }
+
+    /** Stands for a screen whose app could not be told while never-use rules exist. */
+    val UNKNOWN = Entry("", "the app on screen", Rule.Never)
+
+    internal const val UNKNOWN_MESSAGE =
+        "ATOM could not tell which app is on screen, and the user keeps ATOM out of some apps, so it did not look. " +
+            "Wait a moment and try again."
 
     private suspend fun judge(entry: Entry, ctx: ToolContext): ToolResult? = when (entry.rule) {
         Rule.Never -> ToolResult.error(neverMessage(entry.label))

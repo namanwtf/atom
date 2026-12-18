@@ -73,7 +73,7 @@ internal fun StatsDialog(state: ChatUiState, onCompact: () -> Unit, onDismiss: (
                 val cost = formatUsd(s.costMicros)
                 StatRow(
                     stringResource(R.string.stats_cost),
-                    if (s.unpricedCalls > 0) stringResource(R.string.stats_cost_partial, cost, s.unpricedCalls)
+                    if (s.callsWithoutCost > 0) stringResource(R.string.stats_cost_partial, cost, s.callsWithoutCost)
                     else stringResource(R.string.stats_cost_value, cost),
                 )
             }

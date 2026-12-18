@@ -23,6 +23,10 @@ object ModelPrices {
     @Volatile
     private var index: Map<String, ModelPrice>? = null
 
+    /** The phone's copy holds prices. Copies saved by older versions have none and are refreshed at once. */
+    @Volatile
+    private var cachePriced = false
+
     /** The price of [modelId], or null when the catalog has none (on-device, custom or unlisted models). */
     suspend fun of(context: Context, modelId: String?): ModelPrice? {
         if (modelId.isNullOrBlank()) return null
@@ -38,6 +42,7 @@ object ModelPrices {
     fun update(providers: List<CatalogProvider>) {
         val fresh = ModelsDev.priceIndex(providers)
         if (fresh.isEmpty()) return
+        cachePriced = true
         index = (index.orEmpty()) + fresh
     }
 
@@ -49,7 +54,7 @@ object ModelPrices {
         if (index == null) load(context)
         val file = File(context.cacheDir, CACHE_FILE)
         val age = System.currentTimeMillis() - file.lastModified()
-        if (file.exists() && age in 0 until REFRESH_AFTER_MS) return
+        if (file.exists() && cachePriced && age in 0 until REFRESH_AFTER_MS) return
         if (!unmetered(context)) return
         val fresh = runCatching { withContext(Dispatchers.IO) { ModelsDev.fetch() } }.getOrNull() ?: return
         if (fresh.isEmpty()) return
@@ -74,7 +79,9 @@ object ModelPrices {
                 val f = File(context.cacheDir, CACHE_FILE)
                 if (f.exists()) ModelsDev.decodeCache(f.readText()) else null
             }.getOrNull().orEmpty()
-            ModelsDev.priceIndex(bundled) + ModelsDev.priceIndex(cached)
+            val cachedPrices = ModelsDev.priceIndex(cached)
+            cachePriced = cachedPrices.isNotEmpty()
+            ModelsDev.priceIndex(bundled) + cachedPrices
         }
         index = built
         built

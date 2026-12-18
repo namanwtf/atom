@@ -46,7 +46,14 @@ class ModelPricesTest {
         val s = SessionStats(modelCalls = 3).withCost(1_500).withCost(null).withCost(500)
         assertEquals(2_000L, s.costMicros)
         assertEquals(1, s.unpricedCalls)
+        assertEquals(2, s.pricedCalls)
+        assertEquals(1, s.callsWithoutCost)
         assertTrue(s.costKnown)
         assertFalse(SessionStats(modelCalls = 1).withCost(null).costKnown)
+        // A chat from before the cost meter: requests counted, none priced. No cost is shown, not a false $0.
+        assertFalse(SessionStats(modelCalls = 4).costKnown)
+        val old = SessionStats(modelCalls = 5).withCost(300)
+        assertTrue(old.costKnown)
+        assertEquals(4, old.callsWithoutCost)
     }
 }

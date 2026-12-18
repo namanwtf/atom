@@ -84,7 +84,20 @@ object Accessibility {
      * so apps do not even dispatch accessibility events to it. A task turns on only the two window events
      * needed to detect when the screen settles after an action.
      */
-    fun setTaskActive(active: Boolean) {
+    fun setTaskActive(active: Boolean) = hold(chat = active)
+
+    /** The same switch for a Live session, kept apart so a chat task ending does not switch it off under Live. */
+    fun setLiveActive(active: Boolean) = hold(live = active)
+
+    @Volatile private var chatHold = false
+    @Volatile private var liveHold = false
+
+    @Synchronized
+    private fun hold(chat: Boolean = chatHold, live: Boolean = liveHold) {
+        chatHold = chat
+        liveHold = live
+        val active = chat || live
+        if (active == taskActive) return
         taskActive = active
         service?.applyEventMask(active)
         if (!active) UiController.reset() else UiController.newTask() // drop the cached node ids once the task is over
