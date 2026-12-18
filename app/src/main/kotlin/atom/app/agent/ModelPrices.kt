@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * List prices for the cost meter: the community catalog's latest copy on this phone (refreshed on the Models
- * page) over the copy bundled with the app. Loaded once, off the main thread.
+ * page, or weekly on Wi-Fi) over the copy bundled with the app. Loaded once, off the main thread.
  */
 object ModelPrices {
     /** Same file the Models page writes its online copy to. */
@@ -41,9 +41,30 @@ object ModelPrices {
         index = (index.orEmpty()) + fresh
     }
 
+    /**
+     * Loads the prices, then refreshes the phone's copy of the catalog when it is missing or older than a week and
+     * the phone is on Wi-Fi (the same public download the Models page makes), so the meter knows new models.
+     */
     suspend fun preload(context: Context) {
         if (index == null) load(context)
+        val file = File(context.cacheDir, CACHE_FILE)
+        val age = System.currentTimeMillis() - file.lastModified()
+        if (file.exists() && age in 0 until REFRESH_AFTER_MS) return
+        if (!unmetered(context)) return
+        val fresh = runCatching { withContext(Dispatchers.IO) { ModelsDev.fetch() } }.getOrNull() ?: return
+        if (fresh.isEmpty()) return
+        withContext(Dispatchers.IO) { runCatching { file.writeText(ModelsDev.encodeCache(fresh)) } }
+        update(fresh)
     }
+
+    private const val REFRESH_AFTER_MS = 7L * 24 * 60 * 60 * 1000
+
+    private fun unmetered(context: Context): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }.getOrDefault(false)
 
     private suspend fun load(context: Context): Map<String, ModelPrice> = mutex.withLock {
         index?.let { return@withLock it }
