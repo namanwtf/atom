@@ -27,6 +27,8 @@ data class CatalogModelEntry(
     val name: String,
     val capabilities: DetectedCapabilities,
     val toolCall: Boolean = true,
+    /** List price, when the catalog gives one (the cost meter estimates from it). */
+    val price: atom.core.llm.ModelPrice? = null,
 )
 
 @Serializable
@@ -80,6 +82,13 @@ object ModelsDev {
     private class MdLimit(val context: Long? = null, val output: Long? = null)
 
     @Serializable
+    private class MdCost(
+        val input: Double? = null,
+        val output: Double? = null,
+        @SerialName("cache_read") val cacheRead: Double? = null,
+    )
+
+    @Serializable
     private class MdModalities(val input: List<String>? = null)
 
     @Serializable
@@ -92,6 +101,7 @@ object ModelsDev {
         @SerialName("tool_call") val toolCall: Boolean? = null,
         val limit: MdLimit? = null,
         val modalities: MdModalities? = null,
+        val cost: MdCost? = null,
     )
 
     @Serializable
@@ -259,8 +269,51 @@ object ModelsDev {
                 maxOutput = m.limit?.output?.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
             ),
             toolCall = m.toolCall ?: true,
+            price = priceOf(m.cost),
         )
     }
+
+    private fun priceOf(c: MdCost?): atom.core.llm.ModelPrice? {
+        val input = c?.input?.takeIf { it >= 0 && it.isFinite() } ?: return null
+        val output = c.output?.takeIf { it >= 0 && it.isFinite() } ?: return null
+        return atom.core.llm.ModelPrice(input, output, c.cacheRead?.takeIf { it >= 0 && it.isFinite() })
+    }
+
+    /**
+     * Price per model id across the catalog, for the cost meter. A model several providers list takes the price of
+     * its maker's own provider when that one lists it, otherwise the first listing. Ids with a provider prefix
+     * ("openai/gpt-x") are also reachable by the bare id when no provider lists the bare id itself.
+     */
+    fun priceIndex(providers: List<CatalogProvider>): Map<String, atom.core.llm.ModelPrice> {
+        val exact = HashMap<String, Pair<Boolean, atom.core.llm.ModelPrice>>()
+        val bare = HashMap<String, atom.core.llm.ModelPrice>()
+        for (p in providers) {
+            val firstParty = p.id.lowercase() in FIRST_PARTY
+            for (m in p.models) {
+                val price = m.price ?: continue
+                val key = m.id.lowercase()
+                val had = exact[key]
+                if (had == null || (firstParty && !had.first)) exact[key] = firstParty to price
+                val tail = key.substringAfterLast('/')
+                if (tail != key) bare.putIfAbsent(tail, price)
+            }
+        }
+        val out = HashMap<String, atom.core.llm.ModelPrice>(exact.size + bare.size)
+        bare.forEach { (k, v) -> out[k] = v }
+        exact.forEach { (k, v) -> out[k] = v.second }
+        return out
+    }
+
+    /** The price for [modelId] from [index], trying the bare id when a provider prefix is not listed. */
+    fun priceFor(index: Map<String, atom.core.llm.ModelPrice>, modelId: String): atom.core.llm.ModelPrice? {
+        val key = modelId.trim().lowercase()
+        if (key.isEmpty()) return null
+        return index[key] ?: index[key.substringAfterLast('/')]
+    }
+
+    private val FIRST_PARTY = setOf(
+        "openai", "anthropic", "google", "deepseek", "moonshotai", "xai", "mistral", "alibaba", "zhipuai", "minimax",
+    )
 
     /** An imported provider starts disabled and without a key until the user adds one. */
     fun toConfig(provider: CatalogProvider, modelIds: Set<String>, configId: String): ProviderConfig {

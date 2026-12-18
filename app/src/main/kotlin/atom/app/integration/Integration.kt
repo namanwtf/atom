@@ -64,6 +64,8 @@ internal object Integration {
             kotlinx.coroutines.delay(4_000)
             atom.device.AccessibilityRestore.restoreIfLost(app)
         }
+        // Prices for the cost meter: parsed once, off the main thread, before the first chat needs them.
+        graph.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { atom.app.agent.ModelPrices.preload(app) }
         // "Hey Atom" models and runtime come from the optional on-device AI pack.
         Wake.modelSource = PackWakeModels
         Wake.openPackSettings = { NavRequests.open(Routes.ON_DEVICE) }

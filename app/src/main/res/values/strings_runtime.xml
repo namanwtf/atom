@@ -214,6 +214,9 @@
     <string name="stats_ttft">Avg. time to first token</string>
     <string name="stats_speed">Output speed</string>
     <string name="stats_tokens">Tokens</string>
+    <string name="stats_cost">Estimated cost</string>
+    <string name="stats_cost_value">%1$s at list prices</string>
+    <string name="stats_cost_partial">%1$s at list prices; %2$d requests had no known price</string>
     <string name="stats_cache">Prompt cache</string>
     <string name="stats_cache_value">%1$s read · %2$s written · %3$d%% hit</string>
     <string name="stats_cache_none">Not reported</string>
