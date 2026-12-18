@@ -29,7 +29,7 @@ object ToolGroups {
         )
         group(
             "system", "inspect_app", "freeze_app", "unfreeze_app", "force_stop_app", "read_setting", "write_setting",
-            "read_system_logs", "app_firewall", "refresh_rate", "charge_limit", "battery_drain", "spoof_location",
+            "read_system_logs", "app_firewall", "refresh_rate", "charge_limit", "battery_drain", "spoof_location", "app_rule",
         )
         group("clock", "set_alarm", "set_timer", "alarms_and_timers", "change_alarm")
         group("calendar", "calendar_list_calendars", "calendar_search", "calendar_read", "calendar_create", "calendar_update", "calendar_delete")

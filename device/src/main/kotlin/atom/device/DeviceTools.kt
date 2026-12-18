@@ -27,7 +27,7 @@ object DeviceTools {
         val system = SystemTools(context, shell).all()
         val shellTool = system.filter { it.spec.name == "shell" }.map { it.gated(ToolSwitch.TerminalFiles) }
         val rest = system.filter { it.spec.name != "shell" }
-        return gate(UiTools(context).all() + ScreenExtraTools(context).all() + MessageTools(context).all() + NavigateTool(context).all() + rest) + shellTool
+        return gate(UiTools(context).all() + ScreenExtraTools(context).all() + MessageTools(context).all() + NavigateTool(context).all() + atom.device.tools.AppRuleTool(context).all() + rest) + shellTool
     }
 
     private fun gate(tools: List<Tool>): List<Tool> = tools.map { it.gated(ToolSwitch.DeviceDirect) }
@@ -40,7 +40,7 @@ object DeviceTools {
         val system = SystemTools(context, InertShell).all()
         val shellTool = system.filter { it.spec.name == "shell" }.map { it.gated(ToolSwitch.TerminalFiles) }
         val rest = system.filter { it.spec.name != "shell" }
-        return gate(UiTools(context).all() + ScreenExtraTools(context).all() + MessageTools(context).all() + NavigateTool(context).all() + rest) + shellTool
+        return gate(UiTools(context).all() + ScreenExtraTools(context).all() + MessageTools(context).all() + NavigateTool(context).all() + atom.device.tools.AppRuleTool(context).all() + rest) + shellTool
     }
 
     private object InertShell : ShellExecutor {
