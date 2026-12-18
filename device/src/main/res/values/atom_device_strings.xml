@@ -11,5 +11,7 @@
     <string name="atom_device_changes">Change history</string>
     <string name="atom_device_changes_sub">Every change ATOM made, with one-tap undo</string>
     <string name="atom_device_power">Power tools</string>
+    <string name="atom_device_app_rules">App rules</string>
+    <string name="atom_device_app_rules_sub">Apps ATOM never uses, and apps where it asks first</string>
     <string name="atom_device_power_sub">Firewall, charge limit, refresh rate, battery drain, GPS spoofing</string>
 </resources>

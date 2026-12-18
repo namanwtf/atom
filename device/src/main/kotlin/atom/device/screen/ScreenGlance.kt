@@ -55,6 +55,9 @@ object LiveFrames {
     suspend fun frame(maxSide: Int, quality: Int = 60): LiveFrameShot? {
         val svc = Accessibility.service ?: return null
         if (!ScreenGate.usable(svc)) return null
+        // An app the user keeps ATOM out of is shown like a secure screen: nothing of it reaches the model.
+        val fg = runCatching { UiController.foreground(svc) }.getOrNull()
+        if (atom.device.apps.AppRules.hidden(fg)) return LiveFrameShot(null, secure = true)
         val g = runCatching { Screenshots.glimpse(svc, maxSide, quality) }.getOrNull() ?: return LiveFrameShot(null, secure = false)
         return LiveFrameShot(g.jpeg, g.secure)
     }

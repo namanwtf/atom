@@ -150,6 +150,8 @@ class GatedTool(val inner: Tool, val requires: Set<ToolSwitch>) : Tool by inner 
         if (!ToolSwitches.isToolOn(spec.name)) return ToolResult.error(ToolSwitches.toolOffMessage(spec.name))
         val off = requires.filterNot(ToolSwitches::isOn)
         if (off.isNotEmpty()) return ToolResult.error(ToolSwitches.offMessage(off))
+        // The user's per-app rules (never use / ask first), checked in code for every call.
+        atom.device.apps.AppRules.check(inner, args, ctx)?.let { return it }
         return inner.run(args, ctx)
     }
 }

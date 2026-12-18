@@ -23,6 +23,7 @@ object DeviceTools {
         UiController.shell = shell
         Accessibility.remember(context)
         ToolSwitches.init(context)
+        atom.device.apps.AppRules.init(context)
         val system = SystemTools(context, shell).all()
         val shellTool = system.filter { it.spec.name == "shell" }.map { it.gated(ToolSwitch.TerminalFiles) }
         val rest = system.filter { it.spec.name != "shell" }
