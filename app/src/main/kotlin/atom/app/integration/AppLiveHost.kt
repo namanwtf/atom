@@ -12,6 +12,7 @@ import atom.core.llm.ToolSpec
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolResult
+import atom.device.Accessibility
 import atom.device.DeviceTools
 import atom.device.screen.LiveFrames
 import atom.device.switches.ToolSwitches
@@ -93,6 +94,7 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         val s = session ?: return
         session = null
         graph.tasks.lease.release(s.runId)
+        Accessibility.setLiveActive(false)
     }
 
     override fun screenIntent(context: Context): Intent = MainActivity.routeIntent(context, VoiceRoutes.LIVE)
@@ -104,6 +106,8 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
             .associateBy { it.spec.name }
         // Everything on screen is text from outside: it may not open new addresses or keep notes by itself.
         val taint = Taint().apply { readOutside("the screen (Live)") }
+        // Phone control watches for the screen settling only while a task runs; Live is one.
+        Accessibility.setLiveActive(true)
         return Session("live-" + UUID.randomUUID(), taint, tools).also { session = it }
     }
 

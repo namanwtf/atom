@@ -33,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +76,14 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
         if (MicCapture.hasPermission(context)) Live.start(context.applicationContext)
         else permission.launch(Manifest.permission.RECORD_AUDIO)
     }
-    LaunchedEffect(autostart) { if (autostart && !Live.running) start() }
+    // Start once per visit: rotation or coming back to this screen must not start a session the user ended.
+    var autostarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autostart) {
+        if (autostart && !autostarted) {
+            autostarted = true
+            if (!Live.running) start()
+        }
+    }
     // Which voice Live will use, from the model chosen for ATOM.
     val realtime by produceState<Boolean?>(null) { value = Live.realtimeFor(runCatching { Live.host?.chatProvider() }.getOrNull()) != null }
     BackHandler { nav.back() }

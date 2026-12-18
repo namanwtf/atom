@@ -28,7 +28,10 @@ object ScreenGlance {
     suspend fun take(maxChars: Int = 6_000): Glance? {
         val svc = Accessibility.service ?: return null
         if (!ScreenGate.usable(svc)) return null
-        return coroutineScope {
+        // An app the user keeps ATOM out of: nothing of the screen is read, like a protected window.
+        val blocked = Glance(null, "", passwordShown = false, secure = true, screenshotJpeg = null)
+        if (atom.device.apps.AppRules.hiddenOnScreen(svc) != null) return blocked
+        val glance = coroutineScope {
             // The frame is asked for first: it is the moment the user spoke, before anything of Atom is drawn.
             val shot = async { runCatching { Screenshots.glimpse(svc, MAX_SIDE, QUALITY) }.getOrNull() }
             val text = runCatching { UiController.glance(svc, maxChars) }.getOrNull()
@@ -41,6 +44,8 @@ object ScreenGlance {
                 screenshotJpeg = frame?.jpeg,
             )
         }
+        // Checked again after: the app may have come to the front while the screen was read.
+        return if (atom.device.apps.AppRules.hiddenOnScreen(svc) != null) blocked else glance
     }
 }
 
@@ -55,10 +60,11 @@ object LiveFrames {
     suspend fun frame(maxSide: Int, quality: Int = 60): LiveFrameShot? {
         val svc = Accessibility.service ?: return null
         if (!ScreenGate.usable(svc)) return null
-        // An app the user keeps ATOM out of is shown like a secure screen: nothing of it reaches the model.
-        val fg = runCatching { UiController.foreground(svc) }.getOrNull()
-        if (atom.device.apps.AppRules.hidden(fg)) return LiveFrameShot(null, secure = true)
+        // An app the user keeps ATOM out of is shown like a secure screen: nothing of it reaches the model. Checked
+        // before and after the shot, over every app window on screen.
+        if (atom.device.apps.AppRules.hiddenOnScreen(svc) != null) return LiveFrameShot(null, secure = true)
         val g = runCatching { Screenshots.glimpse(svc, maxSide, quality) }.getOrNull() ?: return LiveFrameShot(null, secure = false)
+        if (atom.device.apps.AppRules.hiddenOnScreen(svc) != null) return LiveFrameShot(null, secure = true)
         return LiveFrameShot(g.jpeg, g.secure)
     }
 }
@@ -72,6 +78,7 @@ object FinalScreen {
     suspend fun describe(maxChars: Int = 1_800): String? {
         val svc = Accessibility.service ?: return null
         if (!ScreenGate.usable(svc)) return null
+        if (atom.device.apps.AppRules.hiddenOnScreen(svc) != null) return "app in front: an app the user keeps ATOM out of (not read)"
         val g = runCatching { UiController.glance(svc, maxChars) }.getOrNull() ?: return null
         val app = "app in front: ${g.packageName ?: "unknown"}"
         return if (g.passwordShown) "$app (a password field is on screen, so its content is not read)" else "$app\n${g.text}"

@@ -47,6 +47,8 @@ data class SessionStats(
     val costMicros: Long = 0,
     /** Model requests whose price was not known (on-device, custom or unlisted models): not in [costMicros]. */
     val unpricedCalls: Int = 0,
+    /** Model requests whose cost is in [costMicros]. Chats from before the cost meter have none. */
+    val pricedCalls: Int = 0,
 ) {
     val averageTtftMs: Long? get() = if (ttftSamples == 0) null else ttftTotalMs / ttftSamples
 
@@ -65,10 +67,14 @@ data class SessionStats(
 
     /** Adds one request's estimated cost; null when its model has no known price. */
     fun withCost(micros: Long?): SessionStats =
-        if (micros == null) copy(unpricedCalls = unpricedCalls + 1) else copy(costMicros = costMicros + micros.coerceAtLeast(0))
+        if (micros == null) copy(unpricedCalls = unpricedCalls + 1)
+        else copy(costMicros = costMicros + micros.coerceAtLeast(0), pricedCalls = pricedCalls + 1)
 
     /** True when at least one request had a known price, so [costMicros] means something. */
-    val costKnown: Boolean get() = costMicros > 0 || (modelCalls > 0 && unpricedCalls < modelCalls)
+    val costKnown: Boolean get() = pricedCalls > 0
+
+    /** Requests not in [costMicros]: no known price, or made before the cost meter existed. */
+    val callsWithoutCost: Int get() = (modelCalls - pricedCalls).coerceAtLeast(0)
 
     fun withModelCall(call: ModelCallStats): SessionStats = copy(
         steps = steps + 1,

@@ -72,6 +72,14 @@ class GeminiLiveProtocolTest {
         assertEquals("STRING", mode["type"]!!.jsonPrimitive.content)
         assertEquals("true", mode["nullable"]!!.jsonPrimitive.content)
         assertEquals(2, mode["enum"]!!.jsonArray.size)
+        // A tool without parameters (end_live) sends none: Gemini refuses an OBJECT with no properties.
+        val bare = ToolSpec("end_live", "End", obj("""{"type":"object","properties":{}}"""))
+        val fmt = ToolSpec("when", "At", obj("""{"type":"object","properties":{"t":{"type":"string","format":"uri"},"d":{"type":"string","format":"date-time"}}}"""))
+        val decls = GeminiLive.setupMessage("m", "", listOf(bare, fmt))["setup"]!!.jsonObject["tools"]!!.jsonArray[0].jsonObject["functionDeclarations"]!!.jsonArray
+        assertFalse("parameters" in decls[0].jsonObject)
+        val props = decls[1].jsonObject["parameters"]!!.jsonObject["properties"]!!.jsonObject
+        assertFalse("format" in props["t"]!!.jsonObject)
+        assertEquals("date-time", props["d"]!!.jsonObject["format"]!!.jsonPrimitive.content)
         // A model name that already has its prefix is not prefixed twice.
         assertEquals("models/m", GeminiLive.setupMessage("models/m", "", emptyList())["setup"]!!.jsonObject["model"]!!.jsonPrimitive.content)
     }

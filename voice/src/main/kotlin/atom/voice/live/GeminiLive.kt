@@ -77,7 +77,9 @@ object GeminiLive : LiveProtocol {
                                 add(buildJsonObject {
                                     put("name", t.name)
                                     put("description", t.description)
-                                    put("parameters", schema(t.parameters))
+                                    // Gemini refuses an OBJECT with no properties: a tool without parameters sends none.
+                                    val params = schema(t.parameters)
+                                    if (((params as? JsonObject)?.get("properties") as? JsonObject)?.isNotEmpty() == true) put("parameters", params)
                                 })
                             }
                         }
@@ -153,6 +155,8 @@ object GeminiLive : LiveProtocol {
 
     private fun JsonObject.text(): String? = (this["text"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
+    private val GEMINI_FORMATS = setOf("enum", "date-time", "int32", "int64", "float", "double")
+
     /**
      * A tool's JSON schema in the subset the Live API takes: types in capitals, and only the keys it knows
      * (additionalProperties, defaults and the like are dropped, since they fail the setup).
@@ -168,7 +172,9 @@ object GeminiLive : LiveProtocol {
                         put("type", (types.firstOrNull { it != "null" } ?: "string").uppercase())
                         if ("null" in types) put("nullable", true)
                     }
-                    "description", "format", "nullable" -> put(k, v)
+                    "description", "nullable" -> put(k, v)
+                    // Gemini accepts only these formats; any other is dropped rather than failing the whole setup.
+                    "format" -> if ((v as? JsonPrimitive)?.contentOrNull in GEMINI_FORMATS) put(k, v)
                     "enum" -> (v as? JsonArray)?.let { e -> put("enum", buildJsonArray { e.forEach { (it as? JsonPrimitive)?.let { p -> add(JsonPrimitive(p.content)) } } }) }
                     "required" -> put("required", v)
                     "items" -> put("items", schema(v))

@@ -231,6 +231,20 @@ internal object UiController {
         Box(0, 0, m.widthPixels, m.heightPixels)
     }
 
+    /** Packages of the app windows on screen now (the active one first: split screen, pop-ups); empty if unreadable. */
+    suspend fun visiblePackages(svc: AccessibilityService): List<String> = withContext(ui) {
+        val out = LinkedHashSet<String>()
+        svc.rootInActiveWindow?.let { r ->
+            try { r.packageName?.toString()?.let(out::add) } finally { r.release() }
+        }
+        for (w in runCatching { svc.windows }.getOrDefault(emptyList())) {
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val r = runCatching { w.root }.getOrNull() ?: continue
+            try { r.packageName?.toString()?.let(out::add) } finally { r.release() }
+        }
+        out.toList()
+    }
+
     suspend fun foreground(svc: AccessibilityService): String = withContext(ui) {
         val root = svc.rootInActiveWindow ?: return@withContext "unknown"
         try {

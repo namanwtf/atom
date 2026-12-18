@@ -212,8 +212,20 @@ internal class UiTools(private val context: Context) {
         },
         usesPhoneUi = true,
     ) { args, _ ->
-        // Pasting what is already on the clipboard (no text) is the user's own copy; text the model gives is checked.
-        val passwordOk = args.optString("text")?.let { mayTypePassword(it) } ?: true
+        // Text the model gives is checked. Without text the clipboard is checked too: the model can fill it itself
+        // (set_clipboard), so it may go into a password field only when the user wrote it; unreadable means no.
+        val given = args.optString("text")
+        val passwordOk = if (given != null) {
+            mayTypePassword(given)
+        } else {
+            val clip = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                runCatching {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                }.getOrNull()
+            }
+            clip != null && mayTypePassword(clip)
+        }
         UiController.tool { svc ->
             args.optString("text")?.let { raw ->
                 val t = OneTimeCodes.fill(raw)
