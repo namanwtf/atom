@@ -1324,11 +1324,14 @@ def s_screen_off_ui(res):
     w = Watch(known)
     freeze_clock()
     send_prompt("Open the Settings app, read its first screen and tell me three of the items listed there.")
-    run = first_activity(w, res.key)
+    # The screen goes off as soon as the run starts, before its first screen step: a quick model otherwise reads
+    # Settings before the screen is off and answers from that, with nothing left to wait for.
+    run = w.wait(120, res.key, until=lambda r: bool(r.get("active")))
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
-    calls_before = len(run.get("toolCalls", []))
     screen_off()
+    run = w.poll() or run
+    calls_before = len([c for c in run.get("toolCalls", []) if c["name"] != "open_app"])
     waiting, note, lock_while_waiting = False, "", False
     for _ in range(12):  # about a minute with the screen off
         time.sleep(5)
@@ -1340,7 +1343,8 @@ def s_screen_off_ui(res):
         if "unlocked" in texts:
             note = "Waiting for the screen to be unlocked"
     run = w.poll() or run
-    calls_off = len(run.get("toolCalls", [])) - calls_before
+    # open_app needs no unlocked screen (it only starts the app), so it may run while the screen is off.
+    calls_off = len([c for c in run.get("toolCalls", []) if c["name"] != "open_app"]) - calls_before
     phase_off = run["phase"]
     res.notes.append(f"while off: phase {phase_off}, {calls_off} new tool calls, waiting={waiting}, notification: {note or '-'}")
     screen_on()
