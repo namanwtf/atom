@@ -145,7 +145,31 @@ class TextReaderTest {
             override fun recognize(input: FloatArray, out: FloatArray) = error("must not run after the deadline")
             override fun close() {}
         }
-        val lines = TextReader(models, vocabulary).read(IntArray(100 * 100), 100, 100, deadlineNanos = System.nanoTime() - 1)
+        val reader = TextReader(models, vocabulary)
+        val lines = reader.read(IntArray(100 * 100), 100, 100, deadlineNanos = System.nanoTime() - 1)
         assertTrue(lines.isEmpty())
+        assertTrue(reader.lastStats.stoppedEarly, "the stop is reported, so read_screen can say text may be missing")
+        assertEquals(0, reader.lastStats.tiles)
+    }
+
+    @Test
+    fun warmingUpRunsEachModelOnceOnABlankInput() {
+        var detections = 0
+        var recognitions = 0
+        val models = object : TextModels {
+            override fun detect(input: FloatArray, out: FloatArray) {
+                detections++
+                assertTrue(input.all { it == 0f })
+            }
+            override fun recognize(input: FloatArray, out: FloatArray) {
+                recognitions++
+                assertTrue(input.all { it == 0f })
+            }
+            override fun close() {}
+        }
+        val ms = TextReader(models, vocabulary).warmUp()
+        assertEquals(1, detections)
+        assertEquals(1, recognitions)
+        assertTrue(ms >= 0)
     }
 }

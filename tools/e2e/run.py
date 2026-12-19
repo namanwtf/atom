@@ -3283,6 +3283,10 @@ def s_picture_text(res):
     ms = re.search(r"read in (\d+) ms", out)
     if ms:
         res.notes.append(f"one picture read in {ms.group(1)} ms on this machine")
+    # A second picture with the models already loaded: the time a read takes once ATOM has started reading.
+    again = call("picture_text", "SECOND 1357")
+    res.notes.append("second read: " + again[:300])
+    res.check("1357" in again.upper() and "SECOND" in again.upper(), f"a second picture is read too ({again[:80]})")
     if ensure_accessibility():
         sh("input keyevent KEYCODE_HOME")
         time.sleep(2)

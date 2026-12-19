@@ -31,6 +31,8 @@ internal class UiTools(private val context: Context) {
     private companion object {
         const val TEXT_READER_OFF = "Reading text in the screen's picture is not set up (Settings > Tools > " +
             "Read text in pictures). Use screenshot=true if the model sees images."
+        const val TEXT_READ_PARTIAL = "Reading the picture stopped at its time limit, so some of its text may be " +
+            "missing; read_screen with read_text again reads it once more."
     }
 
     fun all(): List<Tool> = listOf(readScreen(), tap(long = false), tap(long = true), typeText(), paste(), scroll(), swipe(), globalAction())
@@ -127,9 +129,10 @@ internal class UiTools(private val context: Context) {
             bitmap.recycle()
         }
         if (lines == null) return if (asked) "$outline\n$TEXT_READER_OFF" else outline
+        val partial = if (reader.lastReadStoppedEarly()) "\n$TEXT_READ_PARTIAL" else ""
         val section = ScreenText.section(lines, labels)
-            ?: return if (asked) "$outline\nNo other text in the screen's picture." else outline
-        return outline + "\n" + OneTimeCodes.hide(section)
+            ?: return if (asked) "$outline\nNo other text in the screen's picture.$partial" else outline
+        return outline + "\n" + OneTimeCodes.hide(section) + partial
     }
 
     private fun tap(long: Boolean) = SimpleTool(

@@ -12,6 +12,9 @@ object ScreenText {
     fun interface Reader {
         /** The lines in [bitmap], or null when the reader is not ready. Runs off the main thread. */
         suspend fun read(bitmap: Bitmap): List<TextLine>?
+
+        /** True when the last [read] hit its time limit, so part of the picture was not read. */
+        fun lastReadStoppedEarly(): Boolean = false
     }
 
     /** Set by the app while the text-reading models are installed and switched on; null otherwise. */

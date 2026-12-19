@@ -68,6 +68,20 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
     private val recOut = FloatArray(REC_STEPS * VOCABULARY)
 
     /**
+     * Runs each model once on a blank input and returns how long that took, in ms. The runtime prepares its kernels
+     * on the first run, which can take longer than a whole read; doing it when the models load keeps that out of
+     * the first read's time limit.
+     */
+    fun warmUp(): Long {
+        val t0 = System.nanoTime()
+        detIn.fill(0f)
+        recIn.fill(0f)
+        models.detect(detIn, detOut)
+        models.recognize(recIn, recOut)
+        return (System.nanoTime() - t0) / 1_000_000
+    }
+
+    /**
      * The lines in [argb] ([width] x [height] packed 0xAARRGGBB pixels), top to bottom, left to right. Stops early,
      * with what it has, once [deadlineNanos] (System.nanoTime) has passed or [maxLines] lines are read.
      */

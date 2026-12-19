@@ -137,7 +137,13 @@ object TextReading {
 
         override suspend fun read(bitmap: Bitmap): List<TextLine>? = read(bitmap, READ_BUDGET_MS)
 
-        fun stats(): String = textReader?.lastStats?.toString() ?: "not loaded"
+        /** How long preparing the models took when they last loaded (ms), for the phone tests and the log. */
+        @Volatile
+        var warmUpMs = 0L
+
+        fun stats(): String = textReader?.lastStats?.let { "warm-up=${warmUpMs}ms $it" } ?: "not loaded"
+
+        override fun lastReadStoppedEarly(): Boolean = textReader?.lastStats?.stoppedEarly == true
 
         suspend fun read(bitmap: Bitmap, budgetMs: Long): List<TextLine>? = withContext(Dispatchers.Default) {
             mutex.withLock {
@@ -181,6 +187,8 @@ object TextReading {
                 TextReader(m, vocabulary ?: emptyList()).also {
                     models = m
                     textReader = it
+                    warmUpMs = it.warmUp()
+                    Log.i(TAG, "models loaded and prepared in $warmUpMs ms")
                 }
             } catch (e: IllegalArgumentException) {
                 m.close()
