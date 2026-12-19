@@ -72,6 +72,8 @@ data class TodayInputs(
     val seenAt: Long = 0L,
     /** Bookings the user already added to the calendar or dismissed ([Booking.key]). */
     val bookingsHandled: Set<String> = emptySet(),
+    /** Asks the user marked done ([Ask.key]). */
+    val asksHandled: Set<String> = emptySet(),
     /** Dates like 03/04 read month first (US style). */
     val monthFirst: Boolean = false,
 )
@@ -129,10 +131,12 @@ data class TodayModel(
     val appCount: Int = 0,
     /** Bookings from the notifications that are still ahead and not yet in the calendar, soonest first. */
     val bookings: List<Booking> = emptyList(),
+    /** Things people asked the user to do in one-to-one chats, newest first. */
+    val asks: List<Ask> = emptyList(),
 ) {
     /** Nothing to show in any section (nudges do not count). */
     val isEmpty: Boolean get() =
-        nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty() && apps.isEmpty() && bookings.isEmpty()
+        nextUp.isEmpty() && messages.isEmpty() && missedCalls.isEmpty() && atom.isEmpty() && apps.isEmpty() && bookings.isEmpty() && asks.isEmpty()
 }
 
 object TodayBuilder {
@@ -227,6 +231,7 @@ object TodayBuilder {
             apps = apps.take(MAX_APPS),
             appCount = apps.size,
             bookings = Bookings.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.bookingsHandled).sortedBy { it.start },
+            asks = Asks.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.asksHandled, codeOf),
         )
     }
 

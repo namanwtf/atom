@@ -84,6 +84,8 @@ data class TodayUi(
     /** A story was asked for and none came (no model, or the call failed). */
     val storyFailed: Boolean = false,
     val notificationsOn: Boolean = true,
+    /** Reminders set from "Asked of you", by [Ask.key]. */
+    val reminders: Map<String, Long> = emptyMap(),
 )
 
 class TodayViewModel(private val app: Context) : ViewModel() {
@@ -106,6 +108,7 @@ class TodayViewModel(private val app: Context) : ViewModel() {
             _ui.value = TodayUi(
                 model, inputs.now, inputs.zone, TodaySource.use24h(app), prefs.briefOn, prefs.briefMinute,
                 storyOn = prefs.storyOn, story = DayStories.cached(app), notificationsOn = inputs.notices != null,
+                reminders = withContext(Dispatchers.IO) { TodayReminders.times(app) },
             )
             withContext(Dispatchers.IO) {
                 prefs.seenAt = inputs.now
@@ -135,6 +138,26 @@ class TodayViewModel(private val app: Context) : ViewModel() {
     fun handleBooking(key: String) {
         prefs.handleBooking(key)
         _ui.value = _ui.value?.let { u -> u.copy(model = u.model.copy(bookings = u.model.bookings.filter { it.key != key })) }
+    }
+
+    /** Reminds the user of [ask] at the time [Asks.remindAt] picks, or cancels the reminder already set. */
+    fun toggleReminder(ask: Ask) {
+        val u = _ui.value ?: return
+        viewModelScope.launch {
+            val next = withContext(Dispatchers.IO) {
+                if (ask.key in u.reminders) TodayReminders.cancel(app, ask.key)
+                else TodayReminders.set(app, ask, Asks.remindAt(ask, System.currentTimeMillis(), u.zone))
+                TodayReminders.times(app)
+            }
+            _ui.value = _ui.value?.copy(reminders = next)
+        }
+    }
+
+    /** The ask is done: it leaves the list and stays gone, and its reminder is dropped. */
+    fun handleAsk(key: String) {
+        prefs.handleAsk(key)
+        _ui.value = _ui.value?.let { u -> u.copy(model = u.model.copy(asks = u.model.asks.filter { it.key != key }), reminders = u.reminders - key) }
+        viewModelScope.launch(Dispatchers.IO) { TodayReminders.cancel(app, key) }
     }
 
     fun setStory(on: Boolean) {
@@ -286,6 +309,35 @@ fun TodayScreen(
                             end = {
                                 Box(Modifier.align(Alignment.CenterVertically)) { RowValue(stringResource(R.string.today_booking_add)) }
                                 EndButton(Icons.Rounded.Close, stringResource(R.string.today_booking_dismiss)) { vm.handleBooking(b.key) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.asks.isNotEmpty()) {
+            item(key = "h-asks") { Header(stringResource(R.string.today_asks), null) {} }
+            item(key = "g-asks") {
+                Group {
+                    m.asks.forEach { a ->
+                        val reminder = u.reminders[a.key]
+                        AtomRow(
+                            title = a.person,
+                            summary = stringResource(R.string.today_ask_summary, a.text, a.app),
+                            onClick = { openApp(context, a.packageName) },
+                            end = {
+                                if (reminder != null) {
+                                    Box(Modifier.align(Alignment.CenterVertically)) {
+                                        RowValue(stringResource(R.string.today_ask_reminder, TodayFormat.clockOrDay(reminder, u.now, u.zone, u.use24h)))
+                                    }
+                                }
+                                EndButton(
+                                    Icons.Rounded.Alarm,
+                                    if (reminder != null) stringResource(R.string.today_ask_unremind, TodayFormat.clockOrDay(reminder, u.now, u.zone, u.use24h))
+                                    else stringResource(R.string.today_ask_remind),
+                                ) { vm.toggleReminder(a) }
+                                EndButton(Icons.Rounded.Close, stringResource(R.string.today_ask_done)) { vm.handleAsk(a.key) }
                             },
                         )
                     }

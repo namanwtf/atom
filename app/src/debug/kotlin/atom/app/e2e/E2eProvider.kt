@@ -282,7 +282,15 @@ class E2eProvider : ContentProvider() {
                 // Chats first, without previews: the e2e runner reads the result up to the first comma.
                 "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | apps=" + m.apps.joinToString("; ") { "${it.app} (${it.count})" } +
                     " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } +
-                    " | bookings=" + m.bookings.joinToString("; ") { it.title.replace(',', ' ') } + " | " + atom.app.today.BriefText.title(m)
+                    " | bookings=" + m.bookings.joinToString("; ") { it.title.replace(',', ' ') } +
+                    " | asks=" + m.asks.joinToString("; ") { it.person.replace(',', ' ') } +
+                    " | reminders=" + atom.app.today.TodayPrefs(ctx).reminders.size + " | " + atom.app.today.BriefText.title(m)
+            }
+            // Posts every reminder set from "Asked of you" now, as if its time had come.
+            "today_remind_now" -> {
+                atom.app.today.TodayReminders.postDue(ctx, Long.MAX_VALUE / 2)
+                atom.app.today.TodayAlarms.sync(ctx)
+                "reminders left ${atom.app.today.TodayPrefs(ctx).reminders.size}"
             }
             "today_brief" -> runBlocking(Dispatchers.IO) {
                 atom.app.today.MorningBrief.post(ctx)

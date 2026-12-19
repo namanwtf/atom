@@ -52,6 +52,7 @@ object TodaySample {
                 ChatNotice("s6", now - 40 * MIN, "com.transsion.sample.oa", "Transsioner", "Leave request (sample)", "Ravi asked for leave on Friday"),
                 ChatNotice("s7", now - 55 * MIN, "com.google.android.gm", "Gmail", "Invoice December (sample)", "Your invoice from Acme is ready", category = "email"),
                 ChatNotice("s8", now - 3 * MIN, "com.spotify.music", "Spotify", "Now playing", "Sample song", category = "transport"),
+                ChatNotice("s10", now - 30 * MIN, "com.whatsapp", "WhatsApp", "Asha (sample)", "Can you send me the slides by 6 pm?", category = "msg"),
                 ChatNotice("s9", now - 90 * MIN, "com.sample.bookings", "Bookings (sample)", "Table booked (sample)", "Your table for 2 at Lumen Bistro is booked for tomorrow at 8:00 pm"),
             ),
             calls = listOf(

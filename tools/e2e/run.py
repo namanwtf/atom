@@ -3125,9 +3125,16 @@ def s_today_apps(res):
         call("today_sample", "off")
 
 
+def field(out, name):
+    """One "name=value" part of the debug "today" line."""
+    return out.split(f"{name}=", 1)[-1].split(" | ", 1)[0] if f"{name}=" in out else ""
+
+
 def s_today_bookings(res):
-    """zv. Today's bookings, with clearly fake sample data: a table booked for tomorrow at 8 pm is read from its
-    notification without a model and listed under Bookings to add; hiding it keeps it hidden."""
+    """zv. Today's bookings and asks, with clearly fake sample data: a table booked for tomorrow at 8 pm is read from
+    its notification without a model and listed under Bookings to add, and hiding it keeps it hidden; a request in a
+    one-to-one chat is listed under Asked of you, Remind me sets a reminder that posts its notification, and Done
+    keeps it hidden."""
     call("today_sample", "on")
     try:
         out = call("today")
@@ -3151,7 +3158,43 @@ def s_today_bookings(res):
         tap_bounds(hide)
         time.sleep(2)
         out = call("today")
-        res.check("Table booked" not in out.split("bookings=", 1)[-1].split(" | ", 1)[0], "hidden, it stays out of Today")
+        res.check("Table booked" not in field(out, "bookings"), "hidden, it stays out of Today")
+        # Asked of you: a request in a one-to-one chat, with a reminder.
+        res.check("Asha (sample)" in field(out, "asks"), "the request from a chat is in Today's data")
+        launch("today", wait=4)
+        seen = set(on_screen())
+        for _ in range(5):
+            if "Asked of you" in seen and find("^Remind me$") is not None:
+                break
+            sh("input swipe 540 1800 540 900 300")
+            time.sleep(1.5)
+            seen.update(on_screen())
+        shot(f"e2e_{res.key}_asks")
+        res.check("Asked of you" in seen, "the Asked of you section shows")
+        remind = find("^Remind me$")
+        if not res.check(remind is not None, "it offers Remind me"):
+            return
+        tap_bounds(remind)
+        time.sleep(2)
+        res.check(field(call("today"), "reminders") == "1", "a reminder is set")
+        res.check(any(s.startswith("Reminder ") for s in on_screen()), "the row shows the reminder time")
+        log("  " + call("today_remind_now"))
+        time.sleep(2)
+        posted = sh("dumpsys notification --noredact | grep -c 'Asha (sample) asked you'").strip()
+        res.check(posted not in ("", "0"), f"the reminder notification is posted ({posted})")
+        res.check(field(call("today"), "reminders") == "0", "and the reminder is used up")
+        launch("today", wait=4)
+        done = None
+        for _ in range(5):
+            done = find("^Done, hide it$")
+            if done is not None:
+                break
+            sh("input swipe 540 1800 540 900 300")
+            time.sleep(1.5)
+        if res.check(done is not None, "it can be marked done"):
+            tap_bounds(done)
+            time.sleep(2)
+            res.check("Asha" not in field(call("today"), "asks"), "done, it stays out of Today")
         launch(wait=4)
         res.check(app_alive(), "app alive")
     finally:
@@ -3368,7 +3411,7 @@ SCENARIOS = [
     # Optional until the emulator image's SMS app is known to start without a first-run screen in the way.
     ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
-    ("zv", "Today: a booking notification is offered for the calendar, and can be hidden", s_today_bookings),
+    ("zv", "Today: a booking is offered for the calendar, a request in a chat gets a reminder", s_today_bookings),
     ("zw", "App rules: a never-use app is not looked at on screen or in recent apps", s_app_rules_recents, True),
     # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
     ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
@@ -3453,7 +3496,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 40, "zw": 30, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

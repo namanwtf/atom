@@ -22,15 +22,19 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * The two daily alarms Today may hold, both inexact (no exact-alarm permission): the morning brief at the user's time
- * while it is on, and a non-waking one just after midnight while a widget exists, so the widget shows the new day.
+ * The alarms Today may hold, all inexact (no exact-alarm permission): the morning brief at the user's time while it is
+ * on, a non-waking one just after midnight while a widget exists, so the widget shows the new day, and the earliest
+ * reminder from "Asked of you".
  * [TodayReceiver] is switched off while neither is wanted, so boot and clock changes never start ATOM for nothing.
  */
 object TodayAlarms {
     const val ACTION_BRIEF = "atom.app.today.action.BRIEF"
     const val ACTION_DAY = "atom.app.today.action.DAY"
+    const val ACTION_REMIND = "atom.app.today.action.REMIND"
     private const val REQ_BRIEF = 0x7D10
     private const val REQ_DAY = 0x7D11
+    private const val REQ_REMIND = 0x7D12
+    private const val REMIND_WINDOW_MS = 10 * 60_000L
 
     private fun pending(context: Context, action: String, code: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
@@ -46,7 +50,8 @@ object TodayAlarms {
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val wanted = prefs.briefOn || prefs.widgetsOn
+        val reminders = prefs.reminders
+        val wanted = prefs.briefOn || prefs.widgetsOn || reminders.isNotEmpty()
         if (wanted) setReceiver(app, true)
         val brief = pending(app, ACTION_BRIEF, REQ_BRIEF)
         if (prefs.briefOn) {
@@ -62,6 +67,14 @@ object TodayAlarms {
         } else {
             alarms.cancel(day)
         }
+        val remind = pending(app, ACTION_REMIND, REQ_REMIND)
+        val next = reminders.minOfOrNull { it.at }
+        if (next != null) {
+            // A window alarm needs no exact-alarm permission; ten minutes is the shortest window Android keeps.
+            runCatching { alarms.setWindow(AlarmManager.RTC_WAKEUP, maxOf(next, now), REMIND_WINDOW_MS, remind) }
+        } else {
+            alarms.cancel(remind)
+        }
         if (!wanted) setReceiver(app, false)
     }
 
@@ -76,7 +89,7 @@ object TodayAlarms {
     }
 }
 
-/** The brief and day-change alarms, and boot, update and clock changes (re-arm). Disabled while Today needs no alarm. */
+/** The brief, day-change and reminder alarms, and boot, update and clock changes (re-arm). Disabled while Today needs no alarm. */
 class TodayReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
@@ -86,6 +99,7 @@ class TodayReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     TodayAlarms.ACTION_BRIEF -> if (TodayPrefs(app).briefOn) runCatching { MorningBrief.post(app) }
                     TodayAlarms.ACTION_DAY -> TodayWidgets.refresh(app)
+                    TodayAlarms.ACTION_REMIND -> TodayReminders.postDue(app, System.currentTimeMillis())
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED ->
                         TodayWidgets.refresh(app)
                 }

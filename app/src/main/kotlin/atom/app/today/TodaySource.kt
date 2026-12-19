@@ -78,8 +78,36 @@ class TodayPrefs(context: Context) {
         bookingsHandled = bookingsHandled.filter { it != key } + key.replace('\n', ' ')
     }
 
+    /** Asks marked done, newest last; the oldest drop off past [MAX_HANDLED]. */
+    var asksHandled: List<String>
+        get() = prefs.getString(ASKS_HANDLED, null).orEmpty().lines().filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString(ASKS_HANDLED, value.takeLast(MAX_HANDLED).joinToString("\n")).apply()
+
+    fun handleAsk(key: String) {
+        asksHandled = asksHandled.filter { it != key } + key.replace('\n', ' ')
+    }
+
+    /** Reminders the user set from Today, one "key<TAB>at<TAB>person<TAB>app<TAB>package<TAB>text" line each, sealed at rest. */
+    var reminders: List<Reminder>
+        get() = atom.core.io.AtRest.openTextOr(prefs.getString(REMINDERS, null).orEmpty(), "").lines().mapNotNull { line ->
+            val p = line.split('\t')
+            val at = p.getOrNull(1)?.toLongOrNull()
+            if (p.size == 6 && at != null) Reminder(p[0], at, p[2], p[3], p[4], p[5]) else null
+        }
+        set(value) = prefs.edit().putString(
+            REMINDERS,
+            atom.core.io.AtRest.sealText(
+                value.takeLast(MAX_REMINDERS).joinToString("\n") { r ->
+                    listOf(r.key, r.at.toString(), r.person, r.app, r.packageName, r.text).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
+                },
+            ),
+        ).apply()
+
     companion object {
         private const val BOOKINGS_HANDLED = "bookings_handled"
+        private const val ASKS_HANDLED = "asks_handled"
+        private const val REMINDERS = "reminders"
+        private const val MAX_REMINDERS = 50
         private const val MAX_HANDLED = 200
         private const val STORY_ON = "story_on"
         private const val STORY = "story"
@@ -109,7 +137,7 @@ object TodaySource {
     suspend fun inputs(context: Context, seenAt: Long = TodayPrefs(context).seenAt): TodayInputs = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val now = System.currentTimeMillis()
-        sample?.let { return@withContext it(now).copy(seenAt = seenAt, bookingsHandled = TodayPrefs(app).bookingsHandled.toSet()) }
+        sample?.let { return@withContext it(now).copy(seenAt = seenAt, bookingsHandled = TodayPrefs(app).bookingsHandled.toSet(), asksHandled = TodayPrefs(app).asksHandled.toSet()) }
         val zone = ZoneId.systemDefault()
         val snapshot = runCatching { Automations.snapshot(app) }.getOrNull()
         val names = snapshot?.tasks.orEmpty().associate { it.id to it.name }
@@ -134,6 +162,7 @@ object TodaySource {
             },
             seenAt = seenAt,
             bookingsHandled = TodayPrefs(app).bookingsHandled.toSet(),
+            asksHandled = TodayPrefs(app).asksHandled.toSet(),
             monthFirst = monthFirst(),
         )
     }

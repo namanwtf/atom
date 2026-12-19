@@ -131,10 +131,11 @@ object Bookings {
         val (match, date) = found
         // The date's own digits (20.12.2026, 2026-12-20) are blanked so they are never read as a time.
         val rest = text.replaceRange(match.range, " ".repeat(match.range.last - match.range.first + 1))
-        return When(date ?: return null, time(rest))
+        return When(date ?: return null, timeIn(rest))
     }
 
-    private fun time(text: String): LocalTime? {
+    /** The first clock time in [text] (7:30 pm, 7.30pm, 19:30, 7 pm), or null. */
+    internal fun timeIn(text: String): LocalTime? {
         val colon = TIME_COLON.find(text)?.let { m ->
             m.range.first to clock(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3])
         }
