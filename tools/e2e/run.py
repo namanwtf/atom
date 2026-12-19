@@ -3220,8 +3220,12 @@ def s_app_rules_recents(res):
         shot(f"e2e_{res.key}_recents")
         res.check(h in ("Settings", "recent apps"), f"recent apps showing its card are not looked at ({h})")
         res.notes.append("recents: " + "; ".join(on_screen()[:25]))
-        ids = re.findall(r'resource-id="([^"]+)"', adb("exec-out", "cat", "/sdcard/ui.xml") or "")
-        res.notes.append("recents ids: " + " ".join(sorted(set(ids)))[:600])
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml") or b""
+        xml = xml.decode("utf-8", "replace") if isinstance(xml, bytes) else xml
+        ids = re.findall(r'resource-id="([^"]+)"', xml)
+        pkgs = re.findall(r'package="([^"]+)"', xml)
+        res.notes.append("recents ids: " + " ".join(sorted(set(ids)))[:700])
+        res.notes.append("recents packages: " + " ".join(sorted(set(pkgs))))
         sh("input keyevent KEYCODE_HOME")
         time.sleep(3)
         h = call("app_hidden")
