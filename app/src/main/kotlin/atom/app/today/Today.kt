@@ -230,7 +230,7 @@ object TodayBuilder {
             atom = (results + upcoming).take(MAX_ATOM),
             apps = apps.take(MAX_APPS),
             appCount = apps.size,
-            bookings = Bookings.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.bookingsHandled).sortedBy { it.start },
+            bookings = Bookings.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.bookingsHandled, codeOf).sortedBy { it.start },
             asks = Asks.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.asksHandled, codeOf),
         )
     }
@@ -306,6 +306,18 @@ object TodayBuilder {
     private fun person(n: ChatNotice): String = n.conversation?.takeIf { it.isNotBlank() }?.trim() ?: n.title.trim().ifBlank { n.appLabel }
 
     private fun lines(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+    /**
+     * [text] with its one-time code hidden, and any PIN, code or OTP number it names: a booking's text goes into the
+     * calendar, which may sync to the cloud.
+     */
+    fun maskCodes(text: String, codeOf: (String) -> String? = { null }): String {
+        var out = text
+        codeOf(out)?.let { code -> if (code in out) out = out.replace(code, "••••") }
+        return CODE_AFTER_WORD.replace(out) { m -> m.value.replace(m.groupValues[2], "••••") }
+    }
+
+    private val CODE_AFTER_WORD = Regex("\\b(pin|otp|passcode|code|password)\\b[^0-9\\n]{0,12}(\\d[\\d -]{2,10}\\d)", RegexOption.IGNORE_CASE)
 
     /** The newest line, one-time codes hidden, cut to one short line. */
     fun preview(text: String, codeOf: (String) -> String? = { null }): String {

@@ -29,8 +29,8 @@ data class Reminder(
  */
 object TodayReminders {
     const val CHANNEL = "today_reminders"
-    private const val ID_BASE = 0x7E00
-    private const val REQ_BASE = 0x7E00
+    private const val ID_BASE = 0x7E0000
+    private const val REQ_BASE = 0x7E0000
 
     fun set(context: Context, ask: Ask, at: Long) {
         val prefs = TodayPrefs(context)
@@ -74,7 +74,7 @@ object TodayReminders {
                 description = context.getString(R.string.today_reminders_channel_desc)
             },
         )
-        val slot = r.key.hashCode() and 0xff
+        val slot = r.key.hashCode() and 0xffff
         val target = context.packageManager.getLaunchIntentForPackage(r.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ?: MainActivity.routeIntent(context, TodayRoutes.TODAY)
         val open = PendingIntent.getActivity(context, REQ_BASE + slot, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

@@ -93,7 +93,8 @@ object Asks {
             .toList()
     }
 
-    private fun keyOf(raw: String): String =
+    /** A short hash standing for [raw], for keys kept in plain settings. */
+    internal fun keyOf(raw: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
             .take(12).joinToString("") { "%02x".format(it) }
 

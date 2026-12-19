@@ -21,26 +21,29 @@ class LiveCameraTest {
 
     @Test
     fun openCameraStandsInForTheScreen() {
-        LiveCamera.show(true)
-        assertEquals(LiveFrame.Same, LiveCamera.frame(now = 1_000), "nothing yet: the last picture stands")
+        LiveCamera.show(true, now = 500)
+        assertEquals(LiveFrame.Same, LiveCamera.frame(now = 1_000), "nothing yet: the camera is starting")
         LiveCamera.offer(byteArrayOf(7, 8), now = 2_000)
         assertContentEquals(byteArrayOf(7, 8), assertIs<LiveFrame.Image>(LiveCamera.frame(now = 2_500)).jpeg)
-        assertEquals(LiveFrame.Same, LiveCamera.frame(now = 9_000), "a stalled camera sends nothing new")
+        assertNull(LiveCamera.frame(now = 9_000), "a camera that stopped (the user left ATOM) goes back to the screen")
+        LiveCamera.offer(byteArrayOf(9), now = 10_000)
+        assertIs<LiveFrame.Image>(LiveCamera.frame(now = 10_100), "pictures again: back to the camera")
     }
 
     @Test
     fun closingDropsTheLastPicture() {
-        LiveCamera.show(true)
+        LiveCamera.show(true, now = 900)
         LiveCamera.offer(byteArrayOf(5), now = 1_000)
-        LiveCamera.show(false)
-        LiveCamera.show(true)
+        LiveCamera.show(false, now = 1_050)
+        LiveCamera.show(true, now = 1_060)
         assertEquals(LiveFrame.Same, LiveCamera.frame(now = 1_100))
+        assertNull(LiveCamera.frame(now = 7_000), "a camera that never starts goes back to the screen")
     }
 
     @Test
     fun chatModelsGetThePictureWithTheTurn() {
         assertNull(LiveCamera.turnContext(now = 1_000), "no camera, nothing extra")
-        LiveCamera.show(true)
+        LiveCamera.show(true, now = 900)
         LiveCamera.offer(byteArrayOf(3), now = 1_000)
         val ctx = LiveCamera.turnContext(now = 1_500)!!
         assertContentEquals(byteArrayOf(3), ctx.imageJpeg)

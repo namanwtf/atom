@@ -105,13 +105,18 @@ object AppRules {
         nevers.firstOrNull { it.packageName in packages }?.let { return it }
         // Recent apps show each app's last screen on a card: a card named after a never-use app, or any recent apps
         // whose cards are not named, are not looked at.
-        val card = withTimeoutOrNull(1_500) { runCatching { UiController.recentCardOf(svc, nevers.map { it.label }) }.getOrNull() }
-            ?: return null
-        return if (card == UiController.RECENTS) RECENTS else nevers.firstOrNull { it.label == card } ?: RECENTS
+        // A check that timed out or failed fails closed, like an app that cannot be told.
+        val card = withTimeoutOrNull(1_500) { runCatching { Checked(UiController.recentCardOf(svc, nevers.map { it.label })) }.getOrNull() }
+            ?: return UNKNOWN
+        val label = card.value ?: return null
+        return if (label == UiController.RECENTS) RECENTS else nevers.firstOrNull { it.label == label } ?: RECENTS
     }
 
     /** The label of the never-use rule the screen falls under now, through the bound service; null if none or unbound. */
     suspend fun hiddenNow(): String? = Accessibility.service?.let { hiddenOnScreen(it)?.label }
+
+    /** A finished check, so a check that returned nothing is told apart from one that timed out. */
+    private class Checked(val value: String?)
 
     /** Stands for recent apps while never-use rules exist: their cards show other apps' last screens. */
     val RECENTS = Entry("", "recent apps", Rule.Never)

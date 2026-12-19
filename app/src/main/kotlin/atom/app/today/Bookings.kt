@@ -16,7 +16,7 @@ data class Booking(
     /** Start in millis. For an all-day booking, local midnight of that day. */
     val start: Long,
     val allDay: Boolean,
-    /** The notification's text, for the event's notes (one-time codes are already hidden). */
+    /** The notification's text, for the event's notes, with codes and PINs hidden. */
     val detail: String,
 )
 
@@ -43,15 +43,17 @@ object Bookings {
         RegexOption.IGNORE_CASE,
     )
 
-    private const val MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec"
+    // Whole month names or their exact short forms only, so "Junction", "approve" or "deck" are never months.
+    private const val MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december|" +
+        "jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
     private val ISO = Regex("\\b(20\\d\\d)-(\\d\\d?)-(\\d\\d?)\\b")
     private val NUMERIC = Regex("\\b(\\d\\d?)[/.-](\\d\\d?)[/.-](20\\d\\d|\\d\\d)\\b")
     private val DAY_MONTH = Regex(
-        "\\b(\\d\\d?)(?:st|nd|rd|th)?[ -]?($MONTHS)[a-z]*\\.?(?:,?[ -]?(20\\d\\d))?\\b",
+        "\\b(\\d\\d?)(?:st|nd|rd|th)?[ -]?($MONTHS)\\b\\.?(?:,?[ -]?(20\\d\\d))?\\b",
         RegexOption.IGNORE_CASE,
     )
     private val MONTH_DAY = Regex(
-        "\\b($MONTHS)[a-z]*\\.? (\\d\\d?)(?:st|nd|rd|th)?\\b(?:,? (20\\d\\d)\\b)?",
+        "\\b($MONTHS)\\b\\.? (\\d\\d?)(?:st|nd|rd|th)?\\b(?:,? (20\\d\\d)\\b)?",
         RegexOption.IGNORE_CASE,
     )
     private val SPACES = Regex("\\s+")
@@ -75,6 +77,7 @@ object Bookings {
         zone: ZoneId,
         monthFirst: Boolean = false,
         handled: Set<String> = emptySet(),
+        codeOf: (String) -> String? = { null },
     ): List<Booking> {
         val until = now + HORIZON_DAYS * 24 * HOUR_MS
         return notices
@@ -93,13 +96,14 @@ object Bookings {
                 if (ends <= now || start > until) return@mapNotNull null
                 val title = n.title.trim().ifBlank { n.appLabel.ifBlank { n.packageName } }
                 Booking(
-                    key = "${n.packageName}|$start|${title.lowercase().replace(SPACES, " ")}",
+                    // Hashed: the key is kept on the phone in plain settings, so it never holds the title itself.
+                    key = Asks.keyOf("${n.packageName}|$start|${title.lowercase().replace(SPACES, " ")}"),
                     title = title,
                     app = n.appLabel.ifBlank { n.packageName },
                     packageName = n.packageName,
                     start = start,
                     allDay = allDay,
-                    detail = n.text.trim(),
+                    detail = TodayBuilder.maskCodes(n.text.trim(), codeOf),
                 )
             }
             .filter { it.key !in handled }

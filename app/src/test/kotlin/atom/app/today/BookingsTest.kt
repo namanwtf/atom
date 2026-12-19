@@ -107,4 +107,19 @@ class BookingsTest {
         assertNull(whenOf("Your booking is confirmed"))
         assertTrue(Bookings.find(listOf(notice("Your booking is confirmed")), now, zone).isEmpty())
     }
+
+    @Test
+    fun wordsThatStartLikeMonthsAreNotMonths() {
+        assertEquals(Bookings.When(LocalDate.of(2026, 12, 20), LocalTime.of(14, 5)), whenOf("Ticket: Clapham Junction 14:05 to Waterloo, 20 Dec"))
+        assertNull(whenOf("can you approve 2 invoices"))
+        assertNull(whenOf("Deck 3 seats confirmed"))
+    }
+
+    @Test
+    fun keysHoldNoTitleAndNotesHideCodes() {
+        val b = Bookings.find(listOf(notice("Booking confirmed for 20 Dec at 7 pm. Show PIN 482193 at check-in", title = "Dr. Rao appointment")), now, zone).single()
+        assertTrue("rao" !in b.key.lowercase())
+        assertTrue("482193" !in b.detail, b.detail)
+        assertTrue("PIN" in b.detail)
+    }
 }
