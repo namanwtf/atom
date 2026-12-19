@@ -86,15 +86,22 @@ object AppRules {
 
     /**
      * The never-use rule the screen falls under now: any app window on it (split screen, pop-up), or, while the
-     * user has never-use rules, a screen whose app cannot be told ([UNKNOWN]). Null when nothing on it is blocked.
+     * user has never-use rules, a screen whose app cannot be told ([UNKNOWN]), or recent apps showing a never-use app's
+     * card. Null when nothing on it is blocked.
      */
     suspend fun hiddenOnScreen(svc: android.accessibilityservice.AccessibilityService): Entry? {
         val nevers = _rules.value.filter { it.rule == Rule.Never }
         if (nevers.isEmpty()) return null
         val packages = withTimeoutOrNull(1_500) { runCatching { UiController.visiblePackages(svc) }.getOrNull() }.orEmpty()
         if (packages.isEmpty() || packages.all { it == "unknown" }) return UNKNOWN
-        return nevers.firstOrNull { it.packageName in packages }
+        nevers.firstOrNull { it.packageName in packages }?.let { return it }
+        // Recent apps show each app's last screen on a card named after it.
+        val card = withTimeoutOrNull(1_500) { runCatching { UiController.recentCardOf(svc, nevers.map { it.label }) }.getOrNull() }
+        return card?.let { label -> nevers.firstOrNull { it.label == label } }
     }
+
+    /** The label of the never-use rule the screen falls under now, through the bound service; null if none or unbound. */
+    suspend fun hiddenNow(): String? = Accessibility.service?.let { hiddenOnScreen(it)?.label }
 
     /** Stands for a screen whose app could not be told while never-use rules exist. */
     val UNKNOWN = Entry("", "the app on screen", Rule.Never)

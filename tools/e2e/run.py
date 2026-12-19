@@ -3158,6 +3158,35 @@ def s_today_bookings(res):
         call("today_sample", "off")
 
 
+def s_app_rules_recents(res):
+    """zw. App rules on screen, no model: with Settings set to never use, Settings itself and recent apps showing its
+    card are not looked at, and the home screen still is."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    log("  " + call("app_rule", "com.android.settings|Settings|never"))
+    try:
+        sh("am start -a android.settings.SETTINGS")
+        time.sleep(3)
+        h = call("app_hidden")
+        res.check(h == "Settings", f"Settings on screen is not looked at ({h})")
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        sh("input keyevent KEYCODE_APP_SWITCH")
+        time.sleep(4)
+        h = call("app_hidden")
+        shot(f"e2e_{res.key}_recents")
+        res.check(h == "Settings", f"recent apps showing its card are not looked at ({h})")
+        res.notes.append("recents: " + "; ".join(on_screen()[:25]))
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(3)
+        h = call("app_hidden")
+        res.check(h == "none", f"the home screen still is ({h})")
+    finally:
+        call("app_rule", "com.android.settings|Settings|off")
+        sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3340,6 +3369,7 @@ SCENARIOS = [
     ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
     ("zv", "Today: a booking notification is offered for the calendar, and can be hidden", s_today_bookings),
+    ("zw", "App rules: a never-use app is not looked at on screen or in recent apps", s_app_rules_recents, True),
     # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
     ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
     # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
@@ -3423,7 +3453,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 40, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 40, "zw": 30, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 
