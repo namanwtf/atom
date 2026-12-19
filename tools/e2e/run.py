@@ -3324,7 +3324,7 @@ def s_picture_text(res):
 
 def s_learned_steps(res):
     """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
-    steps, and its own button forgets just that one."""
+    steps (marked when it failed last time), and its own button forgets just that one."""
     log("  " + call("learned_seed"))
     before = call("learned")
     res.notes.append("kept: " + before[:200])
@@ -3343,6 +3343,7 @@ def s_learned_steps(res):
         return
     shown = on_screen()
     res.check(any("Clock" in s and "Timer" in s for s in shown), "with its app and steps")
+    res.check(any("Did not work last time" in s for s in shown), "steps that failed last time are marked")
     # The forget button sits on the same row: the button whose middle is level with the row's.
     top, bottom = row[1], row[3]
     buttons = [b for c, t, d, b in ui_nodes() if b and d == "Forget these steps" and b[1] <= (top + bottom) // 2 + 120 and b[3] >= top - 120]

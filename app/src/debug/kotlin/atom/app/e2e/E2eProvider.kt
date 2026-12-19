@@ -307,6 +307,8 @@ class E2eProvider : ContentProvider() {
                     steps = listOf("open the app Clock", "tap \"Timer\"", "tap \"Start\""),
                     savedAt = System.currentTimeMillis(),
                     request = "E2E open Clock and start a timer",
+                    // As if the last run with these steps had failed: Settings marks it.
+                    misses = 1,
                 )
                 synchronized(atom.app.agent.LearnedSteps.lock) {
                     atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
