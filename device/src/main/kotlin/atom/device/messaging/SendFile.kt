@@ -7,7 +7,7 @@ import atom.device.R
 import java.io.File
 import java.util.Locale
 
-/** Serves the copies send_file hands to a messaging app. */
+/** Serves the copies send_file and share_to_app hand to another app. */
 class SendFileProvider : FileProvider(R.xml.atom_send_file_paths)
 
 /**
@@ -63,12 +63,12 @@ internal object SendFile {
     /** The WhatsApp chat of [digits] (international, no "+"), for the share intent's "jid" extra. */
     fun jid(digits: String): String = digits.filter { it in '0'..'9' } + "@s.whatsapp.net"
 
-    /** Why [file] cannot be sent, or null when it can. */
-    fun problem(file: File, bytes: Long = file.length()): String? = when {
+    /** Why [file] cannot be sent by [tool], or null when it can. */
+    fun problem(file: File, bytes: Long = file.length(), tool: String = "send_file"): String? = when {
         !file.exists() -> "There is no file at ${file.path}. Use files_search to find it."
-        file.isDirectory -> "${file.path} is a folder; send_file sends one file."
+        file.isDirectory -> "${file.path} is a folder; $tool sends one file."
         !file.canRead() -> "ATOM cannot read ${file.path}. It may need All files access (Permissions page)."
-        bytes > MAX_BYTES -> "${file.name} is ${bytes / (1024 * 1024)} MB; send_file takes files up to ${MAX_BYTES / (1024 * 1024)} MB."
+        bytes > MAX_BYTES -> "${file.name} is ${bytes / (1024 * 1024)} MB; $tool takes files up to ${MAX_BYTES / (1024 * 1024)} MB."
         else -> null
     }
 

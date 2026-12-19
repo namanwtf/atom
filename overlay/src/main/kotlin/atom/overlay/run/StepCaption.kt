@@ -45,6 +45,9 @@ internal object StepCaption {
             "send_file" -> q(a["to"])?.let { "Sending a file to $it" } ?: "Sending a file"
             "play_music" -> q(a["query"])?.let { "Playing $it" } ?: "Playing music"
             "navigate" -> q(a["to"])?.let { "Directions to $it" } ?: "Starting directions"
+            "add_contact" -> q(a["name"])?.let { "Adding $it to contacts" } ?: "Adding a contact"
+            "compose_email" -> q(a["to"])?.let { "Writing an email to $it" } ?: "Writing an email"
+            "share_to_app" -> q(a["app"])?.let { "Sharing to $it" } ?: "Sharing"
             "reply_to_notification" -> q(a["from"])?.let { "Replying to $it" } ?: "Replying"
             "phone_call" -> {
                 val how = when {

@@ -101,6 +101,7 @@ class ToolSectionsTest {
             "read_screen", "tap", "long_press", "type_text", "paste_text", "scroll", "swipe", "global_action",
             "press_key", "open_panel", "wait", "open_app", "list_apps", "open_url", "device_status", "set_clipboard",
             "get_clipboard", "inspect_app", "battery_drain", "send_message", "send_file", "phone_call", "navigate",
+            "add_contact", "compose_email", "share_to_app",
             "background_open_app", "background_look", "background_act", "background_close", "present_to_main_screen",
         ).forEach { put(it, dd) }
         put("shell", setOf(ToolSwitch.TerminalFiles))

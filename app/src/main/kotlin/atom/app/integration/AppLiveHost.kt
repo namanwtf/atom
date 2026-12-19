@@ -134,6 +134,7 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         val LIVE_TOOLS = setOf(
             "read_screen", "tap", "long_press", "type_text", "paste_text", "scroll", "swipe", "global_action",
             "press_key", "open_app", "list_apps", "wait", "send_message", "phone_call", "navigate", "open_url",
+            "add_contact", "compose_email", "share_to_app",
         )
     }
 }

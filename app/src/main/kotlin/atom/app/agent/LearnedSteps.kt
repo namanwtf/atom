@@ -72,6 +72,9 @@ internal object LearnedSteps {
                 "send_file" -> steps += "send the file with send_file"
                 "phone_call" -> steps += "call with phone_call"
                 "navigate" -> steps += "start directions with navigate"
+                "add_contact" -> steps += "fill in the contact with add_contact"
+                "compose_email" -> steps += "write the email with compose_email"
+                "share_to_app" -> steps += "share it with share_to_app"
                 else -> Unit
             }
         }

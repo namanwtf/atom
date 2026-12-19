@@ -105,6 +105,16 @@ object ToolRouter {
                 ),
             )
         }
+        // A new contact, an email draft, or sharing to a named app ("add Priya to my contacts", "email Sam about the
+        // trip", "share this to Telegram"): add_contact, compose_email, share_to_app.
+        addAll(
+            rules(
+                "messages", STRONG,
+                "e-?mails?", "gmail", "write (?:an? )?mail", "correos? electrónicos?", "courriels?",
+                "save (?:this |that |the |his |her |their )?(?:phone )?number", "new contact",
+                "share (?:this|that|it|these|the (?:text|link|note|list|address))(?: [\\w'-]+){0,3} (?:to|on|via|in|with) [\\w'-]+",
+            ),
+        )
         // Directions ("take me to the airport", "navigate home", "how do I get to MG Road"): navigate.
         addAll(
             rules(

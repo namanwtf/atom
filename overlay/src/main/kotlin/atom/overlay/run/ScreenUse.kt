@@ -8,6 +8,7 @@ object ScreenUse {
         "read_screen", "observe_screen", "screenshot", "ui_tree",
         "tap", "long_press", "double_tap", "type_text", "input_text", "paste_text", "scroll", "swipe",
         "global_action", "press_key", "system_key", "open_app", "launch_app", "open_url", "open_link", "send_message", "send_file", "phone_call", "navigate",
+        "add_contact", "compose_email", "share_to_app",
     )
     private val tokens = setOf("tap", "click", "swipe", "scroll", "gesture", "drag", "screen", "screenshot", "observe", "ui")
 
