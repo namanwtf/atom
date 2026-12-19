@@ -56,11 +56,22 @@ class Replay(
         }
 
         /** What the model is told after the replay: what was done and that it goes on from there. */
-        fun note(done: List<String>, planned: Int, next: List<String> = emptyList()): String =
-            "[ATOM repeated steps that worked for this request before, without asking you: " + done.joinToString("; ") +
-                ". " + (if (done.size < planned || done.last().endsWith("did not work)")) "It stopped there. " else "") +
+        fun note(done: List<String>, planned: Int, next: List<String> = emptyList()): String {
+            val stopped = done.size < planned || done.last().endsWith("did not work)")
+            // Every step that worked last time ran and worked: the request is most likely done already. A model told
+            // only to "go on" keeps tapping into the app and changes things nobody asked for.
+            val all = !stopped && next.isEmpty()
+            return "[ATOM repeated steps that worked for this request before, without asking you: " + done.joinToString("; ") +
+                ". " + (if (stopped) "It stopped there. " else "") +
                 (if (next.isNotEmpty()) "Last time the steps went on: " + next.joinToString("; ") + "; the app may look different now. " else "") +
-                "Each result above shows what happened. Go on from where the phone is now and finish the request; " +
-                "check the result before you answer.]"
+                "Each result above shows what happened. " +
+                if (all) {
+                    "These were all the steps that worked last time. If the screen shows the request is done, answer now " +
+                        "in a sentence and do nothing more; never go further into the app or change anything not asked for. " +
+                        "Only if something is missing, do just that.]"
+                } else {
+                    "Go on from where the phone is now and finish the request; check the result before you answer.]"
+                }
+        }
     }
 }

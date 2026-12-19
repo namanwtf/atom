@@ -110,4 +110,14 @@ class ReplayTest {
         // Nothing but a note: left as it is rather than an empty answer.
         assertEquals("[Current time: 09:00]", atom.core.agent.AppNotes.stripEchoes("[Current time: 09:00]"))
     }
+
+    @Test
+    fun whenEveryLearnedStepRanTheModelIsToldToAnswer() {
+        val all = Replay.note(listOf("open the app Settings", "tap \"Network & internet\""), 2)
+        assertTrue("all the steps" in all && "answer now" in all && "Go on" !in all, all)
+        val more = Replay.note(listOf("open the app Notes", "tap \"New note\""), 2, listOf("type the text"))
+        assertTrue("Go on" in more && "answer now" !in more, more)
+        val failed = Replay.note(listOf("open the app Notes", "tap \"New note\" (this one did not work)"), 2)
+        assertTrue("Go on" in failed && "answer now" !in failed, failed)
+    }
 }
