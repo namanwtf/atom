@@ -80,6 +80,9 @@ data class TodayInputs(
 
 data class EventRow(val id: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String?, val now: Boolean)
 
+/** Two of today's timed events that overlap from [from] to [until]; [first] starts first. */
+data class Clash(val first: String, val second: String, val from: Long, val until: Long, val firstId: Long, val secondId: Long)
+
 /** The chats from one person (or group) in one app. */
 data class ChatGroup(
     val person: String,
@@ -133,6 +136,8 @@ data class TodayModel(
     val bookings: List<Booking> = emptyList(),
     /** Things people asked the user to do in one-to-one chats, newest first. */
     val asks: List<Ask> = emptyList(),
+    /** Timed events left today that overlap each other, soonest first. */
+    val clashes: List<Clash> = emptyList(),
 ) {
     /** Nothing to show in any section (nudges do not count). */
     val isEmpty: Boolean get() =
@@ -198,6 +203,7 @@ object TodayBuilder {
 
         val groups = chats(i, codeOf)
         val apps = apps(i, codeOf)
+        val clashes = clashes(events, i.now)
 
         val calls = i.calls.orEmpty()
             .filter { it.at in dayStart..i.now }
@@ -232,7 +238,32 @@ object TodayBuilder {
             appCount = apps.size,
             bookings = Bookings.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.bookingsHandled, codeOf).sortedBy { it.start },
             asks = Asks.find(i.notices.orEmpty(), i.now, i.zone, i.monthFirst, i.asksHandled, codeOf),
+            clashes = clashes,
         )
+    }
+
+    /** A clash shorter than this is back-to-back events whose times touch, not a real overlap. */
+    private const val MIN_OVERLAP_MS = 5 * 60_000L
+    const val MAX_CLASHES = 3
+
+    /**
+     * Pairs of timed events that overlap by at least five minutes and are not over yet. All-day events (birthdays,
+     * holidays, "working from home") clash with nothing. The same event twice (two calendars) is not a clash.
+     */
+    fun clashes(events: List<CalendarEvent>, now: Long): List<Clash> {
+        val timed = events.filter { !it.allDay && it.end > it.begin }.sortedWith(compareBy({ it.begin }, { it.end }))
+        val out = ArrayList<Clash>()
+        for (a in timed.indices) for (b in a + 1 until timed.size) {
+            val x = timed[a]
+            val y = timed[b]
+            if (y.begin >= x.end) break
+            val from = maxOf(x.begin, y.begin)
+            val until = minOf(x.end, y.end)
+            if (until - from < MIN_OVERLAP_MS || until <= now) continue
+            if (x.title.trim().equals(y.title.trim(), ignoreCase = true) && x.begin == y.begin && x.end == y.end) continue
+            out += Clash(x.title.ifBlank { "(No title)" }, y.title.ifBlank { "(No title)" }, from, until, x.id, y.id)
+        }
+        return out.sortedBy { it.from }.take(MAX_CLASHES)
     }
 
     /** All-day events are stored from UTC midnight to the next UTC midnight; compare dates, not instants. */
@@ -381,7 +412,7 @@ object TodayRows {
      */
     fun top(model: TodayModel, now: Long, zone: ZoneId, use24h: Boolean, count: Int = COUNT, story: List<StoryLine> = emptyList()): List<WidgetRow> {
         val stories = story.take(2).map { WidgetRow(WidgetRow.Kind.Story, it.text, it.app) }
-        val events = events(model.nextUp, zone, use24h)
+        val events = model.clashes.map { clash(it, zone, use24h) } + events(model.nextUp, zone, use24h)
         val chats = model.messages.map { WidgetRow(WidgetRow.Kind.Chat, chatTitle(it), it.preview.ifBlank { it.app }) }
         val apps = model.apps.map { WidgetRow(WidgetRow.Kind.App, appTitle(it), appDetail(it)) }
         val calls = model.missedCalls.map {
@@ -429,6 +460,10 @@ object TodayRows {
         return WidgetRow(WidgetRow.Kind.Event, e.title, listOfNotNull(time, e.location).joinToString(" · "))
     }
 
+    /** "Clash: Standup / Dentist", "10:00–10:30". */
+    fun clash(c: Clash, zone: ZoneId, use24h: Boolean): WidgetRow =
+        WidgetRow(WidgetRow.Kind.Event, "Clash: ${c.first} / ${c.second}", TodayFormat.clock(c.from, zone, use24h) + "–" + TodayFormat.clock(c.until, zone, use24h))
+
     fun atom(r: AtomItem, now: Long, zone: ZoneId, use24h: Boolean): WidgetRow = when (r) {
         is AtomItem.Task -> WidgetRow(WidgetRow.Kind.Atom, r.name, "Runs " + TodayFormat.clockOrDay(r.at, now, zone, use24h))
         is AtomItem.Alarm -> WidgetRow(WidgetRow.Kind.Atom, "Alarm", TodayFormat.clockOrDay(r.at, now, zone, use24h))
@@ -446,6 +481,7 @@ object BriefText {
     fun title(m: TodayModel): String {
         val parts = listOfNotNull(
             m.eventCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "event") },
+            m.clashes.size.takeIf { it > 0 }?.let { TodayFormat.plural(it, "clash", "clashes") },
             m.chatCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "chat") + " waiting" },
             m.missedCallCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "missed call") },
             m.appCount.takeIf { it > 0 }?.let { TodayFormat.plural(it, "app") + " with news" },
@@ -453,13 +489,17 @@ object BriefText {
         return if (parts.isEmpty()) "Today: nothing on your calendar, no chats waiting" else "Today: " + parts.joinToString(", ")
     }
 
-    /** The first event, or the first ATOM item, or a hint to open Today. */
+    /** The first clash, then the first event, or the first ATOM item, or a hint to open Today. */
     fun body(m: TodayModel, now: Long, zone: ZoneId, use24h: Boolean): String {
+        val clash = m.clashes.firstOrNull()?.let {
+            "${it.first} and ${it.second} overlap at ${TodayFormat.clock(it.from, zone, use24h)}. "
+        }.orEmpty()
         val next = m.nextUp.firstOrNull { !it.allDay } ?: m.nextUp.firstOrNull()
         if (next != null) {
             val row = TodayRows.event(next, zone, use24h)
-            return "Next: ${row.title}, ${row.detail}"
+            return "${clash}Next: ${row.title}, ${row.detail}"
         }
+        if (clash.isNotEmpty()) return clash.trim()
         val task = m.atom.firstOrNull { it !is AtomItem.Result }
         if (task != null) {
             val row = TodayRows.atom(task, now, zone, use24h)
@@ -469,7 +509,7 @@ object BriefText {
     }
 
     /** What "Brief me" asks ATOM. */
-    const val PROMPT = "Give me a short brief of my day: today's calendar, the chats waiting for me, missed calls and anything ATOM has scheduled."
+    const val PROMPT = "Give me a short brief of my day: today's calendar (and any events that overlap), the chats waiting for me, missed calls and anything ATOM has scheduled."
 }
 
 /** How often the widget may redraw for new chats. */
@@ -506,6 +546,10 @@ object TodayPrompts {
     const val PLAN_DAY = "Look at my calendar for today and help me plan the day"
     fun prepare(e: EventRow, zone: ZoneId, use24h: Boolean) =
         if (e.allDay) "Prepare me for ${e.title} today" else "Prepare me for ${e.title} at ${TodayFormat.clock(e.begin, zone, use24h)}"
+    fun clash(c: Clash, zone: ZoneId, use24h: Boolean) =
+        "${c.first} and ${c.second} overlap today from ${TodayFormat.clock(c.from, zone, use24h)} to " +
+            "${TodayFormat.clock(c.until, zone, use24h)}. Help me sort it out: suggest which to move and a free time for it, " +
+            "and ask me before changing my calendar or messaging anyone."
     fun callBack(c: CallRow) = "Text ${c.who} that I missed their call: "
     fun app(a: AppActivity) = "What's new in ${a.app}? "
     fun story(l: StoryLine) = "From ${l.app}: ${l.text} Help me with this: "
