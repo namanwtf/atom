@@ -168,6 +168,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Watch once:** "next time Rahul texts, read it to me" sets up an automation that runs once and then switches itself off.
 - **Follow-ups at a local time:** "remind me at 6pm if Rahul hasn't replied" or "tomorrow at 9am" runs once at that time on your phone's clock.
 - **App rules by voice or chat:** say "never use my bank app". ATOM can only make a rule stricter this way; removing one stays in Settings > App rules.
+- **Asked of you:** Today lists what people asked you to do in your chats ("can you send me the slides by 6 pm?"), read on your phone without the AI. Tap the alarm to get a reminder at a sensible time, or mark it done.
+- **Recent apps stay private:** while you have apps ATOM must never use, it doesn't look at the recent apps screen, since it shows those apps' last screens.
 - **Bookings to add:** Today lists booking confirmations from your notifications (tickets, tables, flights, appointments) with their date and time. Tap one to add it to your calendar. Offers, cancellations and events already in your calendar are left out.
 
 <details>
