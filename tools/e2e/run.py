@@ -3202,8 +3202,8 @@ def s_today_bookings(res):
 
 
 def s_app_rules_recents(res):
-    """zw. App rules on screen, no model: with Settings set to never use, Settings itself and recent apps showing its
-    card are not looked at, and the home screen still is."""
+    """zw. App rules on screen, no model: with Settings set to never use, Settings itself and recent apps (which show
+    its last screen on a card) are not looked at, and the home screen still is."""
     if not res.check(ensure_accessibility(), "phone control connected"):
         return
     log("  " + call("app_rule", "com.android.settings|Settings|never"))
@@ -3218,8 +3218,10 @@ def s_app_rules_recents(res):
         time.sleep(4)
         h = call("app_hidden")
         shot(f"e2e_{res.key}_recents")
-        res.check(h == "Settings", f"recent apps showing its card are not looked at ({h})")
+        res.check(h in ("Settings", "recent apps"), f"recent apps showing its card are not looked at ({h})")
         res.notes.append("recents: " + "; ".join(on_screen()[:25]))
+        ids = re.findall(r'resource-id="([^"]+)"', adb("exec-out", "cat", "/sdcard/ui.xml") or "")
+        res.notes.append("recents ids: " + " ".join(sorted(set(ids)))[:600])
         sh("input keyevent KEYCODE_HOME")
         time.sleep(3)
         h = call("app_hidden")

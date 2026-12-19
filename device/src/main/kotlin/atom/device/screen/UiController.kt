@@ -246,9 +246,10 @@ internal object UiController {
     }
 
     /**
-     * On the home screen app or the system UI (where recent apps are shown), the first of [labels] that names a large
-     * part of the screen: a recent-apps card shows that app's last screen. Small nodes (an icon and its name on the
-     * home screen) do not count. Null when nothing matches or the screen is another app's.
+     * On the home screen app or the system UI (where recent apps are shown): the first of [labels] that names a large
+     * part of the screen (a recent-apps card shows that app's last screen), or [RECENTS] when the screen is recent
+     * apps whose cards are not named. Small nodes (an icon and its name on the home screen) do not count. Null when
+     * nothing matches or the screen is another app's.
      */
     suspend fun recentCardOf(svc: AccessibilityService, labels: List<String>): String? = withContext(ui) {
         if (labels.isEmpty()) return@withContext null
@@ -265,10 +266,12 @@ internal object UiController {
         val bounds = android.graphics.Rect()
         var seen = 0
         var hit: String? = null
+        var recents = false
         while (queue.isNotEmpty()) {
             val n = queue.removeFirst()
             if (hit == null && seen < RECENT_NODES) {
                 seen++
+                if (!recents && n.isVisibleToUser) recents = n.viewIdResourceName?.substringAfter(":id/")?.let { RECENTS_IDS.containsMatchIn(it) } == true
                 n.getBoundsInScreen(bounds)
                 if (bounds.width().toLong() * bounds.height() >= minArea) {
                     val name = listOfNotNull(n.contentDescription, n.text).joinToString(" ").lowercase()
@@ -278,8 +281,14 @@ internal object UiController {
             }
             n.release()
         }
-        hit
+        hit ?: RECENTS.takeIf { recents }
     }
+
+    /** [recentCardOf]'s answer for recent apps whose cards it cannot name. */
+    const val RECENTS = ""
+
+    /** View ids recent-apps screens use for the card list and each card's picture (Android's own and common skins). */
+    private val RECENTS_IDS = Regex("(?i)^(overview_panel|recents.*|.*snapshot.*|task_?view.*|.*task_?thumbnail.*|thumbnail_view)$")
 
     @Volatile
     private var home: Pair<Long, String?>? = null
