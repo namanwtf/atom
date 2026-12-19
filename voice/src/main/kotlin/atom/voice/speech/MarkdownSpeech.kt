@@ -35,6 +35,11 @@ object MarkdownSpeech {
     private val terminal = charArrayOf('.', '!', '?', '。', '！', '？', ':', ';', '：', '；', '…')
 
     /** [filter] false keeps the text as written (only whitespace is tidied). */
+    /** "ATOM" said as a word: some voices spell out a word written in capitals, letter by letter. */
+    fun speakName(text: String): String = text.replace(appName, "Atom")
+
+    private val appName = Regex("""\bATOM\b""")
+
     fun toSpeech(markdown: String, filter: Boolean = true): String {
         if (!filter) return markdown.replace(spaces, " ").lines().joinToString(" ") { it.trim() }.trim()
         val out = StringBuilder(markdown.length)

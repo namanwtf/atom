@@ -51,38 +51,38 @@ internal fun Context.requirePermission(vararg perms: String, what: String) {
 internal object JitAsks {
     fun forPermission(context: Context, permission: String): PermissionAsk = when (permission) {
         Manifest.permission.READ_SMS -> PermissionAsk(
-            "sms", "SMS", "Atom reads your messages only to find the code or message you asked about.", listOf(permission),
+            "sms", "SMS", "ATOM reads your messages only to find the code or message you asked about.", listOf(permission),
         )
         Manifest.permission.READ_CONTACTS -> PermissionAsk(
-            "contacts", "Contacts", "Atom looks up the people you name, only when you ask.", listOf(permission),
+            "contacts", "Contacts", "ATOM looks up the people you name, only when you ask.", listOf(permission),
         )
         Manifest.permission.READ_CALL_LOG -> PermissionAsk(
-            "call_log", "Call history", "Atom searches your calls only to answer what you asked.", listOf(permission),
+            "call_log", "Call history", "ATOM searches your calls only to answer what you asked.", listOf(permission),
         )
         Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR -> PermissionAsk(
-            "calendar", "Calendar", "Atom reads and changes events only when you ask it to.",
+            "calendar", "Calendar", "ATOM reads and changes events only when you ask it to.",
             listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
         )
         Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION -> PermissionAsk(
-            "location", "Location", "Atom checks where you are only for the answer you asked for.",
+            "location", "Location", "ATOM checks where you are only for the answer you asked for.",
             listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
         )
-        else -> PermissionAsk(permission, permission.substringAfterLast('.').replace('_', ' ').lowercase(), "Atom needs this for what you asked.", listOf(permission))
+        else -> PermissionAsk(permission, permission.substringAfterLast('.').replace('_', ' ').lowercase(), "ATOM needs this for what you asked.", listOf(permission))
     }
 
     /** Shared storage beyond Atom's own files: one special access, opened in system settings. */
     fun allFiles(context: Context) = PermissionAsk(
-        "all_files", "All files access", "Atom searches your photos, videos, music and documents only when you ask.",
+        "all_files", "All files access", "ATOM searches your photos, videos, music and documents only when you ask.",
         settings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")),
     )
 
     fun usageAccess(context: Context) = PermissionAsk(
-        "usage_access", "Usage access", "Atom reads screen time and app storage only for the question you asked.",
+        "usage_access", "Usage access", "ATOM reads screen time and app storage only for the question you asked.",
         settings = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}")),
     )
 
     fun notificationAccess(context: Context) = PermissionAsk(
-        "notification_listener", "Notification access", "Atom reads your notifications only when you ask about them.",
+        "notification_listener", "Notification access", "ATOM reads your notifications only when you ask about them.",
         settings = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
             Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
             atom.context.notifications.AtomNotificationListener.component(context).flattenToString(),
@@ -108,7 +108,7 @@ internal suspend fun guarded(block: suspend () -> ToolResult): ToolResult = try 
 } catch (e: Missing) {
     ToolResult.error(e.message ?: "Not available.")
 } catch (e: SecurityException) {
-    ToolResult.error("Android refused access: ${e.message}. Check Atom's Permissions page.")
+    ToolResult.error("Android refused access: ${e.message}. Check ATOM's Permissions page.")
 }
 
 internal object When {

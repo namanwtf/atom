@@ -216,7 +216,7 @@ class SubagentRunner(private val env: SubagentEnvironment) {
             "Reply to the main agent now with your summary: what you did, what you found, and what is still unfinished."
 
         fun systemPrompt(def: SubagentDef, tools: List<Tool>): String = buildString {
-            append("You are \"${def.name}\", a subagent of Atom, an assistant on the user's Android phone. ")
+            append("You are \"${def.name}\", a subagent of ATOM, an assistant on the user's Android phone. ")
             append("You were handed one task by the main agent and work in your own context: you cannot see its conversation ")
             append("and you cannot ask the user questions, so make reasonable assumptions and note them.\n\n")
             append(def.instructions.trim())

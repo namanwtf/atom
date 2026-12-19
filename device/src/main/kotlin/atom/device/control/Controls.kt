@@ -230,7 +230,7 @@ class Volume(val stream: String, label: String, private val type: Int) : Control
         try {
             am.setStreamVolume(type, value.coerceIn(am.getStreamMinVolume(type), am.getStreamMaxVolume(type)), 0)
         } catch (e: SecurityException) {
-            throw ControlError("Android blocks changing this volume while Do Not Disturb is on unless Atom has Do Not Disturb access (Permissions page).")
+            throw ControlError("Android blocks changing this volume while Do Not Disturb is on unless ATOM has Do Not Disturb access (Permissions page).")
         }
         return Written.Done("audio API")
     }
@@ -265,7 +265,7 @@ object SoundMode : Control<String>("sound_mode", "Sound mode") {
         try {
             am.ringerMode = mode
         } catch (e: SecurityException) {
-            throw ControlError("Android refused the sound mode change. Give Atom Do Not Disturb access on the Permissions page.")
+            throw ControlError("Android refused the sound mode change. Give ATOM Do Not Disturb access on the Permissions page.")
         }
         return Written.Done("audio API")
     }
@@ -280,10 +280,10 @@ suspend fun ensureDndAccess(env: DeviceEnv, why: String) {
     val nm = env.app.getSystemService(NotificationManager::class.java) ?: return
     if (nm.isNotificationPolicyAccessGranted) return
     val sh = env.privileged() ?: throw ControlError(
-        "To $why Atom needs Do Not Disturb access. Ask the user to grant it on Atom's Permissions page.",
+        "To $why ATOM needs Do Not Disturb access. Ask the user to grant it on ATOM's Permissions page.",
     )
     val ok = env.confirm(
-        "Atom needs Do Not Disturb access to $why. Grant it now using ${env.tierName(sh)}? " +
+        "ATOM needs Do Not Disturb access to $why. Grant it now using ${env.tierName(sh)}? " +
             "You can revoke it later in Settings → Notifications → Do Not Disturb access.",
     )
     if (!ok) throw ControlError("The user did not allow granting Do Not Disturb access.")
@@ -308,7 +308,7 @@ object DoNotDisturb : Control<String>("dnd", "Do Not Disturb") {
             nm.setInterruptionFilter(filter(value))
             return Written.Done("notification API")
         }
-        val sh = env.privileged() ?: throw ControlError("Changing Do Not Disturb needs Do Not Disturb access. Ask the user to grant it on Atom's Permissions page.")
+        val sh = env.privileged() ?: throw ControlError("Changing Do Not Disturb needs Do Not Disturb access. Ask the user to grant it on ATOM's Permissions page.")
         val arg = when (value) { "off" -> "off"; "priority" -> "priority"; "alarms" -> "alarms"; else -> "none" }
         val r = sh.run("cmd notification set_dnd $arg", 10_000)
         if (!r.ok) throw ControlError("cmd notification set_dnd failed: ${r.stderr.take(200)}")
@@ -484,8 +484,8 @@ object Hotspot : BoolControl("hotspot", "Personal hotspot") {
                     }
                     // A bare access point without internet is not what was asked for: take it down again.
                     env.firstWorking(sh, SoftAp.STOP)
-                    reason = "Atom started the saved hotspot, but Android did not confirm internet sharing through it, " +
-                        "so Atom turned it off again"
+                    reason = "ATOM started the saved hotspot, but Android did not confirm internet sharing through it, " +
+                        "so ATOM turned it off again"
                 }
             }
         }

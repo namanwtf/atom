@@ -73,7 +73,7 @@ class WebToolSetTest {
 
     @Test fun theHintNamesTheBrowserAndKeepsSitesInsideAtom() {
         val hint = WebToolSet.webHint(browser = true)
-        listOf("\"Agent browser\"", "\"Atom browser\"", "\"built-in browser\"", "not an installed app", "never in the user's external browser", "open_url")
+        listOf("\"Agent browser\"", "\"ATOM browser\"", "\"built-in browser\"", "not an installed app", "never in the user's external browser", "open_url")
             .forEach { assertTrue(it in hint, "missing: $it") }
         val noBrowser = WebToolSet.webHint(browser = false)
         assertFalse("browser_open" in noBrowser)

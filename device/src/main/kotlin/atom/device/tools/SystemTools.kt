@@ -147,9 +147,9 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
 
     private fun openUrl() = SimpleTool(
         name = "open_url",
-        description = "Open a link OUTSIDE Atom, in another app: deep links (geo:, tel:, mailto:, sms:, market:, app " +
+        description = "Open a link OUTSIDE ATOM, in another app: deep links (geo:, tel:, mailto:, sms:, market:, app " +
             "schemes) or, only when the user asks for their own browser or a specific app, a web page (set external=true). " +
-            "Never use it to read, search, summarize or browse websites: that is Atom's built-in agent browser " +
+            "Never use it to read, search, summarize or browse websites: that is ATOM's built-in agent browser " +
             "(browser_open) or web_search / read_page.",
         risk = Risk.Act,
         usesPhoneUi = true,
@@ -185,7 +185,7 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
         val where = when (shell.tier) {
             ShellTier.Root -> "Runs as root (su)."
             ShellTier.Shizuku -> "Runs as the adb shell user via Shizuku (no root: system dirs are read-only)."
-            ShellTier.App -> "Runs as Atom's own app user (no root): fine for files in Atom's storage, network tools and " +
+            ShellTier.App -> "Runs as ATOM's own app user (no root): fine for files in ATOM's storage, network tools and " +
                 "general commands; system settings and other apps' data are off limits."
         }
         return object : SimpleTool(
@@ -359,7 +359,7 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
 
     private fun getClipboard() = SimpleTool(
         name = "get_clipboard",
-        description = "Read the clipboard text. Android only allows this while Atom (or its keyboard) is in front; " +
+        description = "Read the clipboard text. Android only allows this while ATOM (or its keyboard) is in front; " +
             "otherwise the result says so.",
         risk = Risk.Read,
         parameters = schema(),

@@ -87,7 +87,7 @@ object LinuxTools {
             null
         }
         is LinuxState.Installing -> "Linux (${s.distro.displayName}) is still being installed (${s.step}, ${(s.progress * 100).toInt()}%). Wait for it to finish."
-        else -> "Linux is not installed on this phone. Ask the user to open Atom's Linux screen and tap Install " +
+        else -> "Linux is not installed on this phone. Ask the user to open ATOM's Linux screen and tap Install " +
             "(Alpine is about 4 MB; Debian is larger but has more packages), then try again."
     }
 

@@ -70,7 +70,7 @@ internal class GodModeTools(private val context: Context) {
                 val scope = scopes[args.optString("network")?.lowercase() ?: "all"]
                     ?: throw ToolArgumentException("network must be one of ${scopes.keys.joinToString()}.")
                 val r = AppResolver.resolve(app, args.optString("app") ?: throw ToolArgumentException("Missing app."))
-                if (r.packageName == app.packageName) throw ControlError("Atom will not firewall itself.")
+                if (r.packageName == app.packageName) throw ControlError("ATOM will not firewall itself.")
                 val sh = if (scope == NetScope.Background) env.requirePrivileged("Restricting background data") else env.requireRoot("The app firewall")
                 changeRule(ctx, sh, FirewallRule(r.packageName, r.label, scope), block, ask = true)
             }
@@ -233,14 +233,14 @@ internal class GodModeTools(private val context: Context) {
                 ToolResult.ok(
                     buildString {
                         if (t != null) append("Charge limit: ${if (level == null || level >= 100) "off (charges to 100%)" else "stops at $level%"} (${t.vendor} node).")
-                        else append("This phone has no percentage limit node; Atom can only pause and resume charging.")
+                        else append("This phone has no percentage limit node; ATOM can only pause and resume charging.")
                         if (p != null) append(" Pause/resume supported (${p.vendor}).")
                     },
                 )
             }
             "set", "off" -> {
                 val node = t ?: return@SelfConfirmingTool ToolResult.error(
-                    "This phone only exposes a charging on/off switch, not a percentage limit, so a limit would need Atom to watch the battery constantly. Use pause/resume instead.",
+                    "This phone only exposes a charging on/off switch, not a percentage limit, so a limit would need ATOM to watch the battery constantly. Use pause/resume instead.",
                 )
                 val pct = if (args.string("action").lowercase() == "off") 100 else (args.optInt("percent") ?: throw ToolArgumentException("Missing percent.")).coerceIn(50, 95)
                 val before = charge.readLevel(sh, node)
@@ -248,7 +248,7 @@ internal class GodModeTools(private val context: Context) {
                 if (before == pct) return@SelfConfirmingTool ToolResult.ok("Charge limit: already ${show(pct)}; nothing changed.")
                 ctx.approve(
                     if (pct >= 100) "Remove the charge limit so the battery charges to 100% (root)."
-                    else "Stop charging at $pct% (root, ${node.vendor} kernel node; the kernel enforces it, no app running). Atom re-applies it after restarts until you turn it off.",
+                    else "Stop charging at $pct% (root, ${node.vendor} kernel node; the kernel enforces it, no app running). ATOM re-applies it after restarts until you turn it off.",
                 )?.let { return@SelfConfirmingTool it }
                 ChargeNodes.limitCommands(node, pct).forEach { sh.run(it, 5_000) }
                 val after = charge.readLevel(sh, node)
@@ -257,7 +257,7 @@ internal class GodModeTools(private val context: Context) {
                 ToolResult.ok("Charge limit: ${show(before)} → ${show(after)} (${if (after == pct) "verified" else "unconfirmed"}).")
             }
             "pause", "resume" -> {
-                val node = p ?: return@SelfConfirmingTool ToolResult.error("This phone has no charging on/off switch Atom knows.")
+                val node = p ?: return@SelfConfirmingTool ToolResult.error("This phone has no charging on/off switch ATOM knows.")
                 val pause = args.string("action").lowercase() == "pause"
                 ctx.approve(if (pause) "Pause charging now (root). It stays paused until you resume or restart." else "Resume charging (root).")
                     ?.let { return@SelfConfirmingTool it }
@@ -335,12 +335,12 @@ internal class GodModeTools(private val context: Context) {
                 if (!LocationSpoof.isMockApp(app)) {
                     val sh = env.privileged()
                         ?: return@SelfConfirmingTool ToolResult.error(
-                            "Atom is not the mock location app. The user must enable Developer options, then Select mock location app → Atom, and try again.",
+                            "ATOM is not the mock location app. The user must enable Developer options, then Select mock location app → ATOM, and try again.",
                         )
-                    ctx.approve("Make Atom the system's mock location app using ${env.tierName(sh)} (needed for spoofing; reversible in Developer options).")
+                    ctx.approve("Make ATOM the system's mock location app using ${env.tierName(sh)} (needed for spoofing; reversible in Developer options).")
                         ?.let { return@SelfConfirmingTool it }
                     sh.run("appops set ${app.packageName} android:mock_location allow", 10_000)
-                    if (!LocationSpoof.isMockApp(app)) return@SelfConfirmingTool ToolResult.error("Could not make Atom the mock location app; set it in Developer options.")
+                    if (!LocationSpoof.isMockApp(app)) return@SelfConfirmingTool ToolResult.error("Could not make ATOM the mock location app; set it in Developer options.")
                 }
                 ctx.approve(String.format(Locale.US, "Spoof the location of every app to %.5f, %.5f until you stop it. %s", lat, lon, LocationSpoof.WARNING))
                     ?.let { return@SelfConfirmingTool it }

@@ -37,4 +37,31 @@ class AppNameSpellingTest {
         val strings = File(root, "app/src/main/res/values/strings.xml").readText()
         assertTrue("""<string name="voice_state_listening">Listening for \"Hey ATOM\"</string>""" in strings)
     }
+
+    /**
+     * Sentences in code (permission reasons, errors and notes the user may read) say ATOM too. Only text inside one-line
+     * string literals counts, and only where "Atom" starts a phrase ("Atom reads", "Atom's page"); names such as
+     * the virtual display's "Atom background" are code.
+     */
+    @Test
+    fun sentencesInCodeSpellAtomInCapitals() {
+        val literal = Regex("\"(?:[^\"\\\\]|\\\\.)*\"")
+        val prose = Regex("""\bAtom('s)? [a-z]""")
+        val names = listOf("Atom background")
+        val files = root.walkTopDown()
+            .onEnter { it.name != "build" && it.name != "third_party" && !it.name.startsWith(".") }
+            .filter { it.isFile && it.extension == "kt" && it.invariantSeparatorsPath.contains("/src/main/") }
+            .toList()
+        assertTrue(files.size >= 100, "sources not found from ${root.absolutePath}")
+        val bad = files.flatMap { f ->
+            f.readLines().withIndex().flatMap { (i, line) ->
+                val t = line.trim()
+                if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) emptyList()
+                else literal.findAll(line).map { it.value }
+                    .filter { lit -> prose.containsMatchIn(names.fold(lit) { s, n -> s.replace(n, "") }) }
+                    .map { "${f.invariantSeparatorsPath}:${i + 1}: ${it.take(100)}" }.toList()
+            }
+        }
+        assertTrue(bad.isEmpty(), "Write ATOM in capitals:\n" + bad.joinToString("\n"))
+    }
 }

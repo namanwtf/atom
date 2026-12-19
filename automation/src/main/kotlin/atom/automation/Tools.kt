@@ -86,13 +86,13 @@ internal object AutomationTools {
     private fun tools(rt: AutomationRuntime, compiled: CompileCache): List<Tool> = listOf(
         SimpleTool(
             "scheduled_task_create",
-            "Create a scheduled task: Atom runs the prompt on a schedule and notifies the result. Schedule examples: " +
+            "Create a scheduled task: ATOM runs the prompt on a schedule and notifies the result. Schedule examples: " +
                 "'daily 21:00', 'weekdays 07:45', 'weekly mon,thu 09:00', 'every 2h', 'cron 0 9 * * 1-5'; once: 'in 30m', " +
                 "'at 18:00' (the next 18:00, local time), 'tomorrow 9am'. For a follow-up (\"remind me if Rahul hasn't " +
                 "replied by 6\"), schedule it once and write a prompt that checks first and only then reminds.",
             schema {
                 string("name", "Short task name", required = true)
-                string("prompt", "What Atom should do on each run", required = true)
+                string("prompt", "What ATOM should do on each run", required = true)
                 string("schedule", "When to run", required = true)
                 string("notify", "When to notify", enum = listOf("every_run", "on_change", "silent"))
                 string("capabilities", "Comma list from web, device_read, device_control, terminal, mcp, app_ui; empty for chat only. Omitted: web and device_read only")

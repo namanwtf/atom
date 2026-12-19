@@ -93,7 +93,7 @@ internal class CalendarTools(context: Context) {
 
     private fun calendars() = CtxTool(
         name = "calendar_list_calendars",
-        description = "List the phone's calendars with ids, account and whether Atom can write to them.",
+        description = "List the phone's calendars with ids, account and whether ATOM can write to them.",
         risk = Risk.Read,
         parameters = schema(),
     ) { _, _ ->

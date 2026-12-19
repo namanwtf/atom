@@ -29,7 +29,7 @@ internal class UndoTools(context: Context) {
 
     private fun list() = SimpleTool(
         name = "list_changes",
-        description = "The undo journal: state changes Atom's tools made (newest first), with ids for undo_change.",
+        description = "The undo journal: state changes ATOM's tools made (newest first), with ids for undo_change.",
         risk = Risk.Read,
         parameters = schema {
             boolean("today_only", "Only today's changes. Default false.")
@@ -44,7 +44,7 @@ internal class UndoTools(context: Context) {
 
     private fun undoLast() = SimpleTool(
         name = "undo_last_change",
-        description = "Undo the most recent state change Atom made (a toggle, volume, firewall rule, frozen app, setting...). " +
+        description = "Undo the most recent state change ATOM made (a toggle, volume, firewall rule, frozen app, setting...). " +
             "Restores the recorded before-state and reports whether it was verified.",
         risk = Risk.Act,
         parameters = schema(),
@@ -67,7 +67,7 @@ internal class UndoTools(context: Context) {
 
     private fun undoToday() = SimpleTool(
         name = "undo_changes_today",
-        description = "Undo every change Atom made today, newest first, putting things back as they were this morning.",
+        description = "Undo every change ATOM made today, newest first, putting things back as they were this morning.",
         risk = Risk.Act,
         parameters = schema(),
     ) { _, _ ->

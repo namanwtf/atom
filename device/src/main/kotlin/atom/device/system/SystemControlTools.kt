@@ -306,7 +306,7 @@ internal class SystemControlTools(private val context: Context) {
             maxLines = (args.optInt("lines") ?: 150).coerceIn(1, 300),
         )
         val r = sh.run(q.command(), 30_000)
-        val note = if (sh.tier == atom.device.ShellTier.App) "\n(Without Shizuku or root only Atom's own log lines are visible.)" else ""
+        val note = if (sh.tier == atom.device.ShellTier.App) "\n(Without Shizuku or root only ATOM's own log lines are visible.)" else ""
         ToolResult(capText(r.stdout.ifBlank { "(no matching log lines)" }, 12_000) + note, sensitive = true)
     }
 

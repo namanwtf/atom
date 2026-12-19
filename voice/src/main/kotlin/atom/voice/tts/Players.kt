@@ -171,7 +171,7 @@ internal class SystemVoice(private val context: Context) {
                 }
             })
             cont.invokeOnCancellation { runCatching { engine.stop() } }
-            val result = engine.speak(text.take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+            val result = engine.speak(atom.voice.speech.MarkdownSpeech.speakName(text).take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
             if (result != TextToSpeech.SUCCESS && cont.isActive) cont.resume(false)
         }
     }

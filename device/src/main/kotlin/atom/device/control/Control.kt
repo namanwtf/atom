@@ -34,7 +34,7 @@ class DeviceEnv(context: Context, val confirm: suspend (String) -> Boolean = { f
     suspend fun root(): ShellExecutor? = shell().takeIf { it.tier == ShellTier.Root }
 
     suspend fun requirePrivileged(what: String): ShellExecutor = privileged()
-        ?: throw ControlError("$what needs Shizuku or root, and this phone has neither enabled for Atom (see Permissions).")
+        ?: throw ControlError("$what needs Shizuku or root, and this phone has neither enabled for ATOM (see Permissions).")
 
     suspend fun requireRoot(what: String): ShellExecutor = root()
         ?: throw ControlError("$what needs root. Root is not available or not granted (see Permissions → Root).")
@@ -145,8 +145,8 @@ object ControlRunner {
         val after = awaitValue(env, c, target, wait)
         val status = if (after != null && c.matches(after, target)) ChangeStatus.Verified else ChangeStatus.Unconfirmed
         val note = (written as? Written.Panel)?.let {
-            if (status == ChangeStatus.Verified) "Switched by the user in the ${it.what} Atom opened"
-            else (it.reason ?: "Android does not let apps flip this directly without Shizuku or root") + ", so Atom opened the ${it.what}; switch it there"
+            if (status == ChangeStatus.Verified) "Switched by the user in the ${it.what} ATOM opened"
+            else (it.reason ?: "Android does not let apps flip this directly without Shizuku or root") + ", so ATOM opened the ${it.what}; switch it there"
         }
         val via = (written as? Written.Done)?.via
         if (journal && before != null && (status == ChangeStatus.Verified || written is Written.Done)) {
@@ -209,7 +209,7 @@ object SysSettings {
         }
         val sh = env.privileged() ?: throw ControlError(
             if (ns == Ns.System) {
-                "Atom needs \"Modify system settings\" (Permissions page), or Shizuku/root, to change this."
+                "ATOM needs \"Modify system settings\" (Permissions page), or Shizuku/root, to change this."
             } else {
                 "Changing this needs Shizuku or root (see Permissions)."
             },
@@ -245,5 +245,5 @@ open class SettingBool(
 /** Opens [intent] for the user when Atom cannot flip a switch itself. */
 suspend fun openPanel(env: DeviceEnv, what: String, vararg intents: Intent, reason: String? = null): Written {
     for (i in intents) if (env.startActivity(i)) return Written.Panel(what, reason)
-    throw ControlError("Atom cannot change this on this phone without Shizuku or root, and the settings screen would not open.")
+    throw ControlError("ATOM cannot change this on this phone without Shizuku or root, and the settings screen would not open.")
 }

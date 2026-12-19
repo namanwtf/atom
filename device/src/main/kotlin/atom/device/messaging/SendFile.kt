@@ -67,7 +67,7 @@ internal object SendFile {
     fun problem(file: File, bytes: Long = file.length()): String? = when {
         !file.exists() -> "There is no file at ${file.path}. Use files_search to find it."
         file.isDirectory -> "${file.path} is a folder; send_file sends one file."
-        !file.canRead() -> "Atom cannot read ${file.path}. It may need All files access (Permissions page)."
+        !file.canRead() -> "ATOM cannot read ${file.path}. It may need All files access (Permissions page)."
         bytes > MAX_BYTES -> "${file.name} is ${bytes / (1024 * 1024)} MB; send_file takes files up to ${MAX_BYTES / (1024 * 1024)} MB."
         else -> null
     }

@@ -81,7 +81,7 @@ internal class MessageTools(context: Context) {
         if (Accessibility.service == null) {
             return@SimpleTool result(
                 ActionOutcome.Unconfirmed,
-                "Opened $where on the chat with $who with the message typed; Atom's accessibility service is off, so " +
+                "Opened $where on the chat with $who with the message typed; ATOM's accessibility service is off, so " +
                     "Send could not be tapped. Ask the user to tap Send.",
                 viaContacts,
             )
@@ -126,7 +126,7 @@ internal class MessageTools(context: Context) {
         val uri = try {
             withContext(Dispatchers.IO) { SendFile.share(app, file) }
         } catch (e: Exception) {
-            return@SimpleTool ToolResult.error("Atom could not prepare ${file.name} to send: ${e.message}. Nothing was sent.")
+            return@SimpleTool ToolResult.error("ATOM could not prepare ${file.name} to send: ${e.message}. Nothing was sent.")
         }
         val intent = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -161,7 +161,7 @@ internal class MessageTools(context: Context) {
         if (Accessibility.service == null) {
             return@SimpleTool result(
                 ActionOutcome.Unconfirmed,
-                "Opened $label for $who with $what attached; Atom's accessibility service is off, so Send could not be tapped. Ask the user to tap Send.",
+                "Opened $label for $who with $what attached; ATOM's accessibility service is off, so Send could not be tapped. Ask the user to tap Send.",
                 viaContacts,
             )
         }
@@ -268,9 +268,9 @@ internal class MessageTools(context: Context) {
             return@SimpleTool result(
                 ActionOutcome.Unconfirmed,
                 if (direct) {
-                    "Started a call to $who; Atom's accessibility service is off, so the call screen could not be checked."
+                    "Started a call to $who; ATOM's accessibility service is off, so the call screen could not be checked."
                 } else {
-                    "Opened the phone app with $who's number; Atom's accessibility service is off, so Call could not be " +
+                    "Opened the phone app with $who's number; ATOM's accessibility service is off, so Call could not be " +
                         "tapped. Ask the user to tap Call."
                 },
                 viaContacts,
@@ -308,7 +308,7 @@ internal class MessageTools(context: Context) {
             return result(
                 ActionOutcome.Unconfirmed,
                 (if (row != null) "Started a WhatsApp $kind to $who" else "Opened the WhatsApp chat with $who") +
-                    "; Atom's accessibility service is off, so the call could not be checked. Ask the user to look.",
+                    "; ATOM's accessibility service is off, so the call could not be checked. Ask the user to look.",
                 sensitive,
             )
         }
@@ -411,7 +411,7 @@ internal class MessageTools(context: Context) {
             val candidates = try {
                 withContext(Dispatchers.IO) { contactNumbers(to) }
             } catch (e: SecurityException) {
-                return Found.Error(ToolResult.error("Android refused access to the contacts: ${e.message}. Check Atom's Permissions page."))
+                return Found.Error(ToolResult.error("Android refused access to the contacts: ${e.message}. Check ATOM's Permissions page."))
             }
             ContactMatch.pick(to, candidates, country)
         } else {
@@ -626,12 +626,12 @@ internal class MessageTools(context: Context) {
 
     /** Lets phone_call start calls itself; until then it opens the dial pad and taps Call. */
     private fun callAsk() = PermissionAsk(
-        "phone_calls", "Phone calls", "Atom starts the calls you ask for, without opening the dial pad first.",
+        "phone_calls", "Phone calls", "ATOM starts the calls you ask for, without opening the dial pad first.",
         listOf(Manifest.permission.CALL_PHONE),
     )
 
     /** The same one-time prompt the contact tools raise (same key, so it is asked once). */
     private fun contactsAsk() = PermissionAsk(
-        "contacts", "Contacts", "Atom looks up the people you name, only when you ask.", listOf(Manifest.permission.READ_CONTACTS),
+        "contacts", "Contacts", "ATOM looks up the people you name, only when you ask.", listOf(Manifest.permission.READ_CONTACTS),
     )
 }

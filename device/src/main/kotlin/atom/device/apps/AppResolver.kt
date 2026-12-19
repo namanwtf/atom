@@ -44,7 +44,7 @@ object AppResolver {
     }
 
     fun requireSafeToStop(context: Context, pkg: String) {
-        if (pkg == context.packageName) throw ControlError("Atom will not freeze or stop itself.")
+        if (pkg == context.packageName) throw ControlError("ATOM will not freeze or stop itself.")
         if (pkg in protectedPackages) throw ControlError("$pkg is a core system component; freezing or stopping it would break the phone.")
         val home = context.packageManager.resolveActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,

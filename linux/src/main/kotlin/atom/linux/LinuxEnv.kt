@@ -333,7 +333,7 @@ class LinuxEnv private constructor(context: Context) {
      */
     suspend fun run(command: String, timeoutMs: Long = 120_000): CommandResult {
         val ready = _state.value as? LinuxState.Ready
-            ?: return CommandResult(127, "", "Linux is not installed. Install it from Atom's Linux screen first.")
+            ?: return CommandResult(127, "", "Linux is not installed. Install it from ATOM's Linux screen first.")
         if (ready.rootLost) return CommandResult(126, "", rootLostMessage())
         return runInDistro(ready.distro, command, timeoutMs)
     }

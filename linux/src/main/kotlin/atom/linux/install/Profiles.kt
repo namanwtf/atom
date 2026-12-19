@@ -233,7 +233,7 @@ gh_fetch() { # repo, asset-name regex, output file
             |PasswordAuthentication no
             |CONF
             |/usr/sbin/sshd -t
-            |echo "Start it with: /usr/sbin/sshd -D -e (port 8022), or ask Atom to run it as a daemon."
+            |echo "Start it with: /usr/sbin/sshd -D -e (port 8022), or ask ATOM to run it as a daemon."
             |""".trimMargin()
         Profile.ApkAnalysis -> """
             |set -e

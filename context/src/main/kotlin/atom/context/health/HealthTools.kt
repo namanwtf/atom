@@ -73,7 +73,7 @@ internal class HealthTools(context: Context) {
         name = "health_summary",
         description = "Health Connect summary for the last N days (default 1 = today so far): activity (steps, distance, " +
             "calories, exercise sessions), sleep, heart rate and resting heart rate, weight. Only the types the user allowed. " +
-            "Pass the topic the question is about, so Atom asks only for that data.",
+            "Pass the topic the question is about, so ATOM asks only for that data.",
         risk = Risk.Read,
         parameters = schema {
             string("topic", "What the question is about. Default all.", enum = listOf("all") + HealthPerms.topics.keys)
@@ -88,7 +88,7 @@ internal class HealthTools(context: Context) {
                 val ask = PermissionAsk(
                     "health:" + (topic ?: "all"),
                     "Health Connect (" + (topic ?: "activity, sleep, heart rate and weight") + ")",
-                    "Atom reads this from Health Connect only to answer you; it never writes or keeps a copy.",
+                    "ATOM reads this from Health Connect only to answer you; it never writes or keeps a copy.",
                     wanted,
                 )
                 throw Missing(PermissionAsks.toolMessage(app, ask, "This health question"))

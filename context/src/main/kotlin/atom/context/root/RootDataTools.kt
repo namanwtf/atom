@@ -122,7 +122,7 @@ internal class RootDataTools(context: Context) {
             val dbs = sh.run("ls /data/data/$ime/databases/ 2>/dev/null", 10_000).stdout.lines()
                 .map { it.trim() }.filter { it.endsWith(".db") && it.contains("clip", ignoreCase = true) }
             if (dbs.isEmpty()) {
-                throw Missing("The keyboard ($ime) keeps no clipboard database Atom can read. Gboard's clipboard works; others may store it differently.")
+                throw Missing("The keyboard ($ime) keeps no clipboard database ATOM can read. Gboard's clipboard works; others may store it differently.")
             }
             val limit = (args.optInt("limit") ?: 15).coerceIn(1, 50)
             val q = args.optString("query")?.takeIf { it.isNotBlank() }
@@ -318,7 +318,7 @@ internal class RootDataTools(context: Context) {
                     }
                 }
             } else {
-                throw Missing("this WhatsApp version uses a database layout Atom does not know")
+                throw Missing("this WhatsApp version uses a database layout ATOM does not know")
             }
             out
         }

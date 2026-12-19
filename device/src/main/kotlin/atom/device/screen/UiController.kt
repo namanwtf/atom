@@ -36,8 +36,8 @@ import kotlin.coroutines.resume
  */
 internal object UiController {
     const val NOT_CONNECTED =
-        "Atom's accessibility service is not running, so the screen cannot be read or controlled. " +
-            "Ask the user to enable Atom in Settings > Accessibility, then try again."
+        "ATOM's accessibility service is not running, so the screen cannot be read or controlled. " +
+            "Ask the user to enable ATOM in Settings > Accessibility, then try again."
 
     private const val MAX_NODES = 1_500
     private const val MAX_DEPTH = 64
