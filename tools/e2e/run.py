@@ -3079,8 +3079,17 @@ def s_today_apps(res):
         res.notes.append(f"today: {out[:240]}")
         res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
         res.check("Spotify" not in out, "music playing is left out")
+        # Open the keyboard in the chat first, as a user typing and then opening Today would.
+        launch(wait=3)
+        field = next((b for c, t, d, b in ui_nodes() if b and "EditText" in c), None)
+        if field:
+            tap_bounds(field)
+            time.sleep(2)
+        res.notes.append(f"keyboard open in the chat before Today: {keyboard_shown()}")
         launch("today", wait=4)
         shot(f"e2e_{res.key}_today")
+        # Today has nothing to type into: a keyboard left open by the chat must not cover it.
+        res.check(not keyboard_shown(), "no keyboard is left open over Today")
         # The section sits below the calendar and the chats: scroll down to it, then back to the top.
         seen = set(on_screen())
         for _ in range(4):
