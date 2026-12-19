@@ -126,8 +126,11 @@ class TextReaderTest {
 
             override fun close() {}
         }
-        val lines = TextReader(models, vocabulary).read(argb, w, h)
-        assertEquals(3, detections) // 640 x 1422 after scaling: three squares
+        val reader = TextReader(models, vocabulary)
+        val lines = reader.read(argb, w, h)
+        // 640 x 1422 after scaling: three squares; the top one is plain white, so the detector skips it.
+        assertEquals(2, detections)
+        assertEquals(1, reader.lastStats.blankTiles)
         assertEquals(1, lines.size, "$lines")
         val line = lines.single()
         assertEquals("OK", line.text)

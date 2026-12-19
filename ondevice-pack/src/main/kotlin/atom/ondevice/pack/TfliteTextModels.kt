@@ -18,7 +18,7 @@ import org.tensorflow.lite.Interpreter
 
 /**
  * LiteRT (TFLite) implementation of [TextModels]: the PP-OCRv6 small detector (640 x 640) and the 640-wide
- * recognizer, on the CPU with XNNPack where the phone's runtime prepares them (plain CPU kernels otherwise), 4
+ * recognizer, on the CPU with XNNPack where the phone's runtime prepares them (plain CPU kernels otherwise), up to 4
  * threads. The model files are mapped from the app's private storage, not copied. Shapes are checked at load time.
  */
 internal class TfliteTextModels private constructor(
@@ -83,7 +83,8 @@ internal class TfliteTextModels private constructor(
             return TextModelsLoad.Failed(reason)
         }
 
-        private const val THREADS = 4
+        /** Four threads, or fewer on a phone with fewer cores (more threads than cores only wait on each other). */
+        private val THREADS = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
         private fun open(file: File, notes: MutableList<String>): Interpreter {
             val mapped = RandomAccessFile(file, "r").use { raf ->

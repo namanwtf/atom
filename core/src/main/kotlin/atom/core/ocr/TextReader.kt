@@ -42,6 +42,7 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
     /** What the last [read] did, for the phone tests and the log: how long each stage took and what it found. */
     class Stats {
         var tiles = 0
+        var blankTiles = 0
         var detectMs = 0L
         var detectMax = 0f
         var rawBoxes = 0
@@ -52,7 +53,7 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
         val texts = ArrayList<String>()
 
         override fun toString(): String =
-            "tiles=$tiles detect=${detectMs}ms max=${"%.2f".format(java.util.Locale.US, detectMax)} boxes=$rawBoxes/$boxes " +
+            "tiles=$tiles blank=$blankTiles detect=${detectMs}ms max=${"%.2f".format(java.util.Locale.US, detectMax)} boxes=$rawBoxes/$boxes " +
                 "recognized=$recognized in ${recognizeMs}ms early=$stoppedEarly texts=${texts.take(8)}"
     }
 
@@ -105,7 +106,11 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
                 stats.stoppedEarly = true
                 break
             }
-            fillDetector(image, scale, tx, ty)
+            if (!fillDetector(image, scale, tx, ty)) {
+                // One flat colour: no text to find, so the detector is not run.
+                stats.blankTiles++
+                continue
+            }
             val t0 = System.nanoTime()
             models.detect(detIn, detOut)
             stats.detectMs += (System.nanoTime() - t0) / 1_000_000
@@ -201,8 +206,11 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
         return if (text.isEmpty()) null else Read(text, confidence)
     }
 
-    private fun fillDetector(image: Image, scale: Float, tx: Int, ty: Int) {
+    /** Fills the detector's input with the square at ([tx], [ty]); false when the square is one flat colour. */
+    private fun fillDetector(image: Image, scale: Float, tx: Int, ty: Int): Boolean {
         val plane = DET_SIDE * DET_SIDE
+        var lo = Int.MAX_VALUE
+        var hi = Int.MIN_VALUE
         for (y in 0 until DET_SIDE) {
             val sy = (ty + y + 0.5f) / scale - 0.5f
             for (x in 0 until DET_SIDE) {
@@ -216,12 +224,17 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
                     continue
                 }
                 val c = image.area(sx, sy, 1f / scale)
+                val luma = (c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114
+                if (luma < lo) lo = luma
+                if (luma > hi) hi = luma
                 // Channels written in reverse (BGR), each normalized with its own RGB mean and deviation.
                 detIn[i] = ((c and 0xFF) - MEAN[2]) / STD[2]
                 detIn[plane + i] = ((c shr 8 and 0xFF) - MEAN[1]) / STD[1]
                 detIn[2 * plane + i] = ((c shr 16 and 0xFF) - MEAN[0]) / STD[0]
             }
         }
+        // Brightness spread in thousandths of a level: text, even faint, differs from its background by more.
+        return hi - lo > FLAT_SPREAD
     }
 
     internal class Image(val argb: IntArray, val width: Int, val height: Int) {
@@ -279,6 +292,8 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
         const val MAX_LINES = 120
         private const val MIN_CONFIDENCE = 0.5f
         private const val OVERLAP = 96
+        /** A square whose brightness varies by no more than this (8 of 255 levels, x 1000) holds no text. */
+        private const val FLAT_SPREAD = 8_000
         private val SPACES = Regex("\\s+")
         private val MEAN = floatArrayOf(0.406f * 255f, 0.456f * 255f, 0.485f * 255f)
         private val STD = floatArrayOf(0.225f * 255f, 0.224f * 255f, 0.229f * 255f)
