@@ -1,9 +1,11 @@
 package atom.app.ui.settings
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.PanTool
@@ -11,6 +13,8 @@ import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +34,7 @@ import atom.app.agent.LearnedSteps
 import atom.app.data.AppSettings
 import atom.core.agent.LimitOverrides
 import atom.ui.components.ArrowRow
+import atom.ui.components.AtomRow
 import atom.ui.components.DropdownRow
 import atom.ui.components.Group
 import atom.ui.components.LargeTitleScreen
@@ -146,17 +152,45 @@ fun AdvancedScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 }
 
 /**
- * The steps ATOM kept from tasks it checked and found done: how many, and a row that forgets them all. Read on open
- * and after clearing (a task finishing meanwhile shows up the next time the screen opens).
+ * The steps ATOM kept from tasks it checked and found done: each routine with what it was for, the apps and steps,
+ * a button that forgets that one, and a row that forgets them all. Read on open and after each change (a task
+ * finishing meanwhile shows up the next time the screen opens).
  */
 @Composable
 private fun LearnedStepsRow() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var count by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit) { count = withContext(Dispatchers.IO) { LearnedSteps.count(context) } }
-    val n = count
+    var routines by remember { mutableStateOf<List<LearnedSteps.Routine>?>(null) }
+    LaunchedEffect(Unit) { routines = withContext(Dispatchers.IO) { LearnedSteps.all(context) } }
+    val list = routines
+    val n = list?.size
     Group {
+        list.orEmpty().forEach { r ->
+            AtomRow(
+                title = LearnedSteps.title(r),
+                summary = stringResource(R.string.adv_learned_item, r.apps.joinToString(", "), r.steps.joinToString(" → ")),
+                end = {
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                routines = withContext(Dispatchers.IO) {
+                                    LearnedSteps.remove(context, r)
+                                    LearnedSteps.all(context)
+                                }
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            stringResource(R.string.adv_learned_remove),
+                            Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        )
+                    }
+                },
+            )
+        }
         ArrowRow(
             title = stringResource(R.string.adv_learned_clear),
             summary = when (n) {
@@ -168,7 +202,7 @@ private fun LearnedStepsRow() {
                 {
                     scope.launch {
                         withContext(Dispatchers.IO) { LearnedSteps.clear(context) }
-                        count = 0
+                        routines = emptyList()
                     }
                 }
             } else {

@@ -34,6 +34,8 @@ internal object LearnedSteps {
         val steps: List<String>,
         val savedAt: Long,
         val uses: Int = 0,
+        /** The request as the user typed it, shortened, so Settings can show what each routine is for. */
+        val request: String = "",
     )
 
     /** The routine a run that did [request] with [calls] teaches, or null when it did nothing on the phone worth keeping. */
@@ -73,7 +75,7 @@ internal object LearnedSteps {
         }
         // A run that never acted in an app (a question answered, a setting changed by a direct tool) teaches nothing.
         if (apps.isEmpty() || steps.size < MIN_STEPS) return null
-        return Routine(words(request), apps.toList(), collapse(steps).take(MAX_STEPS), now)
+        return Routine(words(request), apps.toList(), collapse(steps).take(MAX_STEPS), now, request = request.trim().take(MAX_REQUEST))
     }
 
     /** The best routine for [request] among [saved], or null when none is close enough. */
@@ -113,6 +115,13 @@ internal object LearnedSteps {
     fun add(saved: List<Routine>, r: Routine): List<Routine> =
         (saved.filterNot { it.apps == r.apps && it.words == r.words } + r).sortedByDescending { it.savedAt }.take(MAX_SAVED)
 
+    /** [saved] without [r] (the one saved for the same request and apps at the same time). */
+    fun without(saved: List<Routine>, r: Routine): List<Routine> =
+        saved.filterNot { it.words == r.words && it.apps == r.apps && it.savedAt == r.savedAt }
+
+    /** What Settings shows for [r]: the request, or its words for routines saved before requests were kept. */
+    fun title(r: Routine): String = r.request.ifBlank { r.words.joinToString(" ") }.ifBlank { r.apps.joinToString(", ") }
+
     internal fun words(text: String): List<String> =
         text.lowercase().split(NON_WORD).filter { it.length >= 3 && it !in STOP }.distinct()
 
@@ -135,6 +144,18 @@ internal object LearnedSteps {
 
     /** How many routines are kept on this phone. */
     fun count(context: android.content.Context): Int = synchronized(lock) { load(file(context)).size }
+
+    /** Every routine kept on this phone, newest first (Settings > Advanced). */
+    fun all(context: android.content.Context): List<Routine> =
+        synchronized(lock) { load(file(context)) }.sortedByDescending { it.savedAt }
+
+    /** Forgets one routine (Settings > Advanced). */
+    fun remove(context: android.content.Context, r: Routine) {
+        synchronized(lock) {
+            val f = file(context)
+            save(f, without(load(f), r))
+        }
+    }
 
     /** Forgets every learned routine (Settings > Advanced). */
     fun clear(context: android.content.Context) {
@@ -172,6 +193,7 @@ internal object LearnedSteps {
 
     private const val MIN_STEPS = 2
     private const val MAX_STEPS = 20
+    private const val MAX_REQUEST = 160
     private const val MAX_LABEL = 40
     private const val MAX_SAVED = 40
     /** Share of words in common; the app named in both is required as well. */
