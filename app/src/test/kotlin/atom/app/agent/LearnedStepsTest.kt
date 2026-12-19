@@ -83,4 +83,23 @@ class LearnedStepsTest {
         // A routine saved before requests were kept shows its words.
         assertEquals("order usual biryani", LearnedSteps.title(a.copy(request = "", words = listOf("order", "usual", "biryani"))))
     }
+
+    @Test
+    fun stepsThatFailTwiceInARowAreDropped() {
+        val a = assertNotNull(LearnedSteps.learn("Order my usual from Biryani House on Swiggy", orderRun, now = 1))
+        val b = assertNotNull(LearnedSteps.learn("Order dinner from Pizza Place on Swiggy", orderRun, now = 2))
+        val saved = LearnedSteps.add(LearnedSteps.add(emptyList(), a), b)
+        val once = LearnedSteps.missed(saved, a)
+        assertEquals(1, once.first { it.savedAt == 1L }.misses, "one failure is counted")
+        assertEquals(0, once.first { it.savedAt == 2L }.misses, "the other routine is untouched")
+        // The model is given the stored routine, which now carries its miss count.
+        val twice = LearnedSteps.missed(once, once.first { it.savedAt == 1L })
+        assertEquals(listOf(b), twice, "a second failure in a row drops it")
+        // A routine that is no longer kept changes nothing.
+        assertEquals(twice, LearnedSteps.missed(twice, a))
+        // A run that works saves fresh steps for the request, which starts the count again.
+        val fresh = assertNotNull(LearnedSteps.learn("Order my usual from Biryani House on Swiggy", orderRun, now = 3))
+        assertEquals(0, LearnedSteps.add(once, fresh).first { it.savedAt == 3L }.misses)
+        assertEquals(2, LearnedSteps.add(once, fresh).size, "the fresh steps replace the ones that failed")
+    }
 }

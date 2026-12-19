@@ -898,6 +898,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         private val pendingAttachments = ArrayDeque<List<Attachment>>()
 
+        /** The learned steps this run was given as a hint, if any: a failed run counts against them. */
+        private var learnedInUse: LearnedSteps.Routine? = null
+
         /** Provider-hosted calls running in the current model call. */
         private val hostedCalls = atom.core.agent.HostedCalls()
 
@@ -1033,6 +1036,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 } else {
                     null
                 }
+                learnedInUse = learned
                 val messages = if (character == null) {
                     LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.let(LearnedSteps::hint))
                 } else {
@@ -1570,6 +1574,11 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             ) {
                 request.prompt?.let { prompt -> learn(prompt, stored.drop(turnStart.coerceIn(0, stored.size))) }
             }
+            // Steps that led a run astray count against themselves: it ran out of steps, or its check found the task
+            // not done. A run the user stopped, or one that failed on a network or model error, says nothing about them.
+            val failedRun = outcome == RunOutcome.StepLimit ||
+                (outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Failed)
+            learnedInUse?.takeIf { failedRun }?.let { r -> runCatching { LearnedSteps.recordMiss(learnedFile(), r) } }
             val final = request.regenerate?.let { regenerated(it) } ?: snapshot()
             saved = runCatching { graph.conversations.save(final) }.isSuccess
             if (saved && journalOpen) {
