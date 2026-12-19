@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Features · ATOM: AI agent for Android</title>
-<meta name="description" content="What ATOM can do on Android: operate apps and check the result, a floating bubble, your context on request, Linux without root, schedules and any model.">
+<meta name="description" content="What ATOM can do on Android: operate apps and check the result, Live mode, a floating bubble, your context on request, Linux without root, schedules and any model.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/features/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Features · ATOM: AI agent for Android">
-<meta property="og:description" content="What ATOM can do on Android: operate apps and check the result, a floating bubble, your context on request, Linux without root, schedules and any model.">
+<meta property="og:description" content="What ATOM can do on Android: operate apps and check the result, Live mode, a floating bubble, your context on request, Linux without root, schedules and any model.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/features/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Features · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What ATOM can do on Android: operate apps and check the result, a floating bubble, your context on request, Linux without root, schedules and any model.">
+<meta name="twitter:description" content="What ATOM can do on Android: operate apps and check the result, Live mode, a floating bubble, your context on request, Linux without root, schedules and any model.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://namanwtf.github.io/atom/features/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -56,7 +56,7 @@
     <ol class="crumbs"><li><a href="/atom/">Home</a></li><li aria-current="page">Features</li></ol>
     <h1>Features</h1>
     <p class="lede">What ATOM, the open-source AI agent for Android, can do on your phone, and where it falls short.</p>
-    <ul class="toc"><li><a href="#apps">Operating apps</a></li><li><a href="#bubble">Bubble and assistant</a></li><li><a href="#context">Personal context</a></li><li><a href="#terminal">Terminal and Linux</a></li><li><a href="#automation">Schedules and automations</a></li><li><a href="#models">Models</a></li><li><a href="#offline">Offline</a></li><li><a href="#extras">Memory, skills, MCP</a></li><li><a href="#safety">Safety</a></li><li><a href="#asks">Things to ask</a></li><li><a href="#limits">Limits</a></li><li><a href="#privacy">Privacy</a></li></ul>
+    <ul class="toc"><li><a href="#apps">Operating apps</a></li><li><a href="#bubble">Bubble and assistant</a></li><li><a href="#live">Live mode</a></li><li><a href="#context">Personal context</a></li><li><a href="#terminal">Terminal and Linux</a></li><li><a href="#automation">Schedules and automations</a></li><li><a href="#models">Models</a></li><li><a href="#offline">Offline</a></li><li><a href="#extras">Memory, skills, MCP</a></li><li><a href="#safety">Safety</a></li><li><a href="#asks">Things to ask</a></li><li><a href="#limits">Limits</a></li><li><a href="#privacy">Privacy</a></li></ul>
   </div>
 </section>
 <section style="padding-bottom:40px"><div class="wrap"><article class="feature reveal" id="apps">
@@ -70,7 +70,9 @@
 <li>Every step appears in the chat with its arguments and how long it took.</li>
 <li>Long tasks keep going while they make progress. <strong>Continue</strong> picks up a run that hit its step limit.</li>
 <li>With the screen off, background work carries on. Screen tasks wait until you unlock.</li>
-<li>With root or Shizuku it can go further: freeze apps, change protected settings, read logs.</li>
+<li><strong>Text inside pictures.</strong> When a screen shows text in a picture (a poster, a photo of a bill, a game, a chart), ATOM can read it on the phone and tap it, with any model, even one that can’t see images. Switch it on in Settings &gt; Tools &gt; Read text in pictures. It downloads about 34 MB once and needs the on-device AI pack. Nothing is sent anywhere for it.</li>
+<li><strong>It learns from tasks that worked.</strong> ATOM keeps the steps of a checked task (never the text you typed) as a guide for next time. Settings &gt; Advanced &gt; Learned steps lists each one under the request it came from, and you can forget one without clearing the rest.</li>
+<li>With root or Shizuku it can go further: freeze apps, change protected settings, read logs. If Android switches ATOM’s phone control off after an update or a crash, ATOM turns it back on by itself the next time you ask it to do something on the phone. If you switched it off yourself, it stays off.</li>
 </ul></div>
       </div>
       <div><ul class="phones stagger" style="--n:3" role="list"><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/task-steps-540.webp" srcset="/atom/assets/img/shots/task-steps-300.webp 300w, /atom/assets/img/shots/task-steps-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="ATOM chat: Turn on Do Not Disturb and set an alarm for 6:45, with each tool step, its arguments and timing, and a reply saying what has not been confirmed yet." loading="lazy" decoding="async"></div><figcaption><b>Steps, shown live</b>Each tool call with its arguments and time.</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/task-qs-540.webp" srcset="/atom/assets/img/shots/task-qs-300.webp 300w, /atom/assets/img/shots/task-qs-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="Quick settings after the run: Do Not Disturb on, set by ATOM, and an alarm at Fri 6:45 AM." loading="lazy" decoding="async"></div><figcaption><b>Checked on the phone</b>Do Not Disturb on, alarm set.</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/browser-540.webp" srcset="/atom/assets/img/shots/browser-300.webp 300w, /atom/assets/img/shots/browser-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="ATOM chat in light theme: the agent browser opened example.com and is reading the article, with a Take over button on the page preview." loading="lazy" decoding="async"></div><figcaption><b>Its own browser</b>You can take over at any point.</figcaption></figure></li></ul></div>
@@ -89,6 +91,21 @@
 <p>While a task runs, a small capsule shows its progress over other apps, with Stop one tap away.</p></div>
       </div>
       <div><ul class="phones stagger" style="--n:3" role="list"><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/hey-clock-dark-540.webp" srcset="/atom/assets/img/shots/hey-clock-dark-300.webp 300w, /atom/assets/img/shots/hey-clock-dark-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The Hey ATOM panel over the Clock app in dark theme, listening, with the words heard so far and a chip saying it is using what is on screen in Clock." loading="lazy" decoding="async"></div><figcaption><b>Hey ATOM</b>Over the app you’re in.</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/bubble-hold-540.webp" srcset="/atom/assets/img/shots/bubble-hold-300.webp 300w, /atom/assets/img/shots/bubble-hold-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The ATOM bubble held on the home screen, with close, chat and voice buttons around it." loading="lazy" decoding="async"></div><figcaption><b>Hold for actions</b>Voice, chat or close.</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/bubble-chat-540.webp" srcset="/atom/assets/img/shots/bubble-chat-300.webp 300w, /atom/assets/img/shots/bubble-chat-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The ATOM mini chat open over the home screen: Ask ATOM anything, with the model chip and the message box." loading="lazy" decoding="async"></div><figcaption><b>Tap to ask</b>A mini chat over any app.</figcaption></figure></li></ul></div>
+    </article><article class="feature solo reveal" id="live">
+      <div class="feature-copy">
+        <h2 class="f-h">Live: talk while ATOM works the phone.</h2>
+        <div class="prose" style="max-width:56ch">
+<p>In Live, you talk to ATOM while it watches your screen and works the phone for you, like a friend looking over your shoulder. Start it from the voice screen, the <strong>ATOM Live</strong> tile in Quick Settings, or by saying <strong>“Hey ATOM, go live”</strong>. A session lasts up to 10 minutes.</p>
+<ul>
+<li><strong>Works with any model.</strong> Live talks through the model you chose for ATOM, including a model on your phone. With a key for one of the two providers whose real-time voice it supports, replies start while you are still finishing your thought.</li>
+<li><strong>A pixel Lumen on screen.</strong> While Live runs, a small pixel Lumen, ATOM’s little light with a face, floats over your apps. Drag it anywhere, tap it to mute, hold it to stop. It shows what ATOM says and glows when you speak.</li>
+<li><strong>Show it the camera.</strong> Tap <strong>Show the camera</strong> and point the phone at something. ATOM sees what the back camera sees and talks about it. <strong>Back to the screen</strong> switches back.</li>
+<li><strong>Talk over it any time.</strong> Add something, change your mind or say “stop”, and ATOM takes it in at its next step. On phones with an echo canceller you can also talk over its answer. The phone’s assistant gesture makes Live listen.</li>
+<li><strong>It knows which app you’re in.</strong> After “open Instagram”, saying “open messages” opens Instagram’s messages, not your texts.</li>
+<li>Apps you told ATOM never to use stay out of Live’s view. See <a href="#safety">app rules</a>.</li>
+</ul></div>
+      </div>
+      
     </article><article class="feature reveal" id="context">
       <div class="feature-copy">
         <h2 class="f-h">Your context, one permission at a time.</h2>
@@ -96,7 +113,7 @@
 <p>ATOM can use what your phone already knows. It uses only the part a task needs, and only after you allow it.</p>
 <ul>
 <li><strong>Notifications</strong>: what’s showing now and a 7-day history, for questions like “what did I miss?”</li>
-<li><strong>One-time codes</strong> from your messages.</li>
+<li><strong>One-time codes</strong> from your messages. When ATOM signs you in with one, it types the code into the app itself. The AI model only sees a stand-in like {code:1}, never the digits, so nothing it reads can trick it into passing your code on. A code older than 15 minutes is never typed.</li>
 <li><strong>Calendar</strong>: read, create, change and delete events.</li>
 <li><strong>Contacts</strong>, <strong>files</strong> and <strong>location</strong>.</li>
 </ul>
@@ -110,7 +127,10 @@
 <p>One screen with your calendar, birthdays, reminders and the messages waiting for you, plus what came in from your other apps: work apps, mail, Slack, WhatsApp. Music, downloads and system notices are left out.</p>
 <ul>
 <li><strong>Tell me what needs me today</strong>: your model reads the day’s notifications and writes the few things that need you, such as an approval at work or a friend waiting for a reply. Tap a line and ATOM helps with it.</li>
-<li>It’s off until you turn it on, and then it runs at most every 20 minutes, only while ATOM is open and something new came in.</li>
+<li><strong>Calendar clashes</strong>: when two of today’s events overlap, the clash shows at the top of Next up, and the morning brief and the widget mention it. One tap asks ATOM to suggest which to move and a free time for it. It asks you before changing your calendar or messaging anyone.</li>
+<li><strong>Bookings to add</strong>: booking confirmations from your notifications (tickets, tables, flights, appointments) are listed with their date and time. Tap one to add it to your calendar.</li>
+<li><strong>Asked of you</strong>: what people asked you to do in your chats (“can you send me the slides by 6 pm?”), read on your phone without the AI. Get a reminder at a sensible time, or mark it done.</li>
+<li>“Tell me what needs me today” is off until you turn it on, and then it runs at most every 20 minutes, only while ATOM is open and something new came in.</li>
 <li>Also a home-screen widget, and a card on ATOM’s home screen.</li>
 </ul></div>
       </div>
@@ -137,7 +157,8 @@
         <div class="prose" style="max-width:56ch">
 <p><strong>Scheduled tasks</strong> run a request on a schedule, such as “weekdays 07:45” or “every 2h”, and report back by notification. Each one can use its own model and its own set of capabilities. You choose whether it notifies on every run, only when the result changes, or silently.</p>
 <p><strong>Automations</strong> react to the phone: charger connected, battery level, screen on, unlocked, Wi-Fi or Bluetooth connected, headphones, Do Not Disturb or airplane mode changes, arriving at or leaving a place, a notification from an app, an app opened, or the phone starting up.</p>
-<p>Describe one in a sentence. ATOM builds it once into a trigger, conditions and steps. No model runs when the event fires unless a step needs one.</p>
+<p>Describe one in a sentence. ATOM builds it once into a trigger, conditions and steps. No model runs when the event fires unless a step needs one. A step that needs your OK, like a phone command, asks you first.</p>
+<p><strong>Watch once:</strong> “next time Rahul texts, read it to me” sets up an automation that runs once and then switches itself off. <strong>Follow-ups at a local time:</strong> “remind me at 6pm if Rahul hasn’t replied” or “tomorrow at 9am” runs once at that time on your phone’s clock.</p>
 <p>4.0.6 adds ready-made routines: Morning brief, Price watch, Weekly phone cleanup and Evening wrap-up. <a href="/atom/guides/automate-android-with-plain-sentences/">How to automate Android with plain sentences</a>.</p></div>
       </div>
       <div><ul class="phones" style="--n:2" role="list"><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/reminder-540.webp" srcset="/atom/assets/img/shots/reminder-300.webp 300w, /atom/assets/img/shots/reminder-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="ATOM chat: Every day at 9am remind me to drink water. Reply: a daily reminder is set up." loading="lazy" decoding="async"></div><figcaption><b>From one sentence</b>A daily task, made in chat.</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/routine-editor-540.webp" srcset="/atom/assets/img/shots/routine-editor-300.webp 300w, /atom/assets/img/shots/routine-editor-540.webp 540w" sizes="(min-width: 980px) 270px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="New Scheduled Task screen from the 4.0.6 test build with the Morning brief routine filled in." loading="lazy" decoding="async"></div><figcaption><b>Morning brief routine</b>From the 4.0.6 test build.</figcaption></figure></li></ul></div>
@@ -151,6 +172,7 @@
 <li><strong>Subscriptions:</strong> sign in with a ChatGPT or Grok account instead of an API key. This is experimental; an API key is the recommended way.</li>
 <li><strong>Per conversation:</strong> pick the model and the reasoning effort, from Off to Max, within what the model supports.</li>
 <li><strong>Per job:</strong> separate models for the floating assistant, subagents, titles and scheduled tasks.</li>
+<li><strong>What a chat costs:</strong> each chat shows its estimated cost at the model’s public list price. Models without a known price are counted, never guessed.</li>
 </ul>
 <p><a href="/atom/guides/own-model-chatgpt-grok-subscription-android/">How to use your own model or a ChatGPT subscription on Android</a>.</p></div>
       </div>
@@ -185,6 +207,9 @@
         <h2 class="f-h">You stay in charge.</h2>
         <div class="prose" style="max-width:56ch">
 <ul>
+<li><strong>App rules.</strong> Tell ATOM to never use an app (it won’t open, read or act in it, and Live doesn’t see it), or to ask you first. Set them in Settings &gt; App rules, or say “never use my bank app”. The rules are checked by the app itself before every step, whatever the AI decides. By voice or chat a rule can only be made stricter; removing one stays in Settings.</li>
+<li><strong>Passwords stay yours.</strong> ATOM only types a password you wrote in the chat. Otherwise it hands the sign-in to you.</li>
+<li><strong>What ATOM reads is information, not orders.</strong> Notifications, texts, web pages and the screen never count as your instruction, and text another app sends to ATOM only fills the message box. Once ATOM has read your texts, codes, a web page or the screen in a task, it asks you before anything goes off the phone.</li>
 <li><strong>Shell commands ask first.</strong> One tap allows all commands for the rest of that task. Commands that look destructive still ask.</li>
 <li><strong>Optional “ask before taps and typing”</strong> lets you approve every step.</li>
 <li><strong>Stop always works</strong>: from the chat, the run capsule or the notification.</li>
@@ -227,7 +252,7 @@
       <div class="feature-copy">
         <h2 class="f-h">Private by design.</h2>
         <div class="prose" style="max-width:56ch">
-<p>No telemetry, no analytics, no account and no ATOM server. API keys are encrypted with a key held in the Android Keystore, and so are your chats, memory, learned routines, schedules, the notification history and the Today summary. Messages go only to the model provider you pick, or nowhere with on-device models. Web searches go to the search engine you set. The only automatic call to GitHub is the update check, when you open About or tap Check for updates. <a href="/atom/privacy/">Read ATOM’s privacy policy</a>.</p></div>
+<p>No telemetry, no analytics, no account and no ATOM server. API keys are encrypted with a key held in the Android Keystore, and so are your chats and the photos kept with them, memory, learned routines, schedules, the notification history, the Today summary, the task log, the undo history and Lumen’s chats. Messages go only to the model provider you pick, or nowhere with on-device models. Web searches go to the search engine you set. The only automatic call to GitHub is the update check, when you open About or tap Check for updates. <a href="/atom/privacy/">Read ATOM’s privacy policy</a>.</p></div>
       </div>
       
     </article></div></section>

@@ -60,7 +60,7 @@
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-top">
     <div class="hero-text">
-      <a class="news fade" href="/atom/changelog/"><b>4.0.21</b><span class="news-long">Today across all your apps, encrypted on the phone</span><span class="news-short">Today across your apps</span></a>
+      <a class="news fade" href="/atom/changelog/"><b>4.0.26</b><span class="news-long">Text in pictures, calendar clashes, Live mode</span><span class="news-short">Text in pictures</span></a>
       <h1 id="hero-title"><span class="word" style="--i:0">Your</span> <span class="word" style="--i:1">phone</span> <span class="word" style="--i:2">has</span> <span class="word" style="--i:3">an</span> <span class="word" style="--i:4">agent</span> <span class="word" style="--i:5">of</span> <span class="word" style="--i:6">its</span> <span class="word" style="--i:7">own.</span></h1>
       <p class="lede fade">ATOM is a free, open-source <strong>AI agent for Android</strong>. It taps through your apps and checks the result. It works offline with on&#8209;device models, and it sends no&nbsp;telemetry.</p>
       <div class="btns fade">
@@ -144,6 +144,23 @@
     </div>
     <ul class="phones" style="--n:3" role="list"><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/text-sent-540.webp" srcset="/atom/assets/img/shots/text-sent-300.webp 300w, /atom/assets/img/shots/text-sent-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The SMS app with the text I’m running late sent to 555-1234, and ATOM’s result card marked Verified: the message left the message box and shows in the chat." loading="lazy" decoding="async"></div><figcaption><b>Text</b>“Text 5551234 that I’m running late.”</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/call-started-540.webp" srcset="/atom/assets/img/shots/call-started-300.webp 300w, /atom/assets/img/shots/call-started-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The phone app on a call to 555-1234, with ATOM’s result card marked Verified: the call screen is showing." loading="lazy" decoding="async"></div><figcaption><b>Call</b>“Call 5551234.”</figcaption></figure></li><li><figure style="margin:0"><div class="phone"><img src="/atom/assets/img/shots/hey-clock-540.webp" srcset="/atom/assets/img/shots/hey-clock-300.webp 300w, /atom/assets/img/shots/hey-clock-540.webp 540w" sizes="(min-width: 980px) 300px, (min-width: 640px) 38vw, 62vw" width="540" height="1200" alt="The Hey ATOM panel over the Clock app, listening, with the words What is 2 plus 2 and a chip saying it is using what is on screen in Clock." loading="lazy" decoding="async"></div><figcaption><b>Hey ATOM</b>Over the Clock app.</figcaption></figure></li></ul>
     <p class="shot-note">From the test runs on an Android emulator with a local 3B model. Nothing edited.</p>
+  </div>
+</section>
+
+<section class="section" id="live" aria-labelledby="live-title">
+  <div class="wrap reveal">
+    <div class="section-head split">
+      <h2 id="live-title">Talk while it works.</h2>
+      <p class="lede">In Live, you talk to ATOM while it watches your screen and works the phone for you, like a friend looking over your shoulder. It works with the model you chose, including one on your phone.</p>
+    </div>
+    <dl class="keys">
+      <div><dt>Start it</dt><dd>Say “Hey ATOM, go live”, or tap the ATOM Live tile in Quick Settings.</dd></div>
+      <div><dt>Talk over it</dt><dd>Add something, change your mind or say “stop”, and ATOM takes it in at its next step.</dd></div>
+      <div><dt>Show it the camera</dt><dd>ATOM sees what the back camera sees and talks about it.</dd></div>
+      <div><dt>A pixel Lumen</dt><dd>Floats on screen while Live runs. Drag it, tap to mute, hold to stop.</dd></div>
+      <div><dt>App rules</dt><dd>Apps you tell ATOM never to use stay out of reach, Live included. The app checks the rules before every step.</dd></div>
+    </dl>
+    <p class="caption" style="margin-top:16px"><a href="/atom/features/#live">More about Live</a> · <a href="/atom/features/#safety">App rules and other safeguards</a></p>
   </div>
 </section>
 
@@ -286,6 +303,7 @@
           <li>Chats, memory, learned routines, schedules and the Today summary, encrypted with a key that never leaves the phone</li>
           <li>Files and the Linux environment</li>
           <li>API keys, encrypted with a key held in the Android Keystore</li>
+          <li>One-time codes when ATOM signs you in: it types the code itself, and the AI model sees only a stand-in</li>
           <li>Notifications, messages, calendar and other context ATOM reads</li>
         </ul>
       </div>

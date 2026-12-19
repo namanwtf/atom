@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.21 brings Today across all your apps, a few lines on what needs you, encryption on the phone and Take photo in chat.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.26 brings text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.21 brings Today across all your apps, a few lines on what needs you, encryption on the phone and Take photo in chat.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.26 brings text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.21 brings Today across all your apps, a few lines on what needs you, encryption on the phone and Take photo in chat.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.26 brings text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -61,11 +61,110 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.26">
+      <header>
+        <h2>4.0.26</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">19 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Read text in pictures:</strong> when a screen shows text inside a picture (a poster, a photo of a bill, a game, a chart), ATOM can read it on your phone and tap it, with any model, even one that can’t see images. Switch it on in <strong>Settings &gt; Tools &gt; Read text in pictures</strong>. It downloads about 34 MB once and needs the on-device AI pack. Nothing is sent anywhere for it.</li>
+          <li><strong>Calendar clashes:</strong> when two of today’s events overlap, Today shows the clash at the top of Next up, and the morning brief and the widget mention it. One tap asks ATOM to suggest which to move and a free time for it. It asks you before changing your calendar or messaging anyone.</li>
+          <li><strong>See what ATOM learned:</strong> <strong>Settings &gt; Advanced &gt; Learned steps</strong> lists each set of steps ATOM remembered from a task, under the request it came from. Forget one without clearing the rest.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.25">
+      <header>
+        <h2>4.0.25</h2>
+        <p class="when">
+          <span class="caption">19 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Show Live the camera:</strong> in Live, tap <strong>Show the camera</strong> and point the phone at something. ATOM sees what the back camera sees and talks about it, with any model you chose. Tap <strong>Back to the screen</strong> to switch back.</li>
+          <li><strong>“Hey ATOM, go live”:</strong> say it after the wake word and Live starts straight away.</li>
+          <li><strong>Live with every model:</strong> Live works with whichever model you chose, including a model on your phone, not only the two providers whose real-time voice it uses.</li>
+          <li><strong>Talk over Live any time:</strong> while ATOM works, keep talking. Add something, change your mind or say “stop”, and ATOM takes it in at its next step. You can also talk over its answer on phones with an echo canceller, and your phone’s assistant gesture now makes Live listen instead of opening the typing panel.</li>
+          <li><strong>Live knows which app you are in:</strong> after “open Instagram”, saying “open messages” opens Instagram’s messages, not your texts.</li>
+          <li><strong>Watch once:</strong> “next time Rahul texts, read it to me” sets up an automation that runs once and then switches itself off.</li>
+          <li><strong>Follow-ups at a local time:</strong> “remind me at 6pm if Rahul hasn’t replied” or “tomorrow at 9am” runs once at that time on your phone’s clock.</li>
+          <li><strong>App rules by voice or chat:</strong> say “never use my bank app”. ATOM can only make a rule stricter this way; removing one stays in <strong>Settings &gt; App rules</strong>.</li>
+          <li><strong>Asked of you:</strong> Today lists what people asked you to do in your chats (“can you send me the slides by 6 pm?”), read on your phone without the AI. Tap the alarm to get a reminder at a sensible time, or mark it done.</li>
+          <li><strong>Recent apps stay private:</strong> while you have apps ATOM must never use, it doesn’t look at the recent apps screen, since it shows those apps’ last screens.</li>
+          <li><strong>Bookings to add:</strong> Today lists booking confirmations from your notifications (tickets, tables, flights, appointments) with their date and time. Tap one to add it to your calendar. Offers, cancellations and events already in your calendar are left out.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.24">
+      <header>
+        <h2>4.0.24</h2>
+        <p class="when">
+          <span class="caption">19 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Live mode:</strong> talk to ATOM while it watches your screen and works the phone for you, like a friend looking over your shoulder. Start it from the voice screen or the <strong>ATOM Live</strong> tile in Quick Settings. Sessions last up to 10 minutes.</li>
+          <li><strong>Live uses your model:</strong> Live talks through the model you chose for ATOM. With a key for one of the two providers whose real-time voice it supports, replies start while you are still finishing your thought.</li>
+          <li><strong>A pixel Lumen keeps you company:</strong> while Live runs, a small pixel Lumen floats on screen. Drag it anywhere, tap it to mute, hold it to stop. It shows what ATOM says and glows when you speak.</li>
+          <li><strong>App rules:</strong> tell ATOM to never use an app (it won’t open, read or act in it, and Live doesn’t see it), or to ask you first. <strong>Settings &gt; App rules</strong>. The rules are checked by the app itself before every step, whatever the AI decides.</li>
+          <li><strong>Phone control turns itself back on:</strong> if Android switches ATOM’s phone control off after an update or a crash, ATOM turns it back on by itself the next time you ask it to do something on the phone (needs Shizuku or root). If you switched it off yourself, it stays off.</li>
+          <li><strong>What a chat costs:</strong> each chat shows its estimated cost at the model’s public list price. Models without a known price are counted, never guessed.</li>
+          <li><strong>Passwords stay yours:</strong> ATOM only types a password you wrote in the chat. Otherwise it hands the sign-in to you.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.23">
+      <header>
+        <h2>4.0.23</h2>
+        <p class="when">
+          <span class="caption">17 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>One-time codes stay hidden from the AI:</strong> when ATOM signs you in with a code from your texts or notifications, it types the code into the app itself. The AI model only sees a stand-in like {code:1}, never the digits, so nothing it reads can trick it into passing your code on. Ask “what’s my code?” and ATOM still tells you. A code older than 15 minutes is never typed.</li>
+          <li><strong>What you type while ATOM works counts as yours:</strong> a name or number you type to “Hey ATOM” during a task counts as your own request. The screen sent along with it still counts as someone else’s words.</li>
+          <li><strong>Safe after a restart:</strong> texts or private data ATOM read before a restart still count when the task carries on, so it still asks before anything leaves the phone.</li>
+          <li><strong>Lumen’s story is never blanked:</strong> if the story can’t be opened for a moment, ATOM shows nothing, changes nothing and says so, instead of showing an empty story you might save over.</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="release" id="v4.0.22">
+      <header>
+        <h2>4.0.22</h2>
+        <p class="when">
+          <span class="caption">13 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Other apps can’t make ATOM act:</strong> text another app sends to ATOM (share, select text, or an app calling ATOM directly) only fills the message box. Nothing runs until you press Send.</li>
+          <li><strong>What ATOM reads is never your instruction:</strong> notifications, texts, web pages and the screen are information to ATOM, not orders. A name or number in them never counts as someone you asked to contact.</li>
+          <li><strong>Your data stays put unless you say so:</strong> once ATOM has read your texts, codes, a web page or the screen in a task, it asks you before anything goes off the phone, such as opening a link it made up, searching the web or saving to memory.</li>
+          <li><strong>Automations ask first:</strong> an automation step that needs your OK, like a phone command, no longer runs on its own. A notification’s text is never put into a command, and an automation asks before texting someone it only saw in a notification.</li>
+          <li><strong>Nothing lost to a hiccup:</strong> if the phone’s key store is briefly unavailable, ATOM shows your memory or a chat as unavailable for the moment instead of replacing it with a blank one. Deleting a chat or memory also removes its backup copies.</li>
+          <li><strong>More encrypted:</strong> photos kept with chats, the task log, undo history and Lumen’s chats, persona and story are now encrypted too.</li>
+          <li><strong>More phones keep ATOM running:</strong> battery-saver settings for MagicOS, One UI, OriginOS, HiOS, XOS and EMUI phones, so schedules and “Hey ATOM” keep working.</li>
+          <li><strong>“Call” calls:</strong> if the model stops without calling after you asked for a call, ATOM sends it back to make the call.</li>
+          <li><strong>Lumen has a new look:</strong> a warm little light with a face.</li>
+        </ul>
+      </div>
+    </article>
+
     <article class="release" id="v4.0.21">
       <header>
         <h2>4.0.21</h2>
         <p class="when">
-          <span class="status on">Current release</span>
           <span class="caption">10 December 2026</span>
         </p>
       </header>
