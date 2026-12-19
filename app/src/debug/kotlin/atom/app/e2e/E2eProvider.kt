@@ -297,6 +297,25 @@ class E2eProvider : ContentProvider() {
                 atom.app.today.MorningBrief.post(ctx)
                 "brief posted"
             }
+            // Learned steps: "learned_seed" saves one made-up routine (as if a checked task had taught it), "learned"
+            // prints how many are kept and their requests.
+            "learned_seed" -> {
+                val file = atom.app.agent.LearnedSteps.file(ctx)
+                val r = atom.app.agent.LearnedSteps.Routine(
+                    words = listOf("e2e", "clock", "timer"),
+                    apps = listOf("Clock"),
+                    steps = listOf("open the app Clock", "tap \"Timer\"", "tap \"Start\""),
+                    savedAt = System.currentTimeMillis(),
+                    request = "E2E open Clock and start a timer",
+                )
+                synchronized(atom.app.agent.LearnedSteps.lock) {
+                    atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
+                }
+                "seeded"
+            }
+            "learned" -> atom.app.agent.LearnedSteps.all(ctx).let { all ->
+                "count=${all.size} | " + all.joinToString("; ") { atom.app.agent.LearnedSteps.title(it) }.replace(',', ' ')
+            }
             // Reading text in pictures: "picture_text_on" switches it on (downloads the models), "picture_text_state"
             // prints the state, "picture_text" --arg WORDS draws WORDS as a picture and reads it back on the phone.
             "picture_text_on" -> {

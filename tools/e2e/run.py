@@ -3316,6 +3316,42 @@ def s_picture_text(res):
     res.check(app_alive(), "app alive")
 
 
+def s_learned_steps(res):
+    """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
+    steps, and its own button forgets just that one."""
+    log("  " + call("learned_seed"))
+    before = call("learned")
+    res.notes.append("kept: " + before[:200])
+    if not res.check("E2E open Clock and start a timer" in before, "a learned routine is kept"):
+        return
+    launch("settings-advanced", wait=4)
+    row = None
+    for _ in range(8):
+        row = find("^E2E open Clock and start a timer$")
+        if row:
+            break
+        sh("input swipe 540 1800 540 700 300")
+        time.sleep(1.5)
+    shot(f"e2e_{res.key}_learned")
+    if not res.check(row is not None, "Settings > Advanced lists it by its request"):
+        return
+    shown = on_screen()
+    res.check(any("Clock" in s and "Timer" in s for s in shown), "with its app and steps")
+    # The forget button sits on the same row: the button whose middle is level with the row's.
+    top, bottom = row[1], row[3]
+    buttons = [b for c, t, d, b in ui_nodes() if b and d == "Forget these steps" and b[1] <= (top + bottom) // 2 + 120 and b[3] >= top - 120]
+    if not res.check(bool(buttons), "it has its own Forget button"):
+        return
+    tap_bounds(buttons[0])
+    time.sleep(2)
+    after = call("learned")
+    res.notes.append("after: " + after[:200])
+    res.check("E2E open Clock and start a timer" not in after, "Forget removes that one")
+    res.check(find("^E2E open Clock and start a timer$") is None, "and it leaves the list")
+    sh("input keyevent KEYCODE_BACK")
+    res.check(app_alive(), "app alive")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3507,6 +3543,7 @@ SCENARIOS = [
     ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
+    ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3583,7 +3620,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 
