@@ -321,13 +321,15 @@ class E2eProvider : ContentProvider() {
                 }
                 canvas.drawText(words, 120f, 1200f, paint)
                 val started = System.nanoTime()
-                val lines = atom.app.ondevice.TextReading.readNow(bitmap)
+                // A slow test machine gets longer than a phone's budget; the stats show how long each stage took.
+                val lines = atom.app.ondevice.TextReading.readNow(bitmap, budgetMs = 120_000)
                 val ms = (System.nanoTime() - started) / 1_000_000
                 bitmap.recycle()
                 if (lines == null) {
                     "not ready"
                 } else {
-                    "read in $ms ms: " + lines.joinToString(" | ") { "${it.text} @${it.centerX};${it.centerY}" }.replace(',', ' ')
+                    ("read in $ms ms: " + lines.joinToString(" | ") { "${it.text} @${it.centerX};${it.centerY}" } +
+                        " || " + atom.app.ondevice.TextReading.lastStats()).replace(',', ' ')
                 }
             }
             else -> "unknown method $method"

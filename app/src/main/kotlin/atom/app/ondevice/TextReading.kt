@@ -121,7 +121,10 @@ object TextReading {
     }
 
     /** For the phone tests: reads [bitmap] now, loading the models if needed. Null when not ready. */
-    suspend fun readNow(bitmap: Bitmap): List<TextLine>? = reader.read(bitmap)
+    suspend fun readNow(bitmap: Bitmap, budgetMs: Long = READ_BUDGET_MS): List<TextLine>? = reader.read(bitmap, budgetMs)
+
+    /** What the last read did (stage times, boxes found, raw texts), for the phone tests. */
+    fun lastStats(): String = reader.stats()
 
     private val reader = PackReader()
 
@@ -132,7 +135,11 @@ object TextReading {
         private var textReader: TextReader? = null
         private var idle: Job? = null
 
-        override suspend fun read(bitmap: Bitmap): List<TextLine>? = withContext(Dispatchers.Default) {
+        override suspend fun read(bitmap: Bitmap): List<TextLine>? = read(bitmap, READ_BUDGET_MS)
+
+        fun stats(): String = textReader?.lastStats?.toString() ?: "not loaded"
+
+        suspend fun read(bitmap: Bitmap, budgetMs: Long): List<TextLine>? = withContext(Dispatchers.Default) {
             mutex.withLock {
                 idle?.cancel()
                 val r = textReader ?: open() ?: return@withLock null
@@ -141,8 +148,8 @@ object TextReading {
                 val pixels = IntArray(w * h)
                 bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
                 val started = System.nanoTime()
-                val lines = r.read(pixels, w, h, deadlineNanos = started + READ_BUDGET_MS * 1_000_000)
-                Log.i(TAG, "read ${lines.size} lines from ${w}x$h in ${(System.nanoTime() - started) / 1_000_000} ms")
+                val lines = r.read(pixels, w, h, deadlineNanos = started + budgetMs * 1_000_000)
+                Log.i(TAG, "read ${lines.size} lines from ${w}x$h in ${(System.nanoTime() - started) / 1_000_000} ms: ${r.lastStats}")
                 idle = scope.launch {
                     delay(IDLE_MS)
                     close()

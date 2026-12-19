@@ -39,6 +39,29 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
         require(vocabulary.size == VOCABULARY) { "the vocabulary has ${vocabulary.size} entries, not $VOCABULARY" }
     }
 
+    /** What the last [read] did, for the phone tests and the log: how long each stage took and what it found. */
+    class Stats {
+        var tiles = 0
+        var detectMs = 0L
+        var detectMax = 0f
+        var rawBoxes = 0
+        var boxes = 0
+        var recognized = 0
+        var recognizeMs = 0L
+        var stoppedEarly = false
+        val texts = ArrayList<String>()
+
+        override fun toString(): String =
+            "tiles=$tiles detect=${detectMs}ms max=${"%.2f".format(java.util.Locale.US, detectMax)} boxes=$rawBoxes/$boxes " +
+                "recognized=$recognized in ${recognizeMs}ms early=$stoppedEarly texts=${texts.take(8)}"
+    }
+
+    @Volatile
+    var lastStats: Stats = Stats()
+        private set
+
+    private var stats = Stats()
+
     private val detIn = FloatArray(3 * DET_SIDE * DET_SIDE)
     private val detOut = FloatArray(DET_SIDE * DET_SIDE)
     private val recIn = FloatArray(3 * REC_HEIGHT * REC_WIDTH)
@@ -61,12 +84,21 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
         // Less a hair, so 1080 x (640 / 1080) is 640, not 641 by rounding.
         val scaledW = ceil(width * scale - 0.01f).toInt()
         val scaledH = ceil(height * scale - 0.01f).toInt()
+        stats = Stats()
         val boxes = ArrayList<Box>()
         for (ty in tileStarts(scaledH)) for (tx in tileStarts(scaledW)) {
-            if (System.nanoTime() > deadlineNanos) break
+            if (System.nanoTime() > deadlineNanos) {
+                stats.stoppedEarly = true
+                break
+            }
             fillDetector(image, scale, tx, ty)
+            val t0 = System.nanoTime()
             models.detect(detIn, detOut)
+            stats.detectMs += (System.nanoTime() - t0) / 1_000_000
+            stats.tiles++
+            for (v in detOut) if (v > stats.detectMax) stats.detectMax = v
             for (b in Boxes.find(detOut, DET_SIDE, DET_SIDE)) {
+                stats.rawBoxes++
                 // Back to the picture's pixels.
                 val l = ((b.left + tx) / scale).toInt().coerceIn(0, width - 1)
                 val t = ((b.top + ty) / scale).toInt().coerceIn(0, height - 1)
@@ -76,11 +108,17 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
             }
         }
         val lines = ArrayList<TextLine>()
-        for (box in Boxes.order(Boxes.merge(boxes))) {
-            if (lines.size >= maxLines || System.nanoTime() > deadlineNanos) break
+        val merged = Boxes.order(Boxes.merge(boxes))
+        stats.boxes = merged.size
+        for (box in merged) {
+            if (lines.size >= maxLines || System.nanoTime() > deadlineNanos) {
+                stats.stoppedEarly = stats.stoppedEarly || lines.size < maxLines
+                break
+            }
             val read = readBox(image, box) ?: continue
             lines += read
         }
+        lastStats = stats
         return lines
     }
 
@@ -140,8 +178,12 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
                 recIn[2 * plane + i] = ((c shr 16 and 0xFF) - 127.5f) / 127.5f
             }
         }
+        val t0 = System.nanoTime()
         models.recognize(recIn, recOut)
+        stats.recognizeMs += (System.nanoTime() - t0) / 1_000_000
+        stats.recognized++
         val (text, confidence) = Ctc.decode(recOut, REC_STEPS, vocabulary)
+        if (stats.texts.size < 20) stats.texts += "$text:${(confidence * 100).roundToInt()}"
         return if (text.isEmpty()) null else Read(text, confidence)
     }
 
