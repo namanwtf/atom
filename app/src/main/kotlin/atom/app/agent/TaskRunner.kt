@@ -898,6 +898,12 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         private val pendingAttachments = ArrayDeque<List<Attachment>>()
 
+        /**
+         * A request the user spoke (voice chat, Live): they wait in real time, so the phone is worked at the quick
+         * pace ([atom.ui.feature.PhonePace]) and the run answers without the end-of-task check.
+         */
+        private val spoken: Boolean get() = request.source == RunSource.Voice && request.regenerate == null
+
         /** The learned steps this run was given as a hint, if any: a failed run counts against them. */
         private var learnedInUse: LearnedSteps.Routine? = null
 
@@ -917,6 +923,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             var subagentWatch: Job? = null
             try {
                 prepare()
+                if (spoken) atom.ui.feature.PhonePace.startQuick(runId)
                 refreshHolds()
                 val settings = graph.settings.current()
                 val (saved, fallbackNotice) = selectionFor(conversation)
@@ -1007,6 +1014,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     // A tiny model is no judge of its own work and has no room for one more request: its phone actions
                     // are still checked, without the end-of-task check.
                     .let { c -> if (tiny) c.copy(maxSteps = minOf(c.maxSteps, TinyModel.MAX_STEPS), verify = c.verify.copy(finalCheck = false)) else c }
+                    // A spoken request has the user waiting: no extra end-of-task model call and no send-back to check
+                    // again before ATOM answers. Each action is still checked on the phone, and an unconfirmed one is
+                    // still reported as such; approvals are unchanged.
+                    .let { c -> if (spoken) c.copy(verify = c.verify.copy(finalCheck = false, maxNudges = 0)) else c }
                     .copy(contextWindow = window, autoCompact = autoCompact)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
@@ -1027,7 +1038,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         onDemandTools = loadout.loader != null,
                     )
                 }
-                val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() } ?: basePrompt
+                val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() }
+                    ?: if (spoken && !tiny) basePrompt + "\n\n" + SystemPrompt.SPOKEN else basePrompt
                 // The clock time rides on the latest user message, so the system prompt (and the cached prefix) stays
                 // the same all day. Character chats keep their own framing.
                 // Steps that worked for a similar request before (LearnedSteps) go with this request only, as a hint.
@@ -1512,6 +1524,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         }
 
         private suspend fun finish() {
+            atom.ui.feature.PhonePace.end(runId)
             flushJob?.cancel()
             if (!::conversation.isInitialized) {
                 saved = false

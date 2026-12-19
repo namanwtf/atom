@@ -37,6 +37,15 @@ class SettleDetectorTest {
     }
 
     @Test
+    fun aQuickWaitHasItsOwnShorterCap() = runTest {
+        val d = SettleDetector()
+        val job = launch { while (true) { delay(100); d.signal() } }
+        assertFalse(d.awaitSettleDetailed(initialQuietMs = 250, capMs = 1_500).settled)
+        assertEquals(1500, currentTime)
+        job.cancel()
+    }
+
+    @Test
     fun eventsBeforeTheCallDoNotCount() = runTest {
         val d = SettleDetector()
         repeat(5) { d.signal() }

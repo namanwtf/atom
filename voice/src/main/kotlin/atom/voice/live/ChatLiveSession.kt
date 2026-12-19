@@ -47,6 +47,8 @@ internal class ChatLiveSession(private val context: Context) {
             context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true,
             turnContext = { LiveCamera.turnContext() ?: appContext() },
             listenWhileWorking = true,
+            // A second of quiet sends the words: Live answers sooner, and anything said after joins the run.
+            maxPauseMs = LIVE_PAUSE_MS,
         )
         Live.talker = { child.launch(kotlinx.coroutines.Dispatchers.Main.immediate) { chat.talkNow() } }
         Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS, realtime = false))
@@ -110,5 +112,6 @@ internal class ChatLiveSession(private val context: Context) {
         const val SHOWN_CHARS = 280
         const val RELISTEN_MS = 400L
         const val RELEASE_MS = 300L
+        const val LIVE_PAUSE_MS = 1_000L
     }
 }

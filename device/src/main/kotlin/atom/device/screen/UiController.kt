@@ -17,6 +17,7 @@ import atom.device.AccessibilityRestore
 import atom.device.AtomAccessibilityService
 import atom.device.ShellExecutor
 import atom.device.ShellTier
+import atom.ui.feature.PhonePace
 import atom.ui.feature.TapPointer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -932,12 +933,12 @@ internal object UiController {
      * reacted (or the expected app is in front), "submitted, unconfirmed" when nothing observable changed.
      */
     suspend fun outcome(svc: AccessibilityService, done: String, expectPackage: String? = null, verified: Boolean? = null): ToolResult {
-        val settle = Accessibility.settle.awaitSettleDetailed()
+        val settle = Accessibility.settle.awaitSettleDetailed(capMs = Pace.settleCap)
         var fg = foreground(svc)
         if (expectPackage != null && fg != expectPackage && Accessibility.taskActive) {
             fg = awaitForeground(svc, expectPackage, 4_000) ?: foreground(svc)
         }
-        val state = if (settle.settled) "screen settled" else "screen still changing after 3s"
+        val state = if (settle.settled) "screen settled" else "screen still changing after ${Pace.capText}"
         val result = when {
             verified == false -> "submitted, unconfirmed"
             expectPackage != null -> if (fg == expectPackage) "done" else "submitted, unconfirmed"
@@ -979,12 +980,12 @@ internal object UiController {
         // The look before must be steady: an app still coming to the front or loading (on a slow phone well after the
         // last action reported settled) would read as this action's effect. Two looks a quiet moment apart must agree
         // on what would count; until they do (at most STEADY_CAP_MS), the action waits.
-        val steadyBy = System.nanoTime() / 1_000_000 + STEADY_CAP_MS
+        val steadyBy = System.nanoTime() / 1_000_000 + Pace.steadyCap
         var aim = target?.invoke()
         var before = reading(svc, appsOnly, aim?.window)
         var steady = false
         while (true) {
-            Accessibility.settle.awaitSettleDetailed(initialQuietMs = STEADY_MS)
+            Accessibility.settle.awaitSettleDetailed(initialQuietMs = Pace.steady, capMs = Pace.settleCap)
             val nextAim = target?.invoke()
             val next = reading(svc, appsOnly, before?.target ?: nextAim?.window)
             steady = nextAim?.box == aim?.box && ActionCheck.steady(before, next, nextAim?.box)
@@ -997,18 +998,18 @@ internal object UiController {
         val ignored = if (appsOnly && before?.onSystem != true) ActionCheck.SYSTEM_UI else emptySet()
         var done = action()
         // A slow phone can take a second or two to show the first sign of a reaction (a new page starting).
-        var settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = REACT_MS)
+        var settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = Pace.react, capMs = Pace.settleCap)
         var seen = look(svc, appsOnly, before, aim, settle.changedApart(ignored), ignored)
         if (steady && seen.nothing && retry != null) {
             val again = retry()
             if (again != null) {
-                settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = REACT_MS)
+                settle = Accessibility.settle.awaitSettleDetailed(initialQuietMs = Pace.react, capMs = Pace.settleCap)
                 seen = look(svc, appsOnly, before, aim, settle.changedApart(ignored), ignored)
                 done = ActionCheck.describeRetry(done, again, seen.confirmed)
             }
         }
         val fg = foreground(svc)
-        val state = if (settle.settled) "screen settled" else "screen still changing after 3s"
+        val state = if (settle.settled) "screen settled" else "screen still changing after ${Pace.capText}"
         // A screen that never held still before the action: what changed cannot be told apart from what it was doing
         // anyway, so nothing is reported done (nor tried again: the action may have worked).
         val outcome = if (steady) ActionCheck.outcomeOf(seen) else ActionOutcome.Unconfirmed
@@ -1041,16 +1042,23 @@ internal object UiController {
     ): ActionCheck.Seen {
         val seen = ActionCheck.seen(before, reading(svc, appsOnly, before?.target), events, aim?.box)
         if (!seen.nothing) return seen
-        val more = Accessibility.settle.awaitSettleDetailed(initialQuietMs = STEADY_MS).changedApart(ignored)
+        val more = Accessibility.settle.awaitSettleDetailed(initialQuietMs = Pace.steady, capMs = Pace.settleCap).changedApart(ignored)
         return ActionCheck.seen(before, reading(svc, appsOnly, before?.target), events || more, aim?.box)
     }
 
-    /** How long the screen must be quiet between the two looks before an action, and how long it may take to get so. */
-    private const val STEADY_MS = 600L
-    private const val STEADY_CAP_MS = 3_000L
-
-    /** How long an action's first visible reaction may take (a new page starting on a slow phone). */
-    private const val REACT_MS = 2_500L
+    /**
+     * The waits of a checked action: how long the screen must be quiet between the two looks before it ([steady]) and
+     * how long it may take to get so ([steadyCap]), how long its first visible reaction may take ([react]: a new page
+     * starting on a slow phone), and the longest any one wait for a settled screen lasts ([settleCap]). A spoken
+     * request ([PhonePace.quick]) waits less: the user is waiting in real time.
+     */
+    private object Pace {
+        val steady: Long get() = if (PhonePace.quick) 250L else 600L
+        val steadyCap: Long get() = if (PhonePace.quick) 1_200L else 3_000L
+        val react: Long get() = if (PhonePace.quick) 1_000L else 2_500L
+        val settleCap: Long get() = if (PhonePace.quick) 1_500L else 3_000L
+        val capText: String get() = if (PhonePace.quick) "1.5s" else "3s"
+    }
 
     /**
      * What [checked] compares. With [appsOnly]: the app windows (see [ActionCheck.Reading]) and the content of window

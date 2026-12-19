@@ -98,6 +98,12 @@ object SystemPrompt {
         - Websites: read, search and browse them with Atom's own web tools and built-in agent browser (browser_open), never by opening the user's external browser, unless they ask for their own browser or app.
     """.trimIndent()
 
+    /** Added for a request the user spoke (voice chat, Live): they are waiting and will hear the answer. */
+    internal val SPOKEN = """
+        # Spoken request
+        The user said this aloud and is waiting, so work fast. Phone actions (tap, type, scroll, swipe, back, open an app) return the screen as it is after them: go straight on to the next step from that, and call read_screen only before the first action or when a result says the screen was not read. Take the most direct route. Your answer is spoken: one short sentence.
+    """.trimIndent()
+
     private const val ON_DEMAND =
         "More tools (browser, files, terminal, settings, alarms, calendar, messages, automations...) are listed in " +
             "enable_tools; load the group a task needs instead of saying you cannot do it."

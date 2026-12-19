@@ -153,7 +153,8 @@ class GatedTool(val inner: Tool, val requires: Set<ToolSwitch>) : Tool by inner 
         // The user's per-app rules (never use / ask first), checked in code for every call. Runs normally check them
         // first in ToolGate, outside the timeout; an answer given there is remembered for the task, so no second ask.
         atom.device.apps.AppRules.check(inner, args, ctx)?.let { return it }
-        return inner.run(args, ctx)
+        // A spoken request gets the screen after each phone action with its result (no read_screen round trip).
+        return atom.device.screen.QuickScreen.after(spec.name, inner.run(args, ctx), ctx)
     }
 }
 
