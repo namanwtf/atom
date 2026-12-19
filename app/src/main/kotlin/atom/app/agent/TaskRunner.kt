@@ -530,6 +530,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     private fun learnedFile(): java.io.File = LearnedSteps.file(app)
 
+    /** The app [request] starts by opening, as a step ATOM takes itself, when its name is exactly an installed app's. */
+    private fun openingFor(request: TurnRequest, plain: Boolean, taken: Set<String>): atom.core.agent.Replay? {
+        if (!plain || request.regenerate != null || !learnsFrom(request.source) || !Accessibility.connected.value) return null
+        val name = atom.core.agent.OpenFirst.appName(request.prompt.orEmpty()) ?: return null
+        val labels = runCatching { atom.device.apps.AppResolver.launchableLabels(app) }.getOrNull() ?: return null
+        val label = atom.core.agent.OpenFirst.match(name, labels) ?: return null
+        return atom.core.agent.Replay.opening(label, taken)
+    }
+
     /** Keeps the steps of a finished run ([run]: its stored entries) for requests like [prompt]. */
     private fun learn(prompt: String, run: List<StoredMessage>) {
         val results = run.filter { it.kind == EntryKind.Message && it.message.role == Role.Tool }.associateBy { it.message.toolCallId }
@@ -1054,15 +1063,16 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // Nearly the same request as one that taught the steps: the steps that need nothing new run again
                 // without a model call for each, checked one by one; the model takes over at the first that does not
                 // work, or after the last.
-                val replay = learned
+                val taken = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet() + listOfNotNull(preloaded?.first?.id)
+                val learnedReplay = learned
                     ?.takeIf { Accessibility.connected.value && LearnedReplay.closeEnough(request.prompt.orEmpty(), it) }
-                    ?.let { r ->
-                        val taken = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet() + listOfNotNull(preloaded?.first?.id)
-                        atom.core.agent.Replay.of(r.steps, taken)
-                    }
+                    ?.let { r -> atom.core.agent.Replay.of(r.steps, taken) }
+                // Without learned steps, a request that starts by opening an installed app by its name ("Open the
+                // Settings app and ...") gets that app opened before the model's first call.
+                val replay = learnedReplay ?: openingFor(request, character == null, taken)
                 // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
-                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { replay == null }?.let(LearnedSteps::hint))
+                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
                 } else {
                     history.messages
                 }

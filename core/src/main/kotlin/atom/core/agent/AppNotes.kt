@@ -7,7 +7,7 @@ package atom.core.agent
  */
 object AppNotes {
     private val NOTE = Regex(
-        """^\[(Current time:|Steps that worked for a similar request|ATOM repeated steps that worked|What was on screen when the user said)[^\n]*(\n[^\n]*)*]$""",
+        """^\[(Current time:|Steps that worked for a similar request|ATOM repeated steps that worked|ATOM opened |ATOM tried to open |What was on screen when the user said)[^\n]*(\n[^\n]*)*]$""",
     )
 
     /** [answer] without whole paragraphs that are one of the app's own notes; unchanged when nothing else is left. */

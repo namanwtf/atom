@@ -542,8 +542,7 @@ class Agent(
         }
         if (done.isEmpty()) return
         // What came next last time: the steps not replayed (after a failed one, that one is retried by the model).
-        val next = replay.steps.drop(done.size).map { it.second } + replay.rest
-        append(state, ChatMessage.user(Replay.note(done, replay.steps.size, next)).copy(midTurn = true), MessageInfo(internal = true))
+        append(state, ChatMessage.user(replay.noteAfter(done)).copy(midTurn = true), MessageInfo(internal = true))
     }
 
     /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */

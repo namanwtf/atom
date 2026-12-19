@@ -43,6 +43,9 @@ object AppResolver {
         Resolved(hit.app.label, hit.app.packageName, all.first { it.packageName == hit.app.packageName })
     }
 
+    /** The names of the apps on the home screen and in the app drawer (cached for a short while). */
+    fun launchableLabels(context: Context): List<String> = Apps.launchable(context).map { it.entry.label }
+
     fun requireSafeToStop(context: Context, pkg: String) {
         if (pkg == context.packageName) throw ControlError("ATOM will not freeze or stop itself.")
         if (pkg in protectedPackages) throw ControlError("$pkg is a core system component; freezing or stopping it would break the phone.")

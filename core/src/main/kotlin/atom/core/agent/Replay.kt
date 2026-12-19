@@ -18,7 +18,13 @@ class Replay(
     val steps: List<Pair<ToolCall, String>>,
     /** The steps that came after the replayable ones last time, for the model to follow ("type the text"...). */
     val rest: List<String> = emptyList(),
+    /** Not steps learned before: the app the request starts by naming, opened before the model's first call. */
+    val opening: Boolean = false,
 ) {
+    /** What the model is told after the steps ran ([done]: each step's wording, marked when it did not work). */
+    fun noteAfter(done: List<String>): String =
+        if (opening) openingNote(done) else note(done, steps.size, steps.drop(done.size).map { it.second } + rest)
+
     companion object {
         /** At most this many steps run without the model. */
         const val MAX_STEPS = 8
@@ -46,6 +52,29 @@ class Replay(
                 out += ToolCall(id, name, json) to step
             }
             return if (out.isEmpty()) null else Replay(out, steps.drop(out.size))
+        }
+
+        /**
+         * The request starts by opening [app] ("Open the Settings app and tap Network & internet"): ATOM opens it
+         * itself, so the model's first call is already about the rest of the request.
+         */
+        fun opening(app: String, taken: Set<String> = emptySet()): Replay? {
+            if (app.isBlank()) return null
+            val call = ToolCall(ToolCallIds.fresh(taken), "open_app", JsonObject(mapOf("app" to JsonPrimitive(app))).toString())
+            return Replay(listOf(call to "open the app $app"), opening = true)
+        }
+
+        fun openingNote(done: List<String>): String {
+            val step = done.firstOrNull().orEmpty()
+            val app = step.removePrefix("open the app ").removeSuffix(" (this one did not work)")
+            return if (step.endsWith("did not work)")) {
+                "[ATOM tried to open $app first for this request, without asking you, and it did not work; the result " +
+                    "above says why. Go on and finish the request another way; check the result before you answer.]"
+            } else {
+                "[ATOM opened $app first for this request, without asking you; the result above shows the screen now. " +
+                    "If that was the whole request, answer in a sentence. Otherwise go on from there and finish the " +
+                    "request; check the result before you answer.]"
+            }
         }
 
         /** Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. */
