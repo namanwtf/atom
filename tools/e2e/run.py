@@ -3230,6 +3230,10 @@ def s_app_rules_recents(res):
         time.sleep(3)
         h = call("app_hidden")
         res.check(h == "none", f"the home screen still is ({h})")
+        on_screen()
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml") or b""
+        xml = xml.decode("utf-8", "replace") if isinstance(xml, bytes) else xml
+        res.notes.append("home ids: " + " ".join(sorted(set(re.findall(r'resource-id="([^"]+)"', xml))))[:700])
     finally:
         call("app_rule", "com.android.settings|Settings|off")
         sh("input keyevent KEYCODE_HOME")
