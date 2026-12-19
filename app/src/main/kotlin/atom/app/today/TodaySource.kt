@@ -109,7 +109,7 @@ object TodaySource {
     suspend fun inputs(context: Context, seenAt: Long = TodayPrefs(context).seenAt): TodayInputs = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val now = System.currentTimeMillis()
-        sample?.let { return@withContext it(now).copy(seenAt = seenAt) }
+        sample?.let { return@withContext it(now).copy(seenAt = seenAt, bookingsHandled = TodayPrefs(app).bookingsHandled.toSet()) }
         val zone = ZoneId.systemDefault()
         val snapshot = runCatching { Automations.snapshot(app) }.getOrNull()
         val names = snapshot?.tasks.orEmpty().associate { it.id to it.name }

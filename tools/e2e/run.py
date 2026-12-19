@@ -3125,6 +3125,39 @@ def s_today_apps(res):
         call("today_sample", "off")
 
 
+def s_today_bookings(res):
+    """zv. Today's bookings, with clearly fake sample data: a table booked for tomorrow at 8 pm is read from its
+    notification without a model and listed under Bookings to add; hiding it keeps it hidden."""
+    call("today_sample", "on")
+    try:
+        out = call("today")
+        res.notes.append(f"today: {out[:300]}")
+        res.check("bookings=Table booked (sample)" in out, "the booking is in Today's data")
+        launch("today", wait=4)
+        seen = set(on_screen())
+        for _ in range(5):
+            if "Bookings to add" in seen and any(s.startswith("Table booked") for s in seen):
+                break
+            sh("input swipe 540 1800 540 600 300")
+            time.sleep(1.5)
+            seen.update(on_screen())
+        shot(f"e2e_{res.key}_bookings")
+        res.check("Bookings to add" in seen, "the Bookings to add section shows")
+        res.check(any(s.startswith("Table booked") for s in seen), "with the table")
+        res.check(any(("Tomorrow" in s or "Today" in s) and ("20:00" in s or "8:00" in s) for s in seen), "for tomorrow at 8 pm")
+        hide = find("^Not a booking, hide it$")
+        if not res.check(hide is not None, "it can be hidden"):
+            return
+        tap_bounds(hide)
+        time.sleep(2)
+        out = call("today")
+        res.check("Table booked" not in out.split("bookings=", 1)[-1].split(" | ", 1)[0], "hidden, it stays out of Today")
+        launch(wait=4)
+        res.check(app_alive(), "app alive")
+    finally:
+        call("today_sample", "off")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3306,6 +3339,7 @@ SCENARIOS = [
     # Optional until the emulator image's SMS app is known to start without a first-run screen in the way.
     ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
+    ("zv", "Today: a booking notification is offered for the calendar, and can be hidden", s_today_bookings),
     # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
     ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
     # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
@@ -3389,7 +3423,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 40, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

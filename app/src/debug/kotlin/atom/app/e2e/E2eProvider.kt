@@ -272,7 +272,8 @@ class E2eProvider : ContentProvider() {
                 val (_, m) = atom.app.today.TodaySource.model(ctx)
                 // Chats first, without previews: the e2e runner reads the result up to the first comma.
                 "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | apps=" + m.apps.joinToString("; ") { "${it.app} (${it.count})" } +
-                    " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } + " | " + atom.app.today.BriefText.title(m)
+                    " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } +
+                    " | bookings=" + m.bookings.joinToString("; ") { it.title.replace(',', ' ') } + " | " + atom.app.today.BriefText.title(m)
             }
             "today_brief" -> runBlocking(Dispatchers.IO) {
                 atom.app.today.MorningBrief.post(ctx)
