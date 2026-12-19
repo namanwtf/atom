@@ -411,6 +411,11 @@ class Agent(
                         append(state, ChatMessage.user(Verification.nudge(f.why)).copy(midTurn = true), MessageInfo(internal = true))
                         continue
                     }
+                    is Finish.Continue -> {
+                        record(state, turn, internal = true)
+                        append(state, ChatMessage.user(f.note).copy(midTurn = true), MessageInfo(internal = true))
+                        continue
+                    }
                     is Finish.Final -> {
                         turn = turn.copy(text = f.text)
                         taskVerdict = f.verdict
@@ -579,11 +584,17 @@ class Agent(
 
         /** What that check said; it still counts while no new action came after it. */
         var lastCheck: TaskVerdict? = null
+
+        /** The model was already sent back once for ending on a step it only announced ([PendingStep]). */
+        var announced = false
     }
 
     private sealed interface Finish {
         /** Send the model back to check and retry; [why] says what is unconfirmed. */
         data class Again(val why: String) : Finish
+
+        /** Send the model back with [note] as it stands: its answer only announced the next step. */
+        data class Continue(val note: String) : Finish
 
         /** The answer to end with (a plain note added when it claims more than was checked) and the verdict. */
         data class Final(val text: String, val verdict: TaskVerdict?) : Finish
@@ -606,6 +617,10 @@ class Agent(
     ): Finish {
         // The app's own notes on the request (time, learned steps) never end up in what the user reads.
         val answer = AppNotes.stripEchoes(raw)
+        if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.announced(answer)) {
+            checks.announced = true
+            return Finish.Continue(PendingStep.NOTE)
+        }
         val policy = config.verify
         if (!policy.enabled || !checks.ledger.acted) return Finish.Final(answer, null)
         val retry = canRetry && checks.nudges < policy.maxNudges
