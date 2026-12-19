@@ -10,7 +10,7 @@ object PendingStep {
     private val SAYS = Regex(
         """\b(?:I will|I'll|I am going to|I'm going to|we will|we'll|let me|let's|next,? I(?:'ll| will)?|now I(?:'ll| will)?|I need to|I should)\s+""" +
             """(?:now\s+|then\s+|next\s+|first\s+|go ahead and\s+)?""" +
-            """(?:tap|click|press|open|type|enter|scroll|swipe|navigate|go to|go back|select|search|choose|turn|switch|toggle|find)\b""",
+            """(?:tap|click|press|open|type|enter|scroll|swipe|navigate|go to|go back|select|search|choose|turn|switch|toggle|find|read the screen|look at the screen|check the screen)\b""",
         RegexOption.IGNORE_CASE,
     )
     /** A sentence that narrates a step as under way: "Tapping on Network & internet in Settings." */

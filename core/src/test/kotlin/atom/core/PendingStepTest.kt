@@ -35,6 +35,7 @@ class PendingStepTest {
             "I need to tap the Save button.",
             "Tapping on \"Network & internet\" in Settings.",
             "Tapped the profile picture. Now we will go back to Settings. Please confirm.",
+            "Tapped \"Profile picture\" but the app may have changed the screen. Let's read the screen to see the actual state before proceeding.",
         ).forEach { assertTrue(PendingStep.announced(it), it) }
     }
 
