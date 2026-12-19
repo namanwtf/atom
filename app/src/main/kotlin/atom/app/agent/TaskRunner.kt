@@ -1058,8 +1058,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         val taken = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet() + listOfNotNull(preloaded?.first?.id)
                         atom.core.agent.Replay.of(r.steps, taken)
                     }
+                // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
-                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.let(LearnedSteps::hint))
+                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { replay == null }?.let(LearnedSteps::hint))
                 } else {
                     history.messages
                 }

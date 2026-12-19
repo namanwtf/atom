@@ -93,4 +93,21 @@ class ReplayTest {
         val note = engine.requests.first().messages.last().text
         assertTrue("did not work" in note && "stopped there" in note.lowercase(), note)
     }
+
+    @Test
+    fun theStepsAfterTheReplayGoToTheModel() {
+        val r = assertNotNull(Replay.of(listOf("open the app Notes", "tap \"New note\"", "type the text")))
+        assertEquals(listOf("type the text"), r.rest)
+        val note = Replay.note(listOf("open the app Notes", "tap \"New note\""), 2, r.rest)
+        assertTrue("Last time the steps went on: type the text" in note, note)
+    }
+
+    @Test
+    fun anAnswerDoesNotRepeatTheAppsOwnNotes() {
+        val echoed = "Network & internet is open.\n\n[Current time: 09:00]\n\n[Steps that worked for a similar request before: open the app Settings. Use them as a guide.]"
+        assertEquals("Network & internet is open.", atom.core.agent.AppNotes.stripEchoes(echoed))
+        assertEquals("Sure [this] stays.", atom.core.agent.AppNotes.stripEchoes("Sure [this] stays."))
+        // Nothing but a note: left as it is rather than an empty answer.
+        assertEquals("[Current time: 09:00]", atom.core.agent.AppNotes.stripEchoes("[Current time: 09:00]"))
+    }
 }

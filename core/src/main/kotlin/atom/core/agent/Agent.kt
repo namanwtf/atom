@@ -536,7 +536,9 @@ class Agent(
             done += label
         }
         if (done.isEmpty()) return
-        append(state, ChatMessage.user(Replay.note(done, replay.steps.size)).copy(midTurn = true), MessageInfo(internal = true))
+        // What came next last time: the steps not replayed (after a failed one, that one is retried by the model).
+        val next = replay.steps.drop(done.size).map { it.second } + replay.rest
+        append(state, ChatMessage.user(Replay.note(done, replay.steps.size, next)).copy(midTurn = true), MessageInfo(internal = true))
     }
 
     /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
@@ -596,12 +598,14 @@ class Agent(
     private suspend fun FlowCollector<AgentEvent>.finish(
         state: RunState,
         checks: Checks,
-        answer: String,
+        raw: String,
         specs: List<ToolSpec>,
         control: RunControl,
         canRetry: Boolean,
         mayCheck: Boolean,
     ): Finish {
+        // The app's own notes on the request (time, learned steps) never end up in what the user reads.
+        val answer = AppNotes.stripEchoes(raw)
         val policy = config.verify
         if (!policy.enabled || !checks.ledger.acted) return Finish.Final(answer, null)
         val retry = canRetry && checks.nudges < policy.maxNudges

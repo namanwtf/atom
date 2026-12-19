@@ -14,7 +14,11 @@ import kotlinx.serialization.json.JsonPrimitive
  * request, scrolling), and at the first step that fails or is not seen to work; the model takes over from there.
  * Pure, so it is unit-tested.
  */
-class Replay(val steps: List<Pair<ToolCall, String>>) {
+class Replay(
+    val steps: List<Pair<ToolCall, String>>,
+    /** The steps that came after the replayable ones last time, for the model to follow ("type the text"...). */
+    val rest: List<String> = emptyList(),
+) {
     companion object {
         /** At most this many steps run without the model. */
         const val MAX_STEPS = 8
@@ -41,7 +45,7 @@ class Replay(val steps: List<Pair<ToolCall, String>>) {
                 val json = JsonObject(args.mapValues { JsonPrimitive(it.value) }).toString()
                 out += ToolCall(id, name, json) to step
             }
-            return if (out.isEmpty()) null else Replay(out)
+            return if (out.isEmpty()) null else Replay(out, steps.drop(out.size))
         }
 
         /** Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. */
@@ -52,9 +56,10 @@ class Replay(val steps: List<Pair<ToolCall, String>>) {
         }
 
         /** What the model is told after the replay: what was done and that it goes on from there. */
-        fun note(done: List<String>, planned: Int): String =
+        fun note(done: List<String>, planned: Int, next: List<String> = emptyList()): String =
             "[ATOM repeated steps that worked for this request before, without asking you: " + done.joinToString("; ") +
                 ". " + (if (done.size < planned || done.last().endsWith("did not work)")) "It stopped there. " else "") +
+                (if (next.isNotEmpty()) "Last time the steps went on: " + next.joinToString("; ") + "; the app may look different now. " else "") +
                 "Each result above shows what happened. Go on from where the phone is now and finish the request; " +
                 "check the result before you answer.]"
     }
