@@ -432,6 +432,24 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             onCheckedChange = vm::setConfirmAct,
             icon = Icons.Rounded.PanTool,
         )
+        SettingsRows.PICTURE_TEXT -> {
+            val reading by atom.app.ondevice.TextReading.state.collectAsStateWithLifecycle()
+            SwitchRow(
+                title = stringResource(R.string.settings_picture_text),
+                summary = when (val st = reading) {
+                    atom.app.ondevice.TextReading.State.Off ->
+                        stringResource(R.string.settings_picture_text_off, atom.app.ondevice.TextReading.sizeBytes / 1_000_000)
+                    is atom.app.ondevice.TextReading.State.Downloading ->
+                        stringResource(R.string.settings_picture_text_downloading, (st.done * 100 / maxOf(1L, st.total)).toInt())
+                    atom.app.ondevice.TextReading.State.NeedsPack -> stringResource(R.string.settings_picture_text_pack)
+                    atom.app.ondevice.TextReading.State.Ready -> stringResource(R.string.settings_picture_text_ready)
+                    is atom.app.ondevice.TextReading.State.Failed -> st.reason
+                },
+                checked = reading !is atom.app.ondevice.TextReading.State.Off,
+                onCheckedChange = { on -> if (on) atom.app.ondevice.TextReading.enable() else atom.app.ondevice.TextReading.disable() },
+                icon = Icons.Rounded.Image,
+            )
+        }
         SettingsRows.SHELL_ACCESS -> {
             val tier by vm.shellTier.collectAsStateWithLifecycle()
             val good = tier == ShellTier.Root || tier == ShellTier.Shizuku

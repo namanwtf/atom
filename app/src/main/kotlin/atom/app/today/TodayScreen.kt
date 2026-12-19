@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -288,6 +289,18 @@ fun TodayScreen(
                         Nudge(Icons.Rounded.Event, stringResource(R.string.today_allow_calendar)) {
                             calendarAsk.launch(Manifest.permission.READ_CALENDAR)
                         }
+                    }
+                    m.clashes.forEach { c ->
+                        AtomRow(
+                            title = stringResource(R.string.today_clash, c.first, c.second),
+                            icon = Icons.Rounded.Warning,
+                            summary = stringResource(
+                                R.string.today_clash_summary,
+                                TodayFormat.clock(c.from, u.zone, u.use24h),
+                                TodayFormat.clock(c.until, u.zone, u.use24h),
+                            ),
+                            onClick = { onAsk(TodayPrompts.clash(c, u.zone, u.use24h)) },
+                        )
                     }
                     m.nextUp.forEach { e ->
                         val time = when {

@@ -29,6 +29,12 @@ interface OnDeviceEngines {
     fun wakeModels(packPath: String): WakeModelsLoad
 
     /**
+     * Loads the text-reading models ([TextShapes]) from the files at [detectorPath] and [recognizerPath]. Call off
+     * the main thread.
+     */
+    fun textModels(detectorPath: String, recognizerPath: String): TextModelsLoad
+
+    /**
      * Loads each native library of the pack and returns one line per library ("name: ok" or the error). For the
      * pack screen's diagnostics and CI; it costs a little memory, so it never runs on its own.
      */
@@ -84,4 +90,34 @@ object WakeShapes {
     const val MELSPEC_MODEL = "melspectrogram.tflite"
     const val EMBEDDING_MODEL = "embedding_model.tflite"
     const val CLASSIFIER_MODEL = "hey_atom.tflite"
+}
+
+/**
+ * The two text-reading models (PP-OCRv6 small, converted for LiteRT): a detector that marks where text is and a
+ * recognizer that reads one line. All pre- and post-processing is the app's ([atom.core.ocr.TextReader]); these only
+ * run the networks. Not thread-safe: one caller at a time.
+ */
+interface TextModels : AutoCloseable {
+    /** [input] = 3 x 640 x 640 floats (NCHW, normalized) -> [out] = 640 x 640 text probabilities. */
+    fun detect(input: FloatArray, out: FloatArray)
+
+    /** [input] = 3 x 48 x 640 floats (NCHW, normalized) -> [out] = 80 x [TextShapes.VOCABULARY] probabilities. */
+    fun recognize(input: FloatArray, out: FloatArray)
+
+    /** How the models run (the runtime path and threads), for the log and the phone tests. */
+    val info: String get() = ""
+}
+
+sealed interface TextModelsLoad {
+    class Ok(val models: TextModels) : TextModelsLoad
+    class Failed(val reason: String) : TextModelsLoad
+}
+
+/** Tensor sizes of the text-reading models, shared by the reader (core) and the models (pack). */
+object TextShapes {
+    const val DET_SIDE = 640
+    const val REC_HEIGHT = 48
+    const val REC_WIDTH = 640
+    const val REC_STEPS = 80
+    const val VOCABULARY = 18710
 }

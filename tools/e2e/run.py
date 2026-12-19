@@ -1324,31 +1324,42 @@ def s_screen_off_ui(res):
     w = Watch(known)
     freeze_clock()
     send_prompt("Open the Settings app, read its first screen and tell me three of the items listed there.")
-    run = first_activity(w, res.key)
+    # The screen goes off as soon as the run starts, before its first screen step: a quick model otherwise reads
+    # Settings before the screen is off and answers from that, with nothing left to wait for.
+    run = w.wait(120, res.key, until=lambda r: bool(r.get("active")))
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
-    calls_before = len(run.get("toolCalls", []))
     screen_off()
     waiting, note, lock_while_waiting = False, "", False
+    # Spinning means tool calls going on while the run says it waits for the unlock. Steps taken before the wait
+    # began (open_app needs no unlocked screen; a slow model may still be on its first step) are not spinning.
+    spin, prev_wait, prev_calls = 0, False, 0
     for _ in range(12):  # about a minute with the screen off
         time.sleep(5)
         st = state()
-        if st.get("screenWait"):
+        now = len((w.poll() or run).get("toolCalls", []))
+        wait_now = bool(st.get("screenWait"))
+        if wait_now and prev_wait:
+            spin += now - prev_calls
+        if wait_now:
             waiting = True
             lock_while_waiting = lock_while_waiting or task_wake_lock()
+        prev_wait, prev_calls = wait_now, now
         texts = notification_texts()
         if "unlocked" in texts:
             note = "Waiting for the screen to be unlocked"
     run = w.poll() or run
-    calls_off = len(run.get("toolCalls", [])) - calls_before
+    awake = "Awake" in sh("dumpsys power | grep -E 'mWakefulness='")
     phase_off = run["phase"]
-    res.notes.append(f"while off: phase {phase_off}, {calls_off} new tool calls, waiting={waiting}, notification: {note or '-'}")
+    res.notes.append(f"while off: phase {phase_off}, {spin} tool calls while waiting, waiting={waiting}, "
+                     f"screen awake at the end={awake}, notification: {note or '-'}")
     screen_on()
     launch(wait=2)
     run = w.wait(600, res.key)
     res.tools = names(run)
+    res.check(not awake, "the screen stayed off for the whole minute (nothing woke it)")
     res.check(phase_off != "Failed", "did not fail while the screen was off")
-    res.check(calls_off <= 2, f"did not spin while the screen was off ({calls_off} calls)")
+    res.check(spin == 0, f"did not spin while it waited ({spin} calls)")
     res.check(waiting, "waited for the screen to be unlocked")
     res.check(bool(note), "notification said it is waiting for the screen to be unlocked")
     res.check(not lock_while_waiting, "no task wake lock while it waited (the wait is woken by the unlock)")
@@ -2451,7 +2462,9 @@ def s_queue_message(res):
     freeze_clock()
     # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
     # Typing the second message steadily takes up to about 3 minutes there, so the first turn waits longer than that.
-    send_prompt("Use the wait tool to wait 60 seconds, then 60 seconds more, then 60 seconds more, then 60 seconds more, then reply with just the word DONE.")
+    # Spelled out tool by tool: a small model asked to "wait" loosely has gone on to tap around the phone instead.
+    send_prompt("Call the wait tool with seconds 60. Then call it again with seconds 60. Then again with seconds 60. "
+                "Then again with seconds 60. Use no other tool. Then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -2501,6 +2514,15 @@ def s_queue_message(res):
 
     # The slow runner can need several minutes per turn.
     end = time.time() + PACE.scale(900)
+    # The queue runs once the first task ends; say so apart, so a model that never finishes is not read as a lost queue.
+    while time.time() < end:
+        first = next((r for r in state().get("runs", []) if r["runId"] == first_id), None)
+        if first is None or not first["active"]:
+            break
+        time.sleep(POLL_S)
+    if not res.check(first is None or not first["active"], "the first task ended (the model finished its waits)"):
+        log(f"  first task still running: {(first or {}).get('phase')} tools {names(first or {})[:12]}")
+        return
     second = None
     while time.time() < end:
         cur = current()
@@ -3093,6 +3115,9 @@ def s_today_apps(res):
         res.notes.append(f"today: {out[:240]}")
         res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
         res.check("Spotify" not in out, "music playing is left out")
+        clashes = out.split("clashes=", 1)[-1].split(" | ", 1)[0] if "clashes=" in out else ""
+        res.check("Sample: Lunch with Sam / Sample: Dentist" in clashes, f"lunch and the dentist overlap: a clash ({clashes!r})")
+        res.check("1 clash" in out, "the morning brief counts it")
         # Open the keyboard in the chat first, as a user typing and then opening Today would.
         launch(wait=3)
         field = next((b for c, t, d, b in ui_nodes() if b and "EditText" in c), None)
@@ -3104,6 +3129,8 @@ def s_today_apps(res):
         shot(f"e2e_{res.key}_today")
         # Today has nothing to type into: a keyboard left open by the chat must not cover it.
         res.check(not keyboard_shown(), "no keyboard is left open over Today")
+        top = on_screen()
+        res.check(any(s.startswith("Clash: Sample: Lunch with Sam") for s in top), "the clash shows under Next up")
         # The section sits below the calendar and the chats: scroll down to it, then back to the top.
         seen = set(on_screen())
         for _ in range(4):
@@ -3260,6 +3287,85 @@ def s_app_rules_recents(res):
     finally:
         call("app_rule", "com.android.settings|Settings|off")
         sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
+def s_picture_text(res):
+    """zx. Read text in pictures, no model: switching it on downloads the reading files, a picture with words drawn
+    on it is read back on the phone with where the words are, and read_screen with read_text uses it."""
+    log("  " + call("picture_text_on"))
+    st = ""
+    started = time.time()
+    for _ in range(PACE.scale(60)):
+        st = call("picture_text_state")
+        if st in ("Ready", "NeedsPack") or st.startswith("Failed"):
+            break
+        time.sleep(5)
+    took = int(time.time() - started)
+    res.notes.append(f"state after {took}s: {st}")
+    if not res.check(st == "Ready", f"switched on: files downloaded and the pack loaded in {took}s ({st})"):
+        return
+    out = call("picture_text", "ATOM READS 2468")
+    res.notes.append("read: " + out[:300])
+    res.check(out.startswith("read in"), f"the picture is read on the phone ({out[:120]})")
+    up = out.upper()
+    res.check("2468" in up and "ATOM" in up and "READS" in up, "all the words are read")
+    m = re.search(r"@(\d+);(\d+)", out)
+    res.check(bool(m) and 1100 <= int(m.group(2)) <= 1250 and 120 <= int(m.group(1)) <= 900,
+              f"with where they are on the picture ({m.group(0) if m else None}; drawn at y about 1175)")
+    ms = re.search(r"read in (\d+) ms", out)
+    if ms:
+        res.notes.append(f"one picture read in {ms.group(1)} ms on this machine")
+    # A second picture with the models already loaded: the time a read takes once ATOM has started reading.
+    again = call("picture_text", "SECOND 1357")
+    res.notes.append("second read: " + again[:300])
+    res.check("1357" in again.upper() and "SECOND" in again.upper(), f"a second picture is read too ({again[:80]})")
+    # How the runtime ran the models (which parts the fast CPU path took), from the phone's log.
+    for line in sh("logcat -d -v brief -s tflite:* TextReading:*").splitlines():
+        if re.search(r"XNNPACK|delegate|Replacing|prepared|TextReading", line):
+            res.notes.append("log: " + line.strip()[:200])
+    if ensure_accessibility():
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        screen = run_tool("read_screen", {"read_text": True})
+        res.notes.append("read_screen with read_text: " + screen[-300:].replace("\n", " / "))
+        res.check("not set up" not in screen and "could not be read" not in screen, "read_screen can use it")
+    res.check(app_alive(), "app alive")
+
+
+def s_learned_steps(res):
+    """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
+    steps, and its own button forgets just that one."""
+    log("  " + call("learned_seed"))
+    before = call("learned")
+    res.notes.append("kept: " + before[:200])
+    if not res.check("E2E open Clock and start a timer" in before, "a learned routine is kept"):
+        return
+    launch("settings-advanced", wait=4)
+    row = None
+    for _ in range(8):
+        row = find("^E2E open Clock and start a timer$")
+        if row:
+            break
+        sh("input swipe 540 1800 540 700 300")
+        time.sleep(1.5)
+    shot(f"e2e_{res.key}_learned")
+    if not res.check(row is not None, "Settings > Advanced lists it by its request"):
+        return
+    shown = on_screen()
+    res.check(any("Clock" in s and "Timer" in s for s in shown), "with its app and steps")
+    # The forget button sits on the same row: the button whose middle is level with the row's.
+    top, bottom = row[1], row[3]
+    buttons = [b for c, t, d, b in ui_nodes() if b and d == "Forget these steps" and b[1] <= (top + bottom) // 2 + 120 and b[3] >= top - 120]
+    if not res.check(bool(buttons), "it has its own Forget button"):
+        return
+    tap_bounds(buttons[0])
+    time.sleep(2)
+    after = call("learned")
+    res.notes.append("after: " + after[:200])
+    res.check("E2E open Clock and start a timer" not in after, "Forget removes that one")
+    res.check(find("^E2E open Clock and start a timer$") is None, "and it leaves the list")
+    sh("input keyevent KEYCODE_BACK")
     res.check(app_alive(), "app alive")
 
 
@@ -3453,6 +3559,8 @@ SCENARIOS = [
     ("zs", "Hidden screen with Shizuku: Settings runs and is read off screen, the main screen stays", s_shizuku_background, False),
     ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
+    ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
+    ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3529,7 +3637,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

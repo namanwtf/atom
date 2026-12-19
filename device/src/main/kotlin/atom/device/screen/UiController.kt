@@ -68,6 +68,10 @@ internal object UiController {
     @Volatile
     private var lastApp: String = ""
 
+    /** True when the latest read showed a password field: its picture is then never read ([lastShowsPassword]). */
+    @Volatile
+    private var lastPassword = false
+
     /**
      * What the element [id] showed in the latest read (or [id] itself when the model named the element by its text),
      * for deciding before a tap whether it pays, deletes or posts ([SensitiveTaps]). Safe from any thread.
@@ -78,9 +82,16 @@ internal object UiController {
     /** The package of the app the latest read showed, or "". */
     fun lastAppPackage(): String = lastApp
 
+    /** The labels of the latest read's elements (for deciding whether to read the screen's picture too). */
+    fun lastLabelTexts(): Collection<String> = lastLabels.values
+
+    /** True when the latest read showed a password field, so the screen's picture must not be read. */
+    fun lastShowsPassword(): Boolean = lastPassword
+
     /** A new task starts: ids from an earlier task's reads mean nothing to it. */
     fun newTask() {
         scope.launch { lastLabels = emptyMap() }
+        lastPassword = false
         TapTargets.clear()
     }
 
@@ -150,6 +161,7 @@ internal object UiController {
             replaceRegistry(keep)
             lastLabels = result.labels
             lastApp = root.packageName?.toString().orEmpty()
+            lastPassword = ScreenRenderer.showsPassword(tree)
             ShellUi.forget()
 
             buildString {

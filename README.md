@@ -161,7 +161,14 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.25, the current release**
+**4.0.26, the current release**
+
+- **Read text in pictures:** when a screen shows text inside a picture (a poster, a photo of a bill, a game, a chart), ATOM can read it on your phone and tap it, with any model, even one that can't see images. Switch it on in **Settings > Tools > Read text in pictures**. It downloads about 34 MB once and needs the on-device AI pack. Nothing is sent anywhere for it.
+- **Calendar clashes:** when two of today's events overlap, Today shows the clash at the top of Next up, the morning brief and the widget mention it, and one tap asks ATOM to suggest which to move and a free time for it (it asks you before changing your calendar or messaging anyone).
+- **See what ATOM learned:** **Settings > Advanced > Learned steps** lists each set of steps ATOM remembered from a task, under the request it came from. Forget one without clearing the rest.
+
+<details>
+<summary><b>Earlier: 4.0.25</b></summary>
 
 - **Show Live the camera:** in Live, tap **Show the camera** and point the phone at something. ATOM sees what the back camera sees and talks about it, with any model you chose. Tap **Back to the screen** to switch back.
 - **"Hey ATOM, go live":** say it after the wake word and Live starts straight away.
@@ -174,6 +181,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Asked of you:** Today lists what people asked you to do in your chats ("can you send me the slides by 6 pm?"), read on your phone without the AI. Tap the alarm to get a reminder at a sensible time, or mark it done.
 - **Recent apps stay private:** while you have apps ATOM must never use, it doesn't look at the recent apps screen, since it shows those apps' last screens.
 - **Bookings to add:** Today lists booking confirmations from your notifications (tickets, tables, flights, appointments) with their date and time. Tap one to add it to your calendar. Offers, cancellations and events already in your calendar are left out.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.24</b></summary>

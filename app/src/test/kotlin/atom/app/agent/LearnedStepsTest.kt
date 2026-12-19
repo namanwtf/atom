@@ -72,4 +72,15 @@ class LearnedStepsTest {
         assertEquals(list, LearnedSteps.load(file))
         assertEquals(emptyList(), LearnedSteps.load(File(file.path + ".missing")))
     }
+
+    @Test
+    fun eachRoutineShowsItsRequestAndCanBeForgottenAlone() {
+        val a = assertNotNull(LearnedSteps.learn("Order my usual from Biryani House on Swiggy", orderRun, now = 1))
+        val b = assertNotNull(LearnedSteps.learn("Order dinner from Pizza Place on Swiggy", orderRun, now = 2))
+        assertEquals("Order my usual from Biryani House on Swiggy", LearnedSteps.title(a))
+        val saved = LearnedSteps.add(LearnedSteps.add(emptyList(), a), b)
+        assertEquals(listOf(b), LearnedSteps.without(saved, a))
+        // A routine saved before requests were kept shows its words.
+        assertEquals("order usual biryani", LearnedSteps.title(a.copy(request = "", words = listOf("order", "usual", "biryani"))))
+    }
 }

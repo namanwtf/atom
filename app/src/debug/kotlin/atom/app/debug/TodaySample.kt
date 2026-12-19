@@ -42,6 +42,8 @@ object TodaySample {
                 CalendarEvent(9002, "Sample: Team standup", now - 10 * MIN, now + 20 * MIN, allDay = false, location = "Video call"),
                 CalendarEvent(9003, "Sample: Lunch with Sam", now + 90 * MIN, now + 150 * MIN, allDay = false, location = "Corner Café"),
                 CalendarEvent(9004, "Sample: Design review", now + 200 * MIN, now + 260 * MIN, allDay = false),
+                // Overlaps lunch by half an hour: Today shows the clash.
+                CalendarEvent(9005, "Sample: Dentist", now + 120 * MIN, now + 180 * MIN, allDay = false),
             ),
             notices = listOf(
                 ChatNotice("s1", now - 4 * MIN, "com.whatsapp", "WhatsApp", "Sam (sample)", "Are we still on for lunch?", category = "msg"),

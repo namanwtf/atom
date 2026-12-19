@@ -1,3 +1,107 @@
+# ATOM 4.0.26 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.26 brings
+
+### What changed
+
+- **Read text in pictures.** When text sits inside a picture (a poster, a photo of a bill, a game, a chart), ATOM can
+  read it on the phone and tap it, with any model, even one that cannot see images. It is off until the user
+  switches it on in Settings > Tools > Read text in pictures; it then downloads two small text models (about 34 MB)
+  once, and needs the on-device AI pack. Nothing is sent anywhere for it. Text read from a picture counts as screen
+  content, never as the user's words. If reading runs out of time (10 seconds), ATOM says some text may be missing.
+- **Calendar clashes.** When two of today's events overlap by 5 minutes or more, Today shows the clash at the top of
+  Next up, the morning brief and the widget mention it, and one tap asks ATOM which to move and to a free time. ATOM
+  asks before changing the calendar or messaging anyone. All-day events, events already over and the same event in
+  two calendars are not counted as clashes.
+- **See what ATOM learned.** Settings > Advanced > Learned steps lists each set of steps ATOM remembered, under the
+  request it came from, and each can be forgotten on its own.
+
+### Found during testing and fixed
+
+- Reading a picture on the test machine first returned nothing. It was not wrong, only slow: the read took 11
+  seconds against a 10 second limit. Three fixes: ATOM now uses as many processor threads as the phone has (up to 4)
+  instead of always 4, it warms the models up when it loads them, and it skips parts of the picture that are one flat
+  colour. On the test machine a second read went from 41 seconds to 16 seconds.
+- The queued-message phone test (zh), which failed in every release since 4.0.21, now passes. The small test model
+  wandered off and tapped the screen instead of waiting; the test now tells it exactly what to do.
+
+An independent review of the release code found these problems; all are fixed:
+
+- On a login screen with few labels, ATOM could read the picture on its own and pick up a password shown by the
+  "show password" eye. ATOM now never reads the picture of a screen with a password field.
+- A tap on text read from a picture ("Pay now" drawn in a game or web page) skipped the check that asks before
+  paying, deleting or posting. That check now also covers text read from the picture.
+- The phone's log recorded the text read from each picture. It now records only times and counts.
+- If the text models failed on their first run, ATOM kept using them and every later read failed until a restart.
+  They are now closed, and the next read tries again.
+- Switching Read text in pictures off and quickly on again could delete the files of the new download. Switching
+  now happens one step at a time.
+- Text read from a picture is now marked as screen content, not the user's instructions, and quotation marks in it
+  can no longer make it look like a separate entry with its own place to tap.
+- Short words such as "OK" were dropped when a label merely contained them ("Book"). They are now kept.
+- On a picture with very many text boxes, joining boxes could take far longer than the time limit. It is now one
+  pass.
+- For a clash already under way, the brief said "overlap at 9:00" at 10:00. It now says when the overlap ends.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 4.0.26 with 4.0.25 merged in (9e7254f) | passed, 13 min |
+| Reading a picture (zx) | after the speed fixes (54c2c2e) | passed |
+| Today with a clash (zu), learned steps (zy), queued message (zh) | while building (77f4359, c59defb, 8a51e36) | 3 of 3 passed |
+| zx, zu, zy, zp, zv, c, h, r, zl | 4.0.26 with 4.0.25 merged in (9e7254f) | 9 of 9 passed |
+| Build, unit tests and repo rules (CI) | final code, with the review fixes (028c17a) | passed, 14 min |
+| zx, zu, zy, zp, c, v1 | final code (028c17a) | 6 of 6 passed |
+| Full phone test run on the release pull request | final code (028c17a) | 55 of 61 passed, 1 skipped; the 5 failures are below |
+| p1, zw, zq again | release notes added (db6d3f0) | 3 of 3 passed |
+| n, with the test fixed | db6d3f0 app, fixed test (8adcbe2) | passed |
+
+### Phone test results
+
+- **Reading a picture (zx)** shows a picture with "ATOM READS 2468", asks ATOM to read and tap it, then reads a second
+  picture ("SECOND 1357"). Both were read correctly at full confidence, and the tap landed on the text. On the test
+  machine (2 slow processor cores, no graphics chip) a first read took about 34 seconds and a later read about 16
+  seconds. The models' publisher measured about 0.2 seconds for a whole page on a 2026 flagship phone; this has not
+  been measured on a real phone here.
+- **Today (zu)** shows the sample clash "Clash: Sample: Lunch with Sam and Sample: Dentist" at the top of Next up, and
+  the brief says "1 clash". Checked on a screenshot.
+- **Learned steps (zy)** finds a saved set of steps in Settings > Advanced, taps its Forget button and checks it is gone.
+- **zh** passed for the first time since 4.0.21 (875 seconds on a slow machine).
+- **zp, zv, c, h, r, zl** (Today's other parts, asks, phone control, bubble chat, "Hey ATOM", conversation list) all
+  passed with 4.0.25 merged in; zx, zu, zy, zp, c and v1 (checking and retrying a tap) passed again on the final code
+  with the review fixes.
+- **Full run on the pull request:** 55 of 61 passed, 1 skipped. The 5 failures:
+  - p1 (the tap pointer), zw (reading only the app on screen) and zq (a call) passed when run again. zw had failed
+    because the test machine was too slow to answer within 1.5 seconds which app was in front; zq ran out of time.
+  - zb (recalling a memory) has failed since 4.0.21 with the small test model and is not part of this release.
+  - n (the screen going off mid-task) failed because of the test, not ATOM. ATOM is now faster, so it had already
+    read Settings before the test turned the screen off, and had nothing left to wait for. The test now turns the
+    screen off as soon as the task starts, and counts only steps taken while ATOM says it is waiting. With that, n
+    passed: ATOM waited, showed "Waiting for the screen to be unlocked", made no calls while waiting, held no wake
+    lock, and finished after the unlock (657 seconds on a slow machine).
+
+## What was not tested, and what an emulator cannot tell
+
+- **Reading speed on a real phone.** The emulator has no graphics chip and only 2 slow cores. The 10 second limit was
+  chosen for real phones; on a slow phone a read can stop early, and ATOM then says some text may be missing.
+- **Many kinds of pictures.** The phone test uses clear printed text. Handwriting, tiny text, curved text and
+  languages other than English were not tried.
+- **Clashes in real calendars.** The test uses sample events. Events from shared or subscribed calendars were not tried.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Ready to publish. Everything that changed passed on the final code, and the independent review's problems are fixed.
+Reading text in pictures is off until the user switches it on, so it changes nothing for anyone who does not. How fast
+it reads on a real phone has not been measured here; please try it: switch it on in Settings > Tools, open a picture
+with text and ask ATOM to read it.
+
+Result: ready
+
 # ATOM 4.0.25 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
