@@ -284,7 +284,8 @@ class E2eProvider : ContentProvider() {
                     " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } +
                     " | bookings=" + m.bookings.joinToString("; ") { it.title.replace(',', ' ') } +
                     " | asks=" + m.asks.joinToString("; ") { it.person.replace(',', ' ') } +
-                    " | reminders=" + atom.app.today.TodayPrefs(ctx).reminders.size + " | " + atom.app.today.BriefText.title(m)
+                    " | clashes=" + m.clashes.joinToString("; ") { "${it.first} / ${it.second}".replace(',', ' ') } +
+                    " | reminders=" + atom.app.today.TodayPrefs(ctx).reminders.size + " | " + atom.app.today.BriefText.title(m).replace(',', ';')
             }
             // Posts every reminder set from "Asked of you" now, as if its time had come.
             "today_remind_now" -> {
