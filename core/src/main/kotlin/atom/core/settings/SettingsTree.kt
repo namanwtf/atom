@@ -19,6 +19,7 @@ object SettingsRows {
     const val AUTO_TITLES = "row:auto_titles"
     const val BACKGROUND_DISPLAY = "row:background_display"
     const val CONFIRM_ACT = "row:confirm_act"
+    const val PICTURE_TEXT = "row:picture_text"
     const val SHELL_ACCESS = "row:shell_access"
     const val DIGITAL_ASSISTANT = "row:digital_assistant"
     const val POWER_KEY = "row:power_key"
@@ -87,6 +88,8 @@ object SettingsTree {
             "linux/home",
             // Newer tools.
             SettingsRows.CONFIRM_ACT,
+            // Newer: reading text inside pictures on the screen, on the phone.
+            SettingsRows.PICTURE_TEXT,
             "web/gallery",
             "web/browser",
             "linux/workspace",

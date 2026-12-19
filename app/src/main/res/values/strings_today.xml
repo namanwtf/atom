@@ -5,6 +5,8 @@
     <string name="today_nothing">Nothing waiting right now.</string>
     <string name="today_next_up">Next up</string>
     <string name="today_plan_day">Plan my day</string>
+    <string name="today_clash">Clash: %1$s and %2$s</string>
+    <string name="today_clash_summary">Both from %1$s to %2$s · Tap and ATOM helps you sort it out</string>
     <string name="today_messages">Messages waiting</string>
     <string name="today_summarise">Summarise</string>
     <string name="today_missed_calls">Missed calls</string>

@@ -245,6 +245,11 @@
     <string name="settings_fallback_needs_key">%1$s · needs a key</string>
     <string name="settings_safety">Safety</string>
     <string name="settings_confirm_act">Ask before taps and typing</string>
+    <string name="settings_picture_text">Read text in pictures</string>
+    <string name="settings_picture_text_off">When a screen shows text inside a picture (a poster, a photo of a bill, a game), ATOM reads it on your phone. Downloads about %1$d MB once.</string>
+    <string name="settings_picture_text_downloading">Downloading… %1$d%%</string>
+    <string name="settings_picture_text_pack">Needs the on-device AI pack. Get it in Settings &gt; LLM providers &gt; On-device models.</string>
+    <string name="settings_picture_text_ready">On. Text in pictures is read on your phone; nothing is sent anywhere for it.</string>
     <string name="settings_confirm_act_desc">Sensitive actions (shell, sending, deleting) always ask. Turn this on to approve every step.</string>
     <string name="settings_setup_desc">Accessibility, notifications, shell, battery</string>
     <string name="settings_appearance">Appearance</string>

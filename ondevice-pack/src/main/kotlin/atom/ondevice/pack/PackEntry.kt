@@ -4,6 +4,7 @@ import android.content.Context
 import atom.core.llm.LlmEngine
 import atom.core.ondevice.OnDeviceBackend
 import atom.core.ondevice.OnDeviceEngines
+import atom.core.ondevice.TextModelsLoad
 import atom.core.ondevice.WakeModelsLoad
 import atom.engine.litert.LiteRtBackend
 import atom.engine.litert.LiteRtEngine
@@ -16,7 +17,7 @@ import atom.engine.llamacpp.LlamaCppEngine
  * wake-word models need them, through this APK's class loader (its library path points into this APK).
  */
 class PackEntry : OnDeviceEngines {
-    override val engineNames: List<String> = listOf("LiteRT-LM", "llama.cpp", "LiteRT (Hey ATOM)")
+    override val engineNames: List<String> = listOf("LiteRT-LM", "llama.cpp", "LiteRT (Hey ATOM, reading text)")
 
     override fun liteRt(context: Any, modelPath: String, backend: OnDeviceBackend, contextWindow: Int): LlmEngine =
         LiteRtEngine(
@@ -35,6 +36,9 @@ class PackEntry : OnDeviceEngines {
         LlamaCppEngine(modelPath = modelPath, config = LlamaConfig(contextWindow = contextWindow, gpuLayers = gpuLayers))
 
     override fun wakeModels(packPath: String): WakeModelsLoad = TfliteWakeModels.load(packPath)
+
+    override fun textModels(detectorPath: String, recognizerPath: String): TextModelsLoad =
+        TfliteTextModels.load(detectorPath, recognizerPath)
 
     override fun probeNative(): List<String> = listOf(
         probe("atom_llama (llama.cpp)") { System.loadLibrary("atom_llama") },

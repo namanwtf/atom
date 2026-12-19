@@ -284,7 +284,8 @@ class E2eProvider : ContentProvider() {
                     " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } +
                     " | bookings=" + m.bookings.joinToString("; ") { it.title.replace(',', ' ') } +
                     " | asks=" + m.asks.joinToString("; ") { it.person.replace(',', ' ') } +
-                    " | reminders=" + atom.app.today.TodayPrefs(ctx).reminders.size + " | " + atom.app.today.BriefText.title(m)
+                    " | clashes=" + m.clashes.joinToString("; ") { "${it.first} / ${it.second}".replace(',', ' ') } +
+                    " | reminders=" + atom.app.today.TodayPrefs(ctx).reminders.size + " | " + atom.app.today.BriefText.title(m).replace(',', ';')
             }
             // Posts every reminder set from "Asked of you" now, as if its time had come.
             "today_remind_now" -> {
@@ -295,6 +296,61 @@ class E2eProvider : ContentProvider() {
             "today_brief" -> runBlocking(Dispatchers.IO) {
                 atom.app.today.MorningBrief.post(ctx)
                 "brief posted"
+            }
+            // Learned steps: "learned_seed" saves one made-up routine (as if a checked task had taught it), "learned"
+            // prints how many are kept and their requests.
+            "learned_seed" -> {
+                val file = atom.app.agent.LearnedSteps.file(ctx)
+                val r = atom.app.agent.LearnedSteps.Routine(
+                    words = listOf("e2e", "clock", "timer"),
+                    apps = listOf("Clock"),
+                    steps = listOf("open the app Clock", "tap \"Timer\"", "tap \"Start\""),
+                    savedAt = System.currentTimeMillis(),
+                    request = "E2E open Clock and start a timer",
+                )
+                synchronized(atom.app.agent.LearnedSteps.lock) {
+                    atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
+                }
+                "seeded"
+            }
+            "learned" -> atom.app.agent.LearnedSteps.all(ctx).let { all ->
+                "count=${all.size} | " + all.joinToString("; ") { atom.app.agent.LearnedSteps.title(it) }.replace(',', ' ')
+            }
+            // Reading text in pictures: "picture_text_on" switches it on (downloads the models), "picture_text_state"
+            // prints the state, "picture_text" --arg WORDS draws WORDS as a picture and reads it back on the phone.
+            "picture_text_on" -> {
+                atom.app.ondevice.TextReading.enable()
+                "picture text enabling"
+            }
+            "picture_text_state" -> atom.app.ondevice.TextReading.state.value.let { st ->
+                when (st) {
+                    is atom.app.ondevice.TextReading.State.Downloading -> "Downloading ${st.done}/${st.total}"
+                    is atom.app.ondevice.TextReading.State.Failed -> "Failed ${st.reason.replace(',', ' ')}"
+                    else -> st.javaClass.simpleName
+                }
+            }
+            "picture_text" -> runBlocking(Dispatchers.Default) {
+                val words = arg?.takeIf { it.isNotBlank() } ?: "ATOM READS 2468"
+                val bitmap = android.graphics.Bitmap.createBitmap(1080, 2400, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bitmap)
+                canvas.drawColor(android.graphics.Color.WHITE)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.BLACK
+                    textSize = 72f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+                canvas.drawText(words, 120f, 1200f, paint)
+                val started = System.nanoTime()
+                // A slow test machine gets longer than a phone's budget; the stats show how long each stage took.
+                val lines = atom.app.ondevice.TextReading.readNow(bitmap, budgetMs = 120_000)
+                val ms = (System.nanoTime() - started) / 1_000_000
+                bitmap.recycle()
+                if (lines == null) {
+                    "not ready"
+                } else {
+                    ("read in $ms ms: " + lines.joinToString(" | ") { "${it.text} @${it.centerX};${it.centerY}" } +
+                        " || " + atom.app.ondevice.TextReading.lastStats()).replace(',', ' ')
+                }
             }
             else -> "unknown method $method"
         }

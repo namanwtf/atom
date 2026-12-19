@@ -46,6 +46,72 @@ class TodayBuilderTest {
     private fun chat(key: String, at: Long, person: String, text: String, pkg: String = "com.whatsapp", app: String = "WhatsApp", category: String? = "msg", conversation: String? = null) =
         ChatNotice(key, at, pkg, app, person, text, conversation, category)
 
+    // ---- Clashes -----------------------------------------------------------------------------------
+
+    @Test
+    fun overlappingEventsLeftTodayAreClashes() {
+        val now = at("2026-12-08T08:00")
+        val m = TodayBuilder.build(
+            inputs(
+                now,
+                events = listOf(
+                    timed(1, "Standup", "2026-12-08T10:00", 30),
+                    timed(2, "Dentist", "2026-12-08T10:15", 60),
+                    // Back to back with the dentist: touching is not a clash.
+                    timed(3, "Lunch", "2026-12-08T11:15", 60),
+                    // Over by a few minutes only: not a clash.
+                    timed(4, "Review", "2026-12-08T12:12", 30),
+                    allDay(5, "Ana's birthday", "2026-12-08"),
+                ),
+            ),
+        )
+        assertEquals(1, m.clashes.size, "${m.clashes}")
+        val c = m.clashes.single()
+        assertEquals("Standup", c.first)
+        assertEquals("Dentist", c.second)
+        assertEquals(at("2026-12-08T10:15"), c.from)
+        assertEquals(at("2026-12-08T10:30"), c.until)
+        assertEquals("Today: 5 events, 1 clash", BriefText.title(m))
+        assertEquals("Standup and Dentist overlap at 10:15. Next: Standup, 10:00", BriefText.body(m, now, utc, use24h = true))
+        // Once the overlap has begun, the brief says when it ends.
+        assertEquals(
+            "Standup and Dentist overlap until 10:30. Next: Standup, 10:00",
+            BriefText.body(m, at("2026-12-08T10:20"), utc, use24h = true),
+        )
+        val rows = TodayRows.top(m, now, utc, use24h = true)
+        assertEquals("Clash: Standup / Dentist", rows.first().title)
+        assertEquals("10:15–10:30", rows.first().detail)
+    }
+
+    @Test
+    fun aClashThatIsOverOrTheSameEventTwiceIsNotShown() {
+        val now = at("2026-12-08T11:00")
+        val m = TodayBuilder.build(
+            inputs(
+                now,
+                events = listOf(
+                    timed(1, "Standup", "2026-12-08T10:00", 30),
+                    timed(2, "Dentist", "2026-12-08T10:15", 60),
+                    // One meeting in two calendars.
+                    timed(3, "Planning", "2026-12-08T14:00", 60),
+                    timed(4, "planning ", "2026-12-08T14:00", 60),
+                ),
+            ),
+        )
+        assertTrue(m.clashes.isEmpty(), "${m.clashes}")
+    }
+
+    @Test
+    fun aLongEventClashesWithEachOneInsideIt() {
+        val events = listOf(
+            timed(1, "Workshop", "2026-12-08T09:00", 240),
+            timed(2, "Call with Sam", "2026-12-08T10:00", 30),
+            timed(3, "Lunch", "2026-12-08T12:00", 60),
+        )
+        val clashes = TodayBuilder.clashes(events, at("2026-12-08T08:00"))
+        assertEquals(listOf("Workshop/Call with Sam", "Workshop/Lunch"), clashes.map { "${it.first}/${it.second}" })
+    }
+
     // ---- Next up -----------------------------------------------------------------------------------
 
     @Test

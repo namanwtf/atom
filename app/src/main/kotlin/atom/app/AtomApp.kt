@@ -31,6 +31,8 @@ class AtomApp : Application() {
         Atom.install(graph.tasks)
         // The optional on-device AI pack: one file check on an I/O thread; nothing is loaded until it is used.
         atom.app.ondevice.OnDevicePack.init(this, graph.appScope)
+        // Reading text in pictures on the phone (off unless the user switched it on); runs through the pack.
+        atom.app.ondevice.TextReading.init(this, graph.appScope)
         // Every module's install / bind call (extend, voice, overlay, automation, web, vdisplay, backup) first,
         // so each feature's onAppCreate already sees the app's adapters.
         Integration.install(this)
