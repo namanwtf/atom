@@ -3322,6 +3322,47 @@ def s_picture_text(res):
     res.check(app_alive(), "app alive")
 
 
+def s_spoken_quick(res):
+    """zz. A spoken phone task at the quick pace: said to "Hey ATOM" (a Voice run), each phone action returns the
+    screen after it, so the model reads the screen on its own at most once, the task gets done and is timed."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    out = hey_overlay("wake")
+    if not res.check("shown=true" in out, f"wake word: the overlay takes it ({out})"):
+        return
+    time.sleep(2)
+    known = run_ids()
+    started = time.time()
+    hey_overlay("final", text="Open the Clock app and switch to its Timer tab")
+    run, _ = wait_voice_run(known, timeout=600)
+    took = int(time.time() - started)
+    if not res.check(run is not None, "a Voice run started"):
+        hey_overlay("close")
+        return
+    res.tools = names(run)
+    calls = run.get("toolCalls", [])
+    res.notes.append(f"spoken task took {took}s with {len(calls)} tool calls: " +
+                     ", ".join(f"{c['name']}({c.get('durationMs')}ms)" for c in calls))
+    res.check(not run["active"], f"run ended ({run['phase']})")
+    actions = [c for c in calls if c["name"] in ("tap", "open_app", "scroll", "swipe", "global_action", "type_text")]
+    res.check(bool(actions), "it worked the phone")
+    with_screen = [c for c in actions if "The screen now" in (c.get("result") or "")]
+    res.check(bool(with_screen), f"actions return the screen after them ({len(with_screen)} of {len(actions)})")
+    reads = sum(1 for c in calls if c["name"] == "read_screen")
+    res.check(reads <= 1, f"read_screen at most once on its own ({reads})")
+    top = resumed_activity()
+    res.notes.append(f"in front: {top}")
+    res.check("deskclock" in top.lower() or "clock" in top.lower(), "the Clock app is open")
+    log(f"  answer: {answer(run)[:200]!r}")
+    res.check(bool(answer(run)), "a spoken answer")
+    hey_overlay("close")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_learned_steps(res):
     """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
     steps (marked when it failed last time), and its own button forgets just that one."""
@@ -3551,6 +3592,7 @@ SCENARIOS = [
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
+    ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3627,7 +3669,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 
