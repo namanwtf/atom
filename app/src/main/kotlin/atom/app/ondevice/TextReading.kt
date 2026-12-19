@@ -141,7 +141,7 @@ object TextReading {
         @Volatile
         var warmUpMs = 0L
 
-        fun stats(): String = textReader?.lastStats?.let { "warm-up=${warmUpMs}ms $it" } ?: "not loaded"
+        fun stats(): String = textReader?.lastStats?.let { "${models?.info} warm-up=${warmUpMs}ms $it" } ?: "not loaded"
 
         override fun lastReadStoppedEarly(): Boolean = textReader?.lastStats?.stoppedEarly == true
 
@@ -188,7 +188,7 @@ object TextReading {
                     models = m
                     textReader = it
                     warmUpMs = it.warmUp()
-                    Log.i(TAG, "models loaded and prepared in $warmUpMs ms")
+                    Log.i(TAG, "models loaded and prepared in $warmUpMs ms (${m.info})")
                 }
             } catch (e: IllegalArgumentException) {
                 m.close()

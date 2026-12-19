@@ -24,6 +24,7 @@ import org.tensorflow.lite.Interpreter
 internal class TfliteTextModels private constructor(
     private val det: Interpreter,
     private val rec: Interpreter,
+    override val info: String,
 ) : TextModels {
 
     private val detIn = direct(3 * DET_SIDE * DET_SIDE)
@@ -65,11 +66,13 @@ internal class TfliteTextModels private constructor(
         fun load(detectorPath: String, recognizerPath: String): TextModelsLoad {
             val opened = mutableListOf<Interpreter>()
             return try {
-                val det = open(File(detectorPath)).also(opened::add)
-                val rec = open(File(recognizerPath)).also(opened::add)
+                val notes = mutableListOf<String>()
+                val det = open(File(detectorPath), notes).also(opened::add)
+                val rec = open(File(recognizerPath), notes).also(opened::add)
                 val error = check(det, "detector", DET_INPUT, DET_SIDE * DET_SIDE)
                     ?: check(rec, "recognizer", REC_INPUT, REC_STEPS * VOCABULARY)
-                if (error != null) fail(opened, error) else TextModelsLoad.Ok(TfliteTextModels(det, rec))
+                val info = "threads=$THREADS cores=${Runtime.getRuntime().availableProcessors()} " + notes.joinToString(" ")
+                if (error != null) fail(opened, error) else TextModelsLoad.Ok(TfliteTextModels(det, rec, info))
             } catch (e: Throwable) {
                 fail(opened, "Text-reading model failed to load: ${e.message ?: e.javaClass.simpleName}")
             }
@@ -80,12 +83,14 @@ internal class TfliteTextModels private constructor(
             return TextModelsLoad.Failed(reason)
         }
 
-        private fun open(file: File): Interpreter {
+        private const val THREADS = 4
+
+        private fun open(file: File, notes: MutableList<String>): Interpreter {
             val mapped = RandomAccessFile(file, "r").use { raf ->
                 raf.channel.map(FileChannel.MapMode.READ_ONLY, 0, raf.length())
             }
             fun create(xnnpack: Boolean): Interpreter {
-                val interpreter = Interpreter(mapped, Interpreter.Options().setNumThreads(4).setUseXNNPACK(xnnpack))
+                val interpreter = Interpreter(mapped, Interpreter.Options().setNumThreads(THREADS).setUseXNNPACK(xnnpack))
                 try {
                     interpreter.allocateTensors()
                 } catch (e: Exception) {
@@ -95,10 +100,12 @@ internal class TfliteTextModels private constructor(
                 return interpreter
             }
             return try {
-                create(xnnpack = true)
+                create(xnnpack = true).also { notes += "${file.nameWithoutExtension}=xnnpack" }
             } catch (e: Exception) {
                 try {
-                    create(xnnpack = false)
+                    create(xnnpack = false).also {
+                        notes += "${file.nameWithoutExtension}=plain(${(e.message ?: e.javaClass.simpleName).take(120)})"
+                    }
                 } catch (plain: Exception) {
                     throw IllegalStateException("${file.name}: ${plain.message ?: plain.javaClass.simpleName}", plain)
                 }

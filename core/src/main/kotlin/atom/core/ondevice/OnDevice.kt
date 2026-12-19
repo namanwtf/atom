@@ -103,6 +103,9 @@ interface TextModels : AutoCloseable {
 
     /** [input] = 3 x 48 x 640 floats (NCHW, normalized) -> [out] = 80 x [TextShapes.VOCABULARY] probabilities. */
     fun recognize(input: FloatArray, out: FloatArray)
+
+    /** How the models run (the runtime path and threads), for the log and the phone tests. */
+    val info: String get() = ""
 }
 
 sealed interface TextModelsLoad {

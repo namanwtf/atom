@@ -3287,6 +3287,10 @@ def s_picture_text(res):
     again = call("picture_text", "SECOND 1357")
     res.notes.append("second read: " + again[:300])
     res.check("1357" in again.upper() and "SECOND" in again.upper(), f"a second picture is read too ({again[:80]})")
+    # How the runtime ran the models (which parts the fast CPU path took), from the phone's log.
+    for line in sh("logcat -d -v brief -s tflite:* TextReading:*").splitlines():
+        if re.search(r"XNNPACK|delegate|Replacing|prepared|TextReading", line):
+            res.notes.append("log: " + line.strip()[:200])
     if ensure_accessibility():
         sh("input keyevent KEYCODE_HOME")
         time.sleep(2)
