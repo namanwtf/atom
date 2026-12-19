@@ -144,7 +144,8 @@ class RuleEngine(
 
     /** Continues a rule deferred until charging/idle. Conditions were already checked when it fired. */
     suspend fun resume(ruleId: String, actionIndex: Int, vars: Map<String, String>) {
-        val rule = state.rule(ruleId)?.takeIf { it.enabled } ?: return
+        // A one-time rule switched itself off when it fired; its deferred rest still runs.
+        val rule = state.rule(ruleId)?.takeIf { it.enabled || (it.once && it.lastFiredAt != null) } ?: return
         if (!claim(rule.id)) return
         try {
             run(rule, "Resumed (${rule.actions.getOrNull(actionIndex)?.let { "step ${actionIndex + 1}" } ?: "end"})", actionIndex, vars, checkConditions = false, resumed = true)
@@ -163,6 +164,11 @@ class RuleEngine(
         if (checkConditions) {
             val device = ports.device()
             if (!rule.conditions.all { Conditions.holds(it, device) }) return null
+        }
+        if (rule.once && !resumed) {
+            // Switched off before the steps run, so a second event meanwhile cannot start it again.
+            state.updateRule(rule.id) { it.copy(enabled = false, lastFiredAt = started) }
+            ports.wakeupsChanged()
         }
         val steps = mutableListOf<String>()
         var outcome = RuleOutcome.Completed

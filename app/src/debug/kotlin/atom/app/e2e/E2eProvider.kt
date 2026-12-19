@@ -248,6 +248,15 @@ class E2eProvider : ContentProvider() {
             }
             // Fault injection for the verify-and-recover checks: the next N tap attempts are reported as made but
             // not delivered (--arg N; 0 turns it off). See atom.device.screen.ActionFaults.
+            // App rules: "app_rule" --arg "package|label|never|ask|off" sets or clears one rule; "app_hidden" prints the
+            // never-use rule the screen falls under now ("none" when nothing on it is blocked).
+            "app_rule" -> {
+                val parts = arg.orEmpty().split('|')
+                val rule = atom.device.apps.AppRules.Rule.entries.firstOrNull { it.key == parts.getOrNull(2) }
+                atom.device.apps.AppRules.set(parts.getOrNull(0).orEmpty(), parts.getOrNull(1).orEmpty(), rule)
+                "rule ${parts.getOrNull(0)} ${rule?.key ?: "off"}"
+            }
+            "app_hidden" -> runBlocking { atom.device.apps.AppRules.hiddenNow() ?: "none" }
             "fault" -> {
                 atom.device.screen.ActionFaults.missTaps = arg?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
                 "missTaps=${atom.device.screen.ActionFaults.missTaps}"
@@ -272,7 +281,16 @@ class E2eProvider : ContentProvider() {
                 val (_, m) = atom.app.today.TodaySource.model(ctx)
                 // Chats first, without previews: the e2e runner reads the result up to the first comma.
                 "chats=" + m.messages.joinToString("; ") { "${it.person} @ ${it.app}" } + " | apps=" + m.apps.joinToString("; ") { "${it.app} (${it.count})" } +
-                    " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } + " | " + atom.app.today.BriefText.title(m)
+                    " | story=" + atom.app.today.DayStories.cached(ctx).joinToString("; ") { "[${it.app}] ${it.text}".replace(',', ' ') } +
+                    " | bookings=" + m.bookings.joinToString("; ") { it.title.replace(',', ' ') } +
+                    " | asks=" + m.asks.joinToString("; ") { it.person.replace(',', ' ') } +
+                    " | reminders=" + atom.app.today.TodayPrefs(ctx).reminders.size + " | " + atom.app.today.BriefText.title(m)
+            }
+            // Posts every reminder set from "Asked of you" now, as if its time had come.
+            "today_remind_now" -> {
+                atom.app.today.TodayReminders.postDue(ctx, Long.MAX_VALUE / 2)
+                atom.app.today.TodayAlarms.sync(ctx)
+                "reminders left ${atom.app.today.TodayPrefs(ctx).reminders.size}"
             }
             "today_brief" -> runBlocking(Dispatchers.IO) {
                 atom.app.today.MorningBrief.post(ctx)

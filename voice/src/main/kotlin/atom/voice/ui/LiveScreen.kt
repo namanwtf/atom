@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,6 +58,7 @@ import atom.ui.feature.FeatureNav
 import atom.voice.R
 import atom.voice.audio.MicCapture
 import atom.voice.live.Live
+import atom.voice.live.LiveCamera
 import atom.voice.live.LiveEnd
 import atom.voice.live.LiveState
 import atom.voice.live.palMood
@@ -84,6 +87,14 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
             if (!Live.running) start()
         }
     }
+    val cameraOn by LiveCamera.on.collectAsStateWithLifecycle()
+    val cameraAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) LiveCamera.show(true)
+    }
+    fun openCamera() {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) LiveCamera.show(true)
+        else cameraAsk.launch(Manifest.permission.CAMERA)
+    }
     // Which voice Live will use, from the model chosen for ATOM.
     val realtime by produceState<Boolean?>(null) { value = Live.realtimeFor(runCatching { Live.host?.chatProvider() }.getOrNull()) != null }
     BackHandler { nav.back() }
@@ -102,8 +113,13 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
             Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PixelLumen(palMood(state) ?: PalMood.Asleep, Modifier.size(132.dp))
+            val showCamera = cameraOn && state is LiveState.On
+            if (showCamera) {
+                LiveCameraView(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(20.dp)))
+            } else {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PixelLumen(palMood(state) ?: PalMood.Asleep, Modifier.size(132.dp))
+                }
             }
             val engine = (state as? LiveState.On)?.realtime ?: realtime
             engine?.let {
@@ -118,6 +134,14 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
             when (val s = state) {
                 is LiveState.On -> {
                     Status(s)
+                    // Real-time voices see the camera as it moves; other models get the picture with each thing said.
+                    run {
+                        CompactButton(
+                            stringResource(if (cameraOn) R.string.live_camera_off else R.string.live_camera_on),
+                            onClick = { if (cameraOn) LiveCamera.show(false) else openCamera() },
+                            primary = false,
+                        )
+                    }
                     if (s.heard.isNotBlank()) {
                         Label(stringResource(R.string.live_you))
                         Text(s.heard.trim(), style = MaterialTheme.typography.headlineSmall, color = c.onSurface)

@@ -22,7 +22,9 @@ import kotlinx.coroutines.launch
  * answer is spoken. Slower to answer than a real-time voice model, but it works with every model.
  *
  * It keeps listening across the whole session: a quiet spell or a missed word starts listening again, until the
- * user stops it (Stop, holding the pal) or the time is up.
+ * user stops it (Stop, holding the pal) or the time is up. It also listens while ATOM works, so the user can add to
+ * the request, change it or say "stop" without waiting, and talks over an answer where the phone allows. Each turn
+ * tells the model which app is in front, so "open messages" after "open Instagram" means Instagram's messages.
  */
 internal class ChatLiveSession(private val context: Context) {
     private val end = CompletableDeferred<LiveState.Ended>()
@@ -35,12 +37,18 @@ internal class ChatLiveSession(private val context: Context) {
             return coroutineScope { session() }
         } finally {
             Live.stopper = null
+            Live.talker = null
         }
     }
 
     private suspend fun CoroutineScope.session(): LiveState.Ended {
         val child = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
-        val chat = AudioChatController(context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true)
+        val chat = AudioChatController(
+            context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true,
+            turnContext = { LiveCamera.turnContext() ?: appContext() },
+            listenWhileWorking = true,
+        )
+        Live.talker = { child.launch(kotlinx.coroutines.Dispatchers.Main.immediate) { chat.talkNow() } }
         Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS, realtime = false))
         chat.start()
 
@@ -50,7 +58,7 @@ internal class ChatLiveSession(private val context: Context) {
                 val state = ui.state
                 Live.update { on ->
                     on.copy(
-                        heard = (ui.partial.takeIf { state == AudioChatMachine.State.Listening && it.isNotBlank() } ?: ui.heard).takeLast(SHOWN_CHARS),
+                        heard = (ui.partial.takeIf { (state == AudioChatMachine.State.Listening || (state as? AudioChatMachine.State.Thinking)?.listening == true) && it.isNotBlank() } ?: ui.heard).takeLast(SHOWN_CHARS),
                         said = if (state is AudioChatMachine.State.Speaking || state is AudioChatMachine.State.Thinking) ui.answer.takeLast(SHOWN_CHARS) else on.said,
                         doing = if (state is AudioChatMachine.State.Thinking) ui.steps.lastOrNull { it.state == StepState.Running }?.tool else null,
                         speaking = state is AudioChatMachine.State.Speaking,
@@ -85,6 +93,17 @@ internal class ChatLiveSession(private val context: Context) {
         delay(RELEASE_MS) // lets the controller let go of the microphone and stop speaking before its scope ends
         child.coroutineContext[Job]?.cancel()
         return result
+    }
+
+    /** Which app the user is in, so a follow-up that names no app ("open messages") stays in it. */
+    private suspend fun appContext(): atom.ui.feature.TurnContext? {
+        val app = runCatching { Live.host?.foregroundApp() }.getOrNull() ?: return null
+        return atom.ui.feature.TurnContext(
+            text = "The app open on the phone's screen right now: $app.",
+            imageJpeg = null,
+            note = "",
+            source = "the phone",
+        )
     }
 
     private companion object {

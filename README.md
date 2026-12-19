@@ -161,15 +161,32 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.24, the current release**
+**4.0.25, the current release**
+
+- **Show Live the camera:** in Live, tap **Show the camera** and point the phone at something. ATOM sees what the back camera sees and talks about it, with any model you chose. Tap **Back to the screen** to switch back.
+- **"Hey ATOM, go live":** say it after the wake word and Live starts straight away.
+- **Live with every model:** Live works with whichever model you chose (DeepSeek, Kimi, OpenRouter, a model on your phone, and the rest), not only Gemini and OpenAI.
+- **Talk over Live any time:** while ATOM works, keep talking. Add something, change your mind or say "stop", and ATOM takes it in at its next step. You can also talk over its answer on phones with an echo canceller, and your phone's assistant gesture now makes Live listen instead of opening the typing panel.
+- **Live knows which app you are in:** after "open Instagram", saying "open messages" opens Instagram's messages, not your texts.
+- **Watch once:** "next time Rahul texts, read it to me" sets up an automation that runs once and then switches itself off.
+- **Follow-ups at a local time:** "remind me at 6pm if Rahul hasn't replied" or "tomorrow at 9am" runs once at that time on your phone's clock.
+- **App rules by voice or chat:** say "never use my bank app". ATOM can only make a rule stricter this way; removing one stays in Settings > App rules.
+- **Asked of you:** Today lists what people asked you to do in your chats ("can you send me the slides by 6 pm?"), read on your phone without the AI. Tap the alarm to get a reminder at a sensible time, or mark it done.
+- **Recent apps stay private:** while you have apps ATOM must never use, it doesn't look at the recent apps screen, since it shows those apps' last screens.
+- **Bookings to add:** Today lists booking confirmations from your notifications (tickets, tables, flights, appointments) with their date and time. Tap one to add it to your calendar. Offers, cancellations and events already in your calendar are left out.
+
+<details>
+<summary><b>Earlier: 4.0.24</b></summary>
 
 - **Live mode:** talk to ATOM while it watches your screen and works the phone for you, like a friend looking over your shoulder. Start it from the voice screen or the **ATOM Live** tile in Quick Settings. Sessions last up to 10 minutes.
 - **Live uses your model:** Live talks through the model you chose for ATOM. With a Gemini or OpenAI key it uses their real-time voice, so replies start while you are still finishing your thought.
 - **A pixel Lumen keeps you company:** while Live runs, a small pixel Lumen floats on screen. Drag it anywhere, tap it to mute, hold it to stop. It shows what ATOM says and glows when you speak.
 - **App rules:** tell ATOM to never use an app (it won't open, read or act in it, and Live doesn't see it), or to ask you first. Settings > App rules. The rules are checked by the app itself before every step, whatever the AI decides.
-- **Phone control turns itself back on:** if Android switches ATOM's phone control off after an update or a crash, ATOM turns it back on by itself the next time you ask it to do something on the phone (needs Shizuku or root).
+- **Phone control turns itself back on:** if Android switches ATOM's phone control off after an update or a crash, ATOM turns it back on by itself the next time you ask it to do something on the phone (needs Shizuku or root). If you switched it off yourself, it stays off.
 - **What a chat costs:** each chat shows its estimated cost at the model's public list price. Models without a known price are counted, never guessed.
 - **Passwords stay yours:** ATOM only types a password you wrote in the chat. Otherwise it hands the sign-in to you.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.23</b></summary>

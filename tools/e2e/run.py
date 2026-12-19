@@ -2708,6 +2708,20 @@ def s_drawer_manage(res):
         res.check(False, "the drawer's search field found")
     def row_menu(title_rx):
         """The row's menu: its More button (the open chat's row) or a long press on the row."""
+        # A keyboard still closing after the rename dialog (slow machines) would take the long press.
+        for _ in range(4):
+            if not keyboard_shown():
+                break
+            time.sleep(1)
+        else:
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(1)
+        # Back (or the dialog closing) can also close the list: open it again, so the long press lands on a row and
+        # not on the chat's title above it (which opens the model picker).
+        for _ in range(3):
+            if find("^Close conversations$"):
+                break
+            tap("^Conversations$", wait=3)
         more = find("^More$")
         if more:
             tap_bounds(more)
@@ -3079,8 +3093,17 @@ def s_today_apps(res):
         res.notes.append(f"today: {out[:240]}")
         res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
         res.check("Spotify" not in out, "music playing is left out")
+        # Open the keyboard in the chat first, as a user typing and then opening Today would.
+        launch(wait=3)
+        field = next((b for c, t, d, b in ui_nodes() if b and "EditText" in c), None)
+        if field:
+            tap_bounds(field)
+            time.sleep(2)
+        res.notes.append(f"keyboard open in the chat before Today: {keyboard_shown()}")
         launch("today", wait=4)
         shot(f"e2e_{res.key}_today")
+        # Today has nothing to type into: a keyboard left open by the chat must not cover it.
+        res.check(not keyboard_shown(), "no keyboard is left open over Today")
         # The section sits below the calendar and the chats: scroll down to it, then back to the top.
         seen = set(on_screen())
         for _ in range(4):
@@ -3123,6 +3146,121 @@ def s_today_apps(res):
     finally:
         call("today_story", "off")
         call("today_sample", "off")
+
+
+def field(out, name):
+    """One "name=value" part of the debug "today" line."""
+    return out.split(f"{name}=", 1)[-1].split(" | ", 1)[0] if f"{name}=" in out else ""
+
+
+def s_today_bookings(res):
+    """zv. Today's bookings and asks, with clearly fake sample data: a table booked for tomorrow at 8 pm is read from
+    its notification without a model and listed under Bookings to add, and hiding it keeps it hidden; a request in a
+    one-to-one chat is listed under Asked of you, Remind me sets a reminder that posts its notification, and Done
+    keeps it hidden."""
+    call("today_sample", "on")
+    try:
+        out = call("today")
+        res.notes.append(f"today: {out[:300]}")
+        res.check("bookings=Table booked (sample)" in out, "the booking is in Today's data")
+        launch("today", wait=4)
+        seen = set(on_screen())
+        for _ in range(5):
+            if "Bookings to add" in seen and any(s.startswith("Table booked") for s in seen):
+                break
+            sh("input swipe 540 1800 540 600 300")
+            time.sleep(1.5)
+            seen.update(on_screen())
+        shot(f"e2e_{res.key}_bookings")
+        res.check("Bookings to add" in seen, "the Bookings to add section shows")
+        res.check(any(s.startswith("Table booked") for s in seen), "with the table")
+        res.check(any(("Tomorrow" in s or "Today" in s) and ("20:00" in s or "8:00" in s) for s in seen), "for tomorrow at 8 pm")
+        hide = find("^Not a booking, hide it$")
+        if not res.check(hide is not None, "it can be hidden"):
+            return
+        tap_bounds(hide)
+        time.sleep(2)
+        out = call("today")
+        res.check("Table booked" not in field(out, "bookings"), "hidden, it stays out of Today")
+        # Asked of you: a request in a one-to-one chat, with a reminder.
+        res.check("Asha (sample)" in field(out, "asks"), "the request from a chat is in Today's data")
+        launch("today", wait=4)
+        seen = set(on_screen())
+        for _ in range(5):
+            if "Asked of you" in seen and find("^Remind me$") is not None:
+                break
+            sh("input swipe 540 1800 540 900 300")
+            time.sleep(1.5)
+            seen.update(on_screen())
+        shot(f"e2e_{res.key}_asks")
+        res.check("Asked of you" in seen, "the Asked of you section shows")
+        remind = find("^Remind me$")
+        if not res.check(remind is not None, "it offers Remind me"):
+            return
+        tap_bounds(remind)
+        time.sleep(2)
+        res.check(field(call("today"), "reminders") == "1", "a reminder is set")
+        res.check(any(s.startswith("Reminder ") for s in on_screen()), "the row shows the reminder time")
+        log("  " + call("today_remind_now"))
+        time.sleep(2)
+        posted = sh("dumpsys notification --noredact | grep -c 'Asha (sample) asked you'").strip()
+        res.check(posted not in ("", "0"), f"the reminder notification is posted ({posted})")
+        res.check(field(call("today"), "reminders") == "0", "and the reminder is used up")
+        launch("today", wait=4)
+        done = None
+        for _ in range(5):
+            done = find("^Done, hide it$")
+            if done is not None:
+                break
+            sh("input swipe 540 1800 540 900 300")
+            time.sleep(1.5)
+        if res.check(done is not None, "it can be marked done"):
+            tap_bounds(done)
+            time.sleep(2)
+            res.check("Asha" not in field(call("today"), "asks"), "done, it stays out of Today")
+        launch(wait=4)
+        res.check(app_alive(), "app alive")
+    finally:
+        call("today_sample", "off")
+
+
+def s_app_rules_recents(res):
+    """zw. App rules on screen, no model: with Settings set to never use, Settings itself and recent apps (which show
+    its last screen on a card) are not looked at, and the home screen still is."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    log("  " + call("app_rule", "com.android.settings|Settings|never"))
+    try:
+        sh("am start -a android.settings.SETTINGS")
+        time.sleep(3)
+        h = call("app_hidden")
+        res.check(h == "Settings", f"Settings on screen is not looked at ({h})")
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        sh("input keyevent KEYCODE_APP_SWITCH")
+        time.sleep(4)
+        h = call("app_hidden")
+        shot(f"e2e_{res.key}_recents")
+        res.check(h in ("Settings", "recent apps"), f"recent apps showing its card are not looked at ({h})")
+        res.notes.append("recents: " + "; ".join(on_screen()[:25]))
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml") or b""
+        xml = xml.decode("utf-8", "replace") if isinstance(xml, bytes) else xml
+        ids = re.findall(r'resource-id="([^"]+)"', xml)
+        pkgs = re.findall(r'package="([^"]+)"', xml)
+        res.notes.append("recents ids: " + " ".join(sorted(set(ids)))[:700])
+        res.notes.append("recents packages: " + " ".join(sorted(set(pkgs))))
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(3)
+        h = call("app_hidden")
+        res.check(h == "none", f"the home screen still is ({h})")
+        on_screen()
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml") or b""
+        xml = xml.decode("utf-8", "replace") if isinstance(xml, bytes) else xml
+        res.notes.append("home ids: " + " ".join(sorted(set(re.findall(r'resource-id="([^"]+)"', xml))))[:700])
+    finally:
+        call("app_rule", "com.android.settings|Settings|off")
+        sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
 
 
 def s_shizuku_background(res):
@@ -3306,6 +3444,8 @@ SCENARIOS = [
     # Optional until the emulator image's SMS app is known to start without a first-run screen in the way.
     ("zo", "Text a number: send_message taps Send itself, no approval, the SMS is sent", s_send_message, False),
     ("zp", "Today: a new chat notification shows under Messages waiting", s_today),
+    ("zv", "Today: a booking is offered for the calendar, a request in a chat gets a reminder", s_today_bookings),
+    ("zw", "App rules: a never-use app is not looked at on screen or in recent apps", s_app_rules_recents, True),
     # Optional until the emulator image's phone app is known to start without a first-run screen in the way.
     ("zq", "Call a number: phone_call taps Call itself, no approval, the call starts", s_phone_call, False),
     # Optional: a picture message on an emulator with no mobile data may stop at the SMS app's own screen.
@@ -3389,7 +3529,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

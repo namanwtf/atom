@@ -57,7 +57,7 @@ class AudioChatMachineTest {
         assertEquals(listOf(Effect.StopSpeaking, Effect.Listen(20_000)), m.handle(Event.Interrupt))
         assertEquals(State.Listening, m.state)
         // A late "done" from the interrupted answer is ignored.
-        assertEquals(emptyList(), m.handle(Event.SpeakingDone))
+        assertEquals(emptyList<Effect>(), m.handle(Event.SpeakingDone))
     }
 
     @Test
@@ -67,7 +67,7 @@ class AudioChatMachineTest {
         m.handle(Event.Heard("do something long"))
         assertEquals(listOf(Effect.StopRun, Effect.Listen(20_000)), m.handle(Event.Interrupt))
         // The stopped run's answer arriving late is never spoken.
-        assertEquals(emptyList(), m.handle(Event.AnswerReady("late")))
+        assertEquals(emptyList<Effect>(), m.handle(Event.AnswerReady("late")))
     }
 
     @Test
@@ -81,20 +81,20 @@ class AudioChatMachineTest {
             assertEquals(listOf(Effect.CancelListening, Effect.StopSpeaking, Effect.ReleaseAll), effects)
             assertIs<State.Ended>(m.state)
             // Nothing happens after the end.
-            assertEquals(emptyList(), m.handle(Event.Start))
-            assertEquals(emptyList(), m.handle(Event.Heard("again")))
+            assertEquals(emptyList<Effect>(), m.handle(Event.Start))
+            assertEquals(emptyList<Effect>(), m.handle(Event.Heard("again")))
         }
     }
 
     @Test
     fun pushToTalk() {
         val m = AudioChatMachine(handsFree = false, speakAnswers = true)
-        assertEquals(emptyList(), m.handle(Event.Start)) // waits for the user
+        assertEquals(emptyList<Effect>(), m.handle(Event.Start)) // waits for the user
         assertEquals(listOf<Effect>(Effect.Listen(null)), m.handle(Event.Press))
         assertEquals(listOf<Effect>(Effect.FinishListening), m.handle(Event.Release))
         m.handle(Event.Heard("what time is it"))
         m.handle(Event.AnswerReady("Noon."))
-        assertEquals(emptyList(), m.handle(Event.SpeakingDone))
+        assertEquals(emptyList<Effect>(), m.handle(Event.SpeakingDone))
         assertEquals(State.Ready, m.state)
         // Empty turn in push-to-talk just returns to ready, no silence accounting.
         m.handle(Event.Press)
@@ -137,5 +137,95 @@ class AudioChatMachineTest {
         m.handle(Event.Start)
         assertEquals(listOf<Effect>(Effect.CancelListening), m.handle(Event.ModeChanged(handsFree = false)))
         assertEquals(State.Ready, m.state)
+    }
+
+    private fun live() = AudioChatMachine(handsFree = true, speakAnswers = true, listenWhileWorking = true)
+
+    @Test
+    fun liveKeepsListeningWhileAtomWorks() {
+        val m = live()
+        m.handle(Event.Start)
+        assertEquals(listOf(Effect.Send("open instagram"), Effect.ListenWhileWorking), m.handle(Event.Heard("open instagram")))
+        assertEquals(State.Thinking("open instagram", listening = true), m.state)
+        assertTrue(m.listeningWhileWorking)
+        // Nothing said: listen again, the work goes on.
+        assertEquals(listOf<Effect>(Effect.ListenWhileWorking), m.handle(Event.NoSpeech(5_000)))
+        assertEquals(listOf<Effect>(Effect.ListenWhileWorking), m.handle(Event.Heard("  ")))
+        // New words join the run under way.
+        assertEquals(listOf(Effect.Steer("and open my messages"), Effect.ListenWhileWorking), m.handle(Event.Heard("and open my messages")))
+        assertIs<State.Thinking>(m.state)
+        // The answer closes the microphone before it is spoken.
+        assertEquals(listOf(Effect.CancelListening, Effect.Speak("Done.")), m.handle(Event.AnswerReady("Done.")))
+        assertIs<State.Speaking>(m.state)
+    }
+
+    @Test
+    fun sayingStopWhileAtomWorksStopsTheRunAndListens() {
+        val m = live()
+        m.handle(Event.Start)
+        m.handle(Event.Heard("scroll my feed"))
+        val out = m.handle(Event.Heard("Stop!"))
+        assertEquals(Effect.StopRun, out.first())
+        assertIs<Effect.Listen>(out.last())
+        assertEquals(State.Listening, m.state)
+    }
+
+    @Test
+    fun stopWordsAreOnlyWholeStops() {
+        listOf("stop", "Stop it.", "ok stop", "never mind", "cancel that", "forget it", "atom stop now").forEach {
+            assertTrue(AudioChatMachine.isStop(it), it)
+        }
+        listOf("stop the music", "open bus stop app", "cancel my uber ride", "don't stop scrolling").forEach {
+            assertTrue(!AudioChatMachine.isStop(it), it)
+        }
+    }
+
+    @Test
+    fun aRecognitionErrorWhileWorkingLeavesTheWorkAlone() {
+        val m = live()
+        m.handle(Event.Start)
+        m.handle(Event.Heard("open settings"))
+        assertEquals(emptyList<Effect>(), m.handle(Event.RecognitionFailed("Network")))
+        assertEquals(State.Thinking("open settings", listening = false), m.state)
+        // The assistant gesture opens the microphone again without stopping the work.
+        assertEquals(listOf<Effect>(Effect.ListenNow), m.handle(Event.TalkNow))
+        assertTrue(m.listeningWhileWorking)
+        // Also while already listening (it may be waiting out a video): listen now.
+        assertEquals(listOf<Effect>(Effect.ListenNow), m.handle(Event.TalkNow))
+    }
+
+    @Test
+    fun wordsThatReachedNoRunStartTheNextTurn() {
+        val m = live()
+        m.handle(Event.Start)
+        m.handle(Event.Heard("open instagram"))
+        // The run finished before the words reached it, and its answer is being spoken: the new words win.
+        m.handle(Event.AnswerReady("Opened."))
+        assertEquals(
+            listOf(Effect.StopSpeaking, Effect.Send("open messages"), Effect.ListenWhileWorking),
+            m.handle(Event.Said("open messages")),
+        )
+        assertEquals(State.Thinking("open messages", listening = true), m.state)
+        // Still waiting on a run: they replace its answer.
+        assertEquals(listOf<Effect>(Effect.Send("the first chat")), m.handle(Event.Said("the first chat")))
+    }
+
+    @Test
+    fun talkNowStopsTalkingAndListens() {
+        val m = live()
+        m.handle(Event.Start)
+        m.handle(Event.Heard("what's the weather"))
+        m.handle(Event.AnswerReady("Sunny."))
+        assertEquals(listOf(Effect.StopSpeaking, Effect.Listen(20_000)), m.handle(Event.TalkNow))
+        assertEquals(State.Listening, m.state)
+    }
+
+    @Test
+    fun withoutLiveNothingListensWhileWorking() {
+        val m = handsFree()
+        m.handle(Event.Start)
+        assertEquals(listOf<Effect>(Effect.Send("hi")), m.handle(Event.Heard("hi")))
+        assertEquals(emptyList<Effect>(), m.handle(Event.NoSpeech(1_000)))
+        assertEquals(listOf<Effect>(Effect.Speak("Hello.")), m.handle(Event.AnswerReady("Hello.")))
     }
 }

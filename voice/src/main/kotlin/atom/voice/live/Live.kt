@@ -37,6 +37,22 @@ object Live {
     @Volatile
     internal var stopper: (() -> Unit)? = null
 
+    /** Set by a session with the user's own model: stop talking and listen now. */
+    @Volatile
+    internal var talker: (() -> Unit)? = null
+
+    /**
+     * The user wants to say something now (the phone's assistant gesture while Live is on): ATOM stops talking and
+     * listens, and an unmuted session keeps listening, instead of the typing panel opening over Live. False when
+     * Live is off, so the gesture works as usual.
+     */
+    fun talkNow(): Boolean {
+        if (!running) return false
+        if (muted) toggleMute()
+        talker?.invoke()
+        return true
+    }
+
     val running: Boolean get() = state.value is LiveState.Connecting || state.value is LiveState.On
 
     /** Starts a session (the screen calls this while ATOM is in front, as Android requires for the microphone). */
@@ -62,6 +78,22 @@ object Live {
         OpenAiRealtime.provider -> OpenAiRealtime
         else -> null
     }
+
+    /**
+     * "Go live", "start Live mode", "Hey ATOM, live please": words that open Live itself instead of asking the
+     * model, so saying them to "Hey ATOM" switches to Live at once.
+     */
+    fun isStartCommand(text: String): Boolean {
+        val t = text.lowercase().replace(PUNCTUATION, " ").replace(SPACES, " ").trim()
+        return t.isNotEmpty() && START.matches(t)
+    }
+
+    private val PUNCTUATION = Regex("[.,!?;:]")
+    private val SPACES = Regex("\\s+")
+    private val START = Regex(
+        "(?:hey )?(?:atom )?(?:please )?(?:(?:let'?s |lets )?go|start|open|turn on|begin|switch to)? ?(?:a |the )?" +
+            "(?:atom )?live(?: mode| session)?(?: please| now)?",
+    )
 
     /** Mutes or unmutes the microphone of the running session. */
     fun toggleMute() = update { it.copy(muted = !it.muted, level = 0f) }
@@ -121,6 +153,12 @@ interface LiveHost {
      */
     suspend fun chatProvider(): String? = null
 
+    /**
+     * The name of the app the user has in front ("Instagram"), so Live with the user's own model knows where a
+     * follow-up like "open messages" belongs; null on ATOM itself, a private app, or when phone control is off.
+     */
+    suspend fun foregroundApp(): String? = null
+
     /** The phone tools the model may call in a live session. */
     suspend fun tools(): List<ToolSpec>
 
@@ -136,6 +174,9 @@ interface LiveHost {
 
     /** Opens the Live screen (the notification's tap). */
     fun screenIntent(context: android.content.Context): android.content.Intent? = null
+
+    /** Opens the Live screen and starts a session there ("go live" said to "Hey ATOM"). */
+    fun startIntent(context: android.content.Context): android.content.Intent? = null
 }
 
 sealed interface LiveFrame {

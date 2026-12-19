@@ -245,6 +245,82 @@ internal object UiController {
         out.toList()
     }
 
+    /**
+     * On the home screen app or the system UI (where recent apps are shown): the first of [labels] that names a large
+     * part of the screen (a recent-apps card shows that app's last screen), or [RECENTS] when the screen is recent
+     * apps whose cards are not named; on the home screen app, anything but its icons, dock or app drawer counts as
+     * recent apps. Small nodes (an icon and its name on the home screen) do not name a card. Null when nothing
+     * matches or the screen is another app's.
+     */
+    suspend fun recentCardOf(svc: AccessibilityService, labels: List<String>): String? = withContext(ui) {
+        if (labels.isEmpty()) return@withContext null
+        val root = svc.rootInActiveWindow ?: return@withContext null
+        val pkg = root.packageName?.toString()
+        if (pkg != "com.android.systemui" && pkg != homePackage(svc)) {
+            root.release()
+            return@withContext null
+        }
+        val metrics = svc.resources.displayMetrics
+        val minArea = metrics.widthPixels.toLong() * metrics.heightPixels / 10
+        val wanted = labels.map { it to it.trim().lowercase() }.filter { it.second.length >= 2 }
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        val bounds = android.graphics.Rect()
+        var seen = 0
+        var hit: String? = null
+        var recents = false
+        var homeSeen = false
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            if (hit == null && seen < RECENT_NODES) {
+                seen++
+                if (n.isVisibleToUser) {
+                    val id = n.viewIdResourceName?.substringAfter(":id/")
+                    if (id != null) {
+                        if (!recents) recents = RECENTS_IDS.containsMatchIn(id)
+                        if (!homeSeen) homeSeen = HOME_IDS.containsMatchIn(id)
+                    }
+                }
+                n.getBoundsInScreen(bounds)
+                if (bounds.width().toLong() * bounds.height() >= minArea) {
+                    val name = listOfNotNull(n.contentDescription, n.text).joinToString(" ").lowercase()
+                    if (name.isNotBlank()) hit = wanted.firstOrNull { name.contains(it.second) }?.first
+                }
+                for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
+            }
+            n.release()
+        }
+        // The home screen app shows recent apps too, often with nothing readable on them: unless its icons, dock or
+        // app drawer are on screen, it counts as recent apps.
+        hit ?: RECENTS.takeIf { recents || (pkg != "com.android.systemui" && !homeSeen) }
+    }
+
+    /** View ids of the home screen itself: the pages of icons, the dock, the app drawer and its search. */
+    private val HOME_IDS = Regex("(?i)^(workspace.*|hotseat.*|apps_view|all_apps.*|apps_list_view|search_container.*|page_indicator.*)$")
+
+    /** [recentCardOf]'s answer for recent apps whose cards it cannot name. */
+    const val RECENTS = ""
+
+    /** View ids recent-apps screens use for the card list and each card's picture (Android's own and common skins). */
+    private val RECENTS_IDS = Regex("(?i)^(overview_panel|recents.*|.*snapshot.*|task_?view.*|.*task_?thumbnail.*|thumbnail_view)$")
+
+    @Volatile
+    private var home: Pair<Long, String?>? = null
+
+    private fun homePackage(svc: AccessibilityService): String? {
+        val now = android.os.SystemClock.elapsedRealtime()
+        home?.let { (at, pkg) -> if (now - at < 60_000) return pkg }
+        val pkg = runCatching {
+            svc.packageManager.resolveActivity(
+                android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+            )?.activityInfo?.packageName
+        }.getOrNull()
+        home = now to pkg
+        return pkg
+    }
+
+    private const val RECENT_NODES = 600
+
     suspend fun foreground(svc: AccessibilityService): String = withContext(ui) {
         val root = svc.rootInActiveWindow ?: return@withContext "unknown"
         try {

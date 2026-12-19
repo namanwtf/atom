@@ -87,7 +87,9 @@ internal object AutomationTools {
         SimpleTool(
             "scheduled_task_create",
             "Create a scheduled task: Atom runs the prompt on a schedule and notifies the result. Schedule examples: " +
-                "'daily 21:00', 'weekdays 07:45', 'weekly mon,thu 09:00', 'every 2h', 'in 30m', 'cron 0 9 * * 1-5'.",
+                "'daily 21:00', 'weekdays 07:45', 'weekly mon,thu 09:00', 'every 2h', 'cron 0 9 * * 1-5'; once: 'in 30m', " +
+                "'at 18:00' (the next 18:00, local time), 'tomorrow 9am'. For a follow-up (\"remind me if Rahul hasn't " +
+                "replied by 6\"), schedule it once and write a prompt that checks first and only then reminds.",
             schema {
                 string("name", "Short task name", required = true)
                 string("prompt", "What Atom should do on each run", required = true)
@@ -194,6 +196,7 @@ internal object AutomationTools {
             ToolResult.ok(buildString {
                 append("Saved \"${saved.name}\" [${saved.id}]").append(if (saved.enabled) " (on)" else " (off)").append(".\n")
                 append("When: ${Triggers.describe(saved.trigger)}\n")
+                if (saved.once) append("Runs once, then switches itself off.\n")
                 saved.conditions.forEach { append("Only if: ${atom.automation.rule.Conditions.describe(it)}\n") }
                 saved.actions.forEachIndexed { i, s -> append("${i + 1}. ${s.describe()}\n") }
                 append("Battery: ${BatteryEstimator.estimate(saved).level.label}\n")
@@ -205,7 +208,7 @@ internal object AutomationTools {
             val rules = rt.state.value.rules
             if (rules.isEmpty()) return@SimpleTool ToolResult.ok("No automations.")
             ToolResult.ok(rules.joinToString("\n") { r ->
-                "- ${r.name} [${r.id}] ${if (r.enabled) "on" else "off"}: ${Triggers.describe(r.trigger)} -> " +
+                "- ${r.name} [${r.id}] ${if (r.enabled) "on" else "off"}${if (r.once) ", one time" else ""}: ${Triggers.describe(r.trigger)} -> " +
                     r.actions.joinToString("; ") { it.describe() }
             })
         },
@@ -245,7 +248,7 @@ internal object AutomationTools {
             return "Create an automation (it could not be compiled: ${result.errors.joinToString("; ").ifBlank { "unknown error" }})"
         }
         return buildString {
-            append("Create automation \"${rule.name}\"\n")
+            append("Create automation \"${rule.name}\"").append(if (rule.once) " (runs once, then switches off)" else "").append("\n")
             append("When: ${Triggers.describe(rule.trigger)}\n")
             rule.conditions.forEach { append("Only if: ${atom.automation.rule.Conditions.describe(it)}\n") }
             rule.actions.forEachIndexed { i, s ->

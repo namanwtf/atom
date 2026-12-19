@@ -2,11 +2,13 @@
 <resources>
     <string name="live_title">Live</string>
     <string name="live_subtitle">Talk while ATOM sees your screen and does it for you</string>
-    <string name="live_intro">Talk to ATOM while it watches your screen and works your phone. Go to any app: ATOM keeps listening until you stop it or say goodbye. A session ends after 10 minutes.</string>
-    <string name="live_privacy">Live uses the model you chose for ATOM. With Gemini or OpenAI it talks in real time: your voice and your screen stream to that provider with your own key. With any other model ATOM hears you with its speech recognition, looks at the screen when it needs to, and answers out loud. Apps that block screenshots, like banking, are never sent. Paying and passwords stay with you.</string>
+    <string name="live_intro">Talk to ATOM while it watches your screen and works your phone, with whichever model you chose. Speak any time, even while it is working: add something, change your mind or say “stop”. Go to any app: ATOM keeps listening and knows which app you are in. A session ends after 10 minutes.</string>
+    <string name="live_privacy">Live works with every model ATOM supports: DeepSeek, Kimi, OpenRouter, a model on your phone, Gemini, OpenAI and the rest. ATOM hears you with its own speech recognition, looks at the screen when it needs to, and answers out loud. With a Gemini or OpenAI key it can also talk in real time: your voice and screen stream to that provider with your own key. With the camera on, ATOM sends what the back camera sees instead of the screen, only while the Live screen is open. Apps that block screenshots, like banking, are never sent. Paying and passwords stay with you.</string>
     <string name="live_engine_realtime">Real-time voice</string>
     <string name="live_engine_chat">Your chosen model</string>
     <string name="live_start">Start Live</string>
+    <string name="live_camera_on">Show the camera</string>
+    <string name="live_camera_off">Back to the screen</string>
     <string name="live_stop">Stop</string>
     <string name="live_connecting">Connecting…</string>
     <string name="live_listening">Listening</string>

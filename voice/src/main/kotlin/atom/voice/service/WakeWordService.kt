@@ -214,11 +214,21 @@ class WakeWordService : Service() {
             shownBy = null
             when {
                 text == null -> if (presenter != null) runCatching { presenter.onMissed() }
+                atom.voice.live.Live.isStartCommand(text) && openLive(presenter) -> Unit
                 presenter != null && runCatching { presenter.onCommand(text) }.getOrDefault(false) -> Unit
                 else -> Wake.emit(VoiceCommand(text, fromWakeWord = true))
             }
             evaluate()
         }
+    }
+
+    /** "Go live": the Live screen opens and starts a session; the "Hey ATOM" panel closes. */
+    private fun openLive(presenter: WakePresenter?): Boolean {
+        if (atom.voice.live.Live.running) return false
+        val intent = atom.voice.live.Live.host?.startIntent(this) ?: return false
+        if (runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) return false
+        if (presenter != null) runCatching { presenter.onStopped() }
+        return true
     }
 
     /** The presenter's cancel (its X, Back or a tap outside): no command, back to listening for the wake word. */

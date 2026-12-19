@@ -14,6 +14,7 @@ import atom.core.tool.ToolContext
 import atom.core.tool.ToolResult
 import atom.device.Accessibility
 import atom.device.DeviceTools
+import atom.device.apps.AppRules
 import atom.device.screen.LiveFrames
 import atom.device.switches.ToolSwitches
 import atom.voice.live.LiveFrame
@@ -90,6 +91,14 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         null -> null
     }
 
+    override suspend fun foregroundApp(): String? {
+        val pkg = Accessibility.foregroundPackage() ?: return null
+        if (pkg == context.packageName || AppRules.hidden(pkg)) return null
+        val pm = context.packageManager
+        return runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+    }
+
     override fun ended() {
         val s = session ?: return
         session = null
@@ -98,6 +107,8 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
     }
 
     override fun screenIntent(context: Context): Intent = MainActivity.routeIntent(context, VoiceRoutes.LIVE)
+
+    override fun startIntent(context: Context): Intent = MainActivity.routeIntent(context, VoiceRoutes.LIVE_START)
 
     private suspend fun start(): Session {
         val tools = DeviceTools.create(context, graph.shell())

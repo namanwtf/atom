@@ -78,7 +78,15 @@ object AppRules {
         val svc = Accessibility.service
             ?: atom.device.AccessibilityRestore.restoreIfLost().let { Accessibility.service }
             ?: return null
-        hiddenOnScreen(svc)?.let { return ToolResult.error(if (it === UNKNOWN) UNKNOWN_MESSAGE else neverMessage(it.label)) }
+        hiddenOnScreen(svc)?.let {
+            return ToolResult.error(
+                when {
+                    it === UNKNOWN -> UNKNOWN_MESSAGE
+                    it === RECENTS -> RECENTS_MESSAGE
+                    else -> neverMessage(it.label)
+                },
+            )
+        }
         val fg = withTimeoutOrNull(1_500) { runCatching { UiController.foreground(svc) }.getOrNull() } ?: return null
         val entry = rules.firstOrNull { it.packageName == fg } ?: return null
         return judge(entry, ctx)
@@ -86,15 +94,36 @@ object AppRules {
 
     /**
      * The never-use rule the screen falls under now: any app window on it (split screen, pop-up), or, while the
-     * user has never-use rules, a screen whose app cannot be told ([UNKNOWN]). Null when nothing on it is blocked.
+     * user has never-use rules, a screen whose app cannot be told ([UNKNOWN]) or recent apps ([RECENTS], or the
+     * never-use app whose card they show). Null when nothing on it is blocked.
      */
     suspend fun hiddenOnScreen(svc: android.accessibilityservice.AccessibilityService): Entry? {
         val nevers = _rules.value.filter { it.rule == Rule.Never }
         if (nevers.isEmpty()) return null
         val packages = withTimeoutOrNull(1_500) { runCatching { UiController.visiblePackages(svc) }.getOrNull() }.orEmpty()
         if (packages.isEmpty() || packages.all { it == "unknown" }) return UNKNOWN
-        return nevers.firstOrNull { it.packageName in packages }
+        nevers.firstOrNull { it.packageName in packages }?.let { return it }
+        // Recent apps show each app's last screen on a card: a card named after a never-use app, or any recent apps
+        // whose cards are not named, are not looked at.
+        // A check that timed out or failed fails closed, like an app that cannot be told.
+        val card = withTimeoutOrNull(1_500) { runCatching { Checked(UiController.recentCardOf(svc, nevers.map { it.label })) }.getOrNull() }
+            ?: return UNKNOWN
+        val label = card.value ?: return null
+        return if (label == UiController.RECENTS) RECENTS else nevers.firstOrNull { it.label == label } ?: RECENTS
     }
+
+    /** The label of the never-use rule the screen falls under now, through the bound service; null if none or unbound. */
+    suspend fun hiddenNow(): String? = Accessibility.service?.let { hiddenOnScreen(it)?.label }
+
+    /** A finished check, so a check that returned nothing is told apart from one that timed out. */
+    private class Checked(val value: String?)
+
+    /** Stands for recent apps while never-use rules exist: their cards show other apps' last screens. */
+    val RECENTS = Entry("", "recent apps", Rule.Never)
+
+    internal const val RECENTS_MESSAGE =
+        "The screen is recent apps, which show other apps' last screens, and the user keeps ATOM out of some apps, so " +
+            "ATOM did not look. Open the app needed directly with open_app instead."
 
     /** Stands for a screen whose app could not be told while never-use rules exist. */
     val UNKNOWN = Entry("", "the app on screen", Rule.Never)

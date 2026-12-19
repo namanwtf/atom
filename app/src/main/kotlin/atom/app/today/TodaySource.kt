@@ -69,7 +69,46 @@ class TodayPrefs(context: Context) {
         get() = prefs.getLong(STORY_BASIS, 0L)
         set(value) = prefs.edit().putLong(STORY_BASIS, value).apply()
 
+    /** Bookings added to the calendar or dismissed, newest last; the oldest drop off past [MAX_HANDLED]. */
+    var bookingsHandled: List<String>
+        get() = prefs.getString(BOOKINGS_HANDLED, null).orEmpty().lines().filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString(BOOKINGS_HANDLED, value.takeLast(MAX_HANDLED).joinToString("\n")).apply()
+
+    fun handleBooking(key: String) {
+        bookingsHandled = bookingsHandled.filter { it != key } + key.replace('\n', ' ')
+    }
+
+    /** Asks marked done, newest last; the oldest drop off past [MAX_HANDLED]. */
+    var asksHandled: List<String>
+        get() = prefs.getString(ASKS_HANDLED, null).orEmpty().lines().filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString(ASKS_HANDLED, value.takeLast(MAX_HANDLED).joinToString("\n")).apply()
+
+    fun handleAsk(key: String) {
+        asksHandled = asksHandled.filter { it != key } + key.replace('\n', ' ')
+    }
+
+    /** Reminders the user set from Today, one "key<TAB>at<TAB>person<TAB>app<TAB>package<TAB>text" line each, sealed at rest. */
+    var reminders: List<Reminder>
+        get() = atom.core.io.AtRest.openTextOr(prefs.getString(REMINDERS, null).orEmpty(), "").lines().mapNotNull { line ->
+            val p = line.split('\t')
+            val at = p.getOrNull(1)?.toLongOrNull()
+            if (p.size == 6 && at != null) Reminder(p[0], at, p[2], p[3], p[4], p[5]) else null
+        }
+        set(value) = prefs.edit().putString(
+            REMINDERS,
+            atom.core.io.AtRest.sealText(
+                value.takeLast(MAX_REMINDERS).joinToString("\n") { r ->
+                    listOf(r.key, r.at.toString(), r.person, r.app, r.packageName, r.text).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
+                },
+            ),
+        ).apply()
+
     companion object {
+        private const val BOOKINGS_HANDLED = "bookings_handled"
+        private const val ASKS_HANDLED = "asks_handled"
+        private const val REMINDERS = "reminders"
+        private const val MAX_REMINDERS = 50
+        private const val MAX_HANDLED = 200
         private const val STORY_ON = "story_on"
         private const val STORY = "story"
         private const val STORY_AT = "story_at"
@@ -98,7 +137,7 @@ object TodaySource {
     suspend fun inputs(context: Context, seenAt: Long = TodayPrefs(context).seenAt): TodayInputs = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val now = System.currentTimeMillis()
-        sample?.let { return@withContext it(now).copy(seenAt = seenAt) }
+        sample?.let { return@withContext it(now).copy(seenAt = seenAt, bookingsHandled = TodayPrefs(app).bookingsHandled.toSet(), asksHandled = TodayPrefs(app).asksHandled.toSet()) }
         val zone = ZoneId.systemDefault()
         val snapshot = runCatching { Automations.snapshot(app) }.getOrNull()
         val names = snapshot?.tasks.orEmpty().associate { it.id to it.name }
@@ -122,12 +161,56 @@ object TodaySource {
                 FinishedRun(r.taskId, names[r.taskId] ?: "Scheduled task", ended, failed, r.summary, r.conversationId)
             },
             seenAt = seenAt,
+            bookingsHandled = TodayPrefs(app).bookingsHandled.toSet(),
+            asksHandled = TodayPrefs(app).asksHandled.toSet(),
+            monthFirst = monthFirst(),
         )
     }
 
+    /** The phone reads 03/04 as March 4: US style dates. */
+    private fun monthFirst(): Boolean = java.util.Locale.getDefault().country in setOf("US", "PH", "FM", "MH", "PW")
+
     suspend fun model(context: Context, seenAt: Long = TodayPrefs(context).seenAt): Pair<TodayInputs, TodayModel> {
         val i = inputs(context, seenAt)
-        return i to TodayBuilder.build(i, Otp::extract)
+        val m = TodayBuilder.build(i, Otp::extract)
+        if (m.bookings.isEmpty()) return i to m
+        // A booking the calendar already holds (some mail apps add flights themselves) is not offered again.
+        val app = context.applicationContext
+        val calendarOn = granted(app, Manifest.permission.READ_CALENDAR)
+        val fresh = withContext(Dispatchers.IO) {
+            m.bookings.filterNot { b -> calendarOn && runCatching { inCalendar(app, b, i.zone) }.getOrDefault(false) }
+        }
+        return i to m.copy(bookings = fresh)
+    }
+
+    /** An event on the booking's day that starts within half an hour of it, or shares a word of its title. */
+    private fun inCalendar(context: Context, b: Booking, zone: ZoneId): Boolean {
+        val day = Instant.ofEpochMilli(b.start).atZone(zone).toLocalDate()
+        val from = day.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = day.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+        val words = b.title.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }.toSet()
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(from.toString()).appendPath(to.toString()).build()
+        return context.contentResolver.query(
+            uri,
+            arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY),
+            null,
+            null,
+            null,
+        )?.use { c ->
+            var hit = false
+            while (!hit && c.moveToNext()) {
+                val begin = c.getLong(1)
+                val sameDay = if (c.getInt(2) == 1) {
+                    Instant.ofEpochMilli(begin).atZone(java.time.ZoneOffset.UTC).toLocalDate() == day
+                } else {
+                    Instant.ofEpochMilli(begin).atZone(zone).toLocalDate() == day
+                }
+                if (!sameDay) continue
+                val title = c.getString(0).orEmpty().lowercase()
+                hit = (!b.allDay && kotlin.math.abs(begin - b.start) <= 30 * 60_000L) || words.any { it in title }
+            }
+            hit
+        } ?: false
     }
 
     fun use24h(context: Context): Boolean = android.text.format.DateFormat.is24HourFormat(context)

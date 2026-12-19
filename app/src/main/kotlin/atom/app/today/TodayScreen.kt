@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Notifications
@@ -36,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +87,8 @@ data class TodayUi(
     /** A story was asked for and none came (no model, or the call failed). */
     val storyFailed: Boolean = false,
     val notificationsOn: Boolean = true,
+    /** Reminders set from "Asked of you", by [Ask.key]. */
+    val reminders: Map<String, Long> = emptyMap(),
 )
 
 class TodayViewModel(private val app: Context) : ViewModel() {
@@ -105,6 +111,7 @@ class TodayViewModel(private val app: Context) : ViewModel() {
             _ui.value = TodayUi(
                 model, inputs.now, inputs.zone, TodaySource.use24h(app), prefs.briefOn, prefs.briefMinute,
                 storyOn = prefs.storyOn, story = DayStories.cached(app), notificationsOn = inputs.notices != null,
+                reminders = withContext(Dispatchers.IO) { TodayReminders.times(app) },
             )
             withContext(Dispatchers.IO) {
                 prefs.seenAt = inputs.now
@@ -128,6 +135,32 @@ class TodayViewModel(private val app: Context) : ViewModel() {
     fun refreshStory() {
         val inputs = lastInputs ?: return
         viewModelScope.launch { writeStory(inputs, force = true) }
+    }
+
+    /** The booking was dismissed (or handed to the calendar without calendar access): it leaves the list and stays gone. */
+    fun handleBooking(key: String) {
+        prefs.handleBooking(key)
+        _ui.value = _ui.value?.let { u -> u.copy(model = u.model.copy(bookings = u.model.bookings.filter { it.key != key })) }
+    }
+
+    /** Reminds the user of [ask] at the time [Asks.remindAt] picks, or cancels the reminder already set. */
+    fun toggleReminder(ask: Ask) {
+        val u = _ui.value ?: return
+        viewModelScope.launch {
+            val next = withContext(Dispatchers.IO) {
+                if (ask.key in u.reminders) TodayReminders.cancel(app, ask.key)
+                else TodayReminders.set(app, ask, Asks.remindAt(ask, System.currentTimeMillis(), u.zone))
+                TodayReminders.times(app)
+            }
+            _ui.value = _ui.value?.copy(reminders = next)
+        }
+    }
+
+    /** The ask is done: it leaves the list and stays gone, and its reminder is dropped. */
+    fun handleAsk(key: String) {
+        prefs.handleAsk(key)
+        _ui.value = _ui.value?.let { u -> u.copy(model = u.model.copy(asks = u.model.asks.filter { it.key != key }), reminders = u.reminders - key) }
+        viewModelScope.launch(Dispatchers.IO) { TodayReminders.cancel(app, key) }
     }
 
     fun setStory(on: Boolean) {
@@ -167,6 +200,14 @@ fun TodayScreen(
     val context = LocalContext.current
     val ui by vm.ui.collectAsStateWithLifecycle()
     val writing by vm.writing.collectAsStateWithLifecycle()
+    // Today has nothing to type into: a keyboard left open by the chat would cover half the list and take the
+    // swipes meant to scroll it.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
     // Reloaded each time the screen comes back (from the calendar app, a permission page, a chat).
     LifecycleResumeEffect(Unit) {
         vm.load()
@@ -259,6 +300,56 @@ fun TodayScreen(
                             summary = listOfNotNull(time, e.location).joinToString(" · "),
                             onClick = { onCompose(TodayPrompts.prepare(e, u.zone, u.use24h)) },
                             end = { EndButton(Icons.Rounded.Event, stringResource(R.string.today_open_calendar)) { openEvent(context, e) } },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.bookings.isNotEmpty()) {
+            item(key = "h-bookings") { Header(stringResource(R.string.today_bookings), null) {} }
+            item(key = "g-bookings") {
+                Group {
+                    m.bookings.forEach { b ->
+                        AtomRow(
+                            title = b.title,
+                            summary = stringResource(R.string.today_booking_summary, TodayFormat.bookingWhen(b, u.now, u.zone, u.use24h), b.app),
+                            // With calendar access, a saved booking leaves on its own (it is found in the calendar) and a cancelled one
+                            // stays; without it, ATOM cannot tell, so the booking leaves once the calendar opens.
+                            onClick = { if (addToCalendar(context, b) && !canReadCalendar(context)) vm.handleBooking(b.key) },
+                            end = {
+                                Box(Modifier.align(Alignment.CenterVertically)) { RowValue(stringResource(R.string.today_booking_add)) }
+                                EndButton(Icons.Rounded.Close, stringResource(R.string.today_booking_dismiss)) { vm.handleBooking(b.key) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (m.asks.isNotEmpty()) {
+            item(key = "h-asks") { Header(stringResource(R.string.today_asks), null) {} }
+            item(key = "g-asks") {
+                Group {
+                    m.asks.forEach { a ->
+                        val reminder = u.reminders[a.key]
+                        AtomRow(
+                            title = a.person,
+                            summary = stringResource(R.string.today_ask_summary, a.text, a.app),
+                            onClick = { openApp(context, a.packageName) },
+                            end = {
+                                if (reminder != null) {
+                                    Box(Modifier.align(Alignment.CenterVertically)) {
+                                        RowValue(stringResource(R.string.today_ask_reminder, TodayFormat.clockOrDay(reminder, u.now, u.zone, u.use24h)))
+                                    }
+                                }
+                                EndButton(
+                                    Icons.Rounded.Alarm,
+                                    if (reminder != null) stringResource(R.string.today_ask_unremind, TodayFormat.clockOrDay(reminder, u.now, u.zone, u.use24h))
+                                    else stringResource(R.string.today_ask_remind),
+                                ) { vm.toggleReminder(a) }
+                                EndButton(Icons.Rounded.Close, stringResource(R.string.today_ask_done)) { vm.handleAsk(a.key) }
+                            },
                         )
                     }
                 }
@@ -471,6 +562,23 @@ private fun openEvent(context: Context, e: EventRow) {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }
+
+/** Opens the calendar app's new-event screen filled in; the user saves it there. False when no calendar app took it. */
+private fun addToCalendar(context: Context, b: Booking): Boolean {
+    val end = if (b.allDay) b.start + 24 * 3_600_000L else b.start + 2 * 3_600_000L
+    val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, b.title)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, b.start)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, b.allDay)
+        .putExtra(CalendarContract.Events.DESCRIPTION, b.detail.take(2_000))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return runCatching { context.startActivity(intent) }.isSuccess
+}
+
+private fun canReadCalendar(context: Context) =
+    androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
 
 private fun openApp(context: Context, packageName: String) {
     val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
