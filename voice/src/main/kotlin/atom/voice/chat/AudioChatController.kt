@@ -159,10 +159,15 @@ class AudioChatController(
             is AudioChatMachine.Effect.Send -> send(effect.text)
             is AudioChatMachine.Effect.Steer -> steer(effect.text)
             AudioChatMachine.Effect.ListenWhileWorking -> listenWhileWorking()
+            AudioChatMachine.Effect.ListenNow -> listenWhileWorking(now = true)
             AudioChatMachine.Effect.StopRun -> {
                 workListen?.cancel()
                 runWatch?.cancel()
-                ui.value.conversationId?.let { id -> runCatching { Atom.host.stop(id) } }
+                ui.value.conversationId?.let { id ->
+                    runCatching { Atom.host.stop(id) }
+                    // Words said before "stop" that the run had not read yet must not come back in the next turn.
+                    if (listenWhileWorking) runCatching { Atom.host.clearQueued(id) }
+                }
             }
             is AudioChatMachine.Effect.Speak -> speak(effect.text)
             AudioChatMachine.Effect.StopSpeaking -> stopSpeaking()
@@ -178,18 +183,34 @@ class AudioChatController(
 
     /**
      * Opens the microphone again while ATOM works (Live). It waits while the phone plays sound (a video in the app
-     * ATOM opened), so what the video says is never taken as the user's words; the user can still tap to talk.
+     * ATOM opened), and drops a turn when sound starts during it, so what a video says is never taken as the user's
+     * words. [now]: the user asked to talk (the assistant gesture), so it listens at once whatever plays.
      */
-    private fun listenWhileWorking() {
+    private fun listenWhileWorking(now: Boolean = false) {
+        if (now && voice.isActive) return
         workListen?.cancel()
         workListen = scope.launch {
-            kotlinx.coroutines.delay(minOf(WORK_RELISTEN_MS shl quietTurns.coerceAtMost(4), WORK_RELISTEN_MAX_MS))
-            while (machine.listeningWhileWorking && runCatching { audio?.isMusicActive == true }.getOrDefault(false)) {
-                kotlinx.coroutines.delay(MEDIA_POLL_MS)
+            if (!now) {
+                kotlinx.coroutines.delay(minOf(WORK_RELISTEN_MS shl quietTurns.coerceAtMost(4), WORK_RELISTEN_MAX_MS))
+                while (machine.listeningWhileWorking && mediaPlaying()) kotlinx.coroutines.delay(MEDIA_POLL_MS)
             }
-            if (machine.listeningWhileWorking) listen(noSpeechTimeoutMs = null, working = true)
+            if (!machine.listeningWhileWorking) return@launch
+            listen(noSpeechTimeoutMs = WORK_TURN_MS, working = true)
+            if (now) return@launch
+            kotlinx.coroutines.delay(MEDIA_POLL_MS)
+            while (voice.isActive && machine.listeningWhileWorking) {
+                if (mediaPlaying()) {
+                    voice.cancel()
+                    mutableUi.update { it.copy(partial = "") }
+                    listenWhileWorking()
+                    return@launch
+                }
+                kotlinx.coroutines.delay(MEDIA_POLL_MS / 2)
+            }
         }
     }
+
+    private fun mediaPlaying(): Boolean = runCatching { audio?.isMusicActive == true }.getOrDefault(false)
 
     private fun listen(noSpeechTimeoutMs: Long?, working: Boolean = false) {
         if (working) {
@@ -229,7 +250,9 @@ class AudioChatController(
         if (id != null && active) {
             runCatching { host.steer(id, text) }
         } else {
-            send(text)
+            // The run had just finished: the words start the next turn, through the machine so an answer being
+            // spoken stops first and the new turn's answer is spoken.
+            dispatch(AudioChatMachine.Event.Said(text))
         }
     }
 
@@ -264,7 +287,7 @@ class AudioChatController(
                 finished = runs.first { run -> run != null && run !== after && !run.phase.active }!!
                 // Words said while it worked that the run had no time to read run next, as a new turn in the same
                 // conversation: follow that turn instead of speaking an answer the user has already moved on from.
-                if (finished.queued.isEmpty() || finished.phase == RunPhase.Cancelled) break
+                if (!finished.followUp) break
                 after = withTimeoutOrNull(FOLLOW_UP_WAIT_MS) { runs.first { run -> run != null && run.phase.active } } ?: break
             }
             when (finished.phase) {
@@ -283,6 +306,9 @@ class AudioChatController(
         const val WORK_RELISTEN_MAX_MS = 4_000L
         const val MEDIA_POLL_MS = 1_000L
         const val FOLLOW_UP_WAIT_MS = 5_000L
+
+        /** A listening turn while ATOM works ends after this long without speech, then starts again. */
+        const val WORK_TURN_MS = 30_000L
     }
 
     private fun fail(message: String) {

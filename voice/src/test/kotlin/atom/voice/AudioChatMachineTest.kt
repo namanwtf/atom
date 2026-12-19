@@ -188,8 +188,26 @@ class AudioChatMachineTest {
         assertEquals(emptyList<Effect>(), m.handle(Event.RecognitionFailed("Network")))
         assertEquals(State.Thinking("open settings", listening = false), m.state)
         // The assistant gesture opens the microphone again without stopping the work.
-        assertEquals(listOf<Effect>(Effect.ListenWhileWorking), m.handle(Event.TalkNow))
+        assertEquals(listOf<Effect>(Effect.ListenNow), m.handle(Event.TalkNow))
         assertTrue(m.listeningWhileWorking)
+        // Also while already listening (it may be waiting out a video): listen now.
+        assertEquals(listOf<Effect>(Effect.ListenNow), m.handle(Event.TalkNow))
+    }
+
+    @Test
+    fun wordsThatReachedNoRunStartTheNextTurn() {
+        val m = live()
+        m.handle(Event.Start)
+        m.handle(Event.Heard("open instagram"))
+        // The run finished before the words reached it, and its answer is being spoken: the new words win.
+        m.handle(Event.AnswerReady("Opened."))
+        assertEquals(
+            listOf(Effect.StopSpeaking, Effect.Send("open messages"), Effect.ListenWhileWorking),
+            m.handle(Event.Said("open messages")),
+        )
+        assertEquals(State.Thinking("open messages", listening = true), m.state)
+        // Still waiting on a run: they replace its answer.
+        assertEquals(listOf<Effect>(Effect.Send("the first chat")), m.handle(Event.Said("the first chat")))
     }
 
     @Test

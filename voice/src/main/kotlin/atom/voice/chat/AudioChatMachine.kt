@@ -48,6 +48,8 @@ class AudioChatMachine(
         data object Interrupt : Event
         /** The user asked to talk (the phone's assistant gesture during Live): listen, but let the work go on. */
         data object TalkNow : Event
+        /** Words said while ATOM worked that reached no run (it had just finished): they start the next turn. */
+        data class Said(val text: String) : Event
         data class ModeChanged(val handsFree: Boolean) : Event
         data object ScreenOff : Event
         data object Leave : Event
@@ -65,6 +67,8 @@ class AudioChatMachine(
         data class Steer(val text: String) : Effect
         /** Open the mic again while ATOM works, after a short pause so an empty turn never spins. */
         data object ListenWhileWorking : Effect
+        /** Open the mic while ATOM works right away (the user asked to talk), even while the phone plays sound. */
+        data object ListenNow : Effect
         data object StopRun : Effect
         data class Speak(val text: String) : Effect
         data object StopSpeaking : Effect
@@ -161,16 +165,35 @@ class AudioChatMachine(
             }
             Event.TalkNow -> when (s) {
                 is State.Speaking -> listOf(Effect.StopSpeaking) + listen()
-                is State.Thinking -> if (listenWhileWorking && !s.listening) {
+                is State.Thinking -> if (listenWhileWorking) {
                     state = s.copy(listening = true)
-                    listOf(Effect.ListenWhileWorking)
-                } else if (!listenWhileWorking) {
-                    listOf(Effect.StopRun) + listen()
+                    listOf(Effect.ListenNow)
                 } else {
-                    emptyList()
+                    listOf(Effect.StopRun) + listen()
                 }
                 State.Ready -> listen()
                 else -> emptyList()
+            }
+            is Event.Said -> {
+                val words = event.text.trim()
+                val close = when (s) {
+                    is State.Speaking -> listOf(Effect.StopSpeaking)
+                    State.Listening -> listOf(Effect.CancelListening)
+                    else -> emptyList()
+                }
+                when {
+                    words.isEmpty() || s is State.Ended -> emptyList()
+                    // Still waiting for the old answer: the new words replace it (Send stops watching the old run).
+                    s is State.Thinking -> {
+                        state = State.Thinking(words, listening = s.listening)
+                        listOf(Effect.Send(words))
+                    }
+                    else -> {
+                        silentMs = 0
+                        state = State.Thinking(words, listening = listenWhileWorking)
+                        close + listOfNotNull(Effect.Send(words), Effect.ListenWhileWorking.takeIf { listenWhileWorking })
+                    }
+                }
             }
             is Event.ModeChanged -> {
                 handsFree = event.handsFree

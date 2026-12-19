@@ -146,6 +146,8 @@ data class LiveRun(
     val regenerating: Boolean = false,
     /** For a finished run that acted on the phone: whether its result was checked (Verified, Not verified, Failed). */
     val verdict: atom.core.agent.TaskVerdict? = null,
+    /** For a finished run: a message sent while it worked is left over and runs next (see [AgentHost]'s HostRun). */
+    val followUp: Boolean = false,
 ) {
     val active: Boolean get() = phase.active
 }
@@ -416,6 +418,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             val base = graph.conversations.load(conversationId)
             send(base, message.text, takeQueuedAttachments(conversationId, message))
         }
+    }
+
+    override fun clearQueued(conversationId: String) {
+        queues[conversationId]?.items?.value?.map { it.id }?.forEach { removeQueued(conversationId, it) }
     }
 
     fun removeQueued(conversationId: String, queuedId: Long) {
@@ -765,6 +771,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             queued = queues[run.conversation.id]?.items?.value?.map { it.text }.orEmpty(),
             error = run.error,
             verdict = run.verdict,
+            followUp = run.followUp,
         )
     }
 
@@ -1574,7 +1581,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             // Read here, not inside the lambda, where outcome, error, finalText and verdict would be the old LiveRun's own.
             val end = RunEnd(outcome, error, finalText)
             val checked = verdict?.takeIf { outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit }
-            updateRun(id) { end.applyTo(this, shown).copy(verdict = checked) }
+            // Read before the cleanup below takes the left-over message to run it next.
+            val followUp = outcome != RunOutcome.Cancelled && queues[id]?.items?.value?.isNotEmpty() == true
+            updateRun(id) { end.applyTo(this, shown).copy(verdict = checked, followUp = followUp) }
             if (outcome == RunOutcome.Completed && request.regenerate == null) titleCandidate = final
             if (outcome == RunOutcome.Completed && request.source == RunSource.Chat) autoReadAloud(final, finalText, request.regenerate?.answerIndex)
             pruneFinished()
