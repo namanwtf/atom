@@ -1330,29 +1330,36 @@ def s_screen_off_ui(res):
     if not res.check(run is not None and run["active"], "run started and is working"):
         return
     screen_off()
-    run = w.poll() or run
-    calls_before = len([c for c in run.get("toolCalls", []) if c["name"] != "open_app"])
     waiting, note, lock_while_waiting = False, "", False
+    # Spinning means tool calls going on while the run says it waits for the unlock. Steps taken before the wait
+    # began (open_app needs no unlocked screen; a slow model may still be on its first step) are not spinning.
+    spin, prev_wait, prev_calls = 0, False, 0
     for _ in range(12):  # about a minute with the screen off
         time.sleep(5)
         st = state()
-        if st.get("screenWait"):
+        now = len((w.poll() or run).get("toolCalls", []))
+        wait_now = bool(st.get("screenWait"))
+        if wait_now and prev_wait:
+            spin += now - prev_calls
+        if wait_now:
             waiting = True
             lock_while_waiting = lock_while_waiting or task_wake_lock()
+        prev_wait, prev_calls = wait_now, now
         texts = notification_texts()
         if "unlocked" in texts:
             note = "Waiting for the screen to be unlocked"
     run = w.poll() or run
-    # open_app needs no unlocked screen (it only starts the app), so it may run while the screen is off.
-    calls_off = len([c for c in run.get("toolCalls", []) if c["name"] != "open_app"]) - calls_before
+    awake = "Awake" in sh("dumpsys power | grep -E 'mWakefulness='")
     phase_off = run["phase"]
-    res.notes.append(f"while off: phase {phase_off}, {calls_off} new tool calls, waiting={waiting}, notification: {note or '-'}")
+    res.notes.append(f"while off: phase {phase_off}, {spin} tool calls while waiting, waiting={waiting}, "
+                     f"screen awake at the end={awake}, notification: {note or '-'}")
     screen_on()
     launch(wait=2)
     run = w.wait(600, res.key)
     res.tools = names(run)
+    res.check(not awake, "the screen stayed off for the whole minute (nothing woke it)")
     res.check(phase_off != "Failed", "did not fail while the screen was off")
-    res.check(calls_off <= 2, f"did not spin while the screen was off ({calls_off} calls)")
+    res.check(spin == 0, f"did not spin while it waited ({spin} calls)")
     res.check(waiting, "waited for the screen to be unlocked")
     res.check(bool(note), "notification said it is waiting for the screen to be unlocked")
     res.check(not lock_while_waiting, "no task wake lock while it waited (the wait is woken by the unlock)")
