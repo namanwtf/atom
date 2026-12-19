@@ -161,6 +161,10 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
+**4.0.26, in testing**
+
+- **Read text in pictures:** when a screen shows text inside a picture (a poster, a photo of a bill, a game, a chart), ATOM can read it on your phone and tap it, with any model, even one that can't see images. Switch it on in **Settings > Tools > Read text in pictures**. It downloads about 34 MB once and needs the on-device AI pack. Nothing is sent anywhere for it.
+
 **4.0.25, the current release**
 
 - **Show Live the camera:** in Live, tap **Show the camera** and point the phone at something. ATOM sees what the back camera sees and talks about it, with any model you chose. Tap **Back to the screen** to switch back.

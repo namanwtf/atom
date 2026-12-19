@@ -3257,6 +3257,41 @@ def s_app_rules_recents(res):
     res.check(app_alive(), "app alive")
 
 
+def s_picture_text(res):
+    """zx. Read text in pictures, no model: switching it on downloads the reading files, a picture with words drawn
+    on it is read back on the phone with where the words are, and read_screen with read_text uses it."""
+    log("  " + call("picture_text_on"))
+    st = ""
+    started = time.time()
+    for _ in range(PACE.scale(60)):
+        st = call("picture_text_state")
+        if st in ("Ready", "NeedsPack") or st.startswith("Failed"):
+            break
+        time.sleep(5)
+    took = int(time.time() - started)
+    res.notes.append(f"state after {took}s: {st}")
+    if not res.check(st == "Ready", f"switched on: files downloaded and the pack loaded in {took}s ({st})"):
+        return
+    out = call("picture_text", "ATOM READS 2468")
+    res.notes.append("read: " + out[:300])
+    res.check(out.startswith("read in"), f"the picture is read on the phone ({out[:120]})")
+    up = out.upper()
+    res.check("2468" in up and "ATOM" in up and "READS" in up, "all the words are read")
+    m = re.search(r"@(\d+);(\d+)", out)
+    res.check(bool(m) and 1100 <= int(m.group(2)) <= 1250 and 120 <= int(m.group(1)) <= 900,
+              f"with where they are on the picture ({m.group(0) if m else None}; drawn at y about 1175)")
+    ms = re.search(r"read in (\d+) ms", out)
+    if ms:
+        res.notes.append(f"one picture read in {ms.group(1)} ms on this machine")
+    if ensure_accessibility():
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        screen = run_tool("read_screen", {"read_text": True})
+        res.notes.append("read_screen with read_text: " + screen[-300:].replace("\n", " / "))
+        res.check("not set up" not in screen and "could not be read" not in screen, "read_screen can use it")
+    res.check(app_alive(), "app alive")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -3447,6 +3482,7 @@ SCENARIOS = [
     ("zs", "Hidden screen with Shizuku: Settings runs and is read off screen, the main screen stays", s_shizuku_background, False),
     ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
+    ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3523,7 +3559,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

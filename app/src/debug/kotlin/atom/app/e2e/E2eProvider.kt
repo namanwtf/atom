@@ -296,6 +296,40 @@ class E2eProvider : ContentProvider() {
                 atom.app.today.MorningBrief.post(ctx)
                 "brief posted"
             }
+            // Reading text in pictures: "picture_text_on" switches it on (downloads the models), "picture_text_state"
+            // prints the state, "picture_text" --arg WORDS draws WORDS as a picture and reads it back on the phone.
+            "picture_text_on" -> {
+                atom.app.ondevice.TextReading.enable()
+                "picture text enabling"
+            }
+            "picture_text_state" -> atom.app.ondevice.TextReading.state.value.let { st ->
+                when (st) {
+                    is atom.app.ondevice.TextReading.State.Downloading -> "Downloading ${st.done}/${st.total}"
+                    is atom.app.ondevice.TextReading.State.Failed -> "Failed ${st.reason.replace(',', ' ')}"
+                    else -> st.javaClass.simpleName
+                }
+            }
+            "picture_text" -> runBlocking(Dispatchers.Default) {
+                val words = arg?.takeIf { it.isNotBlank() } ?: "ATOM READS 2468"
+                val bitmap = android.graphics.Bitmap.createBitmap(1080, 2400, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bitmap)
+                canvas.drawColor(android.graphics.Color.WHITE)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.BLACK
+                    textSize = 72f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+                canvas.drawText(words, 120f, 1200f, paint)
+                val started = System.nanoTime()
+                val lines = atom.app.ondevice.TextReading.readNow(bitmap)
+                val ms = (System.nanoTime() - started) / 1_000_000
+                bitmap.recycle()
+                if (lines == null) {
+                    "not ready"
+                } else {
+                    "read in $ms ms: " + lines.joinToString(" | ") { "${it.text} @${it.centerX};${it.centerY}" }.replace(',', ' ')
+                }
+            }
             else -> "unknown method $method"
         }
         result.putString("result", message)

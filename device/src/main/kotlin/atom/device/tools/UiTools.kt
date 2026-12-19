@@ -29,7 +29,7 @@ import kotlinx.serialization.json.JsonObject
 internal class UiTools(private val context: Context) {
 
     private companion object {
-        const val TEXT_READER_OFF = "Reading text in the screen's picture is not set up (Settings > Phone control > " +
+        const val TEXT_READER_OFF = "Reading text in the screen's picture is not set up (Settings > Tools > " +
             "Read text in pictures). Use screenshot=true if the model sees images."
     }
 
