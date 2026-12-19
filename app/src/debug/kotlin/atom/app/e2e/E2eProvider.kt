@@ -298,7 +298,7 @@ class E2eProvider : ContentProvider() {
                 "brief posted"
             }
             // Learned steps: "learned_seed" saves one made-up routine (as if a checked task had taught it), "learned"
-            // prints how many are kept and their requests.
+            // prints how many are kept and their requests, "learned_clear" forgets them all.
             "learned_seed" -> {
                 val file = atom.app.agent.LearnedSteps.file(ctx)
                 val r = atom.app.agent.LearnedSteps.Routine(
@@ -314,6 +314,11 @@ class E2eProvider : ContentProvider() {
                     atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
                 }
                 "seeded"
+            }
+            // Forgets every learned routine, so a scenario starts without hints another one left.
+            "learned_clear" -> {
+                atom.app.agent.LearnedSteps.clear(ctx)
+                "cleared"
             }
             "learned" -> atom.app.agent.LearnedSteps.all(ctx).let { all ->
                 "count=${all.size} | " + all.joinToString("; ") { atom.app.agent.LearnedSteps.title(it) }.replace(',', ' ')

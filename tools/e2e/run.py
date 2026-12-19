@@ -3335,10 +3335,13 @@ def s_picture_text(res):
 
 def s_spoken_quick(res):
     """zz. A spoken phone task at the quick pace: said to "Hey ATOM" (a Voice run), each phone action returns the
-    screen after it, so the model reads the screen on its own at most once, the task gets done and is timed."""
+    screen after it, so the model reads the screen on its own at most once, the task gets done and is timed.
+    Settings > Network & internet needs the screen (no one-step action opens it)."""
     if not res.check(ensure_accessibility(), "phone control connected"):
         return
     sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
+    call("learned_clear")  # no steps learned in another scenario
+    fresh_settings()
     sh("input keyevent KEYCODE_HOME")
     time.sleep(2)
     out = hey_overlay("wake")
@@ -3347,7 +3350,8 @@ def s_spoken_quick(res):
     time.sleep(2)
     known = run_ids()
     started = time.time()
-    hey_overlay("final", text="Open the Clock app and switch to its Timer tab")
+    # Needs the screen: no one-step action does this, so the model works Settings by hand.
+    hey_overlay("final", text="Open the Settings app and tap Network & internet")
     run, _ = wait_voice_run(known, timeout=600)
     took = int(time.time() - started)
     if not res.check(run is not None, "a Voice run started"):
@@ -3364,9 +3368,10 @@ def s_spoken_quick(res):
     res.check(bool(with_screen), f"actions return the screen after them ({len(with_screen)} of {len(actions)})")
     reads = sum(1 for c in calls if c["name"] == "read_screen")
     res.check(reads <= 1, f"read_screen at most once on its own ({reads})")
-    top = resumed_activity()
-    res.notes.append(f"in front: {top}")
-    res.check("deskclock" in top.lower() or "clock" in top.lower(), "the Clock app is open")
+    shown_ok, shown = network_page_shown()
+    if not shown_ok:
+        res.notes.append("on screen: " + " | ".join(shown[:12]))
+    res.check(shown_ok, "Settings shows Network & internet")
     log(f"  answer: {answer(run)[:200]!r}")
     res.check(bool(answer(run)), "a spoken answer")
     hey_overlay("close")
@@ -3390,8 +3395,14 @@ def s_learned_steps(res):
             break
         sh("input swipe 540 1800 540 700 300")
         time.sleep(1.5)
+    if row and row[3] > 1500:
+        # Found at the bottom edge: bring it up so its summary and button are on screen too.
+        sh("input swipe 540 1500 540 900 400")
+        time.sleep(1.5)
+        row = find("^E2E open Clock and start a timer$") or row
     shot(f"e2e_{res.key}_learned")
     if not res.check(row is not None, "Settings > Advanced lists it by its request"):
+        call("learned_clear")
         return
     shown = on_screen()
     res.check(any("Clock" in s and "Timer" in s for s in shown), "with its app and steps")
@@ -3400,6 +3411,7 @@ def s_learned_steps(res):
     top, bottom = row[1], row[3]
     buttons = [b for c, t, d, b in ui_nodes() if b and d == "Forget these steps" and b[1] <= (top + bottom) // 2 + 120 and b[3] >= top - 120]
     if not res.check(bool(buttons), "it has its own Forget button"):
+        call("learned_clear")  # the made-up routine must not steer a later scenario
         return
     tap_bounds(buttons[0])
     time.sleep(2)
