@@ -170,7 +170,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.27, the next release**
+**4.0.27, the current release**
 
 - **"Hey ATOM" uses less battery:** it now pauses on battery saver and below 20% battery even with the screen on, and steps aside while ATOM is already listening (Live, dictation), so only one microphone is open. **Settings > Speech** shows how long the microphone was open today and the processor time it took, measured on your phone.
 - **Live and paused tasks use less battery:** Live now ends by itself after 2 minutes with no words and nothing under way, instead of keeping the microphone and the connection going for up to 10 minutes. While muted, it takes no screen pictures. A paused task no longer keeps ATOM following every app you open.
