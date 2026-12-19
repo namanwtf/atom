@@ -309,7 +309,7 @@ private val ROUTE_LOOKS: Map<String, RouteLook> = mapOf(
     "general/appearance" to RouteLook(R.string.set_appearance, Icons.Rounded.Palette, true),
     "voice/settings" to RouteLook(R.string.set_speech, Icons.Rounded.Mic, true),
     "general/backup" to RouteLook(R.string.set_backup, Icons.Rounded.Description, true),
-    "voice/chat" to RouteLook(null, Icons.Rounded.GraphicEq, false),
+    "voice/live" to RouteLook(null, Icons.Rounded.GraphicEq, false),
     "device/permissions" to RouteLook(R.string.set_all_permissions, Icons.Rounded.Shield, false),
 )
 

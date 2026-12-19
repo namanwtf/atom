@@ -118,8 +118,8 @@ object SettingsTree {
             "voice/settings",
             SettingsRows.LANGUAGE,
             "general/backup",
-            // Newer: audio chat and the Live Update status-bar chip.
-            "voice/chat",
+            // Newer: Live (the one voice mode) and the Live Update status-bar chip.
+            "voice/live",
             SettingsRows.LIVE_UPDATES,
         ),
         SettingsGroup.Permissions to listOf(

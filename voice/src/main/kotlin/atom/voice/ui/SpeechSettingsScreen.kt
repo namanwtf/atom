@@ -263,22 +263,16 @@ private fun LazyListScope.overview(
             )
         }
     }
-    item(key = "audiochat") {
+    item(key = "live") {
         val bargeSupported = remember { BargeInMonitor.supported() }
-        SectionLabel(stringResource(R.string.speech_set_audio_chat))
+        SectionLabel(stringResource(R.string.live_title))
         Group {
             GroupRow(
-                title = stringResource(R.string.speech_set_open_audio_chat),
-                subtitle = stringResource(R.string.speech_audio_chat_subtitle),
+                title = stringResource(R.string.speech_set_open_live),
+                subtitle = stringResource(R.string.live_subtitle),
                 enabled = draft.recognitionEnabled,
-                onClick = { nav.open(VoiceRoutes.AUDIO_CHAT) },
+                onClick = { nav.open(VoiceRoutes.LIVE) },
                 trailing = { RowChevron() },
-            )
-            GroupDivider(inset = 18.dp)
-            GroupRow(
-                title = stringResource(R.string.speech_set_chat_speak),
-                onClick = { set(draft.copy(audioChatSpeakAnswers = !draft.audioChatSpeakAnswers)) },
-                trailing = { AtomSwitch(draft.audioChatSpeakAnswers, { set(draft.copy(audioChatSpeakAnswers = it)) }) },
             )
             GroupDivider(inset = 18.dp)
             GroupRow(

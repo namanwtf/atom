@@ -1,7 +1,6 @@
 package atom.voice.ui
 
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import atom.ui.feature.AtomFeature
 import atom.ui.feature.FeatureEntry
@@ -14,20 +13,18 @@ import atom.voice.speech.Speech
 /** Routes owned by the voice feature. */
 object VoiceRoutes {
     const val SETTINGS = "voice/settings"
-    const val AUDIO_CHAT = "voice/chat"
     const val LIVE = "voice/live"
 
     /** Opens Live and starts a session right away (the Quick Settings tile). */
     const val LIVE_START = "$LIVE?start=1"
 
-    /** Audio chat continuing [conversationId] (a new conversation when null). */
-    fun audioChat(conversationId: String? = null): String =
-        if (conversationId == null) AUDIO_CHAT else "$AUDIO_CHAT?c=${Uri.encode(conversationId)}"
+    /** The old audio chat's address: audio chat is now Live, so it opens Live and starts talking. */
+    const val OLD_AUDIO_CHAT = "voice/chat"
 }
 
 /**
- * Speech: recognition (on-device + cloud), spoken answers, read-aloud, Hey Atom settings and the hands-free
- * audio chat. Idle cost is zero: nothing listens or plays unless the user starts it (Hey Atom is its own opt-in
+ * Speech: recognition (on-device + cloud), spoken answers, read-aloud, Hey Atom settings and Live, the one voice
+ * mode (talk hands-free; ATOM sees the screen and works the phone). Idle cost is zero: nothing listens or plays unless the user starts it (Hey Atom is its own opt-in
  * service with its own policy).
  */
 object VoiceFeature : AtomFeature {
@@ -41,7 +38,6 @@ object VoiceFeature : AtomFeature {
 
     override val entries: List<FeatureEntry> = listOf(
         FeatureEntry(FeatureSection.General, R.string.speech_title, R.string.speech_subtitle, AtomIcons.Mic, VoiceRoutes.SETTINGS),
-        FeatureEntry(FeatureSection.General, R.string.speech_audio_chat_title, R.string.speech_audio_chat_subtitle, AtomIcons.Mic, VoiceRoutes.AUDIO_CHAT),
         FeatureEntry(FeatureSection.General, R.string.live_title, R.string.live_subtitle, AtomIcons.Mic, VoiceRoutes.LIVE),
     )
 
@@ -50,10 +46,7 @@ object VoiceFeature : AtomFeature {
         when {
             route == VoiceRoutes.SETTINGS -> SpeechSettingsScreen(nav)
             route.startsWith(VoiceRoutes.LIVE) -> LiveScreen(nav, autostart = route.contains("start=1"))
-            route.startsWith(VoiceRoutes.AUDIO_CHAT) -> {
-                val id = route.substringAfter("?c=", "").takeIf { it.isNotEmpty() }?.let { Uri.decode(it) }
-                AudioChatScreen(nav, id)
-            }
+            route.startsWith(VoiceRoutes.OLD_AUDIO_CHAT) -> LiveScreen(nav, autostart = true)
             else -> SpeechSettingsScreen(nav)
         }
     }
