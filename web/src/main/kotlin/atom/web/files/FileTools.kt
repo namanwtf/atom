@@ -35,7 +35,7 @@ internal class FileScopes(context: Context, private val priv: () -> PrivilegedFi
             val p = priv() ?: throw ToolArgumentException("${s.replaceFirstChar { it.uppercase() }} file access is not set up in this app.")
             if (!p.available(scope)) {
                 throw ToolArgumentException(
-                    if (scope == PrivilegedScope.Root) "Root is not available or not granted. Ask the user to grant root in Settings > System enhancements."
+                    if (scope == PrivilegedScope.Root) "Root is not available or not granted. Ask the user to grant root in Settings > Root and system enhancements."
                     else "The Linux environment is not installed or not running. It can be set up in Settings > Linux environment.",
                 )
             }

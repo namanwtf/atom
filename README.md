@@ -260,7 +260,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 <summary><b>Earlier: 4.0.20</b></summary>
 
 - **Send a photo or file works:** in 4.0.19 sending a photo failed before the chat app opened. ATOM now hands the file over correctly, and Google Messages can read it.
-- **Tasks on a hidden screen without root:** with Shizuku, ATOM can run a task in another app on a hidden screen while you keep using your phone. Switch on **Settings > Tools > Background virtual display** to use it (rooted phones already had it).
+- **Tasks on a hidden screen without root:** with Shizuku, ATOM can run a task in another app on a hidden screen while you keep using your phone. Switch on **Settings > Root and system enhancements > Background virtual display** to use it (rooted phones already had it).
 - **Screenshots with marks:** when ATOM looks at a screenshot, it now sees each button marked with its number and a grid of screen positions, so it taps icons without labels, and games, maps and drawings, more accurately.
 
 </details>
