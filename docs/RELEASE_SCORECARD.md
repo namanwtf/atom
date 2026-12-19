@@ -56,6 +56,9 @@ An independent review of the release code found these problems; all are fixed:
 | zx, zu, zy, zp, zv, c, h, r, zl | 4.0.26 with 4.0.25 merged in (9e7254f) | 9 of 9 passed |
 | Build, unit tests and repo rules (CI) | final code, with the review fixes (028c17a) | passed, 14 min |
 | zx, zu, zy, zp, c, v1 | final code (028c17a) | 6 of 6 passed |
+| Full phone test run on the release pull request | final code (028c17a) | 55 of 61 passed, 1 skipped; the 5 failures are below |
+| p1, zw, zq again | release notes added (db6d3f0) | 3 of 3 passed |
+| n, with the test fixed | db6d3f0 app, fixed test (8adcbe2) | passed |
 
 ### Phone test results
 
@@ -71,6 +74,15 @@ An independent review of the release code found these problems; all are fixed:
 - **zp, zv, c, h, r, zl** (Today's other parts, asks, phone control, bubble chat, "Hey ATOM", conversation list) all
   passed with 4.0.25 merged in; zx, zu, zy, zp, c and v1 (checking and retrying a tap) passed again on the final code
   with the review fixes.
+- **Full run on the pull request:** 55 of 61 passed, 1 skipped. The 5 failures:
+  - p1 (the tap pointer), zw (reading only the app on screen) and zq (a call) passed when run again. zw had failed
+    because the test machine was too slow to answer within 1.5 seconds which app was in front; zq ran out of time.
+  - zb (recalling a memory) has failed since 4.0.21 with the small test model and is not part of this release.
+  - n (the screen going off mid-task) failed because of the test, not ATOM. ATOM is now faster, so it had already
+    read Settings before the test turned the screen off, and had nothing left to wait for. The test now turns the
+    screen off as soon as the task starts, and counts only steps taken while ATOM says it is waiting. With that, n
+    passed: ATOM waited, showed "Waiting for the screen to be unlocked", made no calls while waiting, held no wake
+    lock, and finished after the unlock (657 seconds on a slow machine).
 
 ## What was not tested, and what an emulator cannot tell
 
