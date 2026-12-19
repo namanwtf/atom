@@ -492,7 +492,12 @@ object BriefText {
     /** The first clash, then the first event, or the first ATOM item, or a hint to open Today. */
     fun body(m: TodayModel, now: Long, zone: ZoneId, use24h: Boolean): String {
         val clash = m.clashes.firstOrNull()?.let {
-            "${it.first} and ${it.second} overlap at ${TodayFormat.clock(it.from, zone, use24h)}. "
+            // Once the overlap has begun, when it ends is what helps.
+            if (it.from <= now) {
+                "${it.first} and ${it.second} overlap until ${TodayFormat.clock(it.until, zone, use24h)}. "
+            } else {
+                "${it.first} and ${it.second} overlap at ${TodayFormat.clock(it.from, zone, use24h)}. "
+            }
         }.orEmpty()
         val next = m.nextUp.firstOrNull { !it.allDay } ?: m.nextUp.firstOrNull()
         if (next != null) {

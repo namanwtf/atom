@@ -73,6 +73,11 @@ class TodayBuilderTest {
         assertEquals(at("2026-12-08T10:30"), c.until)
         assertEquals("Today: 5 events, 1 clash", BriefText.title(m))
         assertEquals("Standup and Dentist overlap at 10:15. Next: Standup, 10:00", BriefText.body(m, now, utc, use24h = true))
+        // Once the overlap has begun, the brief says when it ends.
+        assertEquals(
+            "Standup and Dentist overlap until 10:30. Next: Standup, 10:00",
+            BriefText.body(m, at("2026-12-08T10:20"), utc, use24h = true),
+        )
         val rows = TodayRows.top(m, now, utc, use24h = true)
         assertEquals("Clash: Standup / Dentist", rows.first().title)
         assertEquals("10:15–10:30", rows.first().detail)

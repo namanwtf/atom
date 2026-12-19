@@ -16,6 +16,7 @@ import atom.core.tool.string
 import atom.device.Accessibility
 import atom.device.AtomAccessibilityService
 import atom.device.apps.AppRules
+import atom.device.screen.Box
 import atom.device.screen.ScreenText
 import atom.device.screen.Screenshots
 import atom.device.screen.SensitiveTaps
@@ -33,6 +34,7 @@ internal class UiTools(private val context: Context) {
             "Read text in pictures). Use screenshot=true if the model sees images."
         const val TEXT_READ_PARTIAL = "Reading the picture stopped at its time limit, so some of its text may be " +
             "missing; read_screen with read_text again reads it once more."
+        const val TEXT_READ_PASSWORD = "This screen has a password field, so its picture is not read."
     }
 
     fun all(): List<Tool> = listOf(readScreen(), tap(long = false), tap(long = true), typeText(), paste(), scroll(), swipe(), globalAction())
@@ -118,6 +120,8 @@ internal class UiTools(private val context: Context) {
         val reader = ScreenText.reader
             ?: return if (asked) "$outline\n$TEXT_READER_OFF" else outline
         if (AppRules.hiddenOnScreen(svc) != null) return outline
+        // A password field may show its text (a "show password" eye, the last typed letter): never read it.
+        if (UiController.lastShowsPassword()) return if (asked) "$outline\n$TEXT_READ_PASSWORD" else outline
         val bitmap = Screenshots.bitmap(svc)
             ?: return if (asked) "$outline\nThe screen's picture could not be read (protected or unavailable)." else outline
         val lines = try {
@@ -129,6 +133,8 @@ internal class UiTools(private val context: Context) {
             bitmap.recycle()
         }
         if (lines == null) return if (asked) "$outline\n$TEXT_READER_OFF" else outline
+        // A tap on drawn text ("Pay now" in a game or web page) is checked before it happens like a tap on an element.
+        TapTargets.rememberPicture(lines.map { Box(it.left, it.top, it.right, it.bottom) to it.text })
         val partial = if (reader.lastReadStoppedEarly()) "\n$TEXT_READ_PARTIAL" else ""
         val section = ScreenText.section(lines, labels)
             ?: return if (asked) "$outline\nNo other text in the screen's picture.$partial" else outline
@@ -196,7 +202,7 @@ internal class UiTools(private val context: Context) {
         val labels = when {
             id != null -> listOfNotNull(UiController.labelOf(id) ?: TapTargets.labelOf(id))
             area != null -> TapTargets.labelsIn(area)
-            x != null && y != null -> listOfNotNull(TapTargets.labelAt(x, y))
+            x != null && y != null -> TapTargets.labelsAt(x, y)
             else -> emptyList()
         }
         val (label, kind) = labels.firstNotNullOfOrNull { l -> SensitiveTaps.kind(l)?.let { l to it } } ?: return null

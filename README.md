@@ -165,6 +165,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 - **Read text in pictures:** when a screen shows text inside a picture (a poster, a photo of a bill, a game, a chart), ATOM can read it on your phone and tap it, with any model, even one that can't see images. Switch it on in **Settings > Tools > Read text in pictures**. It downloads about 34 MB once and needs the on-device AI pack. Nothing is sent anywhere for it.
 - **Calendar clashes:** when two of today's events overlap, Today shows the clash at the top of Next up, the morning brief and the widget mention it, and one tap asks ATOM to suggest which to move and a free time for it (it asks you before changing your calendar or messaging anyone).
+- **See what ATOM learned:** **Settings > Advanced > Learned steps** lists each set of steps ATOM remembered from a task, under the request it came from. Forget one without clearing the rest.
 
 **4.0.25, the current release**
 

@@ -13,6 +13,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,35 +73,48 @@ object TextReading {
         }
     }
 
+    /** Switching on and off run one at a time, so a quick off-then-on never deletes files a new download wrote. */
+    private val switching = Mutex()
+
     /** Switches reading on: downloads what is missing, then provides the reader. */
     fun enable() {
         prefs().edit().putBoolean(KEY_ON, true).apply()
-        if (download?.isActive == true) return
-        download = scope.launch(Dispatchers.IO) {
-            if (!TextReadingFiles.installed(dir())) {
-                _state.value = State.Downloading(0, sizeBytes)
-                try {
-                    TextReadingFiles.download(dir()) { done, total -> _state.value = State.Downloading(done, total) }
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    Log.w(TAG, "download failed", e)
-                    _state.value = State.Failed(e.message ?: "The download failed; try again.")
-                    return@launch
+        scope.launch(Dispatchers.IO) {
+            switching.withLock {
+                if (!prefs().getBoolean(KEY_ON, false) || download?.isActive == true) return@withLock
+                download = scope.launch(Dispatchers.IO) {
+                    if (!TextReadingFiles.installed(dir())) {
+                        _state.value = State.Downloading(0, sizeBytes)
+                        try {
+                            TextReadingFiles.download(dir()) { done, total -> _state.value = State.Downloading(done, total) }
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            Log.w(TAG, "download failed", e)
+                            _state.value = State.Failed(e.message ?: "The download failed; try again.")
+                            return@launch
+                        }
+                    }
+                    refresh()
                 }
             }
-            refresh()
         }
     }
 
     /** Switches reading off and deletes the files. */
     fun disable() {
         prefs().edit().putBoolean(KEY_ON, false).apply()
-        download?.cancel()
         ScreenText.reader = null
         scope.launch(Dispatchers.IO) {
-            reader.close()
-            TextReadingFiles.delete(dir())
-            _state.value = State.Off
+            switching.withLock {
+                // Switched back on meanwhile: the files stay.
+                if (prefs().getBoolean(KEY_ON, false)) return@withLock
+                // The download stops before its files are deleted.
+                download?.cancelAndJoin()
+                download = null
+                reader.close()
+                TextReadingFiles.delete(dir())
+                _state.value = State.Off
+            }
         }
     }
 
@@ -141,7 +155,7 @@ object TextReading {
         @Volatile
         var warmUpMs = 0L
 
-        fun stats(): String = textReader?.lastStats?.let { "${models?.info} warm-up=${warmUpMs}ms $it" } ?: "not loaded"
+        fun stats(): String = textReader?.lastStats?.let { "${models?.info} warm-up=${warmUpMs}ms ${it.withTexts()}" } ?: "not loaded"
 
         override fun lastReadStoppedEarly(): Boolean = textReader?.lastStats?.stoppedEarly == true
 
@@ -183,16 +197,24 @@ object TextReading {
             val vocabulary = runCatching {
                 Json.decodeFromString<List<String>>(File(dir, TextReadingFiles.VOCABULARY.name).readText())
             }.getOrNull()
-            return try {
-                TextReader(m, vocabulary ?: emptyList()).also {
-                    models = m
-                    textReader = it
-                    warmUpMs = it.warmUp()
-                    Log.i(TAG, "models loaded and prepared in $warmUpMs ms (${m.info})")
-                }
+            val built = try {
+                TextReader(m, vocabulary ?: emptyList())
             } catch (e: IllegalArgumentException) {
                 m.close()
                 _state.value = State.Failed(e.message ?: "The text-reading vocabulary is damaged.")
+                return null
+            }
+            // The models are kept only once they have run: a model that fails on its first run is closed, not reused.
+            return try {
+                warmUpMs = built.warmUp()
+                models = m
+                textReader = built
+                Log.i(TAG, "models loaded and prepared in $warmUpMs ms (${m.info})")
+                built
+            } catch (e: Exception) {
+                Log.w(TAG, "the text models failed their first run", e)
+                runCatching { m.close() }
+                _state.value = State.Failed("The text-reading models could not run on this phone.")
                 null
             }
         }

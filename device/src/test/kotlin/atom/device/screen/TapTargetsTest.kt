@@ -39,6 +39,20 @@ class TapTargetsTest {
     }
 
     @Test
+    fun drawnTextReadFromThePictureIsCheckedToo() {
+        // A game or web page: the outline has one big element, the picture shows "Pay now" drawn inside it.
+        TapTargets.remember(mapOf("n1" to Box(0, 0, 1080, 2400)), mapOf("n1" to "Game"), "com.game")
+        TapTargets.rememberPicture(listOf(Box(400, 1800, 680, 1880) to "Pay now"))
+        val hit = TapTargets.labelsAt(540, 1840)
+        assertEquals(listOf("Game", "Pay now"), hit)
+        assertEquals(SensitiveTaps.Kind.Payment, hit.firstNotNullOf { SensitiveTaps.kind(it) })
+        assertEquals(listOf("Game", "Pay now"), TapTargets.labelsIn(Box(0, 0, 1080, 2400)))
+        // The next read of the screen drops the old picture's lines.
+        TapTargets.remember(mapOf("n1" to Box(0, 0, 1080, 2400)), mapOf("n1" to "Game"), "com.game")
+        assertEquals(listOf("Game"), TapTargets.labelsAt(540, 1840))
+    }
+
+    @Test
     fun clearedBetweenTasks() {
         TapTargets.remember(screen, labels, "com.shop")
         TapTargets.clear()

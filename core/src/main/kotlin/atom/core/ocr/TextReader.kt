@@ -52,9 +52,13 @@ class TextReader(private val models: TextModels, private val vocabulary: List<St
         var stoppedEarly = false
         val texts = ArrayList<String>()
 
+        /** Times and counts only: never the text read, since this goes to the phone's log. */
         override fun toString(): String =
             "tiles=$tiles blank=$blankTiles detect=${detectMs}ms max=${"%.2f".format(java.util.Locale.US, detectMax)} boxes=$rawBoxes/$boxes " +
-                "recognized=$recognized in ${recognizeMs}ms early=$stoppedEarly texts=${texts.take(8)}"
+                "recognized=$recognized in ${recognizeMs}ms early=$stoppedEarly"
+
+        /** [toString] plus the first texts read, for the phone tests only. */
+        fun withTexts(): String = "$this texts=${texts.take(8)}"
     }
 
     @Volatile
@@ -375,20 +379,29 @@ internal object Boxes {
      * and share most of their height become one.
      */
     fun merge(boxes: List<TextReader.Box>): List<TextReader.Box> {
+        // Each box takes in every later box it overlaps, again until nothing more joins, so one pass over the list
+        // does it (instead of starting over after every join, which is slow on a busy picture).
         val list = boxes.toMutableList()
-        var changed = true
-        while (changed) {
-            changed = false
-            loop@ for (i in list.indices) for (j in i + 1 until list.size) {
-                val a = list[i]
-                val b = list[j]
-                if (sameLine(a, b)) {
-                    list[i] = TextReader.Box(min(a.left, b.left), min(a.top, b.top), max(a.right, b.right), max(a.bottom, b.bottom), max(a.score, b.score))
-                    list.removeAt(j)
-                    changed = true
-                    break@loop
+        var i = 0
+        while (i < list.size) {
+            var a = list[i]
+            var grew = true
+            while (grew) {
+                grew = false
+                var j = i + 1
+                while (j < list.size) {
+                    val b = list[j]
+                    if (sameLine(a, b)) {
+                        a = TextReader.Box(min(a.left, b.left), min(a.top, b.top), max(a.right, b.right), max(a.bottom, b.bottom), max(a.score, b.score))
+                        list.removeAt(j)
+                        grew = true
+                    } else {
+                        j++
+                    }
                 }
             }
+            list[i] = a
+            i++
         }
         return list
     }
