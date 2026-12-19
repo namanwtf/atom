@@ -1053,7 +1053,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // without a model call for each, checked one by one; the model takes over at the first that does not
                 // work, or after the last.
                 val replay = learned
-                    ?.takeIf { Accessibility.service != null && LearnedReplay.closeEnough(request.prompt.orEmpty(), it) }
+                    ?.takeIf { Accessibility.connected.value && LearnedReplay.closeEnough(request.prompt.orEmpty(), it) }
                     ?.let { r ->
                         val taken = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet() + listOfNotNull(preloaded?.first?.id)
                         atom.core.agent.Replay.of(r.steps, taken)

@@ -102,7 +102,7 @@ object SystemPrompt {
     /** Added for a request the user spoke (voice chat, Live): they are waiting and will hear the answer. */
     internal val SPOKEN = """
         # Spoken request
-        The user said this aloud and is waiting, so work fast. Phone actions (tap, type, scroll, swipe, back, open an app) return the screen as it is after them: go straight on to the next step from that, and call read_screen only before the first action or when a result says the screen was not read. Take the most direct route. Your answer is spoken: one short sentence.
+        The user said this aloud and is waiting, so work fast. Phone actions (tap, type, scroll, swipe, back, open an app) return the screen as it is after them: go straight on to the next step from that, and call read_screen only before the first action or when a result says the screen was not read. Take the most direct route. Do only what was asked: when the screen shows the request is done, stop and answer; never go further into the app or change anything that was not asked for. Your answer is spoken: one short sentence.
     """.trimIndent()
 
     private const val ON_DEMAND =

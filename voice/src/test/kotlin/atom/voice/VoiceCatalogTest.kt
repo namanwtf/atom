@@ -37,7 +37,7 @@ class VoiceCatalogTest {
 
     @Test
     fun previewIntroducesAtomAndFitsTheLimit() {
-        assertTrue(SpeechConfig.DEFAULT_PREVIEW.startsWith("Hi, I'm Atom"))
+        assertTrue(SpeechConfig.DEFAULT_PREVIEW.startsWith("Hi, I'm ATOM"))
         assertTrue(SpeechConfig.DEFAULT_PREVIEW.length <= SpeechConfig.PREVIEW_MAX)
     }
 }
