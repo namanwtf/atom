@@ -2451,7 +2451,9 @@ def s_queue_message(res):
     freeze_clock()
     # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
     # Typing the second message steadily takes up to about 3 minutes there, so the first turn waits longer than that.
-    send_prompt("Use the wait tool to wait 60 seconds, then 60 seconds more, then 60 seconds more, then 60 seconds more, then reply with just the word DONE.")
+    # Spelled out tool by tool: a small model asked to "wait" loosely has gone on to tap around the phone instead.
+    send_prompt("Call the wait tool with seconds 60. Then call it again with seconds 60. Then again with seconds 60. "
+                "Then again with seconds 60. Use no other tool. Then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -2501,6 +2503,15 @@ def s_queue_message(res):
 
     # The slow runner can need several minutes per turn.
     end = time.time() + PACE.scale(900)
+    # The queue runs once the first task ends; say so apart, so a model that never finishes is not read as a lost queue.
+    while time.time() < end:
+        first = next((r for r in state().get("runs", []) if r["runId"] == first_id), None)
+        if first is None or not first["active"]:
+            break
+        time.sleep(POLL_S)
+    if not res.check(first is None or not first["active"], "the first task ended (the model finished its waits)"):
+        log(f"  first task still running: {(first or {}).get('phase')} tools {names(first or {})[:12]}")
+        return
     second = None
     while time.time() < end:
         cur = current()
