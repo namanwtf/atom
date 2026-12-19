@@ -1,3 +1,100 @@
+# ATOM 4.0.24 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.24 brings
+
+### What changed
+
+- **Live mode.** Talk to ATOM while it watches the screen and works the phone. Start it from the voice screen or the
+  ATOM Live tile in Quick Settings; a session lasts up to 10 minutes.
+- **Live uses your model.** With a Gemini or OpenAI key, Live talks through their real-time voice. With any other
+  model (or on-device), ATOM hears you, runs the request with your model and answers out loud.
+- **A pixel Lumen for Live.** While Live runs, a small pixel Lumen floats on screen: drag it, tap to mute, hold to
+  stop. It shows what ATOM says and glows when you speak.
+- **App rules.** "Never use" an app (ATOM will not open, read or act in it, and Live and "Hey ATOM" do not see it),
+  or "ask first". The app checks the rules before every step, whatever the AI decides.
+- **Phone control turns itself back on** after Android drops it (an update, a crash), the next time you ask for
+  something on the phone, with Shizuku or root. If you switched it off yourself, it stays off.
+- **What a chat costs.** Each chat shows its estimated cost at the model's public list price; models without a known
+  price are counted, never guessed.
+- **Passwords stay yours.** ATOM types only a password you wrote in the chat; otherwise it hands the sign-in to you.
+
+### Found before release and fixed
+
+An independent review of the release code found nine problems; all are fixed:
+
+- Live with Gemini could not start because of how one tool was described to Gemini.
+- Three ways around app rules: right after phone control came back, through "Hey ATOM"'s screen look, and with a
+  blocked app in split screen or a pop-up. All are closed; a screen whose app cannot be told is not read while you
+  have never-use rules.
+- Pasting into a password field did not check what was on the clipboard.
+- Live started again by itself after turning the phone.
+- Live did not keep phone control's screen-settle checks on, so ATOM could misjudge whether a tap worked.
+- The cost meter stayed blank for a week after updating from 4.0.23, and old chats could show $0.00.
+
+The phone tests found one more, also fixed: after the user switched phone control off, the next screen step switched
+it back on, so ATOM never said it was off (scenario z).
+
+## Checks on the release branch
+
+| Check | Result |
+|---|---|
+| Unit tests, debug and release builds, release-hygiene checks (CI) | passed on the final code |
+| New unit tests | app rules (stored, matched by name, tighten only); phone control restore; Live with Gemini and OpenAI (setup, tools without inputs, schema formats); list prices and cost per chat, old chats without a false cost |
+| Full phone tests (emulator, three machines, code before the review fixes) | 41 of 50 scenarios passed, 1 skipped. One machine generated at 1.3 to 2 tokens a second, about a third of a usual run |
+| Phone tests on the review fixes | 10 of 11 passed (c, r, s, za, t, n, v1, v2, zn, zs passed; zf failed once, explained below) |
+| Phone tests on the final code | n, c, p1, z, zf, zq, v and zl passed; zb and zh failed, as in 4.0.21 to 4.0.23 |
+
+### Phone test results
+
+- **What 4.0.24 changed passed.** r and s ("Hey ATOM", which now checks app rules before it looks at the screen),
+  t (turning the phone), v1 and v2 (checking that a tap worked), zs (hidden screen) and za passed on the fixes. z
+  (phone control switched off by the user) failed in the full run because the new restore switched it back on; it is
+  fixed and passed on the final code. n (screen off mid-task), which failed in 4.0.23, passed twice.
+- **a, the Linux terminal:** skipped; the Linux installer does not finish on the emulator. Its crash under the
+  emulator's ARM translation was logged between scenarios; it is not ATOM's own process.
+
+Failures, one by one:
+
+- **zb, a long chat:** asked for a code given four turns earlier, the small model looks in saved memory instead of
+  reading the chat. Same as 4.0.21, 4.0.22 and 4.0.23.
+- **zh, a message typed while a task runs:** the message is queued and shown (all checks up to there pass); the
+  small model's first task did not finish, so the queued one never got its turn. Same as earlier releases.
+- **zf, the result notification:** failed once when the small model, asked to reply with one word, started tapping
+  around the phone and opened ATOM itself, so the task ended in front and no notification was due. One rerun could
+  not start because the test machine's model server stopped answering. It passed in the full run and on the final
+  code.
+- **c, p1, v, zl and zq** failed only on the slow machine (time limits) and passed on the final code.
+
+**Phone tests on the release itself** (the final code plus this scorecard, three machines, one again very slow at
+about 2 tokens a second): one machine passed everything but zb; one passed 14 of 15 (zf, the small model wandering
+as above) plus 1 of 2 optional (zq ran out of time); the slow one passed 8 of 15, with one check also losing its
+internet connection. Its failures were rerun on the same code: s, t, y, zl, zr and zu passed; v failed again only
+because the test did not find the Stop button on screen in time on that slow machine (the stop itself worked), and
+it passed on a machine at normal speed.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Live with a real voice model.** The test machines have no Gemini or OpenAI key, so the real-time voices are
+  covered by unit tests of their messages, not by a live conversation. Live with the user's own model uses the same
+  path as audio chat, which the phone tests cover.
+- **Phone control restored over Shizuku or root on a real phone.** The emulator has root through the test tool, not
+  through ATOM; the restore is covered by unit tests and by z (it must not switch back on after the user's switch-off).
+- **List prices.** The price list bundled with the app has no prices yet (the catalog could not be downloaded at
+  build time); the app downloads it on Wi-Fi, weekly. Until then chats show no cost rather than a wrong one.
+- **Real phones.** The emulator runs one Android version on one screen size.
+
+## Verdict
+
+Live mode, app rules, the cost meter and phone control that comes back on its own are in. The review found nine
+problems before release, three of them ways around app rules; all are fixed. The phone tests found one more (phone
+control switched back on after the user switched it off); it is fixed and its test passes. The failures that remain
+come from the small test model and slow machines, and the same ones appear in 4.0.23.
+
+Result: ready
+
 # ATOM 4.0.23 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

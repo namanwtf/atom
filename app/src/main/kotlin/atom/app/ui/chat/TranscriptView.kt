@@ -1087,18 +1087,20 @@ private fun ActionIcon(icon: ImageVector, description: String, tint: androidx.co
     }
 }
 
-/** "TTFT 1.2 s · 48 tok/s" for the session, or null before anything was measured. */
+/** "TTFT 1.2 s · 48 tok/s · ≈$0.004" for the session, or null before anything was measured. */
 @Composable
 private fun statsPill(stats: SessionStats): String? {
     val ttft = stats.averageTtftMs?.let { formatDuration(it) }
     val speed = stats.outputTokensPerSecond?.let { String.format(java.util.Locale.getDefault(), "%.0f", it) }
-    return when {
+    val base = when {
         ttft != null && speed != null -> stringResource(R.string.chat_stats_pill, ttft, speed)
         ttft != null -> stringResource(R.string.chat_stats_ttft, ttft)
         speed != null -> stringResource(R.string.chat_stats_speed, speed)
         stats.modelTimeMs > 0 -> formatDuration(stats.modelTimeMs)
         else -> null
     }
+    val cost = if (stats.costKnown) "≈" + formatUsd(stats.costMicros) else null
+    return listOfNotNull(base, cost).joinToString(" · ").ifEmpty { null }
 }
 
 @Composable

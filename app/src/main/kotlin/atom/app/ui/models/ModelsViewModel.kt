@@ -485,7 +485,7 @@ class ModelsViewModel(context: Context, private val graph: AppGraph) : ViewModel
 
     // ------------------------------------------------------------ models.dev
 
-    private val catalogFile = File(app.cacheDir, "atom4_models_dev_catalog.json")
+    private val catalogFile = File(app.cacheDir, atom.app.agent.ModelPrices.CACHE_FILE)
 
     /**
      * Shows the community catalog at once (the local cache, else the bundled snapshot), then refreshes it online
@@ -512,6 +512,7 @@ class ModelsViewModel(context: Context, private val graph: AppGraph) : ViewModel
             _catalogState.value = try {
                 val fresh = withContext(Dispatchers.IO) { ModelsDev.fetch() }
                 withContext(Dispatchers.IO) { runCatching { catalogFile.writeText(ModelsDev.encodeCache(fresh)) } }
+                atom.app.agent.ModelPrices.update(fresh)
                 CatalogState.Ready(fresh, System.currentTimeMillis(), CatalogSource.Online)
             } catch (e: CancellationException) {
                 throw e

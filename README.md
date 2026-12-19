@@ -161,12 +161,25 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.23, the current release**
+**4.0.24, the current release**
+
+- **Live mode:** talk to ATOM while it watches your screen and works the phone for you, like a friend looking over your shoulder. Start it from the voice screen or the **ATOM Live** tile in Quick Settings. Sessions last up to 10 minutes.
+- **Live uses your model:** Live talks through the model you chose for ATOM. With a Gemini or OpenAI key it uses their real-time voice, so replies start while you are still finishing your thought.
+- **A pixel Lumen keeps you company:** while Live runs, a small pixel Lumen floats on screen. Drag it anywhere, tap it to mute, hold it to stop. It shows what ATOM says and glows when you speak.
+- **App rules:** tell ATOM to never use an app (it won't open, read or act in it, and Live doesn't see it), or to ask you first. Settings > App rules. The rules are checked by the app itself before every step, whatever the AI decides.
+- **Phone control turns itself back on:** if Android switches ATOM's phone control off after an update or a crash, ATOM turns it back on by itself the next time you ask it to do something on the phone (needs Shizuku or root).
+- **What a chat costs:** each chat shows its estimated cost at the model's public list price. Models without a known price are counted, never guessed.
+- **Passwords stay yours:** ATOM only types a password you wrote in the chat. Otherwise it hands the sign-in to you.
+
+<details>
+<summary><b>Earlier: 4.0.23</b></summary>
 
 - **One-time codes stay hidden from the AI:** when ATOM signs you in with a code from your texts or notifications, it types the code into the app itself. The AI model only sees a stand-in like {code:1}, never the digits, so nothing it reads can trick it into passing your code on. Ask "what's my code?" and ATOM still tells you. A code older than 15 minutes is never typed.
 - **What you type while ATOM works counts as yours:** a name or number you type to "Hey ATOM" during a task counts as your own request. The screen sent along with it still counts as someone else's words.
 - **Safe after a restart:** texts or private data ATOM read before a restart still count when the task carries on, so it still asks before anything leaves the phone.
 - **Lumen's story is never blanked:** if the story can't be opened for a moment, ATOM shows nothing and changes nothing, and says so, instead of showing an empty story you might save over.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.22</b></summary>

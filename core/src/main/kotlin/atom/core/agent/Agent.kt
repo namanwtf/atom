@@ -918,6 +918,7 @@ class Agent(
                         outputTokens = reported?.outputTokens?.takeIf { it > 0 } ?: estimatedOut,
                         cacheReadTokens = reported?.cacheReadTokens ?: 0,
                         cacheWriteTokens = reported?.cacheWriteTokens ?: 0,
+                        model = request.model,
                     ),
                     suggestions = suggestions,
                 )

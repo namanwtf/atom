@@ -10,6 +10,8 @@ data class ModelCallStats(
     val outputTokens: Int,
     val cacheReadTokens: Int = 0,
     val cacheWriteTokens: Int = 0,
+    /** The model id the request went to (smart routing can change it from step to step). */
+    val model: String? = null,
 )
 
 /** Running totals for one conversation, shown in the session stats popover. Persisted with the conversation. */
@@ -41,6 +43,12 @@ data class SessionStats(
     val subagentToolCalls: Int = 0,
     val subagentInputTokens: Long = 0,
     val subagentOutputTokens: Long = 0,
+    /** Estimated model cost from list prices, in millionths of a dollar (calls with a known price only). */
+    val costMicros: Long = 0,
+    /** Model requests whose price was not known (on-device, custom or unlisted models): not in [costMicros]. */
+    val unpricedCalls: Int = 0,
+    /** Model requests whose cost is in [costMicros]. Chats from before the cost meter have none. */
+    val pricedCalls: Int = 0,
 ) {
     val averageTtftMs: Long? get() = if (ttftSamples == 0) null else ttftTotalMs / ttftSamples
 
@@ -56,6 +64,17 @@ data class SessionStats(
         if (compactionSavedTokens <= 0) null else compactionTokens.toDouble() / compactionSavedTokens
 
     fun withTurn(): SessionStats = copy(turns = turns + 1)
+
+    /** Adds one request's estimated cost; null when its model has no known price. */
+    fun withCost(micros: Long?): SessionStats =
+        if (micros == null) copy(unpricedCalls = unpricedCalls + 1)
+        else copy(costMicros = costMicros + micros.coerceAtLeast(0), pricedCalls = pricedCalls + 1)
+
+    /** True when at least one request had a known price, so [costMicros] means something. */
+    val costKnown: Boolean get() = pricedCalls > 0
+
+    /** Requests not in [costMicros]: no known price, or made before the cost meter existed. */
+    val callsWithoutCost: Int get() = (modelCalls - pricedCalls).coerceAtLeast(0)
 
     fun withModelCall(call: ModelCallStats): SessionStats = copy(
         steps = steps + 1,

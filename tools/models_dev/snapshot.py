@@ -62,6 +62,14 @@ def reasoning_options(reasoning):
     return opts
 
 
+def price(cost):
+    """List prices in US dollars per million tokens: input, output and cached input (the cost meter reads them)."""
+    if not isinstance(cost, dict):
+        return None
+    kept = {k: cost[k] for k in ("input", "output", "cache_read") if isinstance(cost.get(k), (int, float))}
+    return kept if "input" in kept and "output" in kept else None
+
+
 def model_fields(toml, with_options):
     caps = toml.get("capabilities") or {}
     modalities = toml.get("modalities")
@@ -77,6 +85,7 @@ def model_fields(toml, with_options):
         "tool_call": None if tools is None else bool(tools.get("supported")),
         "modalities": None if inputs is None else {"input": inputs},
         "limit": None if not limit or limit.get("context") is None else {"context": limit["context"]},
+        "cost": price(toml.get("cost")),
     })
 
 
@@ -171,7 +180,7 @@ def from_repo(repo):
 
 
 KEEP_PROVIDER = ("id", "name", "api", "npm", "doc")
-KEEP_MODEL = ("id", "name", "reasoning", "reasoning_options", "attachment", "tool_call", "limit", "modalities")
+KEEP_MODEL = ("id", "name", "reasoning", "reasoning_options", "attachment", "tool_call", "limit", "modalities", "cost")
 
 
 def from_api(path):
@@ -187,6 +196,8 @@ def trim(catalog):
             kept = {k: m[k] for k in KEEP_MODEL if k in m and m[k] is not None}
             if "limit" in kept:
                 kept["limit"] = {"context": kept["limit"].get("context")} if kept["limit"].get("context") else None
+            if "cost" in kept:
+                kept["cost"] = price(kept["cost"])
             if "modalities" in kept:
                 kept["modalities"] = {"input": kept["modalities"].get("input") or []}
                 kept.pop("attachment", None)  # the parser prefers modalities when present

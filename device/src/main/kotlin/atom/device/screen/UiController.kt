@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import atom.core.tool.ActionOutcome
 import atom.core.tool.ToolResult
 import atom.device.Accessibility
+import atom.device.AccessibilityRestore
 import atom.device.AtomAccessibilityService
 import atom.device.ShellExecutor
 import atom.device.ShellTier
@@ -108,7 +109,10 @@ internal object UiController {
 
     /** The screen tools (read_screen, tap, type, scroll, swipe, global actions): they wait for an unlocked screen. */
     suspend fun tool(block: suspend (AtomAccessibilityService) -> ToolResult): ToolResult {
-        val svc = Accessibility.service ?: return ToolResult.error(NOT_CONNECTED)
+        // Android sometimes switches phone control off (updates, crashes); switch it back on before giving up.
+        val svc = Accessibility.service
+            ?: AccessibilityRestore.restoreIfLost().let { Accessibility.service }
+            ?: return ToolResult.error(NOT_CONNECTED)
         // Agent runs wait for an unlocked screen before the call, outside its timeout (PhoneScreen). Here, inside the
         // timeout, only a quick check: a screen that locked in between fails clearly instead of waiting.
         if (!ScreenGate.usable(svc)) return ToolResult.error(ScreenGate.LOCKED_NOW)
@@ -225,6 +229,20 @@ internal object UiController {
     } catch (e: Exception) {
         val m = svc.resources.displayMetrics
         Box(0, 0, m.widthPixels, m.heightPixels)
+    }
+
+    /** Packages of the app windows on screen now (the active one first: split screen, pop-ups); empty if unreadable. */
+    suspend fun visiblePackages(svc: AccessibilityService): List<String> = withContext(ui) {
+        val out = LinkedHashSet<String>()
+        svc.rootInActiveWindow?.let { r ->
+            try { r.packageName?.toString()?.let(out::add) } finally { r.release() }
+        }
+        for (w in runCatching { svc.windows }.getOrDefault(emptyList())) {
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val r = runCatching { w.root }.getOrNull() ?: continue
+            try { r.packageName?.toString()?.let(out::add) } finally { r.release() }
+        }
+        out.toList()
     }
 
     suspend fun foreground(svc: AccessibilityService): String = withContext(ui) {
@@ -511,7 +529,15 @@ internal object UiController {
 
     class Typed(val summary: String, val verified: Boolean)
 
-    suspend fun typeText(svc: AtomAccessibilityService, id: String?, text: String, append: Boolean, submit: Boolean): Typed {
+    /** Told to the model when it would type or paste into a password field what the user did not give it. */
+    const val PASSWORD_HANDOVER = "This is a password field. ATOM only types a password the user wrote in this chat. " +
+        "Stop here and ask the user to type the password themselves (they tap the field), then carry on when they say so."
+
+    /**
+     * [passwordOk]: the text may go into a password field (the user wrote it in this chat, or it clears the field).
+     * Otherwise a password field is handed to the user ([PASSWORD_HANDOVER]).
+     */
+    suspend fun typeText(svc: AtomAccessibilityService, id: String?, text: String, append: Boolean, submit: Boolean, passwordOk: Boolean = true): Typed {
         var readBack = true
         val (summary, needsKeyEnter) = withContext(ui) {
             withBag { bag ->
@@ -523,6 +549,7 @@ internal object UiController {
                 }
                 val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
                     ?: throw UiError("${id ?: "The focused element"} is not a text field. Use an id marked 'edit' from read_screen.")
+                if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
                 if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
 
                 val current = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
@@ -578,7 +605,7 @@ internal object UiController {
     }
 
     /** Pastes the clipboard into [id] or the focused field and reads the field back. */
-    suspend fun paste(svc: AtomAccessibilityService, id: String?): Typed = withContext(ui) {
+    suspend fun paste(svc: AtomAccessibilityService, id: String?, passwordOk: Boolean = true): Typed = withContext(ui) {
         withBag { bag ->
             val start = if (id != null) {
                 resolve(svc, id)
@@ -588,6 +615,7 @@ internal object UiController {
             }
             val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
                 ?: throw UiError("${id ?: "The focused element"} is not a text field.")
+            if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val before = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
             if (!field.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {

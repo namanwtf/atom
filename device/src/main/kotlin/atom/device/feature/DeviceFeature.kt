@@ -43,11 +43,13 @@ object DeviceFeature : AtomFeature {
     const val ROUTE_TOOLS = "device/tools"
     const val ROUTE_CHANGES = "device/changes"
     const val ROUTE_POWER = "device/power"
+    const val ROUTE_APP_RULES = "device/app-rules"
 
     override fun onAppCreate(context: Context) {
         RootAccess.load(context)
         (context.applicationContext as? android.app.Application)?.let(RootMonitor::install)
         ToolSwitches.init(context)
+        atom.device.apps.AppRules.init(context)
         atom.device.screen.ScreenGate.install(context)
         Controls.registerAll()
         ControlRunner.installRestorer(context)
@@ -92,6 +94,7 @@ object DeviceFeature : AtomFeature {
     override val entries: List<FeatureEntry> = listOf(
         FeatureEntry(FeatureSection.Tools, R.string.atom_device_tool_list, R.string.atom_device_tool_list_sub, ScreenIcons.Tune, ROUTE_TOOLS),
         FeatureEntry(FeatureSection.Tools, R.string.atom_device_permissions, R.string.atom_device_permissions_sub, ScreenIcons.Shield, ROUTE_PERMISSIONS),
+        FeatureEntry(FeatureSection.Tools, R.string.atom_device_app_rules, R.string.atom_device_app_rules_sub, ScreenIcons.Shield, ROUTE_APP_RULES),
         FeatureEntry(FeatureSection.System, R.string.atom_device_changes, R.string.atom_device_changes_sub, Icons.Filled.Refresh, ROUTE_CHANGES),
         FeatureEntry(FeatureSection.System, R.string.atom_device_power, R.string.atom_device_power_sub, Icons.Filled.Build, ROUTE_POWER),
     )
@@ -103,6 +106,7 @@ object DeviceFeature : AtomFeature {
             ROUTE_TOOLS -> ToolListScreen(nav)
             ROUTE_CHANGES -> ChangesScreen(nav)
             ROUTE_POWER -> PowerToolsScreen(nav)
+            ROUTE_APP_RULES -> atom.device.ui.AppRulesScreen(nav)
             else -> LaunchedEffect(route) { nav.back() }
         }
     }

@@ -1250,7 +1250,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     updateRun(id) { copy(retry = notice, hostedTool = null) }
                 }
                 is AgentEvent.ModelCall -> {
-                    stats = stats.withModelCall(event.stats)
+                    stats = stats.withModelCall(event.stats).withCost(ModelPrices.costMicros(app, event.stats))
                     hostedCalls.clear()
                     updateRun(id) { copy(retry = null, hostedTool = null) }
                     graph.runPower.progress()
