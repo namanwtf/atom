@@ -536,7 +536,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         val name = atom.core.agent.OpenFirst.appName(request.prompt.orEmpty()) ?: return null
         val labels = runCatching { atom.device.apps.AppResolver.launchableLabels(app) }.getOrNull() ?: return null
         val label = atom.core.agent.OpenFirst.match(name, labels) ?: return null
-        return atom.core.agent.Replay.opening(label, taken)
+        return atom.core.agent.Replay.opening(label, taken, atom.core.agent.OpenFirst.rest(request.prompt.orEmpty()))
     }
 
     /** Keeps the steps of a finished run ([run]: its stored entries) for requests like [prompt]. */

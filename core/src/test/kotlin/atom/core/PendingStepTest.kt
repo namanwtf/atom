@@ -33,6 +33,8 @@ class PendingStepTest {
             "I'll now open the Wi-Fi page.",
             "Now I will scroll down to find Battery.",
             "I need to tap the Save button.",
+            "Tapping on \"Network & internet\" in Settings.",
+            "Tapped the profile picture. Now we will go back to Settings. Please confirm.",
         ).forEach { assertTrue(PendingStep.announced(it), it) }
     }
 

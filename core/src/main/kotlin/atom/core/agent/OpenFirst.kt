@@ -19,6 +19,15 @@ object OpenFirst {
         return name.takeIf { it.isNotEmpty() && it.length <= MAX_NAME && it.split(' ').size <= MAX_WORDS }
     }
 
+    /** What [request] asks after opening the app ("tap Network & internet"); empty when opening it is all. */
+    fun rest(request: String): String {
+        val m = OPEN.find(request.trim()) ?: return ""
+        return request.trim().substring(m.range.last + 1).trim()
+            .replace(LEAD, "").trim().trimEnd('.', '!', '?').trim()
+    }
+
+    private val LEAD = Regex("""^(?:[,.;!?]\s*)*(?:and\s+then|and|then)?\s*""", RegexOption.IGNORE_CASE)
+
     /** The label in [labels] that is exactly [name], ignoring case and spaces; null when none or several are. */
     fun match(name: String, labels: Collection<String>): String? {
         val key = name.filterNot { it.isWhitespace() }.lowercase()

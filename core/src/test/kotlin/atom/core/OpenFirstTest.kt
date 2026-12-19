@@ -21,6 +21,15 @@ class OpenFirstTest {
     }
 
     @Test
+    fun whatIsLeftAfterOpeningIsKept() {
+        assertEquals("tap Network & internet", OpenFirst.rest("Open the Settings app and tap Network & internet"))
+        assertEquals("send hi to mom", OpenFirst.rest("open whatsapp and then send hi to mom."))
+        assertEquals("search for coffee", OpenFirst.rest("Can you launch Google Maps, then search for coffee"))
+        assertEquals("", OpenFirst.rest("Please open YouTube"))
+        assertEquals("", OpenFirst.rest("open settings."))
+    }
+
+    @Test
     fun onlyAnExactInstalledNameCounts() {
         val labels = listOf("Settings", "WhatsApp", "YouTube", "Phone", "Maps", "YouTube Music")
         assertEquals("Settings", OpenFirst.match("Settings", labels))
@@ -39,7 +48,11 @@ class OpenFirstTest {
         assertEquals("open_app", r.steps.single().first.name)
         assertEquals("""{"app":"Settings"}""", r.steps.single().first.argumentsJson)
         val ok = r.noteAfter(listOf("open the app Settings"))
-        assertTrue(ok.startsWith("[ATOM opened Settings first") && "whole request" in ok, ok)
+        assertTrue(ok.startsWith("[ATOM opened Settings") && "whole request" in ok, ok)
+        // What is left of the request is named, so the model takes it on instead of answering.
+        val withRest = assertNotNull(Replay.opening("Settings", left = OpenFirst.rest("Open the Settings app and tap Network & internet")))
+        val next = withRest.noteAfter(listOf("open the app Settings"))
+        assertTrue("Still to do: \"tap Network & internet\"" in next && "whole request" !in next, next)
         val failed = r.noteAfter(listOf("open the app Settings (this one did not work)"))
         assertTrue(failed.startsWith("[ATOM tried to open Settings first") && "another way" in failed, failed)
         // The note never reaches what the user reads.

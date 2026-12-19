@@ -23,7 +23,7 @@ class Replay(
 ) {
     /** What the model is told after the steps ran ([done]: each step's wording, marked when it did not work). */
     fun noteAfter(done: List<String>): String =
-        if (opening) openingNote(done) else note(done, steps.size, steps.drop(done.size).map { it.second } + rest)
+        if (opening) openingNote(done, rest.firstOrNull().orEmpty()) else note(done, steps.size, steps.drop(done.size).map { it.second } + rest)
 
     companion object {
         /** At most this many steps run without the model. */
@@ -58,22 +58,27 @@ class Replay(
          * The request starts by opening [app] ("Open the Settings app and tap Network & internet"): ATOM opens it
          * itself, so the model's first call is already about the rest of the request.
          */
-        fun opening(app: String, taken: Set<String> = emptySet()): Replay? {
+        fun opening(app: String, taken: Set<String> = emptySet(), left: String = ""): Replay? {
             if (app.isBlank()) return null
             val call = ToolCall(ToolCallIds.fresh(taken), "open_app", JsonObject(mapOf("app" to JsonPrimitive(app))).toString())
-            return Replay(listOf(call to "open the app $app"), opening = true)
+            return Replay(listOf(call to "open the app $app"), rest = listOfNotNull(left.trim().ifEmpty { null }), opening = true)
         }
 
-        fun openingNote(done: List<String>): String {
+        /** [left]: what the request asks after opening the app, said to the model as its next job. */
+        fun openingNote(done: List<String>, left: String = ""): String {
             val step = done.firstOrNull().orEmpty()
             val app = step.removePrefix("open the app ").removeSuffix(" (this one did not work)")
-            return if (step.endsWith("did not work)")) {
-                "[ATOM tried to open $app first for this request, without asking you, and it did not work; the result " +
-                    "above says why. Go on and finish the request another way; check the result before you answer.]"
-            } else {
-                "[ATOM opened $app first for this request, without asking you; the result above shows the screen now. " +
-                    "If that was the whole request, answer in a sentence. Otherwise go on from there and finish the " +
-                    "request; check the result before you answer.]"
+            return when {
+                step.endsWith("did not work)") ->
+                    "[ATOM tried to open $app first for this request, without asking you, and it did not work; the " +
+                        "result above says why. Finish the request another way; check the result before you answer.]"
+                left.isBlank() ->
+                    "[ATOM opened $app for this request, without asking you. That was the whole request: answer in one " +
+                        "sentence.]"
+                else ->
+                    "[ATOM opened $app for this request, without asking you; $app is on screen now. Still to do: " +
+                        "\"$left\". Do it now with tool calls (tap an element by its text, or call read_screen to see " +
+                        "the screen first); do not answer before it is done, and check the result before you answer.]"
             }
         }
 

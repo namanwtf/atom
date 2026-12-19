@@ -8,9 +8,14 @@ package atom.core.agent
  */
 object PendingStep {
     private val SAYS = Regex(
-        """\b(?:I will|I'll|I am going to|I'm going to|let me|next,? I(?:'ll| will)?|now I(?:'ll| will)?|I need to|I should)\s+""" +
+        """\b(?:I will|I'll|I am going to|I'm going to|we will|we'll|let me|let's|next,? I(?:'ll| will)?|now I(?:'ll| will)?|I need to|I should)\s+""" +
             """(?:now\s+|then\s+|next\s+|first\s+|go ahead and\s+)?""" +
             """(?:tap|click|press|open|type|enter|scroll|swipe|navigate|go to|go back|select|search|choose|turn|switch|toggle|find)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    /** A sentence that narrates a step as under way: "Tapping on Network & internet in Settings." */
+    private val DOING = Regex(
+        """^(?:now\s+|next\s+|ok(?:ay)?,?\s+)?(?:tapping|clicking|pressing|opening|scrolling|swiping|navigating|going to|going back|selecting|searching|typing|entering|switching|turning)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val SENTENCE_END = Regex("(?<=[.!?:])\\s+")
@@ -18,7 +23,7 @@ object PendingStep {
     /** True when one of the last two sentences of [answer] announces a phone step still to be taken. */
     fun announced(answer: String): Boolean {
         val sentences = answer.trim().takeLast(MAX_TAIL).split(SENTENCE_END).filter { it.isNotBlank() }
-        return sentences.takeLast(2).any { SAYS.containsMatchIn(it) }
+        return sentences.takeLast(2).any { SAYS.containsMatchIn(it) || DOING.containsMatchIn(it.trim()) }
     }
 
     const val NOTE =
