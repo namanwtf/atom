@@ -131,7 +131,7 @@ class TodayViewModel(private val app: Context) : ViewModel() {
         viewModelScope.launch { writeStory(inputs, force = true) }
     }
 
-    /** The booking was added to the calendar or dismissed: it leaves the list now and stays gone. */
+    /** The booking was dismissed (or handed to the calendar without calendar access): it leaves the list and stays gone. */
     fun handleBooking(key: String) {
         prefs.handleBooking(key)
         _ui.value = _ui.value?.let { u -> u.copy(model = u.model.copy(bookings = u.model.bookings.filter { it.key != key })) }
@@ -280,7 +280,9 @@ fun TodayScreen(
                         AtomRow(
                             title = b.title,
                             summary = stringResource(R.string.today_booking_summary, TodayFormat.bookingWhen(b, u.now, u.zone, u.use24h), b.app),
-                            onClick = { if (addToCalendar(context, b)) vm.handleBooking(b.key) },
+                            // With calendar access, a saved booking leaves on its own (it is found in the calendar) and a cancelled one
+                            // stays; without it, ATOM cannot tell, so the booking leaves once the calendar opens.
+                            onClick = { if (addToCalendar(context, b) && !canReadCalendar(context)) vm.handleBooking(b.key) },
                             end = {
                                 Box(Modifier.align(Alignment.CenterVertically)) { RowValue(stringResource(R.string.today_booking_add)) }
                                 EndButton(Icons.Rounded.Close, stringResource(R.string.today_booking_dismiss)) { vm.handleBooking(b.key) }
@@ -510,6 +512,10 @@ private fun addToCalendar(context: Context, b: Booking): Boolean {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return runCatching { context.startActivity(intent) }.isSuccess
 }
+
+private fun canReadCalendar(context: Context) =
+    androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
 
 private fun openApp(context: Context, packageName: String) {
     val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
