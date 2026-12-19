@@ -3087,7 +3087,8 @@ def s_today_apps(res):
         res.notes.append(f"today: {out[:240]}")
         res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
         res.check("Spotify" not in out, "music playing is left out")
-        res.check("Sample: Lunch with Sam / Sample: Dentist" in field(out, "clashes"), f"lunch and the dentist overlap: a clash ({field(out, 'clashes')!r})")
+        clashes = out.split("clashes=", 1)[-1].split(" | ", 1)[0] if "clashes=" in out else ""
+        res.check("Sample: Lunch with Sam / Sample: Dentist" in clashes, f"lunch and the dentist overlap: a clash ({clashes!r})")
         res.check("1 clash" in out, "the morning brief counts it")
         # Open the keyboard in the chat first, as a user typing and then opening Today would.
         launch(wait=3)
