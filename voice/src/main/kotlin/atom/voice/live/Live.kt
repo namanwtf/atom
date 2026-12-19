@@ -37,6 +37,22 @@ object Live {
     @Volatile
     internal var stopper: (() -> Unit)? = null
 
+    /** Set by a session with the user's own model: stop talking and listen now. */
+    @Volatile
+    internal var talker: (() -> Unit)? = null
+
+    /**
+     * The user wants to say something now (the phone's assistant gesture while Live is on): ATOM stops talking and
+     * listens, and an unmuted session keeps listening, instead of the typing panel opening over Live. False when
+     * Live is off, so the gesture works as usual.
+     */
+    fun talkNow(): Boolean {
+        if (!running) return false
+        if (muted) toggleMute()
+        talker?.invoke()
+        return true
+    }
+
     val running: Boolean get() = state.value is LiveState.Connecting || state.value is LiveState.On
 
     /** Starts a session (the screen calls this while ATOM is in front, as Android requires for the microphone). */
@@ -136,6 +152,12 @@ interface LiveHost {
      * Live follows it: Gemini talks in real time; every other model works through ATOM's own speech.
      */
     suspend fun chatProvider(): String? = null
+
+    /**
+     * The name of the app the user has in front ("Instagram"), so Live with the user's own model knows where a
+     * follow-up like "open messages" belongs; null on ATOM itself, a private app, or when phone control is off.
+     */
+    suspend fun foregroundApp(): String? = null
 
     /** The phone tools the model may call in a live session. */
     suspend fun tools(): List<ToolSpec>

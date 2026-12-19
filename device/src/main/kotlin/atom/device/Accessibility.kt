@@ -56,6 +56,12 @@ object Accessibility {
         service?.applyEventMask(taskActive)
     }
 
+    /** The package of the app in front, or null while the service is off or nothing is showing. */
+    suspend fun foregroundPackage(): String? {
+        val svc = service ?: return null
+        return runCatching { UiController.foreground(svc) }.getOrNull()?.takeIf { it != "unknown" }
+    }
+
     /** Whether the user has switched the service on in system settings (it may not be bound yet). */
     fun isEnabled(context: Context): Boolean {
         appPackage = context.packageName

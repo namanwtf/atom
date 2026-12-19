@@ -2727,6 +2727,12 @@ def s_drawer_manage(res):
         else:
             sh("input keyevent KEYCODE_BACK")
             time.sleep(1)
+        # Back (or the dialog closing) can also close the list: open it again, so the long press lands on a row and
+        # not on the chat's title above it (which opens the model picker).
+        for _ in range(3):
+            if find("^Close conversations$"):
+                break
+            tap("^Conversations$", wait=3)
         more = find("^More$")
         if more:
             tap_bounds(more)

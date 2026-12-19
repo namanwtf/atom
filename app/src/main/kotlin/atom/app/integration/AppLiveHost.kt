@@ -14,6 +14,7 @@ import atom.core.tool.ToolContext
 import atom.core.tool.ToolResult
 import atom.device.Accessibility
 import atom.device.DeviceTools
+import atom.device.apps.AppRules
 import atom.device.screen.LiveFrames
 import atom.device.switches.ToolSwitches
 import atom.voice.live.LiveFrame
@@ -88,6 +89,14 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         is EngineSelection.Cloud -> s.providerId
         is EngineSelection.Local -> "on-device"
         null -> null
+    }
+
+    override suspend fun foregroundApp(): String? {
+        val pkg = Accessibility.foregroundPackage() ?: return null
+        if (pkg == context.packageName || AppRules.hidden(pkg)) return null
+        val pm = context.packageManager
+        return runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
     }
 
     override fun ended() {

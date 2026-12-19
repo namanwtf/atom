@@ -49,6 +49,8 @@ data class HostRun(
     val error: String? = null,
     /** For a finished run that acted on the phone: the task-level check, shown on the result card. */
     val verdict: atom.core.agent.TaskVerdict? = null,
+    /** For a finished run: words sent while it worked that it had no time to read start the next turn right away. */
+    val followUp: Boolean = false,
 )
 
 /**
@@ -106,6 +108,9 @@ interface AgentHost {
     fun pause(conversationId: String)
     fun resume(conversationId: String)
     fun stop(conversationId: String)
+
+    /** Drops the messages waiting to steer or follow [conversationId] (said by voice before "stop"). */
+    fun clearQueued(conversationId: String) {}
     fun answer(approvalId: Long, approved: Boolean)
 
     /** Approves and allows the run's shell commands for the rest of that run (where the run offers it). */
