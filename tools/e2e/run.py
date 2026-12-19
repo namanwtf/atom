@@ -3379,6 +3379,41 @@ def s_spoken_quick(res):
     res.check(app_alive(), "app alive")
 
 
+def s_learned_replay(res):
+    """r2. Learned steps replayed: with steps learned for the Settings tap task, the same request again opens Settings
+    and taps Network & internet without asking the model for each step (the tap names the element by its text, no
+    read_screen first), and the model only finishes. Timed."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    call("learned_clear")
+    log("  " + call("learned_seed_settings", TAP_PROMPT))
+    fresh_settings()
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    started = time.time()
+    run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
+    took = int(time.time() - started)
+    call("learned_clear")  # the seeded steps must not steer a later scenario
+    if run is None:
+        return
+    calls = run.get("toolCalls", [])
+    res.notes.append(f"replayed task took {took}s with {len(calls)} tool calls: " +
+                     ", ".join(f"{c['name']}({c.get('durationMs')}ms)" for c in calls))
+    first = [c["name"] for c in calls[:2]]
+    res.check(first == ["open_app", "tap"], f"the first two steps are the learned ones ({first})")
+    tap = calls[1] if len(calls) > 1 else {}
+    res.check('"Network & internet"' in (tap.get("args") or ""),
+              "the tap names the element by its text (no read_screen before it)")
+    reads_before = [c for c in calls[:2] if c["name"] == "read_screen"]
+    res.check(not reads_before, "no read_screen before the replayed steps")
+    shown_ok, shown = network_page_shown()
+    if not shown_ok:
+        res.notes.append("on screen: " + " | ".join(shown[:12]))
+    res.check(shown_ok, "Settings shows Network & internet")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_learned_steps(res):
     """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
     steps (marked when it failed last time), and its own button forgets just that one."""
@@ -3614,6 +3649,7 @@ SCENARIOS = [
     ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
+    ("r2", "Learned steps replayed: the same request runs the steps that worked, without the model for each", s_learned_replay, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),

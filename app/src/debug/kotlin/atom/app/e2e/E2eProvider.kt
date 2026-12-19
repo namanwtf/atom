@@ -315,6 +315,23 @@ class E2eProvider : ContentProvider() {
                 }
                 "seeded"
             }
+            // A routine for the Settings tap task, as a checked run would have taught it: the next same request
+            // replays it without the model ("learned_seed_settings").
+            "learned_seed_settings" -> {
+                val file = atom.app.agent.LearnedSteps.file(ctx)
+                val request = arg ?: "Open the Settings app and tap Network & internet."
+                val r = atom.app.agent.LearnedSteps.Routine(
+                    words = atom.app.agent.LearnedSteps.words(request),
+                    apps = listOf("Settings"),
+                    steps = listOf("open the app Settings", "tap \"Network & internet\""),
+                    savedAt = System.currentTimeMillis(),
+                    request = request,
+                )
+                synchronized(atom.app.agent.LearnedSteps.lock) {
+                    atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
+                }
+                "seeded"
+            }
             // Forgets every learned routine, so a scenario starts without hints another one left.
             "learned_clear" -> {
                 atom.app.agent.LearnedSteps.clear(ctx)

@@ -291,6 +291,12 @@ class Agent(
          * the run: no tool events, hidden from the transcript.
          */
         preloaded: Pair<ToolCall, ToolResult>? = null,
+        /**
+         * Steps that worked for this request before ([Replay]): run in order before the model's first call, each
+         * through the same gate and checks as a step the model chose, until one fails or is not seen to work. They are
+         * ordinary steps of the run (shown, kept, checked); the model then goes on from where they left the phone.
+         */
+        replay: Replay? = null,
     ): Flow<AgentEvent> = flow {
         val state = RunState(history)
         // A subagent shares its parent's record of what was read, and judges recipients by the parent user's words:
@@ -315,6 +321,7 @@ class Agent(
             append(state, ChatMessage.assistant("", listOf(call)), MessageInfo(internal = true))
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = 0, internal = true))
         }
+        replay?.let { replaySteps(state, it, ctx, control, trust, checks) }
 
         for (step in 1..config.maxSteps) {
             control.checkpoint()
@@ -494,6 +501,42 @@ class Agent(
                 verdict = verdict,
             ),
         )
+    }
+
+    /**
+     * Runs [replay]'s steps without a model call: each is an assistant turn with one call and its result, as if the
+     * model had made it, so the conversation reads the same either way. Stops at the first step that fails, is not
+     * seen to work, or names a tool this run does not have; then tells the model what was done and that it goes on.
+     */
+    private suspend fun FlowCollector<AgentEvent>.replaySteps(
+        state: RunState,
+        replay: Replay,
+        ctx: ToolContext,
+        control: RunControl,
+        trust: RunTrust,
+        checks: Checks,
+    ) {
+        val done = ArrayList<String>()
+        for ((call, label) in replay.steps) {
+            if (tools[call.name] == null) break
+            control.checkpoint()
+            append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
+            emit(AgentEvent.ToolStarted(call))
+            val started = System.nanoTime()
+            val result = execute(call, ctx, control, trust)
+            trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
+            val duration = (System.nanoTime() - started) / 1_000_000
+            emit(AgentEvent.ToolFinished(call, result, duration))
+            checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
+            append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
+            if (!Replay.worked(result)) {
+                done += "$label (this one did not work)"
+                break
+            }
+            done += label
+        }
+        if (done.isEmpty()) return
+        append(state, ChatMessage.user(Replay.note(done, replay.steps.size)).copy(midTurn = true), MessageInfo(internal = true))
     }
 
     /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
