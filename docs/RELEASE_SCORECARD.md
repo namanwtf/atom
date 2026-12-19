@@ -68,6 +68,13 @@ Failures, one by one:
   code.
 - **c, p1, v, zl and zq** failed only on the slow machine (time limits) and passed on the final code.
 
+**Phone tests on the release itself** (the final code plus this scorecard, three machines, one again very slow at
+about 2 tokens a second): one machine passed everything but zb; one passed 14 of 15 (zf, the small model wandering
+as above) plus 1 of 2 optional (zq ran out of time); the slow one passed 8 of 15, with one check also losing its
+internet connection. Its failures were rerun on the same code: s, t, y, zl, zr and zu passed; v failed again only
+because the test did not find the Stop button on screen in time on that slow machine (the stop itself worked), and
+it passed on a machine at normal speed.
+
 ## What was not tested, and what an emulator cannot tell
 
 - **Live with a real voice model.** The test machines have no Gemini or OpenAI key, so the real-time voices are
