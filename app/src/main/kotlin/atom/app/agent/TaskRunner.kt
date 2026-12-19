@@ -387,7 +387,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     /** The user's message, plus a notice when the turn carries context the conversation does not keep. */
     private fun turnEntries(request: TurnRequest, now: Long): List<StoredMessage> =
-        listOfNotNull(userEntry(request, now), request.context?.let { StoredMessage.notice(it.note, now) })
+        listOfNotNull(userEntry(request, now), request.context?.takeIf { it.note.isNotBlank() }?.let { StoredMessage.notice(it.note, now) })
 
     private fun userEntry(request: TurnRequest, now: Long) =
         StoredMessage(ChatMessage.user(request.prompt.orEmpty()), attachments = request.attachments, createdAt = now)

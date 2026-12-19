@@ -165,6 +165,9 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 - **Show Live the camera:** in Live, tap **Show the camera** and point the phone at something. ATOM sees what the back camera sees and talks about it, with any model you chose. Tap **Back to the screen** to switch back.
 - **"Hey ATOM, go live":** say it after the wake word and Live starts straight away.
+- **Live with every model:** Live works with whichever model you chose (DeepSeek, Kimi, OpenRouter, a model on your phone, and the rest), not only Gemini and OpenAI.
+- **Talk over Live any time:** while ATOM works, keep talking. Add something, change your mind or say "stop", and ATOM takes it in at its next step. You can also talk over its answer on phones with an echo canceller, and your phone's assistant gesture now makes Live listen instead of opening the typing panel.
+- **Live knows which app you are in:** after "open Instagram", saying "open messages" opens Instagram's messages, not your texts.
 - **Watch once:** "next time Rahul texts, read it to me" sets up an automation that runs once and then switches itself off.
 - **Follow-ups at a local time:** "remind me at 6pm if Rahul hasn't replied" or "tomorrow at 9am" runs once at that time on your phone's clock.
 - **App rules by voice or chat:** say "never use my bank app". ATOM can only make a rule stricter this way; removing one stays in Settings > App rules.

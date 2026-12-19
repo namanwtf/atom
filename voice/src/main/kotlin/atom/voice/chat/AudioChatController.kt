@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything the audio-chat screen shows. */
 data class AudioChatUi(
@@ -57,12 +58,15 @@ class AudioChatController(
     handsFree: Boolean? = null,
     speakAnswers: Boolean? = null,
     /** What goes with each spoken turn besides the words (Live's camera picture), or null for nothing. */
-    private val turnContext: (() -> atom.ui.feature.TurnContext?)? = null,
+    private val turnContext: (suspend () -> atom.ui.feature.TurnContext?)? = null,
+    /** Live: keep listening while ATOM works, so the user can talk over it ([AudioChatMachine]). */
+    private val listenWhileWorking: Boolean = false,
 ) {
     private val config get() = Speech.config.value
     private var machine = AudioChatMachine(
         handsFree = handsFree ?: config.audioChatHandsFree,
         speakAnswers = speakAnswers ?: config.audioChatSpeakAnswers,
+        listenWhileWorking = listenWhileWorking,
     )
     private val voice = VoiceInput(context, scope)
     private val effects = Channel<List<AudioChatMachine.Effect>>(Channel.UNLIMITED)
@@ -82,6 +86,11 @@ class AudioChatController(
     private var runWatch: Job? = null
     private var speakJob: Job? = null
     private var monitorJob: Job? = null
+    private var workListen: Job? = null
+
+    /** Empty listening turns in a row while ATOM works; each waits a little longer before the next. */
+    private var quietTurns = 0
+    private val audio = context.getSystemService(android.media.AudioManager::class.java)
 
     init {
         scope.launch { for (batch in effects) batch.forEach { perform(it) } }
@@ -89,7 +98,7 @@ class AudioChatController(
             voice.state.collect { s ->
                 when (s) {
                     is VoiceInputState.Active -> mutableUi.update { it.copy(partial = s.partial, speechError = null) }
-                    is VoiceInputState.Failed -> if (machine.state == AudioChatMachine.State.Listening) {
+                    is VoiceInputState.Failed -> if (machine.state == AudioChatMachine.State.Listening || machine.listeningWhileWorking) {
                         mutableUi.update { it.copy(speechError = s.error) }
                         dispatch(AudioChatMachine.Event.RecognitionFailed(s.error.name))
                     }
@@ -103,6 +112,7 @@ class AudioChatController(
     fun press() = dispatch(AudioChatMachine.Event.Press)
     fun release() = dispatch(AudioChatMachine.Event.Release)
     fun tap() = dispatch(AudioChatMachine.Event.Interrupt)
+    fun talkNow() = if (machine.state is AudioChatMachine.State.Ended) restart() else dispatch(AudioChatMachine.Event.TalkNow)
     fun end() = dispatch(AudioChatMachine.Event.EndByUser)
     fun onScreenOff() = dispatch(AudioChatMachine.Event.ScreenOff)
     fun leave() = dispatch(AudioChatMachine.Event.Leave)
@@ -110,7 +120,7 @@ class AudioChatController(
     /** Starts a new session after it ended (silence, screen off). */
     fun restart() {
         if (machine.state is AudioChatMachine.State.Ended) {
-            val fresh = AudioChatMachine(machine.handsFree, machine.speakAnswers)
+            val fresh = AudioChatMachine(machine.handsFree, machine.speakAnswers, listenWhileWorking = listenWhileWorking)
             replaceMachine(fresh)
             dispatch(AudioChatMachine.Event.Start)
         }
@@ -142,9 +152,15 @@ class AudioChatController(
         when (effect) {
             is AudioChatMachine.Effect.Listen -> listen(effect.noSpeechTimeoutMs)
             AudioChatMachine.Effect.FinishListening -> voice.finish()
-            AudioChatMachine.Effect.CancelListening -> voice.cancel()
+            AudioChatMachine.Effect.CancelListening -> {
+                workListen?.cancel()
+                voice.cancel()
+            }
             is AudioChatMachine.Effect.Send -> send(effect.text)
+            is AudioChatMachine.Effect.Steer -> steer(effect.text)
+            AudioChatMachine.Effect.ListenWhileWorking -> listenWhileWorking()
             AudioChatMachine.Effect.StopRun -> {
+                workListen?.cancel()
                 runWatch?.cancel()
                 ui.value.conversationId?.let { id -> runCatching { Atom.host.stop(id) } }
             }
@@ -152,6 +168,7 @@ class AudioChatController(
             AudioChatMachine.Effect.StopSpeaking -> stopSpeaking()
             is AudioChatMachine.Effect.ShowError -> Unit // surfaced through ui.speechError / ui.runError
             AudioChatMachine.Effect.ReleaseAll -> {
+                workListen?.cancel()
                 voice.release()
                 stopSpeaking()
                 runWatch?.cancel()
@@ -159,8 +176,27 @@ class AudioChatController(
         }
     }
 
-    private fun listen(noSpeechTimeoutMs: Long?) {
-        mutableUi.update { it.copy(partial = "", speechError = null, runError = null) }
+    /**
+     * Opens the microphone again while ATOM works (Live). It waits while the phone plays sound (a video in the app
+     * ATOM opened), so what the video says is never taken as the user's words; the user can still tap to talk.
+     */
+    private fun listenWhileWorking() {
+        workListen?.cancel()
+        workListen = scope.launch {
+            kotlinx.coroutines.delay(minOf(WORK_RELISTEN_MS shl quietTurns.coerceAtMost(4), WORK_RELISTEN_MAX_MS))
+            while (machine.listeningWhileWorking && runCatching { audio?.isMusicActive == true }.getOrDefault(false)) {
+                kotlinx.coroutines.delay(MEDIA_POLL_MS)
+            }
+            if (machine.listeningWhileWorking) listen(noSpeechTimeoutMs = null, working = true)
+        }
+    }
+
+    private fun listen(noSpeechTimeoutMs: Long?, working: Boolean = false) {
+        if (working) {
+            mutableUi.update { it.copy(partial = "", speechError = null) }
+        } else {
+            mutableUi.update { it.copy(partial = "", speechError = null, runError = null) }
+        }
         val handsFree = machine.handsFree
         val options = VoiceInputOptions(
             pauseMs = if (handsFree) EndpointDetector.pauseFor(config.autoSendPause, handsFree = true) else null,
@@ -168,16 +204,38 @@ class AudioChatController(
         )
         voice.start(options) { result ->
             if (result.text.isBlank()) {
+                if (working) quietTurns++
                 dispatch(AudioChatMachine.Event.NoSpeech(if (result.end == VoiceEnd.NoSpeech) result.listenedMs else 0))
             } else {
-                mutableUi.update { it.copy(heard = result.text, partial = "", answer = "", steps = emptyList()) }
+                quietTurns = 0
+                if (working) {
+                    mutableUi.update { it.copy(heard = result.text, partial = "") }
+                } else {
+                    mutableUi.update { it.copy(heard = result.text, partial = "", answer = "", steps = emptyList()) }
+                }
                 dispatch(AudioChatMachine.Event.Heard(result.text))
             }
         }
     }
 
-    private fun send(text: String) {
+    /**
+     * Words said while ATOM works: they join the run under way at its next step, the way a message typed during a
+     * run does. When the run has just finished, they start the next turn in the same conversation instead.
+     */
+    private suspend fun steer(text: String) {
+        val host = runCatching { Atom.host }.getOrNull() ?: return
+        val id = ui.value.conversationId
+        val active = id != null && host.runs.value.firstOrNull { it.conversationId == id }?.phase?.active == true
+        if (id != null && active) {
+            runCatching { host.steer(id, text) }
+        } else {
+            send(text)
+        }
+    }
+
+    private suspend fun send(text: String) {
         runWatch?.cancel()
+        quietTurns = 0
         val host = runCatching { Atom.host }.getOrNull()
         if (host == null) {
             fail("ATOM is not ready")
@@ -200,7 +258,15 @@ class AudioChatController(
             launch {
                 runs.collect { run -> if (run != null && run !== before) mutableUi.update { it.copy(answer = run.text, steps = run.steps.takeLast(3)) } }
             }
-            val finished: HostRun = runs.first { run -> run != null && run !== before && !run.phase.active }!!
+            var after: HostRun? = before
+            var finished: HostRun
+            while (true) {
+                finished = runs.first { run -> run != null && run !== after && !run.phase.active }!!
+                // Words said while it worked that the run had no time to read run next, as a new turn in the same
+                // conversation: follow that turn instead of speaking an answer the user has already moved on from.
+                if (finished.queued.isEmpty() || finished.phase == RunPhase.Cancelled) break
+                after = withTimeoutOrNull(FOLLOW_UP_WAIT_MS) { runs.first { run -> run != null && run.phase.active } } ?: break
+            }
             when (finished.phase) {
                 RunPhase.Done -> dispatch(AudioChatMachine.Event.AnswerReady(finished.text))
                 else -> {
@@ -210,6 +276,13 @@ class AudioChatController(
             }
             coroutineContext[Job]?.children?.forEach { it.cancel() }
         }
+    }
+
+    private companion object {
+        const val WORK_RELISTEN_MS = 250L
+        const val WORK_RELISTEN_MAX_MS = 4_000L
+        const val MEDIA_POLL_MS = 1_000L
+        const val FOLLOW_UP_WAIT_MS = 5_000L
     }
 
     private fun fail(message: String) {

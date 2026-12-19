@@ -107,12 +107,19 @@ internal class AtomVoiceInteractionSession(context: Context) : VoiceInteractionS
     override fun onPrepareShow(args: Bundle?, showFlags: Int) {
         super.onPrepareShow(args, showFlags)
         // Decided before the window is shown, so a locked show never draws a frame.
-        setUiEnabled(AssistLockPolicy.uiEnabled(isLocked()))
+        val live = atom.voice.live.Live.running && args?.containsKey(AssistOverlay.EXTRA_RESUME_CONVERSATION) != true
+        setUiEnabled(!live && AssistLockPolicy.uiEnabled(isLocked()))
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         val resuming = args?.containsKey(AssistOverlay.EXTRA_RESUME_CONVERSATION) == true
+        // Live is on: the gesture means "I want to talk", so Live listens and no typing panel opens over it.
+        if (!resuming && !isLocked() && atom.voice.live.Live.talkNow()) {
+            lockedShow = true
+            hide()
+            return
+        }
         when (AssistLockPolicy.decide(locked = isLocked(), hasOverlay = ui != null, resumingResult = resuming)) {
             AssistLockPolicy.Decision.Drop -> {
                 lockedShow = true
