@@ -50,7 +50,7 @@ All scenarios, including the ones an emulator can't pass: [docs/TESTING.md](docs
 
 ### 01 &nbsp;It gets things done on your phone
 
-Ask ATOM to text someone you're running late, call Mum or send your last photo to Rahul, and it does it in one step: no second Send to tap. For everything else it opens apps, reads the screen, taps, types and scrolls. Then it looks again, and marks the result **Verified** only when the phone shows it worked. If it can't confirm something, it says so. It remembers the steps that worked and reuses them next time (see and forget them in **Settings > Advanced > Learned steps**), and with **Read text in pictures** on it can read and tap text drawn inside a picture, such as a poster, a game or a chart, on the phone, with any model.
+Ask ATOM to text someone you're running late, call Mum, send your last photo to Rahul, add a contact, write an email or share a link to an app, and it does it in one step: no second Send to tap. For everything else it opens apps, reads the screen, taps, types and scrolls. Then it looks again, and marks the result **Verified** only when the phone shows it worked. If it can't confirm something, it says so. It remembers the steps that worked, and when you ask the same thing again it repeats them itself, checking each one (see and forget them in **Settings > Advanced > Learned steps**), and with **Read text in pictures** on it can read and tap text drawn inside a picture, such as a poster, a game or a chart, on the phone, with any model.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-steps-dark.png">
@@ -172,8 +172,12 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 **4.0.27, the next release**
 
-- **"Hey ATOM" uses less battery:** it now pauses on battery saver and below 20% battery even with the screen on, and steps aside while ATOM is already listening (Live, voice chat, dictation), so only one microphone is open. **Settings > Speech** shows how long the microphone was open today and the processor time it took, measured on your phone.
+- **"Hey ATOM" uses less battery:** it now pauses on battery saver and below 20% battery even with the screen on, and steps aside while ATOM is already listening (Live, dictation), so only one microphone is open. **Settings > Speech** shows how long the microphone was open today and the processor time it took, measured on your phone.
 - **Spoken requests work the phone faster:** when you talk to ATOM it waits less for the screen to settle, the tap pointer barely pauses, each action brings back the screen so ATOM needs fewer steps, and it skips the extra check at the end. In Live, a 1-second pause ends your sentence. Live with Gemini or OpenAI voice works at the same pace.
+- **One voice mode:** Audio chat and Live did the same job, so Live now covers both, with every model. It sits where Audio chat was in Settings.
+- **The second time is quicker:** ask for the same thing again and ATOM repeats the steps that worked last time itself (open the app, tap the same items), checking each one, instead of asking the AI model for every step. It hands over to the model at the first step that needs something new or doesn't work.
+- **New one-step actions:** add a contact, write an email, and share text or a file to an app you name, each opening the right app already filled in.
+- **Fewer wrong taps after "Hey ATOM":** the snapshot of your screen that goes with a "Hey ATOM" request no longer carries labels the AI could mistake for things to tap, and a tap on a label that doesn't exist brings back the current screen so the next try works.
 
 <details>
 <summary><b>Earlier: 4.0.26</b></summary>
