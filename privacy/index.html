@@ -75,7 +75,7 @@
         <li>Conversations, long-term memory, files in the workspace, scheduled tasks, automations, skills and settings.</li>
         <li>The Linux environment and everything in it.</li>
         <li>API keys, sign-in tokens and MCP tokens, encrypted with a key held in the Android Keystore.</li>
-        <li>Conversations (and, from 4.0.22, the photos kept with them), long-term memory, learned routines, scheduled tasks, the notification history and the Today summary are encrypted (AES-256-GCM). The key is itself sealed by a key in the Android Keystore that can’t be exported, so a copy of these files is unreadable off the phone.</li>
+        <li>Conversations and the photos kept with them, long-term memory, learned routines, scheduled tasks, the task log, the undo history, the notification history, the Today summary, and Lumen&rsquo;s chats, persona and story are encrypted (AES-256-GCM). The key is itself sealed by a key in the Android Keystore that can’t be exported, so a copy of these files is unreadable off the phone.</li>
         <li>Context ATOM reads for a task, such as notifications, messages, one-time codes, calendar, contacts, files and location. It is read on the phone when a task needs it. Only what goes into a request to your model provider leaves the phone (see below).</li>
         <li>A history of the changes ATOM makes to the device, kept so you can undo them.</li>
       </ul>
