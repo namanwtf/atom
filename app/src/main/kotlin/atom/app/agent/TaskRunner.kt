@@ -656,7 +656,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     /** Power, accessibility events, wake lock and keep-screen-on follow the set of active, unpaused runs. */
     private fun refreshHolds() {
-        val hold = synchronized(lock) { executions.isNotEmpty() }
+        // A paused run (paused by the user, or parked for up to a day after an approval nobody answered) does not keep
+        // the screen events coming from every app the user opens: resuming it takes the hold again.
+        val hold = synchronized(lock) { executions.values.any { !it.paused.value } }
         synchronized(lock) {
             if (hold && holdCount == 0) {
                 graph.power.start()

@@ -33,9 +33,9 @@ object Live {
         }
     }
 
-    /** Set by the running session; ends it as stopped by the user. */
+    /** Set by the running session; ends it for the given reason (the user stopped it, or it went quiet). */
     @Volatile
-    internal var stopper: (() -> Unit)? = null
+    internal var stopper: ((LiveEnd) -> Unit)? = null
 
     /** Set by a session with the user's own model: stop talking and listen now. */
     @Volatile
@@ -100,8 +100,11 @@ object Live {
 
     val muted: Boolean get() = (state.value as? LiveState.On)?.muted == true
 
-    fun stop() {
-        stopper?.invoke() ?: run { if (running) set(LiveState.Ended(LiveEnd.Stopped)) }
+    fun stop() = end(LiveEnd.Stopped)
+
+    /** Ends the running session for [reason]. */
+    internal fun end(reason: LiveEnd) {
+        stopper?.invoke(reason) ?: run { if (running) set(LiveState.Ended(reason)) }
     }
 }
 
@@ -115,7 +118,7 @@ fun palMood(s: LiveState): atom.ui.components.PalMood? = when (s) {
         s.speaking -> atom.ui.components.PalMood.Talking
         else -> atom.ui.components.PalMood.Listening
     }
-    is LiveState.Ended -> if (s.reason == LiveEnd.Stopped || s.reason == LiveEnd.TimeUp) atom.ui.components.PalMood.Done else atom.ui.components.PalMood.NeedsYou
+    is LiveState.Ended -> if (s.reason.normal) atom.ui.components.PalMood.Done else atom.ui.components.PalMood.NeedsYou
 }
 
 sealed interface LiveState {
@@ -141,7 +144,13 @@ sealed interface LiveState {
     data class Ended(val reason: LiveEnd, val detail: String? = null) : LiveState
 }
 
-enum class LiveEnd { Stopped, TimeUp, NoKey, NoMic, NoModel, Failed }
+/** [Quiet]: nobody spoke and nothing happened for [LiveIdle.QUIET_MS], so the session let go of the microphone. */
+enum class LiveEnd {
+    Stopped, TimeUp, Quiet, NoKey, NoMic, NoModel, Failed;
+
+    /** An ordinary end, not a problem to show. */
+    val normal: Boolean get() = this == Stopped || this == TimeUp || this == Quiet
+}
 
 interface LiveHost {
     /** The screen as a JPEG, about [maxSide] pixels on its long side; see [LiveFrame]. */

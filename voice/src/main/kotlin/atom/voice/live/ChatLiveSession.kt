@@ -32,7 +32,7 @@ internal class ChatLiveSession(private val context: Context) {
     suspend fun run(): LiveState.Ended {
         if (!Live.running) return LiveState.Ended(LiveEnd.Stopped)
         if (!MicCapture.hasPermission(context)) return LiveState.Ended(LiveEnd.NoMic)
-        Live.stopper = { end.complete(LiveState.Ended(LiveEnd.Stopped)) }
+        Live.stopper = { reason -> end.complete(LiveState.Ended(reason)) }
         // "Hey ATOM" steps aside for the whole session, not only while a turn listens.
         atom.voice.Wake.ownVoiceStarted()
         try {

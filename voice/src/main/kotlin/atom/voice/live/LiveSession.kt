@@ -46,7 +46,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
 
     suspend fun run(): LiveState.Ended {
         if (!Live.running) return LiveState.Ended(LiveEnd.Stopped) // stopped before it began
-        Live.stopper = { end.complete(LiveState.Ended(LiveEnd.Stopped)) }
+        Live.stopper = { reason -> end.complete(LiveState.Ended(reason)) }
         try {
             return session()
         } finally {
@@ -218,6 +218,13 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             var lastSent = 0L
             var camera = false
             while (true) {
+                // Muted and no phone action under way: nobody can ask anything about the screen, so no pictures are
+                // taken (each one costs a screen capture and a send). The next one after unmuting goes out in full.
+                if (Live.muted && (Live.state.value as? LiveState.On)?.doing == null) {
+                    last = 0
+                    delay(FRAME_MS)
+                    continue
+                }
                 // The camera view, when the user opened it, stands in for the screen; the model is told of each switch.
                 val cam = LiveCamera.frame()
                 if ((cam != null) != camera) {

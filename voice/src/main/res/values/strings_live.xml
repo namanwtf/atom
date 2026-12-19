@@ -19,6 +19,7 @@
     <string name="live_atom">ATOM</string>
     <string name="live_end_stopped">Live ended.</string>
     <string name="live_end_time">Live ended after 10 minutes.</string>
+    <string name="live_end_quiet">Live ended after 2 minutes of quiet, to save battery.</string>
     <string name="live_end_no_key">Real-time voice needs your API key for the chosen model.</string>
     <string name="live_end_no_mic">Live needs the microphone. Allow it and try again.</string>
     <string name="live_end_no_model">This Gemini key can\'t use a live voice model.</string>
