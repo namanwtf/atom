@@ -2708,6 +2708,14 @@ def s_drawer_manage(res):
         res.check(False, "the drawer's search field found")
     def row_menu(title_rx):
         """The row's menu: its More button (the open chat's row) or a long press on the row."""
+        # A keyboard still closing after the rename dialog (slow machines) would take the long press.
+        for _ in range(4):
+            if not keyboard_shown():
+                break
+            time.sleep(1)
+        else:
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(1)
         more = find("^More$")
         if more:
             tap_bounds(more)
