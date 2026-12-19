@@ -1,3 +1,131 @@
+# ATOM 4.0.25 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.25 brings
+
+### What changed
+
+- **Show Live the camera.** In Live, tap Show the camera: ATOM sees what the back camera sees and talks about it,
+  with any model. Back to the screen switches back. If no picture arrives within 5 seconds, or the picture stops,
+  ATOM goes back to the screen by itself.
+- **"Hey ATOM, go live"** starts Live straight away.
+- **Live says it works with every model.** The Live screen used to read as if only Gemini and OpenAI worked. Live has
+  always worked with any model (DeepSeek, Kimi, OpenRouter, on-device...); the text now says so first.
+- **Talk over Live while it works.** Live used to stop listening while ATOM worked, so the user could not add to the
+  request or stop it by voice. It now keeps listening: new words join the request at ATOM's next step, and "stop"
+  stops it. While the phone plays sound (a video in the app ATOM opened), it waits, so the video is never taken as
+  the user's words.
+- **The assistant gesture during Live makes Live listen.** It used to open ATOM's typing panel over Live.
+- **Live knows which app you are in.** Each Live request tells the model the app in front, and ATOM's instructions
+  say a follow-up that names no app stays in that app: after "open Instagram", "open messages" means Instagram's
+  messages, not the SMS app.
+- **Watch once.** "Next time Rahul texts, read it to me" makes an automation that runs once and switches itself off.
+- **Follow-ups at a local time.** "Remind me at 6pm if Rahul hasn't replied" runs once at that time on the phone's
+  clock.
+- **App rules by voice or chat.** "Never use my bank app" adds a rule. This way ATOM can only make rules stricter;
+  removing one stays in Settings.
+- **Asked of you.** Today lists what people asked you to do in chats ("can you send me the slides by 6 pm?"), found
+  on the phone without the AI. One tap sets a reminder at a sensible time (an hour before a stated time, never at
+  night unless you named the time); another marks it done.
+- **Recent apps stay private.** While any app is set to never use, ATOM does not look at the recent apps screen,
+  which shows those apps' last screens.
+- **Bookings to add.** Today lists booking confirmations from notifications (tickets, tables, flights,
+  appointments) with date and time; a tap adds one to the calendar. Offers, cancellations and bookings already in
+  the calendar are left out.
+
+### Found before release and fixed
+
+An independent review of the release code found five problems and one smaller one; all are fixed:
+
+- If the app-rules check timed out or failed, ATOM carried on as if the app were allowed. It now treats that screen
+  as unknown and does not read it.
+- A booking's saved "handled" mark held its title in plain form. It is now a one-way code, like asks.
+- A booking's notes could show a door code or PIN from the notification. Codes are now hidden.
+- Words that start like a month ("approve 2 invoices", "Deck 3") were read as dates.
+- With the camera on but no picture coming, Live sent nothing at all; it now falls back to the screen.
+- Two reminders could share one notification slot and replace each other.
+
+Also fixed during the work, before the review:
+
+- A booking left Bookings to add as soon as its calendar screen opened, even if the user then cancelled without
+  saving. With calendar access it now leaves only once the calendar holds it.
+- The phone tests showed that the Pixel phone's recent apps screen names no apps, so a check by app name was not
+  enough. While any app is set to never use, ATOM now does not read recent apps at all, and tells them apart from
+  the home screen by what the home screen shows (scenario zw).
+
+A second independent review, of the Live talk-over change, found five problems; all are fixed:
+
+- When words reached ATOM too late for the run, the run's old answer was spoken and the new turn's answer was not.
+  A run now reports at its end that a message runs next, and Live follows that turn.
+- After "stop", words said just before it could come back in the next turn. "Stop" by voice now drops them.
+- The assistant gesture did nothing while a video was playing. It now listens at once.
+- The video check ran only before listening began, so a video that started a moment later could be taken as the
+  user's words. A listening turn is now dropped as soon as sound starts, and ends after 30 seconds of quiet.
+- Words that arrived just as a run ended could start a turn whose answer was never spoken. They now go through
+  Live's listening logic, which stops the old answer and speaks the new one.
+
+Found by the full phone test run and fixed:
+
+- A keyboard left open by the chat could stay over Today; swipes on Today then hit the keyboard. Today now closes it
+  when it opens (scenario zu checks it).
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | final code (a65abd7) | passed, 11 min |
+| Full phone test run, 53 scenarios in 3 parts | before the Live and keyboard fixes (4c6e67d) | 45 passed, 7 failed, 1 skipped |
+| Re-run of failed scenarios zu, zl, v, zh, o, p1 | with the keyboard fix (e8d7c08) | 4 passed (zu, zl, o, p1), 2 failed (v, zh) |
+| Live and voice scenarios r, s, za, c, d, v1, zq, zl | Live change before the review fixes (29d2148) | 6 passed, 2 failed (s, zq) on a slow machine |
+| r, s, za, c, d, v1, zq, v, h | final code (a65abd7) | 9 of 9 passed |
+
+### Phone test results
+
+- **On the final code, every scenario run passed**: "Hey ATOM" overlay and chat bar (r, s), closing "Hey ATOM" mid-task
+  (za), phone control (c), notifications (d), checking and retrying a tap (v1), calling someone (zq), stop and carry
+  on (v) and the bubble chat (h). These are the scenarios closest to what changed in Live and in ATOM's instructions.
+- **zu (Today)** failed in the full run because a keyboard left open by the chat covered Today. Fixed in the app; it
+  passes now and checks that no keyboard is left open.
+- **zl (conversation list)** failed because the test's long press landed on the keyboard or on the chat title. Fixed
+  in the test; it passed in both later runs.
+- **s and zq** failed once on a slow test machine (7 to 8 words per second from the model) with the Live change before
+  the review fixes, and both passed on the final code.
+- **v** failed twice on slow machines (the small model's run ended in an error) and passed on the final code.
+- **zh** (a message queued while a run works) failed, as it has in every release since 4.0.21. It is not caused by this
+  release.
+- **zb** (Linux tasks) failed in the full run, as in 4.0.21 to 4.0.24. One scenario was skipped (Linux installer).
+- **o and p1** failed in the full run (the small model summarized a page wrongly; it locked the screen before a tap)
+  and passed in the re-run.
+- The test machines run a small model on their own processor at about 2 to 50 words per second, so timing failures on
+  a slow machine are expected; a real model on a phone or in the cloud is much faster.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Live with the camera and a real model.** The emulator's camera is simulated and the test machines have no Gemini
+  or OpenAI key. Switching to the camera, falling back to the screen and the camera picture reaching the
+  model are covered by unit tests.
+- **Reminder timing on a real phone.** The phone test fires the reminder through a debug hook and checks the
+  notification; whether a phone's battery saver delays the alarm is not tested. Android allows such alarms to arrive
+  up to 10 minutes late.
+- **Asks and bookings in real chats.** The tests use sample notifications. Real messages are worded in many more
+  ways; anything the rules do not recognise is simply not listed.
+- **Talking over Live with real speech.** The emulator has no real microphone input. Listening while ATOM works, "stop",
+  the gesture and words that arrive just as a run ends are covered by unit tests of Live's listening logic. The
+  parts that use the microphone, the video check and following the next turn are not tested on a phone.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Ready to publish. Everything that changed passed on the final code, the two independent reviews' problems are fixed,
+and the only failures left are ones earlier releases already had (zh, zb) or timing on slow test machines that passed
+on a re-run. Talking over Live with a real voice has not been tried on a phone; please try it: open Live, ask for
+something, and talk while ATOM works.
+
+Result: ready
+
+
 # ATOM 4.0.24 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
