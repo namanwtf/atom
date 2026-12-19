@@ -78,6 +78,9 @@ internal object UiController {
     /** The package of the app the latest read showed, or "". */
     fun lastAppPackage(): String = lastApp
 
+    /** The labels of the latest read's elements (for deciding whether to read the screen's picture too). */
+    fun lastLabelTexts(): Collection<String> = lastLabels.values
+
     /** A new task starts: ids from an earlier task's reads mean nothing to it. */
     fun newTask() {
         scope.launch { lastLabels = emptyMap() }

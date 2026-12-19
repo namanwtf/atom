@@ -14,6 +14,9 @@ import atom.core.tool.optString
 import atom.core.tool.schema
 import atom.core.tool.string
 import atom.device.Accessibility
+import atom.device.AtomAccessibilityService
+import atom.device.apps.AppRules
+import atom.device.screen.ScreenText
 import atom.device.screen.Screenshots
 import atom.device.screen.SensitiveTaps
 import atom.device.screen.ShellUi
@@ -24,6 +27,11 @@ import atom.device.screen.UiError
 import kotlinx.serialization.json.JsonObject
 
 internal class UiTools(private val context: Context) {
+
+    private companion object {
+        const val TEXT_READER_OFF = "Reading text in the screen's picture is not set up (Settings > Phone control > " +
+            "Read text in pictures). Use screenshot=true if the model sees images."
+    }
 
     fun all(): List<Tool> = listOf(readScreen(), tap(long = false), tap(long = true), typeText(), paste(), scroll(), swipe(), globalAction())
         .map { ScreenTool(it) }
@@ -49,6 +57,12 @@ internal class UiTools(private val context: Context) {
                     "image pixels = tap pixels, but much more expensive). Default false.",
             )
             boolean("marks", "With screenshot=true: draw the element ids and the pixel grid on it. Default true; false gives a clean image.")
+            boolean(
+                "read_text",
+                "Also read the text in the screen's picture, on the phone, for text the outline misses (games, " +
+                    "pictures, maps, apps that draw their own text). Cheap, works with any model; done on its own when " +
+                    "the outline is nearly empty. Default false.",
+            )
         },
         usesPhoneUi = true,
     ) { args, ctx ->
@@ -71,8 +85,9 @@ internal class UiTools(private val context: Context) {
                 ToolResult.error(e.message ?: "UI dump failed. " + UiController.NOT_CONNECTED)
             }
         }
+        val readText = args.optBoolean("read_text") == true
         UiController.tool { svc ->
-            val text = OneTimeCodes.hide(UiController.read(svc, screenChars))
+            val text = withPictureText(svc, OneTimeCodes.hide(UiController.read(svc, screenChars)), readText)
             if (!wantShot) return@tool ToolResult.ok(text)
             try {
                 val shot = Screenshots.capture(svc, full, marks)
@@ -88,6 +103,33 @@ internal class UiTools(private val context: Context) {
                 ToolResult.ok(text + "\n" + e.message)
             }
         }
+    }
+
+    /**
+     * [outline] plus the text read from the screen's picture on the phone ([ScreenText]) that the outline misses:
+     * when [asked], or on its own when the outline says little. App rules are checked again first, and a protected
+     * screen gives nothing.
+     */
+    private suspend fun withPictureText(svc: AtomAccessibilityService, outline: String, asked: Boolean): String {
+        val labels = UiController.lastLabelTexts()
+        if (!asked && !ScreenText.outlineIsSparse(labels)) return outline
+        val reader = ScreenText.reader
+            ?: return if (asked) "$outline\n$TEXT_READER_OFF" else outline
+        if (AppRules.hiddenOnScreen(svc) != null) return outline
+        val bitmap = Screenshots.bitmap(svc)
+            ?: return if (asked) "$outline\nThe screen's picture could not be read (protected or unavailable)." else outline
+        val lines = try {
+            reader.read(bitmap)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        } finally {
+            bitmap.recycle()
+        }
+        if (lines == null) return if (asked) "$outline\n$TEXT_READER_OFF" else outline
+        val section = ScreenText.section(lines, labels)
+            ?: return if (asked) "$outline\nNo other text in the screen's picture." else outline
+        return outline + "\n" + OneTimeCodes.hide(section)
     }
 
     private fun tap(long: Boolean) = SimpleTool(

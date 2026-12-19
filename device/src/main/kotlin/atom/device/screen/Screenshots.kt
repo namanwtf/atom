@@ -117,6 +117,28 @@ internal object Screenshots {
         return Shot(ContentPart.Image("image/jpeg", Base64.encodeToString(bytes, Base64.NO_WRAP)), note)
     }
 
+    /**
+     * One full-size frame as a software bitmap for reading its text on the phone, or null when the screen is
+     * protected (black) or cannot be taken. The caller recycles it.
+     */
+    suspend fun bitmap(svc: AccessibilityService): Bitmap? {
+        var raw = take(svc)
+        if (raw is Raw.Failed && raw.code == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+            delay(1_050)
+            raw = take(svc)
+        }
+        val ok = (raw as? Raw.Ok)?.result ?: return null
+        return withContext(Dispatchers.Default) {
+            val software = runCatching { softwareCopy(ok) }.getOrNull() ?: return@withContext null
+            if (BlankFrame.isBlank(software)) {
+                software.recycle()
+                null
+            } else {
+                software
+            }
+        }
+    }
+
     /** One frame for "Hey ATOM": a small JPEG, or none; [secure] when the app in front protects its window. */
     class Glimpse(val jpeg: ByteArray?, val secure: Boolean)
 
