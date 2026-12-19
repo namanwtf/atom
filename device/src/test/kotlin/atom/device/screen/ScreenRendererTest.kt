@@ -112,4 +112,19 @@ class ScreenRendererTest {
         assertTrue(r.text.startsWith("(no readable elements"))
         assertTrue(r.ids.isEmpty())
     }
+
+    @Test
+    fun aLookOnlyOutlineHasNoIds() {
+        val send = node(Box(900, 2200, 1060, 2300), "android.widget.Button", text = "Send") { copy(clickable = true) }
+        val r = ScreenRenderer.render(listOf(node(children = listOf(send))), screen, withIds = false)
+        assertEquals("- Button \"Send\" (980,2250) click", r.text)
+        assertFalse(Regex("\\bn\\d+\\b").containsMatchIn(r.text))
+    }
+
+    @Test
+    fun aTapOnAnIdNotHandedOutGetsTheScreenBack() {
+        assertTrue(QuickScreen.staleId("Unknown element id 'n9'. Ids come from the latest read_screen only; call read_screen again."))
+        assertTrue(QuickScreen.staleId("Unknown element id 'n3'. Call read_screen again."))
+        assertFalse(QuickScreen.staleId("Android refused access to the contacts."))
+    }
 }

@@ -192,7 +192,8 @@ internal object UiController {
         val raw = ArrayList<AccessibilityNodeInfo>()
         try {
             val tree = snapshot(root, raw, 0)
-            val result = ScreenRenderer.render(listOf(tree), screenBox(svc), maxChars)
+            // A look, not a read: no element ids, so nothing in it can be mistaken for a tap target.
+            val result = ScreenRenderer.render(listOf(tree), screenBox(svc), maxChars, withIds = false)
             GlanceText(root.packageName?.toString(), result.text, ScreenRenderer.showsPassword(tree))
         } finally {
             if (raw.isEmpty()) root.release()
