@@ -35,8 +35,8 @@ class ListeningPolicyTest {
         assertEquals(ListenDecision.Listen, decide(ok.copy(screenOn = false), WakePolicy(screenOffListening = true)))
 
     @Test
-    fun batterySaverPausesOnlyWithTheScreenOff() {
-        assertEquals(ListenDecision.Listen, decide(ok.copy(powerSave = true)))
+    fun batterySaverPausesEvenWithTheScreenOn() {
+        assertEquals(pause(ListeningPolicy.REASON_POWER_SAVE), decide(ok.copy(powerSave = true)))
         assertEquals(pause(ListeningPolicy.REASON_POWER_SAVE), decide(ok.copy(screenOn = false, powerSave = true)))
         assertEquals(
             pause(ListeningPolicy.REASON_POWER_SAVE),
@@ -51,8 +51,9 @@ class ListeningPolicyTest {
     }
 
     @Test
-    fun lowBatteryPausesOnlyWithTheScreenOffOnBattery() {
-        assertEquals(ListenDecision.Listen, decide(ok.copy(batteryPercent = 5)))
+    fun lowBatteryPausesOnBatteryWithTheScreenOnOrOff() {
+        assertEquals(pause(ListeningPolicy.REASON_LOW_BATTERY), decide(ok.copy(batteryPercent = 5)))
+        assertEquals(ListenDecision.Listen, decide(ok.copy(batteryPercent = 5, charging = true)))
         val off = ok.copy(screenOn = false)
         assertEquals(pause(ListeningPolicy.REASON_LOW_BATTERY), decide(off.copy(batteryPercent = 19), WakePolicy(screenOffListening = true)))
         assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = 20), WakePolicy(screenOffListening = true)))
@@ -83,10 +84,15 @@ class ListeningPolicyTest {
             pause(ListeningPolicy.REASON_LOW_BATTERY),
             decide(everything.copy(inCall = false, micBusy = false, thermalStatus = 0, powerSave = false)),
         )
-        // With the screen on only a call, a busy microphone or heat stop it.
         assertEquals(
             ListenDecision.Listen,
-            decide(everything.copy(inCall = false, micBusy = false, thermalStatus = 0, screenOn = true)),
+            decide(everything.copy(inCall = false, micBusy = false, thermalStatus = 0, powerSave = false, batteryPercent = 50, screenOn = true)),
         )
+    }
+
+    @Test
+    fun atomListeningAlreadyPausesTheWakeWord() {
+        assertEquals(pause(ListeningPolicy.REASON_OWN_VOICE), decide(ok.copy(ownVoice = true)))
+        assertEquals(pause(ListeningPolicy.REASON_CALL), decide(ok.copy(ownVoice = true, inCall = true)))
     }
 }

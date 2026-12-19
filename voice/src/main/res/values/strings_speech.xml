@@ -104,6 +104,8 @@
     <string name="speech_set_chat_barge_unsupported">This phone has no echo canceller; tap to interrupt instead</string>
     <string name="speech_set_hey_atom">Hey ATOM</string>
     <string name="speech_set_hey_atom_switch">Listen for “Hey ATOM”</string>
+    <string name="speech_set_hey_atom_how">Keeps the microphone open while the screen is on. Pauses on battery saver, below 20% battery, during calls and while ATOM is already listening.</string>
+    <string name="speech_set_hey_atom_today">Today: microphone open %1$s, processor time %2$s</string>
     <string name="speech_set_hey_atom_screen_off">Listen with the screen off</string>
     <string name="speech_set_hey_atom_screen_off_sub">Uses more battery</string>
     <string name="speech_set_hey_atom_sensitive">More sensitive</string>

@@ -103,7 +103,23 @@ fun AudioChatScreen(nav: FeatureNav, conversationId: String?) {
     // Never runs in the background: stop on leave, on background and on screen off.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) controller.leave() }
+        // "Hey ATOM" steps aside while this screen is in front: it listens already.
+        var holding = false
+        fun hold(on: Boolean) {
+            if (on == holding) return
+            holding = on
+            if (on) atom.voice.Wake.ownVoiceStarted() else atom.voice.Wake.ownVoiceEnded()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> hold(true)
+                Lifecycle.Event.ON_STOP -> {
+                    hold(false)
+                    controller.leave()
+                }
+                else -> Unit
+            }
+        }
         lifecycle.addObserver(observer)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
@@ -115,6 +131,7 @@ fun AudioChatScreen(nav: FeatureNav, conversationId: String?) {
             lifecycle.removeObserver(observer)
             runCatching { context.unregisterReceiver(receiver) }
             controller.leave()
+            hold(false)
         }
     }
 

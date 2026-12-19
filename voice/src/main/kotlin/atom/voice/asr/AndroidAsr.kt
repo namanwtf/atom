@@ -29,12 +29,22 @@ class AndroidAsr(private val context: Context, private val onDevice: Boolean) : 
     private class Fallback : Exception()
 
     override suspend fun recognize(request: AsrRequest): String = withContext(Dispatchers.Main) {
+        // The recognizer opens the microphone for us: "Hey ATOM" steps aside meanwhile.
+        atom.voice.Wake.ownVoiceStarted()
+        try {
+            recognizeNow(request)
+        } finally {
+            atom.voice.Wake.ownVoiceEnded()
+        }
+    }
+
+    private suspend fun recognizeNow(request: AsrRequest): String {
         val first = if (onDevice) createOnDevice() else createDefault()
         if (first == null) {
-            if (onDevice) createDefault()?.let { return@withContext listen(it, request, canFallBack = false) }
+            if (onDevice) createDefault()?.let { return listen(it, request, canFallBack = false) }
             throw SpeechException(SpeechError.Unsupported, "No speech recognizer on this device")
         }
-        try {
+        return try {
             listen(first, request, canFallBack = onDevice)
         } catch (e: Fallback) {
             val second = createDefault() ?: throw SpeechException(SpeechError.Unsupported, "Language not available on device")
