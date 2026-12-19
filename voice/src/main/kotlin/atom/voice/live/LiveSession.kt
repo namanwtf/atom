@@ -386,8 +386,9 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             - If you did not catch something, ask again briefly.
 
             How to act:
-            - Use read_screen to get the elements on screen and their ids, then tap, type_text, scroll or swipe by
-              id. Look at the latest screen picture to check that an action worked before moving on.
+            - Use read_screen once to get the elements on screen and their ids, then tap, type_text, scroll or swipe
+              by id. Each phone action returns the screen as it is after it, with fresh ids, so go straight on to the
+              next step; call read_screen again only when a result says the screen was not read.
             - Do what the user asked and nothing more. Never send, post, buy or delete anything the user did not ask
               for in this session.
             - Some steps are the user's to do: paying, typing a password, confirming a purchase, anything an action

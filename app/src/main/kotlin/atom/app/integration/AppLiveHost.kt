@@ -103,6 +103,7 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         val s = session ?: return
         session = null
         graph.tasks.lease.release(s.runId)
+        atom.ui.feature.PhonePace.end(s.runId)
         Accessibility.setLiveActive(false)
     }
 
@@ -119,7 +120,10 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         val taint = Taint().apply { readOutside("the screen (Live)") }
         // Phone control watches for the screen settling only while a task runs; Live is one.
         Accessibility.setLiveActive(true)
-        return Session("live-" + UUID.randomUUID(), taint, tools).also { session = it }
+        val runId = "live-" + UUID.randomUUID()
+        // The user is talking and waiting: short settle waits, a quick pointer, and each action returns the screen.
+        atom.ui.feature.PhonePace.startQuick(runId)
+        return Session(runId, taint, tools).also { session = it }
     }
 
     private companion object {
