@@ -170,7 +170,13 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.27, the current release**
+**4.0.28, the current release**
+
+- **"Open X and tap Y" in one go:** when a request opens an app and then names what to tap ("Open Settings and tap Network & internet"), ATOM taps it too, by its name, checks it worked, and leaves the AI only the answer. That saves another AI step and the wrong taps a small model makes on a busy screen. A tap that would pay, delete or post still asks you first.
+- **Spoken answers are checked with cloud models:** when you talk to ATOM with a cloud model, the one short check at the end is back, so a spoken "done" that the screen doesn't show is caught and said. A model on your phone still skips it, to answer sooner.
+
+<details>
+<summary><b>Earlier: 4.0.27</b></summary>
 
 - **"Hey ATOM" uses less battery:** it now pauses on battery saver and below 20% battery even with the screen on, and steps aside while ATOM is already listening (Live, dictation), so only one microphone is open. **Settings > Speech** shows how long the microphone was open today and the processor time it took, measured on your phone.
 - **Live and paused tasks use less battery:** Live now ends by itself after 2 minutes with no words and nothing under way, instead of keeping the microphone and the connection going for up to 10 minutes. While muted, it takes no screen pictures. A paused task no longer keeps ATOM following every app you open.
@@ -180,6 +186,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **The second time is quicker:** ask for the same thing again and ATOM repeats the steps that worked last time itself (open the app, tap the same items), checking each one, instead of asking the AI model for every step. It hands over to the model at the first step that needs something new or doesn't work.
 - **New one-step actions:** add a contact, write an email, and share text or a file to an app you name, each opening the right app already filled in.
 - **Fewer wrong taps after "Hey ATOM":** the snapshot of your screen that goes with a "Hey ATOM" request no longer carries labels the AI could mistake for things to tap, and a tap on a label that doesn't exist brings back the current screen so the next try works.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.26</b></summary>

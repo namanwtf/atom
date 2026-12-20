@@ -23,7 +23,14 @@ class Replay(
 ) {
     /** What the model is told after the steps ran ([done]: each step's wording, marked when it did not work). */
     fun noteAfter(done: List<String>): String =
-        if (opening) openingNote(done, rest.firstOrNull().orEmpty()) else note(done, steps.size, steps.drop(done.size).map { it.second } + rest)
+        if (opening) {
+            // A step that did not work is tried again by the model, so it comes first in what is left.
+            val failed = done.lastOrNull()?.endsWith(" (this one did not work)") == true
+            val left = steps.drop(if (failed) done.size - 1 else done.size).map { it.second } + rest
+            openingNote(done, if (failed && done.size == 1) emptyList() else left)
+        } else {
+            note(done, steps.size, steps.drop(done.size).map { it.second } + rest)
+        }
 
     companion object {
         /** At most this many steps run without the model. */
@@ -56,31 +63,48 @@ class Replay(
 
         /**
          * The request starts by opening [app] ("Open the Settings app and tap Network & internet"): ATOM opens it
-         * itself, so the model's first call is already about the rest of the request.
+         * itself, then taps what [left] names by its text ([OpenFirst.taps]), so the model's first call is already
+         * about what is left. A tap goes through the tap tool like the model's own (a tap that would pay, delete or
+         * post still asks the user first), and the steps stop at the first one not seen to work.
          */
         fun opening(app: String, taken: Set<String> = emptySet(), left: String = ""): Replay? {
             if (app.isBlank()) return null
-            val call = ToolCall(ToolCallIds.fresh(taken), "open_app", JsonObject(mapOf("app" to JsonPrimitive(app))).toString())
-            return Replay(listOf(call to "open the app $app"), rest = listOfNotNull(left.trim().ifEmpty { null }), opening = true)
+            val ids = taken.toMutableSet()
+            fun call(name: String, key: String, value: String) =
+                ToolCall(ToolCallIds.fresh(ids).also { ids += it }, name, JsonObject(mapOf(key to JsonPrimitive(value))).toString())
+            val (taps, after) = OpenFirst.taps(left)
+            val steps = listOf(call("open_app", "app", app) to "open the app $app") +
+                taps.map { call("tap", "id", it) to "tap \"$it\"" }
+            return Replay(steps, rest = listOfNotNull(after.trim().ifEmpty { null }), opening = true)
         }
 
-        /** [left]: what the request asks after opening the app, said to the model as its next job. */
-        fun openingNote(done: List<String>, left: String = ""): String {
-            val step = done.firstOrNull().orEmpty()
-            val app = step.removePrefix("open the app ").removeSuffix(" (this one did not work)")
+        /**
+         * What the model is told after the opening steps ran: [done] as in [note], [next] the steps that did not run
+         * (a failed one first) and what the request asks after them.
+         */
+        fun openingNote(done: List<String>, next: List<String> = emptyList()): String {
+            val app = done.firstOrNull().orEmpty().removePrefix("open the app ").removeSuffix(FAILED)
+            if (done.firstOrNull().orEmpty().endsWith(FAILED)) {
+                return "[ATOM tried to open $app first for this request, without asking you, and it did not work; the " +
+                    "result above says why. Finish the request another way; check the result before you answer.]"
+            }
+            val taps = done.drop(1)
+            val did = "ATOM opened $app" + (if (taps.isEmpty()) "" else " and then did: " + taps.joinToString("; ")) +
+                " for this request, without asking you"
+            val left = next.joinToString(", then ") { it.replace(TAP_WORDING, "tap $1") }
             return when {
-                step.endsWith("did not work)") ->
-                    "[ATOM tried to open $app first for this request, without asking you, and it did not work; the " +
-                        "result above says why. Finish the request another way; check the result before you answer.]"
                 left.isBlank() ->
-                    "[ATOM opened $app for this request, without asking you. That was the whole request: answer in one " +
-                        "sentence.]"
+                    "[$did. That was the whole request. Each result above shows what happened: if the screen shows it " +
+                        "is done, answer now in one sentence and do nothing more.]"
                 else ->
-                    "[ATOM opened $app for this request, without asking you; $app is on screen now. Still to do: " +
-                        "\"$left\". Do it now with tool calls (tap an element by its text, or call read_screen to see " +
-                        "the screen first); do not answer before it is done, and check the result before you answer.]"
+                    "[$did; the result above shows the screen now. Still to do: \"$left\". Do it now with tool calls " +
+                        "(tap an element by its text, or call read_screen to see the screen first); do not answer before " +
+                        "it is done, and check the result before you answer.]"
             }
         }
+
+        private const val FAILED = " (this one did not work)"
+        private val TAP_WORDING = Regex("""^tap "(.+)"(?: \(this one did not work\))?$""")
 
         /** Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. */
         fun worked(result: ToolResult): Boolean {

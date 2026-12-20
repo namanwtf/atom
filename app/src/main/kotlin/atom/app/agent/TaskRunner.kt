@@ -1025,10 +1025,11 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     // A tiny model is no judge of its own work and has no room for one more request: its phone actions
                     // are still checked, without the end-of-task check.
                     .let { c -> if (tiny) c.copy(maxSteps = minOf(c.maxSteps, TinyModel.MAX_STEPS), verify = c.verify.copy(finalCheck = false)) else c }
-                    // A spoken request has the user waiting: no extra end-of-task model call and no send-back to check
-                    // again before ATOM answers. Each action is still checked on the phone, and an unconfirmed one is
-                    // still reported as such; approvals are unchanged.
-                    .let { c -> if (spoken) c.copy(verify = c.verify.copy(finalCheck = false, maxNudges = 0)) else c }
+                    // A spoken request has the user waiting: no send-back to check again before ATOM answers. The one
+                    // short end check stays with a cloud model (a second or two), so a spoken "done" that the screen does
+                    // not show is caught and said; an on-device model skips it, as it would take too long. Each action is
+                    // still checked on the phone, and an unconfirmed one is still reported as such; approvals unchanged.
+                    .let { c -> if (spoken) c.copy(verify = c.verify.copy(finalCheck = c.verify.finalCheck && !engine.onDevice, maxNudges = 0)) else c }
                     .copy(contextWindow = window, autoCompact = autoCompact)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
