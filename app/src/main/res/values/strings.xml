@@ -323,4 +323,19 @@
     <string name="pack_not_published">This version of ATOM has no on-device AI pack to download yet.</string>
     <string name="pack_needed_for_models">On-device models run with the on-device AI pack above. Download it first.</string>
     <string name="pack_source_note">Downloaded only from ATOM\'s own GitHub release for this version, checked against its published SHA-256 and this app\'s signing key.</string>
+    <string name="link_ai_ask_title">Let %1$s use ATOM\'s AI?</string>
+    <string name="link_ai_ask_body">%1$s will send ATOM text from your memory (notes, messages, text from screenshots) and get text back: titles, summaries, to-dos and answers. ATOM uses the model you picked in ATOM; if that is a cloud model, the text goes to that company. ATOM keeps nothing of what it is sent and takes no actions for it. You can turn this off in Settings.</string>
+    <string name="link_ai_ask_unknown">This app is not one ATOM knows (%1$s). Allow it only if you trust it.</string>
+    <string name="link_ai_allow">Allow</string>
+    <string name="link_ai_refuse">Don\'t allow</string>
+    <string name="link_ai_manage_title">Apps that use ATOM\'s AI</string>
+    <string name="link_ai_manage_empty">No app has asked yet. Engram asks the first time it needs ATOM\'s AI.</string>
+    <string name="link_ai_log">Activity</string>
+    <string name="link_ai_log_empty">No requests yet.</string>
+    <string name="link_ai_log_size">%1$d items, %2$d characters</string>
+    <string name="link_ai_where_cloud">cloud</string>
+    <string name="link_ai_where_phone">on this phone</string>
+    <string name="link_ai_done">Done</string>
+    <string name="link_ai_settings">Apps that use ATOM\'s AI</string>
+    <string name="link_ai_settings_summary">Engram and other apps you allow</string>
 </resources>

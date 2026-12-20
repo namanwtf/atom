@@ -82,7 +82,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        // Cosmos Link: the binder interface other apps of the suite call (app/src/main/aidl).
+        aidl = true
+    }
 
     packaging {
         // proot must exist as a real file in nativeLibraryDir to be executable (Android forbids exec from app data).

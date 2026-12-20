@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
@@ -407,6 +408,14 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             }
         }
         SettingsRows.CLOUD_FALLBACK -> FallbackRow(vm, s, nav)
+        SettingsRows.AI_FOR_APPS -> ArrowRow(
+            title = stringResource(R.string.link_ai_settings),
+            summary = stringResource(R.string.link_ai_settings_summary),
+            icon = Icons.Rounded.Link,
+            onClick = {
+                context.openOr(Intent(context, atom.app.link.LinkApprovalActivity::class.java).setAction(atom.app.link.LinkApprovalActivity.MANAGE_ACTION))
+            },
+        )
         SettingsRows.ADVANCED -> ArrowRow(
             title = stringResource(R.string.adv_title),
             summary = stringResource(R.string.adv_row_sub),
