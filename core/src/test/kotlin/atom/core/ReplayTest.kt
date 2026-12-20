@@ -177,6 +177,8 @@ class ReplayTest {
                     LlmEvent.ToolCallReady(ToolCall("c2", "tap", """{"id": "n13"}""")),
                     LlmEvent.ToolCallReady(ToolCall("c3", "global_action", """{"action":"back"}""")),
                     LlmEvent.ToolCallReady(ToolCall("c4", "tap", """{"id":"n13"}""")),
+                    // A small model's word in place of an id is looked up on the same old screen: not run either.
+                    LlmEvent.ToolCallReady(ToolCall("c5", "tap", """{"id":"save"}""")),
                     LlmEvent.Finished(FinishReason.ToolCalls),
                 ),
                 listOf(LlmEvent.TextDelta("Done."), LlmEvent.Finished(FinishReason.Stop)),
@@ -188,9 +190,10 @@ class ReplayTest {
         // names no element still ran.
         assertEquals(listOf("tap n12", "global_action back"), phone.done)
         val finished = events.filterIsInstance<AgentEvent.ToolFinished>()
-        assertEquals(4, finished.size)
+        assertEquals(5, finished.size)
         assertEquals(Agent.NOT_RUN_OLD_IDS, finished[1].result.text)
         assertTrue(finished[1].result.isError)
         assertEquals(Agent.NOT_RUN_OLD_IDS, finished[3].result.text)
+        assertEquals(Agent.NOT_RUN_OLD_IDS, finished[4].result.text)
     }
 }

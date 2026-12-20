@@ -918,8 +918,11 @@ class Agent(
         )
     }
 
-    /** Whether [call] acts on an element by its id from read_screen ("id": "n4"). */
-    private fun namesElement(call: ToolCall): Boolean = ELEMENT_ID.containsMatchIn(call.argumentsJson)
+    /**
+     * Whether [call] acts on an on-screen element by an id from read_screen: "n4", or the words a small model writes
+     * there instead ("edit", "save"), which the phone also looks up on the screen as it was read.
+     */
+    private fun namesElement(call: ToolCall): Boolean = call.name in ELEMENT_TOOLS && ELEMENT_ID.containsMatchIn(call.argumentsJson)
 
     /** Whether a tool call's arguments are complete: a JSON object, or nothing at all. */
     private fun completeArguments(argumentsJson: String): Boolean {
@@ -1084,7 +1087,10 @@ class Agent(
             "Not run: an earlier step in this turn found the screen's ids out of date, and this step used the same old " +
                 "ids. Use the fresh ids from that step's result, one step at a time."
 
-        private val ELEMENT_ID = Regex("\"id\"\\s*:\\s*\"?n\\d+")
+        private val ELEMENT_ID = Regex("\"id\"\\s*:\\s*\"[^\"]")
+
+        /** The screen tools that take an element id from read_screen. */
+        private val ELEMENT_TOOLS = setOf("tap", "long_press", "type_text", "paste_text", "scroll")
 
         /** Says why the run ends; put before [AgentConfig.wrapUpPrompt]. */
         const val STEP_LIMIT_REASON = "You've reached this run's step limit, so no more tools will run."
