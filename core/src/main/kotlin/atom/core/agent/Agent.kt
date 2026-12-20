@@ -522,6 +522,7 @@ class Agent(
         checks: Checks,
     ) {
         val done = ArrayList<String>()
+        var inFront: String? = null
         for ((call, label) in replay.steps) {
             if (tools[call.name] == null) break
             control.checkpoint()
@@ -543,10 +544,11 @@ class Agent(
             emit(AgentEvent.ToolFinished(call, result, duration))
             checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
-            if (!replay.stepWorked(result)) {
+            if (!replay.stepWorked(result, inFront)) {
                 done += "$label (this one did not work)"
                 break
             }
+            Replay.foreground(result.text)?.let { inFront = it }
             done += label
         }
         if (done.isEmpty()) return

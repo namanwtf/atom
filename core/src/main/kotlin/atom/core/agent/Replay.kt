@@ -40,7 +40,7 @@ class Replay(
      * Whether step [result] worked well enough to go on. A page's text is someone else's words, so only an error
      * counts against it there; an action's result is read for its outcome ([worked]).
      */
-    fun stepWorked(result: ToolResult): Boolean = if (page) !result.isError else worked(result)
+    fun stepWorked(result: ToolResult, before: String? = null): Boolean = if (page) !result.isError else worked(result, before)
 
     companion object {
         /** At most this many steps run without the model. */
@@ -179,12 +179,24 @@ class Replay(
         fun notOnScreenYet(result: ToolResult): Boolean =
             result.isError && ("Unknown element id" in result.text || "is stale" in result.text)
 
-        /** Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. */
-        fun worked(result: ToolResult): Boolean {
+        /**
+         * Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. A step
+         * left unconfirmed (the screen was still moving when it was checked) still counts when the app in front is a
+         * different one from [before], the app in front after the step before it: opening a new screen is the effect.
+         */
+        fun worked(result: ToolResult, before: String? = null): Boolean {
             if (result.isError) return false
             val outcome = result.outcome ?: Verification.infer(result)
-            return outcome != ActionOutcome.Unconfirmed && outcome != ActionOutcome.Failed
+            if (outcome == ActionOutcome.Failed) return false
+            if (outcome != ActionOutcome.Unconfirmed) return true
+            val after = foreground(result.text)
+            return before != null && after != null && after != before
         }
+
+        private val FOREGROUND = Regex("""foreground: ([A-Za-z0-9_.]+)""")
+
+        /** The app in front after a step, as a screen tool's result names it ("foreground: com.android.settings"). */
+        fun foreground(text: String): String? = FOREGROUND.findAll(text).lastOrNull()?.groupValues?.get(1)?.trimEnd('.')
 
         /** What the model is told after the replay: what was done and that it goes on from there. */
         fun note(done: List<String>, planned: Int, next: List<String> = emptyList()): String {

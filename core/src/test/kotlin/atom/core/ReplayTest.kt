@@ -67,6 +67,16 @@ class ReplayTest {
         assertTrue(Replay.worked(ToolResult.ok("Outcome: done. Tapped \"Wi-Fi\".")))
         assertFalse(Replay.worked(ToolResult.ok("Outcome: submitted, unconfirmed. Tapped \"Wi-Fi\"; no visible change.")))
         assertFalse(Replay.worked(ToolResult.error("Unknown element id 'Wi-Fi'.")))
+        // Left unconfirmed because the screen was still moving, but a different app's screen came to the front.
+        val moved = ToolResult.ok(
+            "Outcome: submitted, unconfirmed. Tapped Search settings (found by its text); screen settled; " +
+                "foreground: com.google.android.settings.intelligence. The screen was still changing before the action.",
+        )
+        assertEquals("com.google.android.settings.intelligence", Replay.foreground(moved.text))
+        assertEquals("com.android.settings", Replay.foreground("Opened Settings (com.android.settings); foreground: com.android.settings."))
+        assertTrue(Replay.worked(moved, before = "com.android.settings"))
+        assertFalse(Replay.worked(moved, before = "com.google.android.settings.intelligence"))
+        assertFalse(Replay.worked(moved))
     }
 
     @Test
