@@ -120,4 +120,21 @@ class ReplayTest {
         val failed = Replay.note(listOf("open the app Notes", "tap \"New note\" (this one did not work)"), 2)
         assertTrue("Go on" in failed && "answer now" !in failed, failed)
     }
+
+    @Test
+    fun blanksRunWithTheNewValuesAndTypingOnlyAfterATap() {
+        val values = mapOf(1 to "Packing", 2 to "passport")
+        val r = assertNotNull(Replay.of(listOf("open the app Notes", "tap \"Title\"", "type {1}", "tap \"Note\"", "type {2}, then press Enter"), values = values))
+        assertEquals(listOf("open_app", "tap", "type_text", "tap", "type_text"), r.steps.map { it.first.name })
+        assertEquals("""{"text":"Packing"}""", r.steps[2].first.argumentsJson)
+        assertEquals("""{"text":"passport","submit":true}""", r.steps[4].first.argumentsJson)
+        assertEquals("type \"Packing\"", r.steps[2].second)
+        // Without a tap just before, the focus is unknown, so the model types.
+        val noTap = assertNotNull(Replay.of(listOf("open the app Notes", "type {1}"), values = values))
+        assertEquals(1, noTap.steps.size)
+        assertEquals(listOf("type \"Packing\""), noTap.rest)
+        // A blank with no value stops the replay.
+        assertEquals(listOf("open_app"), assertNotNull(Replay.of(listOf("open the app Notes", "tap {3}"), values = values)).steps.map { it.first.name })
+        assertEquals(listOf("open_app", "tap"), assertNotNull(Replay.of(listOf("open the app Notes", "tap {1}"), values = values)).steps.map { it.first.name })
+    }
 }

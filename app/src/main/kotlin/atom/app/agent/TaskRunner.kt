@@ -1084,9 +1084,18 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // without a model call for each, checked one by one; the model takes over at the first that does not
                 // work, or after the last.
                 val taken = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet() + listOfNotNull(preloaded?.first?.id)
+                // The same request with other names or text in it ("a note called Packing" after "a note called
+                // Groceries") runs the steps with those filled in.
+                val learnedValues = learned?.let { LearnedReplay.values(request.prompt.orEmpty(), it) }
                 val learnedReplay = learned
-                    ?.takeIf { Accessibility.connected.value && LearnedReplay.closeEnough(request.prompt.orEmpty(), it) }
-                    ?.let { r -> atom.core.agent.Replay.of(r.steps, taken) }
+                    ?.takeIf { Accessibility.connected.value && (learnedValues != null || LearnedReplay.closeEnough(request.prompt.orEmpty(), it)) }
+                    ?.let { r ->
+                        if (learnedValues != null) {
+                            atom.core.agent.Replay.of(r.filled, taken, learnedValues)
+                        } else {
+                            atom.core.agent.Replay.of(r.steps, taken)
+                        }
+                    }
                 // Without learned steps, a request that starts by opening an installed app by its name ("Open the
                 // Settings app and ...") gets that app opened before the model's first call.
                 val replay = learnedReplay ?: openingFor(request, character == null, taken)

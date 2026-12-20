@@ -38,13 +38,32 @@ internal object LearnedSteps {
         val request: String = "",
         /** Runs in a row that used these steps and failed; at [MAX_MISSES] the routine is dropped. */
         val misses: Int = 0,
+        /**
+         * The request with what changes from one time to the next replaced by blanks ("Make a note called {1} with
+         * the text {2}"): the text typed and the items tapped that the request itself named. Empty when nothing did.
+         */
+        val template: String = "",
+        /** [steps] with those blanks ("type {2}", "tap {1}"), run again when a new request fits [template]. */
+        val filled: List<String> = emptyList(),
     )
 
     /** The routine a run that did [request] with [calls] teaches, or null when it did nothing on the phone worth keeping. */
     fun learn(request: String, calls: List<Call>, now: Long): Routine? {
         val req = request.lowercase()
         val steps = ArrayList<String>()
+        // The same steps with blanks for what the request named, and the values those blanks stand for.
+        val filled = ArrayList<String>()
+        val values = ArrayList<String>()
         val apps = LinkedHashSet<String>()
+        // A tapped label counts only when the request writes it as a name (a capital, not at the start: "Biryani
+        // House", "Mom"), so a plain word that is also a button ("note", "save") stays a fixed step.
+        fun slot(value: String, name: Boolean = false): String? {
+            val v = value.trim()
+            if (v.length < 2 || apps.any { it.equals(v, ignoreCase = true) } || !named(request, v)) return null
+            if (name && values.none { it.equals(v, ignoreCase = true) } && !writtenAsName(request, v)) return null
+            val at = values.indexOfFirst { it.equals(v, ignoreCase = true) }
+            return "{" + (if (at >= 0) at + 1 else { values += v; values.size }) + "}"
+        }
         for (c in calls) {
             if (c.isError) continue
             val args = runCatching { Json.parseToJsonElement(c.argumentsJson).jsonObject }.getOrNull() ?: JsonObject(emptyMap())
@@ -64,8 +83,14 @@ internal object LearnedSteps {
                         label.length >= 2 && req.contains(label.lowercase()) -> "tap the item named in the request"
                         else -> "tap \"${label.take(MAX_LABEL)}\""
                     }
+                    filled += slot(label, name = true)?.let { "tap $it" } ?: steps.last()
                 }
-                "type_text", "paste_text" -> steps += if (args["submit"]?.jsonPrimitive?.content == "true") "type the text, then press Enter" else "type the text"
+                "type_text", "paste_text" -> {
+                    val enter = args["submit"]?.jsonPrimitive?.content == "true"
+                    steps += if (enter) "type the text, then press Enter" else "type the text"
+                    val blank = if (c.name == "type_text") args["text"]?.jsonPrimitive?.content?.let(::slot) else null
+                    filled += if (blank == null) steps.last() else "type $blank" + if (enter) ", then press Enter" else ""
+                }
                 "scroll", "swipe" -> steps += "scroll"
                 "global_action" -> args["action"]?.jsonPrimitive?.content?.let { steps += "press $it" }
                 "send_message" -> steps += "send it with send_message"
@@ -77,14 +102,68 @@ internal object LearnedSteps {
                 "share_to_app" -> steps += "share it with share_to_app"
                 else -> Unit
             }
+            // Every step not given a blank above is the same in both lists.
+            while (filled.size < steps.size) filled += steps[filled.size]
         }
         // A run that never acted in an app (a question answered, a setting changed by a direct tool) teaches nothing.
         if (apps.isEmpty() || steps.size < MIN_STEPS) return null
-        return Routine(words(request), apps.toList(), collapse(steps).take(MAX_STEPS), now, request = request.trim().take(MAX_REQUEST))
+        val keep = steps.indices.filter { i -> i == 0 || steps[i] != steps[i - 1] || filled[i] != filled[i - 1] }.take(MAX_STEPS)
+        val template = template(request.trim(), values)
+        return Routine(
+            words(request), apps.toList(), collapse(steps).take(MAX_STEPS), now, request = request.trim().take(MAX_REQUEST),
+            template = template.orEmpty(),
+            filled = if (template == null) emptyList() else keep.map { filled[it] },
+        )
+    }
+
+    /** True when [value] appears in [request] as whole words. */
+    private fun named(request: String, value: String): Boolean =
+        Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(value) + """(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE).containsMatchIn(request)
+
+    /** True when [value] appears in [request] past its first word with a capital letter in it, as a name is written. */
+    private fun writtenAsName(request: String, value: String): Boolean =
+        Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(value) + """(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE).findAll(request)
+            .any { m -> m.range.first > 0 && m.value.any { it.isUpperCase() } }
+
+    /** [request] with each of [values] replaced by its blank ({1}, {2}...), or null when there is none or one is missing. */
+    internal fun template(request: String, values: List<String>): String? {
+        if (values.isEmpty() || request.length > MAX_REQUEST) return null
+        var t = request
+        values.forEachIndexed { i, v ->
+            val rx = Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(v) + """(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+            val m = rx.find(t) ?: return null
+            t = t.replaceRange(m.range, "{${i + 1}}")
+        }
+        return t
+    }
+
+    /**
+     * The values a new [request] gives for the blanks of [template] ({1} -> "Packing"), or null when the request does
+     * not have the same words around them. Letter case, spaces and a closing full stop do not matter.
+     */
+    fun fill(template: String, request: String): Map<Int, String>? {
+        if (template.isBlank()) return null
+        val norm = { x: String -> x.trim().replace(Regex("""\s+"""), " ").trimEnd('.', '!', '?', ' ') }
+        val parts = Regex("""\{(\d+)\}""").split(norm(template))
+        val slots = Regex("""\{(\d+)\}""").findAll(norm(template)).map { it.groupValues[1].toInt() }.toList()
+        if (slots.isEmpty() || slots.toSet().size != slots.size) return null
+        val pattern = buildString {
+            append('^')
+            parts.forEachIndexed { i, literal ->
+                append(literal.split(' ').joinToString("""\s+""") { Regex.escape(it) })
+                if (i < slots.size) append("(.+?)")
+            }
+            append('$')
+        }
+        val m = Regex(pattern, RegexOption.IGNORE_CASE).find(norm(request)) ?: return null
+        val out = slots.mapIndexed { i, n -> n to m.groupValues[i + 1].trim() }.toMap()
+        return out.takeIf { v -> v.values.all { it.isNotEmpty() && it.length <= MAX_VALUE } }
     }
 
     /** The best routine for [request] among [saved], or null when none is close enough. */
     fun match(request: String, saved: List<Routine>): Routine? {
+        // A routine whose request had the same words around what changes ("a note called {1}...") fits first.
+        saved.filter { it.misses == 0 && fill(it.template, request) != null }.maxByOrNull { it.savedAt }?.let { return it }
         val mine = words(request).toSet()
         if (mine.isEmpty()) return null
         val req = request.lowercase()
@@ -118,7 +197,8 @@ internal object LearnedSteps {
 
     /** Adds [r], replacing an older routine for the same request and apps, and keeps the newest [MAX_SAVED]. */
     fun add(saved: List<Routine>, r: Routine): List<Routine> =
-        (saved.filterNot { it.apps == r.apps && it.words == r.words } + r).sortedByDescending { it.savedAt }.take(MAX_SAVED)
+        (saved.filterNot { it.apps == r.apps && (it.words == r.words || (r.template.isNotEmpty() && it.template.equals(r.template, ignoreCase = true))) } + r)
+            .sortedByDescending { it.savedAt }.take(MAX_SAVED)
 
     /** [saved] without [r] (the one saved for the same request and apps at the same time). */
     fun without(saved: List<Routine>, r: Routine): List<Routine> =
@@ -217,6 +297,8 @@ internal object LearnedSteps {
     private const val MAX_STEPS = 20
     private const val MAX_REQUEST = 160
     private const val MAX_LABEL = 40
+    /** Longest value a blank takes from a new request. */
+    private const val MAX_VALUE = 200
     private const val MAX_SAVED = 40
     /** Failed runs in a row after which a routine is dropped. */
     const val MAX_MISSES = 2
