@@ -36,6 +36,13 @@ internal object EngramMemory {
     /** One item read whole, cut to what a request can carry. */
     const val ITEM_CHARS = 12_000
 
+    /** How much of ATOM's earlier summary and to-dos a search entry and a whole item show. */
+    const val SUMMARY_CHARS = 300
+    const val ITEM_SUMMARY_CHARS = 1_000
+    const val TODOS_SHOWN = 3
+    const val MAX_TODOS = 50
+    const val TODO_CHARS = 160
+
     val KINDS = setOf("note", "message", "screenshot", "photo", "voice", "web", "event", "other")
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -52,7 +59,12 @@ internal object EngramMemory {
         val dueAt: Long?,
         val sensitivity: String?,
         val attachments: Int,
+        /** What ATOM wrote about this item for Engram earlier (title, summary, to-dos); null when there is none. */
+        val digest: Digest? = null,
     )
+
+    /** ATOM's digest of an item, as Engram keeps and serves it. */
+    data class Digest(val title: String?, val summary: String?, val todos: List<String>)
 
     data class Page(val items: List<Item>, val nextCursor: String?)
 
@@ -138,7 +150,18 @@ internal object EngramMemory {
             dueAt = (o["dueAt"] as? JsonPrimitive)?.longOrNull,
             sensitivity = o.str("sensitivity"),
             attachments = (o["attachments"] as? JsonArray)?.size ?: 0,
+            digest = (o["digest"] as? JsonObject)?.let(::digest),
         )
+    }
+
+    private fun digest(o: JsonObject): Digest? {
+        val d = Digest(
+            title = o.str("title")?.trim()?.takeIf { it.isNotEmpty() },
+            summary = o.str("summary")?.trim()?.takeIf { it.isNotEmpty() },
+            todos = (o["todos"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.trim()?.takeIf { t -> t.isNotEmpty() } },
+        )
+        return d.takeIf { it.title != null || it.summary != null || it.todos.isNotEmpty() }
     }
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -165,6 +188,7 @@ internal object EngramMemory {
             page.items.forEachIndexed { i, it ->
                 if (i > 0) append('\n')
                 append(header(it, zone)).append('\n')
+                append(digestLines(it.digest, SUMMARY_CHARS, TODOS_SHOWN))
                 val text = (it.snippet?.takeIf { s -> s.isNotBlank() } ?: it.text).trim()
                 append(cut(text, SNIPPET_CHARS))
             }
@@ -177,7 +201,8 @@ internal object EngramMemory {
 
     /** One item read whole. */
     fun describe(item: Item, zone: ZoneId = ZoneId.systemDefault()): String {
-        val body = header(item, zone) + "\n" + cut(item.text.trim(), ITEM_CHARS) +
+        val body = header(item, zone) + "\n" + digestLines(item.digest, ITEM_SUMMARY_CHARS, MAX_TODOS) +
+            cut(item.text.trim(), ITEM_CHARS) +
             (if (item.attachments > 0) "\n(${item.attachments} attached file(s) stay in Engram.)" else "")
         return OutsideText.frame(SOURCE, body, NOTE)
     }
@@ -187,9 +212,20 @@ internal object EngramMemory {
         it.createdAt?.let { t -> append(" | ").append(time(t, zone)) }
         it.source?.takeIf { s -> s.isNotBlank() }?.let { s -> append(" | from ").append(s.take(40)) }
         append("]")
-        it.title?.takeIf { t -> t.isNotBlank() }?.let { t -> append(" ").append(t.take(160)) }
+        (it.title?.takeIf { t -> t.isNotBlank() } ?: it.digest?.title)?.let { t -> append(" ").append(t.take(160)) }
         if (it.people.isNotEmpty()) append(" · people: ").append(it.people.take(8).joinToString { p -> p.take(60) })
         it.dueAt?.let { d -> append(" · due ").append(time(d, zone)) }
+    }
+
+    /** The summary and open to-dos ATOM wrote earlier, one line each, before the item's own words; empty without. */
+    private fun digestLines(d: Digest?, summaryChars: Int, todos: Int): String = buildString {
+        if (d == null) return@buildString
+        d.summary?.let { append("Summary: ").append(cut(it, summaryChars)).append('\n') }
+        if (d.todos.isNotEmpty()) {
+            append("To-dos: ").append(d.todos.take(todos).joinToString("; ") { t -> cut(t, TODO_CHARS) })
+            if (d.todos.size > todos) append("; and ${d.todos.size - todos} more")
+            append('\n')
+        }
     }
 
     private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")

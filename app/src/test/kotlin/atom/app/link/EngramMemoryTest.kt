@@ -55,6 +55,26 @@ class EngramMemoryTest {
     }
 
     @Test
+    fun atomsEarlierDigestShowsWithTheItem() {
+        val answer = """{"jsonrpc":"2.0","id":5,"result":{"v":1,"structuredContent":{"v":1,"items":[""" +
+            """{"id":"01JB","kind":"screenshot","createdAt":0,"text":"PNR X7 Indigo","digest":{"title":"Flight PNR","summary":"IndiGo flight on Friday.",""" +
+            """"todos":["Web check-in","Pack charger","Book cab","Print pass"],"by":"atom","model":"m"}},""" +
+            """{"id":"01JC","kind":"note","title":"Own title","text":"t","digest":{"title":"","summary":"","todos":[]}}]}}}"""
+        val r = EngramMemory.reply(answer)
+        assertIs<EngramMemory.Reply.Ok>(r)
+        val page = EngramMemory.page(r.result)
+        assertEquals(EngramMemory.Digest("Flight PNR", "IndiGo flight on Friday.", listOf("Web check-in", "Pack charger", "Book cab", "Print pass")), page.items[0].digest)
+        assertNull(page.items[1].digest, "an empty digest counts as none")
+        val text = EngramMemory.describe("flight", page, ZoneOffset.UTC)
+        // No title of the person's own: ATOM's title stands in; the person's own title always wins.
+        assertTrue("[01JB | screenshot | 1970-01-01 00:00] Flight PNR" in text, text)
+        assertTrue("[01JC | note] Own title" in text, text)
+        assertTrue("Summary: IndiGo flight on Friday.\nTo-dos: Web check-in; Pack charger; Book cab; and 1 more\nPNR X7 Indigo" in text, text)
+        val whole = EngramMemory.describe(page.items[0], ZoneOffset.UTC)
+        assertTrue("To-dos: Web check-in; Pack charger; Book cab; Print pass\n" in whole, whole)
+    }
+
+    @Test
     fun longTextIsCutInASearchAndReadWholeOneAtATime() {
         val long = "a".repeat(EngramMemory.SNIPPET_CHARS + 50)
         val item = EngramMemory.Item("i1", "note", null, null, "T", long, null, emptyList(), null, null, 2)
