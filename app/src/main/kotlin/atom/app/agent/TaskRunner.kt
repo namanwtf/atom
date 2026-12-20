@@ -1000,9 +1000,20 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 }.getOrNull()
                 character?.let { c -> updateRun(id) { copy(replyingLabel = c.replyingLabel) } }
 
+                // The groups the request most likely needs: phrase rules over the request and the recent tool calls.
+                val routedGroups = atom.automation.ToolRouter.route(
+                    request = request.prompt ?: history.messages.lastOrNull { it.role == Role.User }?.text.orEmpty(),
+                    recentTools = history.messages.takeLast(RECENT_FOR_ROUTING).flatMap { m -> m.toolCalls.map { it.name } },
+                )
+                // A question to answer in words ("What is 2 plus 2?") keeps the phone as it is: the tools that drive the
+                // screen refuse and say to answer. Their specs stay the same, so the prompt's cached part does too.
+                val plainQuestion = character == null && request.regenerate == null &&
+                    atom.core.agent.PlainQuestion.matches(request.prompt.orEmpty(), routedGroups)
+
                 val shell = graph.shell()
                 val gathered = buildTools(settings.confirmActTools, shell)
-                val tools = character?.filterTools(gathered) ?: gathered
+                val tools = (character?.filterTools(gathered) ?: gathered)
+                    .let { if (plainQuestion) atom.core.agent.PlainQuestion.guard(it) else it }
                 this.tools = tools
                 // A small core set goes with every request; the rest is loaded by the model when a task needs it.
                 // Hints about on-demand tools go out with them instead of in every system prompt.
@@ -1015,11 +1026,6 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         .associate { it.key to it.value },
                 )
                 loadout.preload(history.messages)
-                // The groups the request most likely needs: phrase rules over the request and the recent tool calls.
-                val routedGroups = atom.automation.ToolRouter.route(
-                    request = request.prompt ?: history.messages.lastOrNull { it.role == Role.User }?.text.orEmpty(),
-                    recentTools = history.messages.takeLast(RECENT_FOR_ROUTING).flatMap { m -> m.toolCalls.map { it.name } },
-                )
                 // A tiny on-device model (TinyModel) gets a short prompt of its own and at most one group of one-step
                 // tools, offered directly: no core set, no enable_tools catalog, no preload. The full prompt drowns it.
                 val tiny = engine.onDevice && engine.tinyModel
