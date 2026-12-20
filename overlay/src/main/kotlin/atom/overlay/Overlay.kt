@@ -125,11 +125,15 @@ internal object OverlayRuntime {
     val appInFront: Boolean get() = startedActivities > 0
     private var startedActivities = 0
 
-    /** Returns to ATOM bring a hidden bubble back and close the result card, which would cover the app. */
+    /**
+     * Returns to ATOM bring a switched-off bubble back in line and close the result card, which would cover the app; the
+     * bubble itself stays out of sight while ATOM is in front.
+     */
     private object AppVisibility : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
             startedActivities++
             Bubble.onAppOpened()
+            Bubble.onAppInFront(true)
             RunOverlays.onAppOpened()
         }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
@@ -137,6 +141,7 @@ internal object OverlayRuntime {
         override fun onActivityPaused(activity: Activity) {}
         override fun onActivityStopped(activity: Activity) {
             startedActivities = (startedActivities - 1).coerceAtLeast(0)
+            if (startedActivities == 0) Bubble.onAppInFront(false)
         }
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
         override fun onActivityDestroyed(activity: Activity) {}
