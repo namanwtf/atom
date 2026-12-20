@@ -48,6 +48,11 @@ class LiveService : Service() {
             return START_NOT_STICKY
         }
         job = scope.launch {
+            // A session nobody uses lets go of the microphone after a while instead of running to its limit.
+            val quiet = launch {
+                LiveIdle.awaitQuiet(Live.state)
+                Live.end(LiveEnd.Quiet)
+            }
             val result = try {
                 // The model the user chose decides: Gemini talks in real time with its own voice model; any other
                 // model (or on-device) works through ATOM's speech recognition and voice.
@@ -60,6 +65,7 @@ class LiveService : Service() {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 LiveState.Ended(LiveEnd.Failed, e.javaClass.simpleName)
             }
+            quiet.cancel()
             Live.set(result)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

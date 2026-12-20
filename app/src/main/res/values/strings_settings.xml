@@ -26,6 +26,7 @@
     <string name="adv_section_learned">Learned steps</string>
     <string name="adv_learned_clear">Clear learned steps</string>
     <string name="adv_learned_item">In %1$s: %2$s</string>
+    <string name="adv_learned_missed">%1$s · Did not work last time; forgotten if it fails again</string>
     <string name="adv_learned_remove">Forget these steps</string>
     <string name="adv_learned_none">None saved yet. After a phone task ATOM checked and found done, it keeps the steps on this phone to repeat them faster next time.</string>
     <plurals name="adv_learned_count">

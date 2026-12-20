@@ -130,6 +130,32 @@ object Wake {
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
+    /** Open captures of ATOM's own (Live, voice chat, dictation); "Hey ATOM" pauses while any is open. */
+    private val ownVoice = java.util.concurrent.atomic.AtomicInteger(0)
+
+    @Volatile
+    private var ownVoiceUntil = 0L
+
+    /** Keeps "Hey ATOM" paused this long after ATOM's own capture ends, so turns that follow each other do not reopen it. */
+    private const val OWN_VOICE_GRACE_MS = 3_000L
+
+    /** True while ATOM itself listens (or just did): one open microphone is enough. */
+    internal val ownVoiceActive: Boolean
+        get() = ownVoice.get() > 0 || android.os.SystemClock.elapsedRealtime() < ownVoiceUntil
+
+    /** ATOM opened the microphone for itself. Pair with [ownVoiceEnded]. Any thread. */
+    internal fun ownVoiceStarted() {
+        ownVoice.incrementAndGet()
+        mainHandler.post { service?.onOwnVoiceChanged() }
+    }
+
+    /** ATOM's own capture ended; "Hey ATOM" listens again after a short grace. Any thread. */
+    internal fun ownVoiceEnded() {
+        ownVoiceUntil = android.os.SystemClock.elapsedRealtime() + OWN_VOICE_GRACE_MS
+        ownVoice.updateAndGet { (it - 1).coerceAtLeast(0) }
+        mainHandler.postDelayed({ service?.onOwnVoiceChanged() }, OWN_VOICE_GRACE_MS + 50)
+    }
+
     /**
      * Turns the "Hey Atom" listener on or off, or applies a new [policy] to a running listener.
      *

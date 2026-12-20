@@ -14,6 +14,8 @@ data class DeviceConditions(
     val inCall: Boolean,
     /** Another app is really recording (not itself silenced), or the system silenced us in favour of another app. */
     val micBusy: Boolean,
+    /** ATOM itself is listening already (Live, a voice chat, dictation): one open microphone is enough. */
+    val ownVoice: Boolean = false,
 )
 
 sealed interface ListenDecision {
@@ -32,19 +34,21 @@ object ListeningPolicy {
     const val REASON_THERMAL = "Phone is too warm"
     const val REASON_LOW_BATTERY = "Battery below 20%"
     const val REASON_SCREEN_OFF = "Screen is off"
+    const val REASON_OWN_VOICE = "ATOM is already listening"
 
     /**
-     * Ordered from most to least important reason so the user sees the one that matters. With the screen on,
-     * "Hey ATOM" listens whenever it can (the screen costs far more than the listener): battery saver and a low
-     * battery pause it only with the screen off, where the open microphone is the expensive part.
+     * Ordered from most to least important reason so the user sees the one that matters. Battery saver and a low
+     * battery pause it with the screen on too: an open microphone all day is not worth it on a phone that is
+     * saving power. With the screen off it listens only while charging, or when the user chose to.
      */
     fun decide(c: DeviceConditions, policy: WakePolicy): ListenDecision = when {
         c.inCall -> ListenDecision.Pause(REASON_CALL)
+        c.ownVoice -> ListenDecision.Pause(REASON_OWN_VOICE)
         c.micBusy -> ListenDecision.Pause(REASON_MIC_BUSY)
         c.thermalStatus >= THERMAL_STATUS_SEVERE -> ListenDecision.Pause(REASON_THERMAL)
-        c.screenOn -> ListenDecision.Listen
         c.powerSave -> ListenDecision.Pause(REASON_POWER_SAVE)
         !c.charging && c.batteryPercent in 0 until LOW_BATTERY_PERCENT -> ListenDecision.Pause(REASON_LOW_BATTERY)
+        c.screenOn -> ListenDecision.Listen
         c.charging && policy.listenWhileCharging -> ListenDecision.Listen
         policy.screenOffListening -> ListenDecision.Listen
         else -> ListenDecision.Pause(REASON_SCREEN_OFF)

@@ -116,6 +116,8 @@
     <string name="live_working">Working</string>
     <string name="live_waiting">Approve</string>
     <string name="notif_done">Task done</string>
+    <string name="notif_done_unconfirmed">Finished, but ATOM could not confirm it worked</string>
+    <string name="notif_done_failed_check">Finished, but the check showed it did not work</string>
     <string name="notif_failed">Task failed</string>
     <string name="notif_step_limit">Stopped before finishing</string>
 

@@ -87,6 +87,7 @@ internal object MicCapture {
             throw SpeechException(SpeechError.Busy, "microphone")
         }
         val effects = if (echoCancel) attachEffects(record.audioSessionId) else emptyList()
+        atom.voice.Wake.ownVoiceStarted()
         try {
             coroutineScope {
                 val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -131,6 +132,7 @@ internal object MicCapture {
             runCatching { record.stop() }
             effects.forEach { runCatching { it.release() } }
             record.release()
+            atom.voice.Wake.ownVoiceEnded()
         }
     }
 

@@ -32,10 +32,13 @@ internal class ChatLiveSession(private val context: Context) {
     suspend fun run(): LiveState.Ended {
         if (!Live.running) return LiveState.Ended(LiveEnd.Stopped)
         if (!MicCapture.hasPermission(context)) return LiveState.Ended(LiveEnd.NoMic)
-        Live.stopper = { end.complete(LiveState.Ended(LiveEnd.Stopped)) }
+        Live.stopper = { reason -> end.complete(LiveState.Ended(reason)) }
+        // "Hey ATOM" steps aside for the whole session, not only while a turn listens.
+        atom.voice.Wake.ownVoiceStarted()
         try {
             return coroutineScope { session() }
         } finally {
+            atom.voice.Wake.ownVoiceEnded()
             Live.stopper = null
             Live.talker = null
         }
@@ -47,6 +50,8 @@ internal class ChatLiveSession(private val context: Context) {
             context.applicationContext, child, conversationId = null, handsFree = true, speakAnswers = true,
             turnContext = { LiveCamera.turnContext() ?: appContext() },
             listenWhileWorking = true,
+            // A second of quiet sends the words: Live answers sooner, and anything said after joins the run.
+            maxPauseMs = LIVE_PAUSE_MS,
         )
         Live.talker = { child.launch(kotlinx.coroutines.Dispatchers.Main.immediate) { chat.talkNow() } }
         Live.set(LiveState.On(endsAt = System.currentTimeMillis() + Live.MAX_MS, realtime = false))
@@ -110,5 +115,6 @@ internal class ChatLiveSession(private val context: Context) {
         const val SHOWN_CHARS = 280
         const val RELISTEN_MS = 400L
         const val RELEASE_MS = 300L
+        const val LIVE_PAUSE_MS = 1_000L
     }
 }

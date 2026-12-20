@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Debug
 import android.os.Handler
 import android.os.Process
 import android.os.SystemClock
@@ -45,6 +46,8 @@ internal class WakeListener(
         const val SAMPLE_RATE = 16_000
         /** 19 x 80 ms = 1.52 s of pre-roll so the start of "hey" is not lost when the gate opens. */
         const val PREROLL_FRAMES = 19
+        /** How often the measured cost is added to today's total while listening. */
+        const val TALLY_MS = 60_000L
     }
 
     private val lock = Any()
@@ -147,6 +150,32 @@ internal class WakeListener(
         val ring = ShortRingBuffer(PREROLL_FRAMES * FRAME_SAMPLES)
         val replay = ShortArray(ring.capacity)
         val gate = SpeechGate()
+        // Measured cost, added to today's total about once a minute and when the session ends.
+        var since = SystemClock.elapsedRealtime()
+        var cpuSince = Debug.threadCpuTimeNanos()
+        fun tally() {
+            val now = SystemClock.elapsedRealtime()
+            val cpu = Debug.threadCpuTimeNanos()
+            atom.voice.WakeUsage.add(context, now - since, if (cpu >= 0 && cpuSince >= 0) (cpu - cpuSince) / 1_000_000 else 0)
+            since = now
+            cpuSince = cpu
+        }
+        try {
+            return listen(rec, pipeline, frame, ring, replay, gate) { if (SystemClock.elapsedRealtime() - since >= TALLY_MS) tally() }
+        } finally {
+            runCatching { tally() }
+        }
+    }
+
+    private fun listen(
+        rec: AudioRecord,
+        pipeline: WakePipeline,
+        frame: ShortArray,
+        ring: ShortRingBuffer,
+        replay: ShortArray,
+        gate: SpeechGate,
+        onFrame: () -> Unit,
+    ): () -> Unit {
         var wasOpen = false
         while (running) {
             var filled = 0
@@ -158,6 +187,7 @@ internal class WakeListener(
                 filled += n
             }
             if (!running) break
+            onFrame()
             ring.write(frame)
             val open = gate.process(frame)
             var triggered = false

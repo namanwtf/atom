@@ -74,7 +74,11 @@ internal object ScreenRenderer {
     fun showsPassword(node: UiNode): Boolean =
         node.visible && (node.password || node.children.any { showsPassword(it) })
 
-    fun render(roots: List<UiNode>, screen: Box, maxChars: Int = 6_000): RenderResult {
+    /**
+     * [withIds] false gives a look-only outline ("- " instead of "n1 "): for screen context that no action can use, so
+     * a model never taps an id that was never handed out.
+     */
+    fun render(roots: List<UiNode>, screen: Box, maxChars: Int = 6_000, withIds: Boolean = true): RenderResult {
         val lines = mutableListOf<Line>()
         val absorbed = HashSet<Int>()
         for (root in roots) walk(root, 0, screen, lines, absorbed)
@@ -85,7 +89,7 @@ internal object ScreenRenderer {
         var shown = 0
         for (line in lines) {
             val id = "n${shown + 1}"
-            val rendered = "  ".repeat(minOf(line.depth, INDENT_MAX)) + id + " " + line.body
+            val rendered = "  ".repeat(minOf(line.depth, INDENT_MAX)) + (if (withIds) id else "-") + " " + line.body
             if (out.length + rendered.length + 1 > maxChars) break
             out.append(rendered).append('\n')
             ids[id] = line.handle

@@ -172,7 +172,7 @@ object ReadAloud {
         myGeneration: Long,
     ): Boolean {
         val context = Speech.context
-        val speech = MarkdownSpeech.toSpeech(text, config.filterMarkdown)
+        val speech = MarkdownSpeech.speakName(MarkdownSpeech.toSpeech(text, config.filterMarkdown))
         if (speech.isBlank()) return true
         val engine = TtsEngines.create(config.tts)
         val chunks = SpeechChunker.split(speech, engine?.maxChars ?: 1_000)

@@ -3,7 +3,7 @@ package atom.vdisplay.route
 /** Why a run works on the main screen or on the hidden display. */
 enum class RouteReason(val text: String) {
     Hidden("working on a hidden background display, so your screen stays yours"),
-    Disabled("Background virtual display is off in Settings → System enhancements"),
+    Disabled("Background virtual display is off in Settings → Root and system enhancements"),
     NoShell("the background display needs root or Shizuku, and neither is ready"),
     Unsupported("this Android version cannot host the background display"),
     NoTarget("no target app was named"),

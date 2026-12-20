@@ -13,8 +13,6 @@
     <!-- Feature entries -->
     <string name="speech_title">Speech</string>
     <string name="speech_subtitle">Recognition, spoken answers, Hey ATOM</string>
-    <string name="speech_audio_chat_title">Audio chat</string>
-    <string name="speech_audio_chat_subtitle">Talk with ATOM hands-free</string>
 
     <!-- Dictation -->
     <string name="speech_dictation_cd">Voice input</string>
@@ -54,28 +52,6 @@
     <string name="speech_err_unsupported">Not supported on this device.</string>
     <string name="speech_err_server">The speech service returned an error.</string>
 
-    <!-- Audio chat -->
-    <string name="speech_chat_tap_to_start">Tap to start</string>
-    <string name="speech_chat_hold_to_talk">Hold to talk</string>
-    <string name="speech_chat_listening">Listening</string>
-    <string name="speech_chat_thinking">Thinking</string>
-    <string name="speech_chat_speaking">Speaking</string>
-    <string name="speech_chat_tap_interrupt">Tap to interrupt</string>
-    <string name="speech_chat_speak_interrupt">Speak or tap to interrupt</string>
-    <string name="speech_chat_ended_silence">Ended after a quiet stretch</string>
-    <string name="speech_chat_ended_screen">Ended when the screen turned off</string>
-    <string name="speech_chat_ended">Conversation ended</string>
-    <string name="speech_chat_start_again">Start again</string>
-    <string name="speech_chat_end">End</string>
-    <string name="speech_chat_open_in_chat">Open in chat</string>
-    <string name="speech_chat_hands_free">Hands-free</string>
-    <string name="speech_chat_push_to_talk">Push to talk</string>
-    <string name="speech_chat_you">You</string>
-    <string name="speech_chat_atom">ATOM</string>
-    <string name="speech_chat_mic_needed">Audio chat needs microphone access.</string>
-    <string name="speech_chat_allow_mic">Allow microphone</string>
-    <string name="speech_chat_orb_cd">Talk to ATOM</string>
-
     <!-- Settings: overview -->
     <string name="speech_set_enable_recognition">Enable speech recognition</string>
     <string name="speech_set_enable_recognition_sub">When off, the mic disappears and the assistant opens with the keyboard</string>
@@ -96,14 +72,14 @@
     <string name="speech_set_smart_correction_sub">The chat model fixes homophones and mixed-language terms (up to 8 s)</string>
     <string name="speech_set_filter_markdown">Filter Markdown formatting before reading aloud</string>
     <string name="speech_set_filter_markdown_sub">Skips tables, code, images, HTML and links</string>
-    <string name="speech_set_audio_chat">Audio chat</string>
-    <string name="speech_set_open_audio_chat">Open audio chat</string>
-    <string name="speech_set_chat_speak">Speak answers</string>
+    <string name="speech_set_open_live">Open Live</string>
     <string name="speech_set_chat_barge">Interrupt by speaking</string>
     <string name="speech_set_chat_barge_sub">Talk over ATOM to cut in</string>
     <string name="speech_set_chat_barge_unsupported">This phone has no echo canceller; tap to interrupt instead</string>
     <string name="speech_set_hey_atom">Hey ATOM</string>
     <string name="speech_set_hey_atom_switch">Listen for “Hey ATOM”</string>
+    <string name="speech_set_hey_atom_how">Keeps the microphone open while the screen is on. Pauses on battery saver, below 20% battery, during calls and while ATOM is already listening.</string>
+    <string name="speech_set_hey_atom_today">Today: microphone open %1$s, processor time %2$s</string>
     <string name="speech_set_hey_atom_screen_off">Listen with the screen off</string>
     <string name="speech_set_hey_atom_screen_off_sub">Uses more battery</string>
     <string name="speech_set_hey_atom_sensitive">More sensitive</string>

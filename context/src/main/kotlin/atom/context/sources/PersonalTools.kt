@@ -70,7 +70,7 @@ internal class PersonalTools(context: Context) {
         parameters = schema {
             boolean("fresh", "Request a new fix when the last one is stale (uses GPS briefly). Default false.")
             boolean("address", "Look up the street address (needs internet). Default true.")
-            boolean("location", "Include the location. Default true; pass false when only the time is needed, so Atom does not ask for location access.")
+            boolean("location", "Include the location. Default true; pass false when only the time is needed, so ATOM does not ask for location access.")
         },
     ) { args, _ ->
         val now = ZonedDateTime.now()
@@ -94,7 +94,7 @@ internal class PersonalTools(context: Context) {
         val foreground = app.getSystemService(ActivityManager::class.java)?.runningAppProcesses
             ?.firstOrNull { it.pid == Process.myPid() }?.importance?.let { it <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE } ?: true
         if (!foreground && !background) {
-            return "location: Atom only has \"while using the app\" location and is in the background now; " +
+            return "location: ATOM only has \"while using the app\" location and is in the background now; " +
                 "background tasks need \"Allow all the time\" (Permissions page)."
         }
         var best: Location? = lm.allProviders.mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }.maxByOrNull { it.time }
@@ -381,7 +381,7 @@ internal class PersonalTools(context: Context) {
         description = "Search the phone's shared storage, newest first: photos (file name or album path), screenshots, " +
             "videos, audio (title, file name or artist), recordings (voice and call recordings), documents, downloads, or any. " +
             "downloads also lists the system download tasks (running, paused, failed and finished; every app's with root, " +
-            "else Atom's own). Returns paths the file and image tools can open.",
+            "else ATOM's own). Returns paths the file and image tools can open.",
         risk = Risk.Read,
         parameters = schema {
             string("kind", "What to search.", required = true, enum = kinds)
@@ -417,7 +417,7 @@ internal class PersonalTools(context: Context) {
             .filter { q == null || it.title.contains(q, ignoreCase = true) || it.path?.contains(q, ignoreCase = true) == true }
             .sortedWith(compareByDescending<DownloadTask> { it.inProgress }.thenByDescending { it.modifiedMillis })
         return buildString {
-            append("download tasks ").append(if (all != null) "(all apps, via root)" else "(Atom's own; other apps' tasks need root)").append(": ")
+            append("download tasks ").append(if (all != null) "(all apps, via root)" else "(ATOM's own; other apps' tasks need root)").append(": ")
             if (list.isEmpty()) append("none")
             list.take(MAX_TASKS).forEach { t ->
                 append("\n[download:").append(t.id).append("] ").append(t.title).append(" — ").append(t.status)
@@ -499,7 +499,7 @@ internal class PersonalTools(context: Context) {
         val note = if (allFiles) {
             ""
         } else {
-            "\n(Only files Atom created are visible. " + PermissionAsks.toolMessage(app, JitAsks.allFiles(app), "Searching all $kind") + ")"
+            "\n(Only files ATOM created are visible. " + PermissionAsks.toolMessage(app, JitAsks.allFiles(app), "Searching all $kind") + ")"
         }
         return ToolResult.sensitive(slice.render(kind) { it } + note)
     }

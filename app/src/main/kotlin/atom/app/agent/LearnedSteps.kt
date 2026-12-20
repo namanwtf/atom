@@ -36,6 +36,8 @@ internal object LearnedSteps {
         val uses: Int = 0,
         /** The request as the user typed it, shortened, so Settings can show what each routine is for. */
         val request: String = "",
+        /** Runs in a row that used these steps and failed; at [MAX_MISSES] the routine is dropped. */
+        val misses: Int = 0,
     )
 
     /** The routine a run that did [request] with [calls] teaches, or null when it did nothing on the phone worth keeping. */
@@ -70,6 +72,9 @@ internal object LearnedSteps {
                 "send_file" -> steps += "send the file with send_file"
                 "phone_call" -> steps += "call with phone_call"
                 "navigate" -> steps += "start directions with navigate"
+                "add_contact" -> steps += "fill in the contact with add_contact"
+                "compose_email" -> steps += "write the email with compose_email"
+                "share_to_app" -> steps += "share it with share_to_app"
                 else -> Unit
             }
         }
@@ -117,7 +122,19 @@ internal object LearnedSteps {
 
     /** [saved] without [r] (the one saved for the same request and apps at the same time). */
     fun without(saved: List<Routine>, r: Routine): List<Routine> =
-        saved.filterNot { it.words == r.words && it.apps == r.apps && it.savedAt == r.savedAt }
+        saved.filterNot { same(it, r) }
+
+    /**
+     * [saved] after a run guided by [r] failed: [r] counts one more miss, and is dropped once it has missed
+     * [MAX_MISSES] times in a row (the app changed, so the steps now lead astray). A run that works saves fresh
+     * steps in its place ([add]), which starts the count again.
+     */
+    fun missed(saved: List<Routine>, r: Routine): List<Routine> {
+        val misses = (saved.firstOrNull { same(it, r) }?.misses ?: return saved) + 1
+        return if (misses >= MAX_MISSES) without(saved, r) else saved.map { if (same(it, r)) it.copy(misses = misses) else it }
+    }
+
+    private fun same(a: Routine, b: Routine) = a.words == b.words && a.apps == b.apps && a.savedAt == b.savedAt
 
     /** What Settings shows for [r]: the request, or its words for routines saved before requests were kept. */
     fun title(r: Routine): String = r.request.ifBlank { r.words.joinToString(" ") }.ifBlank { r.apps.joinToString(", ") }
@@ -155,6 +172,11 @@ internal object LearnedSteps {
             val f = file(context)
             save(f, without(load(f), r))
         }
+    }
+
+    /** Notes that a run guided by [r] failed ([missed]). */
+    fun recordMiss(file: File, r: Routine) {
+        synchronized(lock) { save(file, missed(load(file), r)) }
     }
 
     /** Forgets every learned routine (Settings > Advanced). */
@@ -196,6 +218,8 @@ internal object LearnedSteps {
     private const val MAX_REQUEST = 160
     private const val MAX_LABEL = 40
     private const val MAX_SAVED = 40
+    /** Failed runs in a row after which a routine is dropped. */
+    const val MAX_MISSES = 2
     /** Share of words in common; the app named in both is required as well. */
     private const val MIN_SIMILARITY = 0.25
 }

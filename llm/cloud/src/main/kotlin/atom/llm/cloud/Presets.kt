@@ -63,7 +63,7 @@ object PresetCatalog {
     const val DEFAULT_MODEL = "deepseek-flash"
 
     const val DEFAULT_SYSTEM_PROMPT =
-        "You are Atom, an AI agent running on the user's Android phone. You can see the screen and operate " +
+        "You are ATOM, an AI agent running on the user's Android phone. You can see the screen and operate " +
             "apps, settings and files on this device through your tools. Act carefully, confirm before anything " +
             "irreversible, and answer in the user's language."
 

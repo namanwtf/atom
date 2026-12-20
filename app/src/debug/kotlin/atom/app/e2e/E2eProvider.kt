@@ -298,7 +298,7 @@ class E2eProvider : ContentProvider() {
                 "brief posted"
             }
             // Learned steps: "learned_seed" saves one made-up routine (as if a checked task had taught it), "learned"
-            // prints how many are kept and their requests.
+            // prints how many are kept and their requests, "learned_clear" forgets them all.
             "learned_seed" -> {
                 val file = atom.app.agent.LearnedSteps.file(ctx)
                 val r = atom.app.agent.LearnedSteps.Routine(
@@ -307,11 +307,35 @@ class E2eProvider : ContentProvider() {
                     steps = listOf("open the app Clock", "tap \"Timer\"", "tap \"Start\""),
                     savedAt = System.currentTimeMillis(),
                     request = "E2E open Clock and start a timer",
+                    // As if the last run with these steps had failed: Settings marks it.
+                    misses = 1,
                 )
                 synchronized(atom.app.agent.LearnedSteps.lock) {
                     atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
                 }
                 "seeded"
+            }
+            // A routine for the Settings tap task, as a checked run would have taught it: the next same request
+            // replays it without the model ("learned_seed_settings").
+            "learned_seed_settings" -> {
+                val file = atom.app.agent.LearnedSteps.file(ctx)
+                val request = arg ?: "Open the Settings app and tap Network & internet."
+                val r = atom.app.agent.LearnedSteps.Routine(
+                    words = atom.app.agent.LearnedSteps.words(request),
+                    apps = listOf("Settings"),
+                    steps = listOf("open the app Settings", "tap \"Network & internet\""),
+                    savedAt = System.currentTimeMillis(),
+                    request = request,
+                )
+                synchronized(atom.app.agent.LearnedSteps.lock) {
+                    atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
+                }
+                "seeded"
+            }
+            // Forgets every learned routine, so a scenario starts without hints another one left.
+            "learned_clear" -> {
+                atom.app.agent.LearnedSteps.clear(ctx)
+                "cleared"
             }
             "learned" -> atom.app.agent.LearnedSteps.all(ctx).let { all ->
                 "count=${all.size} | " + all.joinToString("; ") { atom.app.agent.LearnedSteps.title(it) }.replace(',', ' ')

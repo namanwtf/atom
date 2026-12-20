@@ -95,11 +95,11 @@ object PermissionAsks {
      */
     fun toolMessage(context: Context, ask: PermissionAsk, what: String): String =
         if (request(context, ask)) {
-            "$what needs the ${ask.name} permission. Atom is showing the user a one-time prompt (\"${ask.reason}\"). " +
+            "$what needs the ${ask.name} permission. ATOM is showing the user a one-time prompt (\"${ask.reason}\"). " +
                 "Ask the user to allow it, then try again."
         } else {
             "$what needs the ${ask.name} permission, which the user has not allowed. Tell the user this part is unavailable " +
-                "and that they can allow it on Atom's Permissions page; do not ask for it again in this task."
+                "and that they can allow it on ATOM's Permissions page; do not ask for it again in this task."
         }
 
     /**

@@ -244,7 +244,12 @@ class TaskNotifications(private val context: Context) {
             RunOutcome.Failed -> context.getString(R.string.notif_failed) to (run.error ?: "")
             RunOutcome.Cancelled, null -> return
             RunOutcome.StepLimit -> context.getString(R.string.notif_step_limit) to (run.finalText ?: "")
-            else -> context.getString(R.string.notif_done) to lastAnswer(run)
+            // A phone task says "done" only when its result was seen on the phone; otherwise it says so plainly.
+            else -> when (run.verdict?.status) {
+                atom.core.agent.TaskStatus.NotVerified -> context.getString(R.string.notif_done_unconfirmed)
+                atom.core.agent.TaskStatus.Failed -> context.getString(R.string.notif_done_failed_check)
+                else -> context.getString(R.string.notif_done)
+            } to lastAnswer(run)
         }
         val notification = base(CH_RESULT)
             .setContentTitle(run.conversation.title.ifBlank { title })
@@ -253,14 +258,14 @@ class TaskNotifications(private val context: Context) {
             .setAutoCancel(true)
             .setContentIntent(openConversation(run.conversation.id))
             .apply {
-                // A failed run offers the report about it, as the chat does under the failed run.
-                if (run.outcome == RunOutcome.Failed) {
+                // A failed run (or one whose check showed it did not work) offers the report about it, as the chat does.
+                if (run.outcome == RunOutcome.Failed || run.verdict?.status == atom.core.agent.TaskStatus.Failed) {
                     addAction(0, context.getString(R.string.chat_report_problem), reportProblem(run.conversation.id))
                 }
             }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
-                // The lock screen gets only "Task done" (or failed): no conversation title, no answer text.
+                // The lock screen gets only the title ("Task done", failed, not confirmed): no conversation title, no answer text.
                 base(CH_RESULT)
                     .setContentTitle(title)
                     .setContentText(context.getString(R.string.notif_unlock_to_see))

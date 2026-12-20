@@ -155,6 +155,7 @@ class WakeWordService : Service() {
         if (!inForeground || capture.isActive) return
         debouncer.threshold = Wake.threshold()
         val conditions = monitor.conditions(ownSessionId = listener?.audioSessionId ?: 0, ignoreMic = false)
+            .copy(ownVoice = Wake.ownVoiceActive)
         when (val decision = ListeningPolicy.decide(conditions, Wake.policy)) {
             ListenDecision.Listen -> {
                 if (listener == null) {
@@ -171,6 +172,9 @@ class WakeWordService : Service() {
             }
         }
     }
+
+    /** ATOM's own capture started or ended (see [Wake.ownVoiceStarted]). Main thread. */
+    internal fun onOwnVoiceChanged() = evaluate()
 
     private fun stopListening() {
         listener?.stop()

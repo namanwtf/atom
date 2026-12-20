@@ -102,6 +102,14 @@ class ToolRouterTest {
     }
 
     @Test
+    fun contactsEmailAndSharingLoadMessages() {
+        for (r in listOf(
+            "add Priya to my contacts", "save this number as Sam", "email Sam about the trip", "write an email to my boss",
+            "share this to Telegram", "share the link with Rahul on Signal", "share that on Slack", "draft an e-mail to HR",
+        )) assertEquals("messages", top(r, minScore = ToolRouter.STRONG), r)
+    }
+
+    @Test
     fun sendingATextLoadsMessages() {
         for (r in listOf(
             "Text 5551234 that I'm running late", "text Sam I'm running late", "tell Sam I’m running late",

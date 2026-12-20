@@ -32,5 +32,5 @@ object BackgroundUse {
             "their screen. Otherwise close it with background_close when done.\n" +
             "- \"Display unavailable\" means start again with background_open_app; never redo those coordinates with the " +
             "normal screen tools.\n" +
-            "- Websites are not app tasks: read them with Atom's own web tools or built-in browser, not a browser app."
+            "- Websites are not app tasks: read them with ATOM's own web tools or built-in browser, not a browser app."
 }

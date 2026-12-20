@@ -26,7 +26,7 @@ class SettingsTreeTest {
         "general/backup" to "General",
         "general/about" to "General",
         "voice/settings" to "General",
-        "voice/chat" to "General",
+        "voice/live" to "General",
         "overlay/settings" to "General",
         "automation/tasks" to "Context",
         "automation/rules" to "Context",

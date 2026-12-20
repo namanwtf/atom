@@ -263,22 +263,16 @@ private fun LazyListScope.overview(
             )
         }
     }
-    item(key = "audiochat") {
+    item(key = "live") {
         val bargeSupported = remember { BargeInMonitor.supported() }
-        SectionLabel(stringResource(R.string.speech_set_audio_chat))
+        SectionLabel(stringResource(R.string.live_title))
         Group {
             GroupRow(
-                title = stringResource(R.string.speech_set_open_audio_chat),
-                subtitle = stringResource(R.string.speech_audio_chat_subtitle),
+                title = stringResource(R.string.speech_set_open_live),
+                subtitle = stringResource(R.string.live_subtitle),
                 enabled = draft.recognitionEnabled,
-                onClick = { nav.open(VoiceRoutes.AUDIO_CHAT) },
+                onClick = { nav.open(VoiceRoutes.LIVE) },
                 trailing = { RowChevron() },
-            )
-            GroupDivider(inset = 18.dp)
-            GroupRow(
-                title = stringResource(R.string.speech_set_chat_speak),
-                onClick = { set(draft.copy(audioChatSpeakAnswers = !draft.audioChatSpeakAnswers)) },
-                trailing = { AtomSwitch(draft.audioChatSpeakAnswers, { set(draft.copy(audioChatSpeakAnswers = it)) }) },
             )
             GroupDivider(inset = 18.dp)
             GroupRow(
@@ -303,6 +297,8 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
     val prefs by flow.collectAsStateWithLifecycle(initialValue = null)
     val state by Wake.state.collectAsStateWithLifecycle()
     val modelReady by Wake.modelAvailable.collectAsStateWithLifecycle()
+    val usage by atom.voice.WakeUsage.today.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { atom.voice.WakeUsage.refresh(context) }
     val p = prefs ?: return
 
     fun apply(next: WakePrefs) {
@@ -327,11 +323,18 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
             title = stringResource(R.string.speech_set_hey_atom_switch),
             subtitle = when {
                 !modelReady -> stringResource(R.string.speech_set_hey_atom_missing)
-                else -> when (val s = state) {
-                    WakeState.Listening -> stringResource(R.string.speech_phase_listening)
-                    is WakeState.Paused -> s.reason
-                    is WakeState.Unavailable -> s.reason
-                    WakeState.Off -> null
+                else -> {
+                    val now = when (val s = state) {
+                        WakeState.Listening -> stringResource(R.string.speech_phase_listening)
+                        is WakeState.Paused -> s.reason
+                        is WakeState.Unavailable -> s.reason
+                        WakeState.Off -> stringResource(R.string.speech_set_hey_atom_how)
+                    }
+                    // Measured on this phone today: how long the microphone was open and the processor time it took.
+                    val today = usage?.takeIf { it.listenMs > 0 }?.let {
+                        stringResource(R.string.speech_set_hey_atom_today, atom.voice.WakeUsage.duration(it.listenMs), atom.voice.WakeUsage.cpu(it.cpuMs))
+                    }
+                    listOfNotNull(now, today).joinToString("\n")
                 }
             },
             // Without the on-device AI pack the row opens the screen that downloads it.

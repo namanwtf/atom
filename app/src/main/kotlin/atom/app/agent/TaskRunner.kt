@@ -530,6 +530,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     private fun learnedFile(): java.io.File = LearnedSteps.file(app)
 
+    /** The app [request] starts by opening, as a step ATOM takes itself, when its name is exactly an installed app's. */
+    private fun openingFor(request: TurnRequest, plain: Boolean, taken: Set<String>): atom.core.agent.Replay? {
+        if (!plain || request.regenerate != null || !learnsFrom(request.source) || !Accessibility.connected.value) return null
+        val name = atom.core.agent.OpenFirst.appName(request.prompt.orEmpty()) ?: return null
+        val labels = runCatching { atom.device.apps.AppResolver.launchableLabels(app) }.getOrNull() ?: return null
+        val label = atom.core.agent.OpenFirst.match(name, labels) ?: return null
+        return atom.core.agent.Replay.opening(label, taken, atom.core.agent.OpenFirst.rest(request.prompt.orEmpty()))
+    }
+
     /** Keeps the steps of a finished run ([run]: its stored entries) for requests like [prompt]. */
     private fun learn(prompt: String, run: List<StoredMessage>) {
         val results = run.filter { it.kind == EntryKind.Message && it.message.role == Role.Tool }.associateBy { it.message.toolCallId }
@@ -656,7 +665,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     /** Power, accessibility events, wake lock and keep-screen-on follow the set of active, unpaused runs. */
     private fun refreshHolds() {
-        val hold = synchronized(lock) { executions.isNotEmpty() }
+        // A paused run (paused by the user, or parked for up to a day after an approval nobody answered) does not keep
+        // the screen events coming from every app the user opens: resuming it takes the hold again.
+        val hold = synchronized(lock) { executions.values.any { !it.paused.value } }
         synchronized(lock) {
             if (hold && holdCount == 0) {
                 graph.power.start()
@@ -898,6 +909,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
         private val pendingAttachments = ArrayDeque<List<Attachment>>()
 
+        /**
+         * A request the user spoke (voice chat, Live): they wait in real time, so the phone is worked at the quick
+         * pace ([atom.ui.feature.PhonePace]) and the run answers without the end-of-task check.
+         */
+        private val spoken: Boolean get() = request.source == RunSource.Voice && request.regenerate == null
+
+        /** The learned steps this run was given as a hint, if any: a failed run counts against them. */
+        private var learnedInUse: LearnedSteps.Routine? = null
+
         /** Provider-hosted calls running in the current model call. */
         private val hostedCalls = atom.core.agent.HostedCalls()
 
@@ -914,6 +934,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             var subagentWatch: Job? = null
             try {
                 prepare()
+                if (spoken) atom.ui.feature.PhonePace.startQuick(runId)
                 refreshHolds()
                 val settings = graph.settings.current()
                 val (saved, fallbackNotice) = selectionFor(conversation)
@@ -1004,6 +1025,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     // A tiny model is no judge of its own work and has no room for one more request: its phone actions
                     // are still checked, without the end-of-task check.
                     .let { c -> if (tiny) c.copy(maxSteps = minOf(c.maxSteps, TinyModel.MAX_STEPS), verify = c.verify.copy(finalCheck = false)) else c }
+                    // A spoken request has the user waiting: no extra end-of-task model call and no send-back to check
+                    // again before ATOM answers. Each action is still checked on the phone, and an unconfirmed one is
+                    // still reported as such; approvals are unchanged.
+                    .let { c -> if (spoken) c.copy(verify = c.verify.copy(finalCheck = false, maxNudges = 0)) else c }
                     .copy(contextWindow = window, autoCompact = autoCompact)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
@@ -1024,7 +1049,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         onDemandTools = loadout.loader != null,
                     )
                 }
-                val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() } ?: basePrompt
+                val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() }
+                    ?: if (spoken && !tiny) basePrompt + "\n\n" + SystemPrompt.SPOKEN else basePrompt
                 // The clock time rides on the latest user message, so the system prompt (and the cached prefix) stays
                 // the same all day. Character chats keep their own framing.
                 // Steps that worked for a similar request before (LearnedSteps) go with this request only, as a hint.
@@ -1033,8 +1059,20 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 } else {
                     null
                 }
+                learnedInUse = learned
+                // Nearly the same request as one that taught the steps: the steps that need nothing new run again
+                // without a model call for each, checked one by one; the model takes over at the first that does not
+                // work, or after the last.
+                val taken = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet() + listOfNotNull(preloaded?.first?.id)
+                val learnedReplay = learned
+                    ?.takeIf { Accessibility.connected.value && LearnedReplay.closeEnough(request.prompt.orEmpty(), it) }
+                    ?.let { r -> atom.core.agent.Replay.of(r.steps, taken) }
+                // Without learned steps, a request that starts by opening an installed app by its name ("Open the
+                // Settings app and ...") gets that app opened before the model's first call.
+                val replay = learnedReplay ?: openingFor(request, character == null, taken)
+                // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
-                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.let(LearnedSteps::hint))
+                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
                 } else {
                     history.messages
                 }
@@ -1070,7 +1108,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 }
 
                 stats = stats.withTurn()
-                Agent(engine.engine, registry, config, exposure).run(messages, toolContext, control, preloaded).collect { handle(it) }
+                Agent(engine.engine, registry, config, exposure).run(messages, toolContext, control, preloaded, replay).collect { handle(it) }
                 settle(RunOutcome.Completed)
             } catch (e: CancellationException) {
                 withContext(NonCancellable) {
@@ -1508,6 +1546,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         }
 
         private suspend fun finish() {
+            atom.ui.feature.PhonePace.end(runId)
             flushJob?.cancel()
             if (!::conversation.isInitialized) {
                 saved = false
@@ -1570,6 +1609,11 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             ) {
                 request.prompt?.let { prompt -> learn(prompt, stored.drop(turnStart.coerceIn(0, stored.size))) }
             }
+            // Steps that led a run astray count against themselves: it ran out of steps, or its check found the task
+            // not done. A run the user stopped, or one that failed on a network or model error, says nothing about them.
+            val failedRun = outcome == RunOutcome.StepLimit ||
+                (outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Failed)
+            learnedInUse?.takeIf { failedRun }?.let { r -> runCatching { LearnedSteps.recordMiss(learnedFile(), r) } }
             val final = request.regenerate?.let { regenerated(it) } ?: snapshot()
             saved = runCatching { graph.conversations.save(final) }.isSuccess
             if (saved && journalOpen) {

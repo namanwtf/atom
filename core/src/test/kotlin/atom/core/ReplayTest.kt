@@ -1,0 +1,123 @@
+package atom.core
+
+import atom.core.agent.Agent
+import atom.core.agent.AgentConfig
+import atom.core.agent.AgentEvent
+import atom.core.agent.Replay
+import atom.core.llm.ChatMessage
+import atom.core.llm.FinishReason
+import atom.core.llm.LlmEvent
+import atom.core.llm.Role
+import atom.core.llm.ToolSpec
+import atom.core.tool.Risk
+import atom.core.tool.Tool
+import atom.core.tool.ToolContext
+import atom.core.tool.ToolRegistry
+import atom.core.tool.ToolResult
+import atom.core.tool.schema
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Steps that worked before run again without a model call for each, and stop at the first that does not work. */
+class ReplayTest {
+    private class Phone(val failTapOn: String? = null) {
+        val done = ArrayList<String>()
+        fun tool(name: String) = object : Tool {
+            override val spec = ToolSpec(name, "Does $name.", schema { string("app", "a"); string("id", "i"); string("action", "a") })
+            override val risk = Risk.Read
+            override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+                val what = args.values.joinToString { it.toString().trim('"') }
+                done += "$name $what"
+                if (name == "tap" && what == failTapOn) return ToolResult.error("Unknown element id '$what'. Call read_screen again.")
+                return ToolResult.ok(if (name == "open_app") "Opened $what (com.example)" else "Outcome: done. Tapped \"$what\".")
+            }
+        }
+        fun registry() = ToolRegistry(listOf(tool("open_app"), tool("tap"), tool("global_action"), tool("read_screen")))
+    }
+
+    private fun answers(n: Int) = ScriptedEngine(List(n) { listOf(LlmEvent.TextDelta("Done."), LlmEvent.Finished(FinishReason.Stop)) })
+
+    @Test
+    fun onlyStepsThatNeedNothingNewAreReplayed() {
+        val r = assertNotNull(
+            Replay.of(listOf("open the app Settings", "tap \"Network & internet\"", "press back", "type the text", "tap \"Save\"")),
+        )
+        assertEquals(listOf("open_app", "tap", "global_action"), r.steps.map { it.first.name })
+        assertEquals("""{"id":"Network & internet"}""", r.steps[1].first.argumentsJson)
+        // Every call gets its own id, new in the conversation.
+        assertEquals(3, r.steps.map { it.first.id }.toSet().size)
+        assertNull(Replay.of(listOf("tap the item named in the request", "open the app Phone")))
+        assertNull(Replay.of(listOf("scroll")))
+    }
+
+    @Test
+    fun aStepThatFailedOrWasNotSeenStopsTheReplay() {
+        assertTrue(Replay.worked(ToolResult.ok("Opened Settings (com.android.settings)")))
+        assertTrue(Replay.worked(ToolResult.ok("Outcome: done. Tapped \"Wi-Fi\".")))
+        assertFalse(Replay.worked(ToolResult.ok("Outcome: submitted, unconfirmed. Tapped \"Wi-Fi\"; no visible change.")))
+        assertFalse(Replay.worked(ToolResult.error("Unknown element id 'Wi-Fi'.")))
+    }
+
+    @Test
+    fun theReplayRunsBeforeTheModelAndTheModelOnlyFinishes() = runTest {
+        val phone = Phone()
+        val engine = answers(2)
+        val replay = assertNotNull(Replay.of(listOf("open the app Settings", "tap \"Network & internet\"")))
+        val events = Agent(engine, phone.registry(), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("open settings and tap network & internet")), FixedContext(), replay = replay).toList()
+        assertEquals(listOf("open_app Settings", "tap Network & internet"), phone.done)
+        // One model call: it saw both steps and their results, and the note that says what ATOM did.
+        val sent = engine.requests.first().messages
+        assertEquals(2, sent.count { it.role == Role.Tool })
+        assertTrue(sent.last().text.contains("ATOM repeated steps that worked"), sent.last().text)
+        assertEquals(2, events.count { it is AgentEvent.ToolFinished })
+        assertEquals("Done.", events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
+    @Test
+    fun theModelTakesOverAtTheFirstStepThatDoesNotWork() = runTest {
+        val phone = Phone(failTapOn = "Network & internet")
+        val engine = answers(4)
+        val replay = assertNotNull(Replay.of(listOf("open the app Settings", "tap \"Network & internet\"", "tap \"Internet\"")))
+        Agent(engine, phone.registry(), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("open settings and tap internet")), FixedContext(), replay = replay).toList()
+        // The third step never ran: the second failed, and the model was told so.
+        assertEquals(listOf("open_app Settings", "tap Network & internet"), phone.done)
+        val note = engine.requests.first().messages.last().text
+        assertTrue("did not work" in note && "stopped there" in note.lowercase(), note)
+    }
+
+    @Test
+    fun theStepsAfterTheReplayGoToTheModel() {
+        val r = assertNotNull(Replay.of(listOf("open the app Notes", "tap \"New note\"", "type the text")))
+        assertEquals(listOf("type the text"), r.rest)
+        val note = Replay.note(listOf("open the app Notes", "tap \"New note\""), 2, r.rest)
+        assertTrue("Last time the steps went on: type the text" in note, note)
+    }
+
+    @Test
+    fun anAnswerDoesNotRepeatTheAppsOwnNotes() {
+        val echoed = "Network & internet is open.\n\n[Current time: 09:00]\n\n[Steps that worked for a similar request before: open the app Settings. Use them as a guide.]"
+        assertEquals("Network & internet is open.", atom.core.agent.AppNotes.stripEchoes(echoed))
+        assertEquals("Sure [this] stays.", atom.core.agent.AppNotes.stripEchoes("Sure [this] stays."))
+        // Nothing but a note: left as it is rather than an empty answer.
+        assertEquals("[Current time: 09:00]", atom.core.agent.AppNotes.stripEchoes("[Current time: 09:00]"))
+    }
+
+    @Test
+    fun whenEveryLearnedStepRanTheModelIsToldToAnswer() {
+        val all = Replay.note(listOf("open the app Settings", "tap \"Network & internet\""), 2)
+        assertTrue("all the steps" in all && "answer now" in all && "Go on" !in all, all)
+        val more = Replay.note(listOf("open the app Notes", "tap \"New note\""), 2, listOf("type the text"))
+        assertTrue("Go on" in more && "answer now" !in more, more)
+        val failed = Replay.note(listOf("open the app Notes", "tap \"New note\" (this one did not work)"), 2)
+        assertTrue("Go on" in failed && "answer now" !in failed, failed)
+    }
+}

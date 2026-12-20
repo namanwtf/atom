@@ -43,9 +43,12 @@ object TapPointer {
 
     /** Shows the pointer on the element and waits until it got there; no-op while nobody listens. */
     suspend fun aimAt(left: Int, top: Int, right: Int, bottom: Int, label: String?) {
-        val lead = leadMs
+        // A spoken request does not wait for the pointer's glide: it shows where ATOM taps, barely pausing.
+        val lead = if (PhonePace.quick) minOf(leadMs, QUICK_LEAD_MS) else leadMs
         if (lead <= 0) return
         _aim.value = Aim(left, top, right, bottom, label?.trim()?.takeIf { it.isNotEmpty() }, synchronized(this) { ++seq })
         delay(lead)
     }
+
+    private const val QUICK_LEAD_MS = 120L
 }

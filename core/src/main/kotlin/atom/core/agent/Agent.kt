@@ -291,6 +291,12 @@ class Agent(
          * the run: no tool events, hidden from the transcript.
          */
         preloaded: Pair<ToolCall, ToolResult>? = null,
+        /**
+         * Steps that worked for this request before ([Replay]): run in order before the model's first call, each
+         * through the same gate and checks as a step the model chose, until one fails or is not seen to work. They are
+         * ordinary steps of the run (shown, kept, checked); the model then goes on from where they left the phone.
+         */
+        replay: Replay? = null,
     ): Flow<AgentEvent> = flow {
         val state = RunState(history)
         // A subagent shares its parent's record of what was read, and judges recipients by the parent user's words:
@@ -315,6 +321,7 @@ class Agent(
             append(state, ChatMessage.assistant("", listOf(call)), MessageInfo(internal = true))
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = 0, internal = true))
         }
+        replay?.let { replaySteps(state, it, ctx, control, trust, checks) }
 
         for (step in 1..config.maxSteps) {
             control.checkpoint()
@@ -402,6 +409,11 @@ class Agent(
                         // The premature answer stays with the model but is hidden from the user; the run goes on.
                         record(state, turn, internal = true)
                         append(state, ChatMessage.user(Verification.nudge(f.why)).copy(midTurn = true), MessageInfo(internal = true))
+                        continue
+                    }
+                    is Finish.Continue -> {
+                        record(state, turn, internal = true)
+                        append(state, ChatMessage.user(f.note).copy(midTurn = true), MessageInfo(internal = true))
                         continue
                     }
                     is Finish.Final -> {
@@ -496,6 +508,43 @@ class Agent(
         )
     }
 
+    /**
+     * Runs [replay]'s steps without a model call: each is an assistant turn with one call and its result, as if the
+     * model had made it, so the conversation reads the same either way. Stops at the first step that fails, is not
+     * seen to work, or names a tool this run does not have; then tells the model what was done and that it goes on.
+     */
+    private suspend fun FlowCollector<AgentEvent>.replaySteps(
+        state: RunState,
+        replay: Replay,
+        ctx: ToolContext,
+        control: RunControl,
+        trust: RunTrust,
+        checks: Checks,
+    ) {
+        val done = ArrayList<String>()
+        for ((call, label) in replay.steps) {
+            if (tools[call.name] == null) break
+            control.checkpoint()
+            append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
+            emit(AgentEvent.ToolStarted(call))
+            val started = System.nanoTime()
+            val result = execute(call, ctx, control, trust)
+            trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
+            val duration = (System.nanoTime() - started) / 1_000_000
+            emit(AgentEvent.ToolFinished(call, result, duration))
+            checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
+            append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
+            if (!Replay.worked(result)) {
+                done += "$label (this one did not work)"
+                break
+            }
+            done += label
+        }
+        if (done.isEmpty()) return
+        // What came next last time: the steps not replayed (after a failed one, that one is retried by the model).
+        append(state, ChatMessage.user(replay.noteAfter(done)).copy(midTurn = true), MessageInfo(internal = true))
+    }
+
     /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
     private fun checkInDue(step: Int): Boolean =
         config.checkInEvery > 0 && step % config.checkInEvery == 0 && step < config.maxSteps
@@ -534,11 +583,17 @@ class Agent(
 
         /** What that check said; it still counts while no new action came after it. */
         var lastCheck: TaskVerdict? = null
+
+        /** The model was already sent back once for ending on a step it only announced ([PendingStep]). */
+        var announced = false
     }
 
     private sealed interface Finish {
         /** Send the model back to check and retry; [why] says what is unconfirmed. */
         data class Again(val why: String) : Finish
+
+        /** Send the model back with [note] as it stands: its answer only announced the next step. */
+        data class Continue(val note: String) : Finish
 
         /** The answer to end with (a plain note added when it claims more than was checked) and the verdict. */
         data class Final(val text: String, val verdict: TaskVerdict?) : Finish
@@ -553,12 +608,18 @@ class Agent(
     private suspend fun FlowCollector<AgentEvent>.finish(
         state: RunState,
         checks: Checks,
-        answer: String,
+        raw: String,
         specs: List<ToolSpec>,
         control: RunControl,
         canRetry: Boolean,
         mayCheck: Boolean,
     ): Finish {
+        // The app's own notes on the request (time, learned steps) never end up in what the user reads.
+        val answer = AppNotes.stripEchoes(raw)
+        if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.announced(answer)) {
+            checks.announced = true
+            return Finish.Continue(PendingStep.NOTE)
+        }
         val policy = config.verify
         if (!policy.enabled || !checks.ledger.acted) return Finish.Final(answer, null)
         val retry = canRetry && checks.nudges < policy.maxNudges

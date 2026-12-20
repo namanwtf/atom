@@ -68,6 +68,6 @@ internal object AccessibilityGuard {
         val current = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, AccessibilityList.withComponent(current, component))
         Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-        env.log("Re-enabled Atom's accessibility service (attempt ${budget.used})")
+        env.log("Re-enabled ATOM's accessibility service (attempt ${budget.used})")
     }
 }

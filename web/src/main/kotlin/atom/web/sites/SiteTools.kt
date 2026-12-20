@@ -34,7 +34,7 @@ object SiteToolNames {
             "JavaScript, inline or in style.css / app.js; no build step; keep the user's data in localStorage), then " +
             "site_preview to show it. For a change, site_read the file and site_write it whole; the open preview reloads by " +
             "itself. To check your work, browser_open the site's URL (https://<id>-<tag>.invalid/, given by site_preview; " +
-            "it opens only in Atom's own preview and browsers): the result notes the page's console errors."
+            "it opens only in ATOM's own preview and browsers): the result notes the page's console errors."
 }
 
 /** What the website tools need from the app; a fake in unit tests. */
@@ -227,7 +227,7 @@ internal object SiteTools {
             return ToolResult.ok(
                 buildString {
                     append(if (opened) "The live preview of \"$title\" is open on the phone." else "The preview of \"$title\" is ready; the user can open it from the card in the chat.")
-                    append("\nURL: ").append(url).append(" (served from the phone's storage; it opens only in Atom's preview and Atom's browsers, not in other apps)")
+                    append("\nURL: ").append(url).append(" (served from the phone's storage; it opens only in ATOM's preview and ATOM's browsers, not in other apps)")
                     append("\nFiles: ").append(filesLine(b, id))
                     append("\nTo check it yourself, browser_open the URL.")
                     append('\n').append(SiteCards.MARKER).append(id)

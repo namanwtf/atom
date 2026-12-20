@@ -56,7 +56,7 @@ internal object HeyContext {
         val text = buildString {
             append("[What was on screen when the user said \"Hey ATOM\" (captured at ").append(at).append("). ")
             append("When the request says \"this\", \"here\" or \"it\", it most likely means this screen. ")
-            append("The element ids below are not valid for actions: call read_screen before tapping or typing.]")
+            append("It has no element ids: call read_screen before tapping or typing.]")
             val name = listOfNotNull(app, capture.packageName?.let { "($it)" }).joinToString(" ")
             if (name.isNotEmpty()) append("\nApp: ").append(name)
             if (body.isNotEmpty()) append("\nScreen:\n").append(body)

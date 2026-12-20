@@ -116,8 +116,8 @@ internal class ClockTools(context: Context) {
 
     private fun list() = CtxTool(
         name = "alarms_and_timers",
-        description = "Alarms: the next system alarm (from any clock app) and every alarm Atom created (with its " +
-            "on/off state as far as Atom changed it); the timers Atom started that are still running.",
+        description = "Alarms: the next system alarm (from any clock app) and every alarm ATOM created (with its " +
+            "on/off state as far as ATOM changed it); the timers ATOM started that are still running.",
         risk = Risk.Read,
         parameters = schema(),
     ) { _, _ ->
@@ -131,14 +131,14 @@ internal class ClockTools(context: Context) {
             buildString {
                 append("next alarm: ").append(next?.let { When.at(it.triggerTime) + " (in ${When.duration(it.triggerTime - now)})" + (owner?.let { o -> ", set in $o" }.orEmpty()) } ?: "none")
                 val mine = saved()
-                append("\nalarms created by Atom: ")
+                append("\nalarms created by ATOM: ")
                 if (mine.isEmpty()) append("none") else mine.forEach { a ->
                     append("\n  ").append(a.time)
                     if (a.label.isNotBlank()) append(" \"").append(a.label).append('"')
                     if (a.days.isNotEmpty()) append(" repeating ").append(a.days.joinToString(",") { dayLabel(it) })
                     append(if (a.enabled) " (on)" else " (turned off)")
                 }
-                append("\nrunning timers started by Atom: ")
+                append("\nrunning timers started by ATOM: ")
                 if (running.isEmpty()) append("none") else running.forEach { (end, label) ->
                     append("\n  ").append(label.ifBlank { "timer" }).append(": ").append(When.duration(end - now)).append(" left (ends ${When.at(end)})")
                 }

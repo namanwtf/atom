@@ -3333,9 +3333,90 @@ def s_picture_text(res):
     res.check(app_alive(), "app alive")
 
 
+def s_spoken_quick(res):
+    """zz. A spoken phone task at the quick pace: said to "Hey ATOM" (a Voice run), each phone action returns the
+    screen after it, so the model reads the screen on its own at most once, the task gets done and is timed.
+    Settings > Network & internet needs the screen (no one-step action opens it)."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
+    call("learned_clear")  # no steps learned in another scenario
+    fresh_settings()
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    out = hey_overlay("wake")
+    if not res.check("shown=true" in out, f"wake word: the overlay takes it ({out})"):
+        return
+    time.sleep(2)
+    known = run_ids()
+    started = time.time()
+    # Needs the screen: no one-step action does this, so the model works Settings by hand.
+    hey_overlay("final", text="Open the Settings app and tap Network & internet")
+    run, _ = wait_voice_run(known, timeout=600)
+    took = int(time.time() - started)
+    if not res.check(run is not None, "a Voice run started"):
+        hey_overlay("close")
+        return
+    res.tools = names(run)
+    calls = run.get("toolCalls", [])
+    res.notes.append(f"spoken task took {took}s with {len(calls)} tool calls: " +
+                     ", ".join(f"{c['name']}({c.get('durationMs')}ms)" for c in calls))
+    res.check(not run["active"], f"run ended ({run['phase']})")
+    actions = [c for c in calls if c["name"] in ("tap", "open_app", "scroll", "swipe", "global_action", "type_text")]
+    res.check(bool(actions), "it worked the phone")
+    with_screen = [c for c in actions if "The screen now" in (c.get("result") or "")]
+    res.check(bool(with_screen), f"actions return the screen after them ({len(with_screen)} of {len(actions)})")
+    reads = sum(1 for c in calls if c["name"] == "read_screen")
+    res.check(reads <= 1, f"read_screen at most once on its own ({reads})")
+    shown_ok, shown = network_page_shown()
+    if not shown_ok:
+        res.notes.append("on screen: " + " | ".join(shown[:12]))
+    res.check(shown_ok, "Settings shows Network & internet")
+    log(f"  answer: {answer(run)[:200]!r}")
+    res.check(bool(answer(run)), "a spoken answer")
+    hey_overlay("close")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
+def s_learned_replay(res):
+    """r2. Learned steps replayed: with steps learned for the Settings tap task, the same request again opens Settings
+    and taps Network & internet without asking the model for each step (the tap names the element by its text, no
+    read_screen first), and the model only finishes. Timed."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    call("learned_clear")
+    log("  " + call("learned_seed_settings", TAP_PROMPT))
+    fresh_settings()
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    started = time.time()
+    run = agent_task(res, TAP_PROMPT, TASK_PART_S, must_finish=False)
+    took = int(time.time() - started)
+    call("learned_clear")  # the seeded steps must not steer a later scenario
+    if run is None:
+        return
+    calls = run.get("toolCalls", [])
+    res.notes.append(f"replayed task took {took}s with {len(calls)} tool calls: " +
+                     ", ".join(f"{c['name']}({c.get('durationMs')}ms)" for c in calls))
+    first = [c["name"] for c in calls[:2]]
+    res.check(first == ["open_app", "tap"], f"the first two steps are the learned ones ({first})")
+    tap = calls[1] if len(calls) > 1 else {}
+    res.check('"Network & internet"' in (tap.get("args") or ""),
+              "the tap names the element by its text (no read_screen before it)")
+    reads_before = [c for c in calls[:2] if c["name"] == "read_screen"]
+    res.check(not reads_before, "no read_screen before the replayed steps")
+    shown_ok, shown = network_page_shown()
+    if not shown_ok:
+        res.notes.append("on screen: " + " | ".join(shown[:12]))
+    res.check(shown_ok, "Settings shows Network & internet")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_learned_steps(res):
     """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
-    steps, and its own button forgets just that one."""
+    steps (marked when it failed last time), and its own button forgets just that one."""
     log("  " + call("learned_seed"))
     before = call("learned")
     res.notes.append("kept: " + before[:200])
@@ -3349,15 +3430,23 @@ def s_learned_steps(res):
             break
         sh("input swipe 540 1800 540 700 300")
         time.sleep(1.5)
+    if row and row[3] > 1500:
+        # Found at the bottom edge: bring it up so its summary and button are on screen too.
+        sh("input swipe 540 1500 540 900 400")
+        time.sleep(1.5)
+        row = find("^E2E open Clock and start a timer$") or row
     shot(f"e2e_{res.key}_learned")
     if not res.check(row is not None, "Settings > Advanced lists it by its request"):
+        call("learned_clear")
         return
     shown = on_screen()
     res.check(any("Clock" in s and "Timer" in s for s in shown), "with its app and steps")
+    res.check(any("Did not work last time" in s for s in shown), "steps that failed last time are marked")
     # The forget button sits on the same row: the button whose middle is level with the row's.
     top, bottom = row[1], row[3]
     buttons = [b for c, t, d, b in ui_nodes() if b and d == "Forget these steps" and b[1] <= (top + bottom) // 2 + 120 and b[3] >= top - 120]
     if not res.check(bool(buttons), "it has its own Forget button"):
+        call("learned_clear")  # the made-up routine must not steer a later scenario
         return
     tap_bounds(buttons[0])
     time.sleep(2)
@@ -3560,7 +3649,9 @@ SCENARIOS = [
     ("zt", "Take photo from the + menu: the camera opens, the photo comes back attached", s_chat_camera, False),
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
+    ("r2", "Learned steps replayed: the same request runs the steps that worked, without the model for each", s_learned_replay, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
+    ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3637,7 +3728,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 

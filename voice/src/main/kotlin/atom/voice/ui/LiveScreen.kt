@@ -153,7 +153,7 @@ fun LiveScreen(nav: FeatureNav, autostart: Boolean) {
                 }
                 LiveState.Connecting -> Text(stringResource(R.string.live_connecting), style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
                 is LiveState.Ended -> {
-                    Text(endText(s), style = MaterialTheme.typography.bodyLarge, color = if (s.reason == LiveEnd.Stopped || s.reason == LiveEnd.TimeUp) c.onSurface else c.error)
+                    Text(endText(s), style = MaterialTheme.typography.bodyLarge, color = if (s.reason.normal) c.onSurface else c.error)
                     if (s.reason == LiveEnd.NoKey || s.reason == LiveEnd.NoModel) {
                         CompactButton(stringResource(R.string.live_open_settings), onClick = { nav.open(VoiceRoutes.SETTINGS) }, primary = false)
                     }
@@ -210,6 +210,7 @@ private fun Status(s: LiveState.On) {
 private fun endText(s: LiveState.Ended): String = when (s.reason) {
     LiveEnd.Stopped -> stringResource(R.string.live_end_stopped)
     LiveEnd.TimeUp -> stringResource(R.string.live_end_time)
+    LiveEnd.Quiet -> stringResource(R.string.live_end_quiet)
     LiveEnd.NoKey -> stringResource(R.string.live_end_no_key)
     LiveEnd.NoMic -> stringResource(R.string.live_end_no_mic)
     LiveEnd.NoModel -> stringResource(R.string.live_end_no_model)

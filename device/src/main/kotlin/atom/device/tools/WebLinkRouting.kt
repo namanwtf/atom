@@ -36,12 +36,12 @@ object WebLinkRouting {
     }
 
     const val SITE_REFUSAL =
-        "Not opened: this is the address of one of the user's own sites, which only Atom can open; another app would " +
-            "never reach it. Show it with site_preview, or open it in Atom's agent browser with browser_open."
+        "Not opened: this is the address of one of the user's own sites, which only ATOM can open; another app would " +
+            "never reach it. Show it with site_preview, or open it in ATOM's agent browser with browser_open."
 
     const val WEB_PAGE_REFUSAL =
-        "Not opened: open_url would hand this web page to another app outside Atom (the user's external browser). " +
-            "To read, search, summarize or browse a website, use Atom's built-in agent browser (browser_open, which " +
+        "Not opened: open_url would hand this web page to another app outside ATOM (the user's external browser). " +
+            "To read, search, summarize or browse a website, use ATOM's built-in agent browser (browser_open, which " +
             "the user can watch live in the chat and take over) or web_search / read_page. Only if the user asked to " +
             "open it in their own browser or in a specific app, call open_url again with external=true."
 
@@ -59,6 +59,6 @@ object WebLinkRouting {
     }
 
     const val BUILT_IN_BROWSER_HINT =
-        "\"Agent browser\" (also \"Atom browser\" or \"built-in browser\") is not an installed app: it is Atom's own " +
+        "\"Agent browser\" (also \"ATOM browser\" or \"built-in browser\") is not an installed app: it is ATOM's own " +
             "browser. Use browser_open with the address or search terms; the user watches it live in the chat."
 }

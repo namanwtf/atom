@@ -93,4 +93,10 @@ class MarkdownSpeechTest {
         assertTrue(chunks.all { it.length <= 100 })
         assertEquals(200, chunks.sumOf { it.split(' ').size })
     }
+
+    @Test
+    fun theAppNameIsSaidAsAWord() {
+        assertEquals("Hi, I'm Atom. Atom's Live is on.", MarkdownSpeech.speakName("Hi, I'm ATOM. ATOM's Live is on."))
+        assertEquals("ATOMIC stays", MarkdownSpeech.speakName("ATOMIC stays"))
+    }
 }

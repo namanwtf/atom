@@ -124,7 +124,7 @@ internal object BrowserTools {
 
     private class Open(c: Context, g: () -> String?) : Step(
         c, BrowserToolNames.OPEN,
-        "Open a URL or search in Atom's built-in agent browser (also called the Atom browser): Atom's own browser for reading " +
+        "Open a URL or search in ATOM's built-in agent browser (also called the ATOM browser): ATOM's own browser for reading " +
             "and acting on web pages, with a live preview in the chat that the user can watch and take over. Use it whenever the " +
             "user asks for the agent browser or to browse, open or look at a website, and for pages that need JavaScript, sign-in, " +
             "clicking or forms. Shares logins with the user's browser. Returns a text summary; then browser_extract / browser_find / " +

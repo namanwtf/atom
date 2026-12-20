@@ -252,7 +252,7 @@ object ReportCollector {
             val t = tag.find(line)?.groupValues?.get(1).orEmpty()
             t.startsWith("atom", ignoreCase = true) || t == "AndroidRuntime"
         }.takeLast(ProblemReport.MAX_LOG_LINES)
-        return atom to if (atom.isEmpty()) "${entries.size} entries readable, none from Atom's tags" else null
+        return atom to if (atom.isEmpty()) "${entries.size} entries readable, none from ATOM's tags" else null
     }
 
     /**

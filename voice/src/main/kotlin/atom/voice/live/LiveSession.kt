@@ -46,7 +46,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
 
     suspend fun run(): LiveState.Ended {
         if (!Live.running) return LiveState.Ended(LiveEnd.Stopped) // stopped before it began
-        Live.stopper = { end.complete(LiveState.Ended(LiveEnd.Stopped)) }
+        Live.stopper = { reason -> end.complete(LiveState.Ended(reason)) }
         try {
             return session()
         } finally {
@@ -218,6 +218,13 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             var lastSent = 0L
             var camera = false
             while (true) {
+                // Muted and no phone action under way: nobody can ask anything about the screen, so no pictures are
+                // taken (each one costs a screen capture and a send). The next one after unmuting goes out in full.
+                if (Live.muted && (Live.state.value as? LiveState.On)?.doing == null) {
+                    last = 0
+                    delay(FRAME_MS)
+                    continue
+                }
                 // The camera view, when the user opened it, stands in for the screen; the model is told of each switch.
                 val cam = LiveCamera.frame()
                 if ((cam != null) != camera) {
@@ -386,8 +393,9 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             - If you did not catch something, ask again briefly.
 
             How to act:
-            - Use read_screen to get the elements on screen and their ids, then tap, type_text, scroll or swipe by
-              id. Look at the latest screen picture to check that an action worked before moving on.
+            - Use read_screen once to get the elements on screen and their ids, then tap, type_text, scroll or swipe
+              by id. Each phone action returns the screen as it is after it, with fresh ids, so go straight on to the
+              next step; call read_screen again only when a result says the screen was not read.
             - Do what the user asked and nothing more. Never send, post, buy or delete anything the user did not ask
               for in this session.
             - Some steps are the user's to do: paying, typing a password, confirming a purchase, anything an action

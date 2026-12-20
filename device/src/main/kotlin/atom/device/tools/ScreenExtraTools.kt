@@ -167,7 +167,7 @@ internal class ScreenExtraTools(private val context: Context) {
             if (panel == "hotspot" && env.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))) {
                 return@SimpleTool ToolResult.ok("This phone has no direct hotspot page; opened network settings instead.")
             }
-            return@SimpleTool ToolResult.error("This phone has no $panel page Atom can open.")
+            return@SimpleTool ToolResult.error("This phone has no $panel page ATOM can open.")
         }
         val svc = Accessibility.service ?: return@SimpleTool ToolResult.ok("Opened $panel (accessibility is off, so it was not checked).")
         UiController.outcome(svc, "Opened $panel")
@@ -206,7 +206,7 @@ internal class ScreenExtraTools(private val context: Context) {
         val svc = Accessibility.service
         val started = System.currentTimeMillis()
         if (svc == null) {
-            if (pkg == null) return@SimpleTool ToolResult.error("Waiting for text needs Atom's accessibility service.")
+            if (pkg == null) return@SimpleTool ToolResult.error("Waiting for text needs ATOM's accessibility service.")
             val sh = DeviceEnv(app).privileged() ?: return@SimpleTool ToolResult.error(UiController.NOT_CONNECTED)
             val found = withTimeoutOrNull(timeoutMs) {
                 while (!sh.run("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", 5_000).stdout.contains(pkg)) delay(1_000)

@@ -61,6 +61,11 @@ class AudioChatController(
     private val turnContext: (suspend () -> atom.ui.feature.TurnContext?)? = null,
     /** Live: keep listening while ATOM works, so the user can talk over it ([AudioChatMachine]). */
     private val listenWhileWorking: Boolean = false,
+    /**
+     * Live: the longest pause in speech before the words go to ATOM, shorter than the setting's when set. Words
+     * that come after it still reach the run, since Live keeps listening while ATOM works.
+     */
+    private val maxPauseMs: Long? = null,
 ) {
     private val config get() = Speech.config.value
     private var machine = AudioChatMachine(
@@ -220,7 +225,11 @@ class AudioChatController(
         }
         val handsFree = machine.handsFree
         val options = VoiceInputOptions(
-            pauseMs = if (handsFree) EndpointDetector.pauseFor(config.autoSendPause, handsFree = true) else null,
+            pauseMs = if (handsFree) {
+                EndpointDetector.pauseFor(config.autoSendPause, handsFree = true)?.let { p -> maxPauseMs?.let { minOf(p, it) } ?: p }
+            } else {
+                null
+            },
             noSpeechTimeoutMs = noSpeechTimeoutMs,
         )
         voice.start(options) { result ->

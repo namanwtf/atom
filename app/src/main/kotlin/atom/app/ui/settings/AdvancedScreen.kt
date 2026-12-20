@@ -168,7 +168,10 @@ private fun LearnedStepsRow() {
         list.orEmpty().forEach { r ->
             AtomRow(
                 title = LearnedSteps.title(r),
-                summary = stringResource(R.string.adv_learned_item, r.apps.joinToString(", "), r.steps.joinToString(" → ")),
+                summary = stringResource(R.string.adv_learned_item, r.apps.joinToString(", "), r.steps.joinToString(" → ")).let {
+                    // Steps that failed last time are dropped if they fail again; the user sees which ones.
+                    if (r.misses > 0) stringResource(R.string.adv_learned_missed, it) else it
+                },
                 end = {
                     IconButton(
                         onClick = {
