@@ -48,7 +48,9 @@ object PlainQuestion {
 
     private fun refusing(inner: Tool): Tool = if (inner is PerCallRisk) RefusingPerCall(inner) else Refusing(inner)
 
+    /** Never touches the phone, so it takes no phone control and its refusal is no failed phone step in the checks. */
     private open class Refusing(private val inner: Tool) : Tool by inner {
+        override val usesPhoneUi: Boolean get() = false
         override fun usesPhoneUiFor(args: JsonObject): Boolean = false
         override val needsUnlockedScreen: Boolean get() = false
         override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult = ToolResult.error(REFUSAL)

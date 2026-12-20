@@ -71,11 +71,20 @@ class PlainQuestionTest {
         assertTrue(refused.isError)
         assertEquals(PlainQuestion.REFUSAL, refused.text)
         assertEquals(0, tap.runs)
+        assertFalse(guarded.getValue("tap").usesPhoneUi)
         assertFalse(guarded.getValue("tap").usesPhoneUiFor(JsonObject(emptyMap())))
         assertFalse(guarded.getValue("tap").needsUnlockedScreen)
 
         assertIs<PerCallRisk>(guarded.getValue("type_text"))
         assertTrue(guarded.getValue("type_text").run(JsonObject(emptyMap()), ctx).isError)
+    }
+
+    @Test
+    fun aRefusalIsNoFailedPhoneStep() {
+        val ledger = atom.core.agent.ActionLedger()
+        val tap = PlainQuestion.guard(listOf(Fake("tap", phone = true))).single()
+        ledger.record("tap", tap, ToolResult.error(PlainQuestion.REFUSAL))
+        assertTrue(ledger.open().isEmpty())
     }
 
     private open class Fake(name: String, private val phone: Boolean) : Tool {
