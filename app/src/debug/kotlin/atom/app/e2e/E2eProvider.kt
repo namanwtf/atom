@@ -332,6 +332,25 @@ class E2eProvider : ContentProvider() {
                 }
                 "seeded"
             }
+            // Steps learned for "Open Settings and search for Battery", kept with a blank for what was searched, so a
+            // request of the same shape with another word runs them with that word filled in ("learned_seed_blank").
+            "learned_seed_blank" -> {
+                val file = atom.app.agent.LearnedSteps.file(ctx)
+                val request = "Open Settings and search for Battery"
+                val r = atom.app.agent.LearnedSteps.Routine(
+                    words = atom.app.agent.LearnedSteps.words(request),
+                    apps = listOf("Settings"),
+                    steps = listOf("open the app Settings", "tap \"Search settings\"", "type the text"),
+                    savedAt = System.currentTimeMillis(),
+                    request = request,
+                    template = "Open Settings and search for {1}",
+                    filled = listOf("open the app Settings", "tap \"Search settings\"", "type {1}"),
+                )
+                synchronized(atom.app.agent.LearnedSteps.lock) {
+                    atom.app.agent.LearnedSteps.save(file, atom.app.agent.LearnedSteps.add(atom.app.agent.LearnedSteps.load(file), r))
+                }
+                "seeded"
+            }
             // Forgets every learned routine, so a scenario starts without hints another one left.
             "learned_clear" -> {
                 atom.app.agent.LearnedSteps.clear(ctx)

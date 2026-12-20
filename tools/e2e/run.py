@@ -3414,6 +3414,36 @@ def s_learned_replay(res):
     res.check(app_alive(), "app alive")
 
 
+def s_learned_blank(res):
+    """r3. Muscle memory: steps learned for "Open Settings and search for Battery" run again for "... search for
+    Display", with Display typed where Battery was, without asking the model for each step. Timed."""
+    if not res.check(ensure_accessibility(), "phone control connected"):
+        return
+    call("learned_clear")
+    log("  " + call("learned_seed_blank"))
+    fresh_settings()
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    started = time.time()
+    run = agent_task(res, "Open Settings and search for Display", TASK_PART_S, must_finish=False)
+    took = int(time.time() - started)
+    call("learned_clear")  # the seeded steps must not steer a later scenario
+    if run is None:
+        return
+    calls = run.get("toolCalls", [])
+    res.notes.append(f"replayed task took {took}s with {len(calls)} tool calls: " +
+                     ", ".join(f"{c['name']}({c.get('durationMs')}ms)" for c in calls))
+    first = [c["name"] for c in calls[:3]]
+    res.check(first == ["open_app", "tap", "type_text"], f"the first three steps are the learned ones ({first})")
+    typed = calls[2] if len(calls) > 2 else {}
+    res.check('"Display"' in (typed.get("args") or ""), "the new word is typed where the old one was")
+    res.check("Battery" not in json.dumps(calls), "the old word is not used")
+    words = screen_words()
+    res.check("display" in words, "Settings shows the search for Display")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_learned_steps(res):
     """zy. Learned steps in Settings, no model: a routine ATOM kept shows in Advanced with its request, apps and
     steps (marked when it failed last time), and its own button forgets just that one."""
@@ -3650,6 +3680,7 @@ SCENARIOS = [
     ("zu", "Today across apps: work app and mail listed, the model writes what needs you", s_today_apps, True),
     ("zx", "Read text in pictures: switched on, a picture's words read on the phone with their place", s_picture_text, True),
     ("r2", "Learned steps replayed: the same request runs the steps that worked, without the model for each", s_learned_replay, True),
+    ("r3", "Muscle memory: a request of the same shape runs the learned steps with the new word filled in", s_learned_blank, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
