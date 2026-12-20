@@ -139,9 +139,11 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
         fun handles(intent: Intent) = runCatching { pm.queryIntentActivities(intent, 0).any { it.activityInfo.packageName == pkg } }.getOrDefault(false)
         return when {
             handles(Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)) ->
-                " To add a new contact, add_contact fills in the form and saves it in one step (in the messages group)."
+                " To add a new contact here, call add_contact now with the name and number instead of tapping: it fills in " +
+                    "this app's form and saves it in one step (in the messages group)."
             handles(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))) ->
-                " To write an email, compose_email opens a filled-in draft in one step (in the messages group)."
+                " To write an email here, call compose_email now instead of tapping: it opens a filled-in draft in one " +
+                    "step (in the messages group)."
             else -> ""
         }
     }
