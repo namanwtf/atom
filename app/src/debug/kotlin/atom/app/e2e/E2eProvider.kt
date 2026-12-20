@@ -201,6 +201,29 @@ class E2eProvider : ContentProvider() {
                     (if (r.isError) "error: " else "ok: ") + r.text.take(if (name == "read_screen") 3_000 else 600)
                 }
             }
+            // ATOM's AI for other apps (Cosmos Link), driven through the real bound service: --arg '{"op": "clear"}'
+            // forgets every decision, pending question and log row; '{"op": "call", "request": "<JSON-RPC>"}' binds
+            // CosmosLinkService like an outside app and sends the request with ATOM itself as the caller (the adb
+            // shell's identity is set aside, so the service reads ATOM's own package and key); '{"op": "log"}' gives
+            // the call log, newest first. The call and log answers are base64 of their JSON.
+            "cosmos_self" -> {
+                val spec = JSONObject(arg ?: "{}")
+                when (spec.optString("op")) {
+                    "clear" -> {
+                        ctx.getSharedPreferences("atom4_link", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+                        "cleared"
+                    }
+                    // JSON answers come back in base64: `content call` prints the result cut at its first comma.
+                    "log" -> b64(
+                        kotlinx.serialization.json.Json.encodeToString(
+                            kotlinx.serialization.builtins.ListSerializer(atom.app.link.LinkCallers.Row.serializer()),
+                            atom.app.link.LinkCallers.log(ctx),
+                        ),
+                    )
+                    "call" -> b64(cosmosCall(ctx, spec.optString("request")))
+                    else -> error("op is clear, call or log")
+                }
+            }
             // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening stays off,
             // listening while charging stays on: the defaults).
             "hey_atom" -> {
@@ -483,6 +506,38 @@ class E2eProvider : ContentProvider() {
             }
             else -> "unknown event $event"
         } + " stage=${overlay.stageName}"
+    }
+
+    private fun b64(text: String): String =
+        android.util.Base64.encodeToString(text.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+
+    /** Binds ATOM's Cosmos Link service the way another app does and sends [request] with ATOM as the calling app. */
+    private fun cosmosCall(ctx: android.content.Context, request: String): String {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var service: io.github.namanwtf.cosmos.ICosmosProvider? = null
+        val connection = object : android.content.ServiceConnection {
+            override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
+                service = io.github.namanwtf.cosmos.ICosmosProvider.Stub.asInterface(binder)
+                latch.countDown()
+            }
+
+            override fun onServiceDisconnected(name: android.content.ComponentName?) {}
+        }
+        val intent = Intent("io.github.namanwtf.cosmos.action.LINK").setPackage(ctx.packageName)
+        if (!ctx.bindService(intent, connection, android.content.Context.BIND_AUTO_CREATE)) return "error: not bound"
+        try {
+            if (!latch.await(10, java.util.concurrent.TimeUnit.SECONDS)) return "error: bind timed out"
+            val provider = service ?: return "error: no service"
+            // Inside this provider call the caller is the adb shell; set that aside so the service reads ATOM's own UID.
+            val token = Binder.clearCallingIdentity()
+            try {
+                return provider.call(request).orEmpty()
+            } finally {
+                Binder.restoreCallingIdentity(token)
+            }
+        } finally {
+            runCatching { ctx.unbindService(connection) }
+        }
     }
 
     private fun heyOverlayState(): JSONObject {

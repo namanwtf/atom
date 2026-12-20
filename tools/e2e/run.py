@@ -3612,6 +3612,195 @@ def s_phone_call(res):
 
 SETUP = {}
 
+# ------------------------------------------------------------------ Cosmos Link: ATOM's AI for other apps, Engram
+
+LINK_ACTIVITY = "atom.app.link.LinkApprovalActivity"
+COSMOS_NOTE = {"id": "n1", "kind": "note", "text": "Flight IndiGo 6E-512 to Pune on Friday at 9:40", "time": 0}
+
+
+def cosmos(request):
+    """One JSON-RPC request to ATOM's Cosmos Link service, sent through the real bound service with ATOM as the caller."""
+    import base64
+
+    out = call("cosmos_self", json.dumps({"op": "call", "request": json.dumps(request)}))
+    try:
+        return json.loads(base64.b64decode(out).decode())
+    except Exception:  # an "error: ..." line from the hook, or a crash
+        return {"raw": out}
+
+
+def cosmos_log():
+    import base64
+
+    out = call("cosmos_self", json.dumps({"op": "log"}))
+    try:
+        return json.loads(base64.b64decode(out).decode())
+    except Exception:
+        return []
+
+
+def cosmos_generate():
+    return cosmos({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"v": 1, "name": "ai.generate", "arguments": {
+        "v": 1, "task": "answer", "instructions": "Answer in one short sentence from the notes and cite the note id.",
+        "question": "When is my flight?", "data": [COSMOS_NOTE], "privacy": "allow_cloud",
+        "deadline_ms": 60000, "max_output_chars": 300}}})
+
+
+def cosmos_code(reply):
+    return ((reply or {}).get("error") or {}).get("code")
+
+
+def link_dialog(action):
+    sh(f"am start -n {PKG}/{LINK_ACTIVITY} -a {action}")
+    time.sleep(3)
+
+
+def s_cosmos_ai(res):
+    """ck. ATOM's AI for other apps, through the real service: an app that has not been allowed is asked about in ATOM;
+    "Don't allow" refuses it, "Allow" lets it ask a question about a note it sends and get an answer naming the note;
+    the Activity list shows the call (never its text); switched off in the list, the app is refused again."""
+    call("cosmos_self", json.dumps({"op": "clear"}))
+    info = cosmos({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"v": 1}})
+    res.notes.append(f"initialize: {json.dumps(info)[:200]}")
+    res.check(((info.get("result") or {}).get("serverInfo") or {}).get("name") == "atom", "the service answers initialize as atom")
+    first = cosmos_generate()
+    res.notes.append(f"before any decision: {json.dumps(first)[:240]}")
+    if not res.check(cosmos_code(first) == -32003, "an app not yet allowed must wait for the person (approval_required)"):
+        return
+
+    # Refused first.
+    link_dialog("atom.app.action.ALLOW_AI_FOR_APP")
+    shot(f"{res.key}_ask")
+    title = find(r"use ATOM.s AI\?$")
+    res.check(title is not None, "ATOM asks whether the app may use its AI")
+    if not res.check(tap(r"^Don.t allow$", wait=2), "Don't allow tapped"):
+        return
+    refused = cosmos_generate()
+    res.check(cosmos_code(refused) == -32002, f"refused app gets not_allowed ({cosmos_code(refused)})")
+
+    # Asked again from scratch, then allowed.
+    call("cosmos_self", json.dumps({"op": "clear"}))
+    res.check(cosmos_code(cosmos_generate()) == -32003, "after forgetting, the app must wait for the person again")
+    link_dialog("atom.app.action.ALLOW_AI_FOR_APP")
+    if not res.check(tap(r"^Allow$", wait=2), "Allow tapped"):
+        shot(f"{res.key}_no_allow")
+        return
+    t0 = time.time()
+    answer_reply = cosmos_generate()
+    took = time.time() - t0
+    res.notes.append(f"answer in {took:.0f} s: {json.dumps(answer_reply)[:400]}")
+    result = answer_reply.get("result") or {}
+    content = result.get("structuredContent") or result.get("content") or result
+    if isinstance(content, list):
+        content = next((c for c in content if isinstance(c, dict)), {})
+    text = str(content.get("text") or "")
+    if not res.check(bool(text) and "error" not in answer_reply, "the allowed app gets an answer"):
+        return
+    res.check(bool(re.search(r"9[:.]40|friday|\bfri\b", text, re.I)), f"the answer comes from the note it sent ({text[:120]!r})")
+    res.notes.append(f"citations: {content.get('citations')}")
+
+    rows = cosmos_log()
+    res.notes.append(f"log: {json.dumps(rows)[:400]}")
+    newest = rows[0] if rows else {}
+    res.check(newest.get("pkg") == PKG and newest.get("result") == "ok" and newest.get("items") == 1,
+              "the call is logged: the app, ok, one item")
+    res.check(all("Flight" not in json.dumps(r) and "9:40" not in json.dumps(r) for r in rows), "the log keeps no text of the request or answer")
+
+    # The Activity list in ATOM, then the app switched off there.
+    link_dialog("atom.app.action.MANAGE_AI_FOR_APPS")
+    shot(f"{res.key}_manage")
+    if res.check(tap(r"^Activity$", wait=2), "Activity opened from Apps that use ATOM's AI"):
+        shot(f"{res.key}_activity")
+        res.check(find(r"answer · ok · 1 items") is not None, "Activity shows the answered call with its size")
+        tap(r"^Done$", wait=2)
+    link_dialog("atom.app.action.MANAGE_AI_FOR_APPS")
+    row = find(r"^ATOM")
+    if res.check(row is not None, "the allowed app is listed with a switch"):
+        tap_bounds(row)
+        time.sleep(1.5)
+        tap(r"^Done$", wait=2)
+        off = cosmos_generate()
+        res.check(cosmos_code(off) == -32013, f"switched off in ATOM, the app is refused (user_disabled, got {cosmos_code(off)})")
+    call("cosmos_self", json.dumps({"op": "clear"}))
+
+
+ENGRAM_PKG = "io.github.namanwtf.engram"
+
+
+def engram_tool(name, args):
+    return call("run_tool", json.dumps({"name": name, "args": args}))
+
+
+def s_engram_link(res):
+    """eg. ATOM and Engram on one phone, with Engram's published app: without Engram ATOM offers no Engram tools; with
+    it installed (not set up yet) ATOM finds it, checks its signing key, binds it and asks, and Engram's answer that it
+    is locked comes back in plain words. Proves discovery, the key check, the link and the answer format end to end."""
+    apk = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "engram.apk")
+    if sh(f"pm path {ENGRAM_PKG}").strip():
+        adb("uninstall", ENGRAM_PKG, timeout=120)
+    absent = engram_tool("engram_search", {"query": "flight"})
+    res.notes.append(f"without Engram: {absent[:200]}")
+    res.check(absent.startswith("no tool"), "without Engram, ATOM offers no Engram tools")
+    if not os.path.exists(apk):
+        res.skip("Engram's app could not be downloaded for this run")
+        return
+    adb("install", "-r", apk, timeout=180)
+    if not res.check(bool(sh(f"pm path {ENGRAM_PKG}").strip()), "Engram is installed"):
+        return
+    time.sleep(2)
+    found = engram_tool("engram_search", {"query": "flight"})
+    res.notes.append(f"search: {found[:300]}")
+    res.check(not found.startswith("no tool"), "with Engram installed, ATOM offers its tools")
+    res.check("could not be reached" not in found and "not installed" not in found.lower(), "ATOM reached Engram over the link")
+    res.check(found.startswith("error: ") and "Engram is locked" in found, "Engram's locked answer comes back in plain words")
+    got = engram_tool("engram_get", {"id": "missing"})
+    res.notes.append(f"get: {got[:200]}")
+    res.check(got.startswith("error: ") and "Engram" in got, f"opening an item gets Engram's answer too ({got[:80]!r})")
+    saved = engram_tool("engram_save", {"text": "E2E check: flight IndiGo 6E-512 on Friday at 9:40"})
+    res.notes.append(f"save: {saved[:200]}")
+    res.check(saved.startswith("error: ") and "Engram" in saved, "saving before Engram is set up is refused by Engram, not lost silently")
+    adb("uninstall", ENGRAM_PKG, timeout=120)
+
+
+def bubble_visible():
+    """Whether the bubble's window is on screen: None without the window, else True or False. A hidden bubble keeps its
+    window with its view set invisible, so the window's view visibility is read, not just its frame."""
+    out = sh("dumpsys window windows")
+    for block in out.split("Window #"):
+        head = block.splitlines()[0] if block.splitlines() else ""
+        if re.search(r"\bAtomBubble\}", head):
+            m = re.search(r"mViewVisibility=0x([0-9a-f]+)", block)
+            if m:
+                return int(m.group(1), 16) == 0
+            return "isVisible=true" in block or "mHasSurface=true" in block
+    return None
+
+
+def s_bubble_in_app(res):
+    """bh. The floating bubble steps aside while ATOM itself is on screen (it covered ATOM's own buttons), and comes
+    back at the same place when ATOM leaves the screen."""
+    sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
+    launch("overlay/settings", wait=3)
+    if switch_checked("Floating bubble") is False:
+        tap("^Floating bubble$", wait=2)
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    before = bubble_bounds()
+    if not res.check(before is not None and bubble_visible() is True, "bubble shown on the home screen"):
+        return
+    launch(None, wait=4)
+    shot(f"{res.key}_in_atom")
+    res.check(bubble_visible() is False, f"bubble hidden while ATOM is on screen ({bubble_visible()})")
+    launch("general/about", wait=3)
+    res.check(bubble_visible() is False, "still hidden on another ATOM screen")
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    shot(f"{res.key}_home")
+    after = bubble_bounds()
+    res.check(bubble_visible() is True, "bubble back on the home screen")
+    res.check(after == before, f"at the same place ({before} -> {after})")
+
+
 SCENARIOS = [
     # Ordered so the Linux install (queued at setup) has time to finish before the terminal task.
     ("g", "Character: open Lumen", s_character),
@@ -3683,6 +3872,9 @@ SCENARIOS = [
     ("r3", "Muscle memory: a request of the same shape runs the learned steps with the new word filled in", s_learned_blank, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
+    ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
+    ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
+    ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
 
@@ -3855,7 +4047,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58,
 }
 SHARD_DEFAULT_SECONDS = 300
 
