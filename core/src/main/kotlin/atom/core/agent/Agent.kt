@@ -534,7 +534,7 @@ class Agent(
             emit(AgentEvent.ToolFinished(call, result, duration))
             checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
-            if (!Replay.worked(result)) {
+            if (!replay.stepWorked(result)) {
                 done += "$label (this one did not work)"
                 break
             }
