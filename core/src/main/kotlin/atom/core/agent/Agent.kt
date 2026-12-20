@@ -452,14 +452,22 @@ class Agent(
             }
 
             val results = ArrayList<ToolResult>(turn.calls.size)
+            // Set once a call in this turn finds its element ids out of date: the later calls that name an element
+            // were written from the same old screen, so they are not run (each would fail and repeat the screen).
+            var idsOutOfDate = false
             for (call in turn.calls) {
                 control.checkpoint()
                 emit(AgentEvent.ToolStarted(call))
                 val started = System.nanoTime()
-                val result = execute(
-                    call, ctx, control, trust,
-                    firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
-                )
+                val result = if (idsOutOfDate && namesElement(call)) {
+                    ToolResult.error(NOT_RUN_OLD_IDS)
+                } else {
+                    execute(
+                        call, ctx, control, trust,
+                        firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
+                    )
+                }
+                if (Replay.notOnScreenYet(result)) idsOutOfDate = true
                 trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
@@ -908,6 +916,9 @@ class Agent(
         )
     }
 
+    /** Whether [call] acts on an element by its id from read_screen ("id": "n4"). */
+    private fun namesElement(call: ToolCall): Boolean = ELEMENT_ID.containsMatchIn(call.argumentsJson)
+
     /** Whether a tool call's arguments are complete: a JSON object, or nothing at all. */
     private fun completeArguments(argumentsJson: String): Boolean {
         if (argumentsJson.isBlank()) return true
@@ -1065,6 +1076,13 @@ class Agent(
         const val WRAP_UP =
             "Reply to the user now: what you did, what you found, what's left, and how they can continue " +
                 "(for example by asking you to carry on)."
+
+        /** The result of a call not run because an earlier call in the same turn found the element ids out of date. */
+        const val NOT_RUN_OLD_IDS =
+            "Not run: an earlier step in this turn found the screen's ids out of date, and this step used the same old " +
+                "ids. Use the fresh ids from that step's result, one step at a time."
+
+        private val ELEMENT_ID = Regex("\"id\"\\s*:\\s*\"?n\\d+")
 
         /** Says why the run ends; put before [AgentConfig.wrapUpPrompt]. */
         const val STEP_LIMIT_REASON = "You've reached this run's step limit, so no more tools will run."
