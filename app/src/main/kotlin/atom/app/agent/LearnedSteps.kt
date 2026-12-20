@@ -83,7 +83,8 @@ internal object LearnedSteps {
                         label.length >= 2 && req.contains(label.lowercase()) -> "tap the item named in the request"
                         else -> "tap \"${label.take(MAX_LABEL)}\""
                     }
-                    filled += slot(label, name = true)?.let { "tap $it" } ?: steps.last()
+                    // A request of the same shape names the same plain word, so the button is tapped by its text.
+                    filled += slot(label, name = true)?.let { "tap $it" } ?: "tap \"${label.take(MAX_LABEL)}\""
                 }
                 "type_text", "paste_text" -> {
                     val enter = args["submit"]?.jsonPrimitive?.content == "true"
