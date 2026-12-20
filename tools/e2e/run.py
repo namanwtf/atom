@@ -3656,6 +3656,102 @@ SCENARIOS = [
 ]
 
 
+# ------------------------------------------------------------------ real apps (E2E_SUITE=apps)
+#
+# Tasks in ordinary open-source apps installed for this suite, not in ATOM or the phone's own apps. They measure how
+# often a task in someone else's app gets done and how long it takes; they never block a release (optional), and
+# run only when asked for (E2E_SUITE=apps, or by key in E2E_ONLY).
+
+NOTES_PKG = "org.fossify.notes"
+APPS_DIR = os.environ.get("E2E_APPS_DIR", "")
+
+
+def install_suite_apps():
+    """Installs every APK in E2E_APPS_DIR (downloaded by the workflow), with its permissions granted."""
+    if not APPS_DIR or not os.path.isdir(APPS_DIR):
+        log("  real apps: no APK folder, nothing installed")
+        return
+    for name in sorted(os.listdir(APPS_DIR)):
+        if name.endswith(".apk"):
+            out = adb("install", "-r", "-g", os.path.join(APPS_DIR, name), timeout=180).decode(errors="replace").strip()
+            log(f"  real apps: installed {name}: {out[-80:]}")
+
+
+def installed(pkg):
+    return f"package:{pkg}" in sh(f"pm list packages {pkg}")
+
+
+def screen_words():
+    """Every text and description on screen, lowercased, in one string."""
+    return " ".join(f"{t} {d}" for _, t, d, _ in ui_nodes()).lower()
+
+
+def reopen(pkg, wait=5):
+    """The app started fresh, as the user would open it to look."""
+    sh(f"am force-stop {pkg}")
+    sh(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    time.sleep(wait)
+
+
+def app_task(res, pkg, prompt, timeout=900):
+    """Runs [prompt] from the home screen; None when [pkg] is missing (skipped) or no run started."""
+    if pkg and not installed(pkg):
+        res.skip(f"{pkg} is not installed here")
+        return None
+    sh("input keyevent KEYCODE_HOME")
+    run = agent_task(res, prompt, timeout, must_finish=False)
+    if run is not None:
+        res.notes.append(f"steps: {len(run.get('toolCalls', []))} tool calls: {', '.join(res.tools[:40])}")
+    return run
+
+
+def s_app_note(res):
+    """ra (real app). A new note with a title and text in the Notes app, then seen there after reopening it."""
+    run = app_task(res, NOTES_PKG, "Open the Notes app and make a new note called Groceries with the text milk, eggs and bread.")
+    if run is None:
+        return
+    reopen(NOTES_PKG)
+    shot(f"e2e_{res.key}_after")
+    words = screen_words()
+    res.check("groceries" in words, "a note called Groceries is in the Notes app")
+    res.check("milk" in words and "bread" in words, "the note holds milk, eggs and bread")
+
+
+def s_app_checklist(res):
+    """rb (real app). A checklist with two items in the Notes app: a note type picked in a dialog, items added one by one."""
+    run = app_task(res, NOTES_PKG, "Open the Notes app and make a checklist called Packing with two items: passport and charger.")
+    if run is None:
+        return
+    reopen(NOTES_PKG)
+    shot(f"e2e_{res.key}_after")
+    words = screen_words()
+    res.check("packing" in words, "a note called Packing is in the Notes app")
+    res.check("passport" in words and "charger" in words, "it lists passport and charger")
+
+
+def contact_rows():
+    return sh("content query --uri content://com.android.contacts/data --projection data1:mimetype")
+
+
+def s_app_contact(res):
+    """rc (real app). A new contact with a name and number, found in the phone's contacts afterwards."""
+    run = app_task(res, None, "Open the Contacts app and add a new contact named Ravi Kumar with the phone number 9876543210.")
+    if run is None:
+        return
+    shot(f"e2e_{res.key}_after")
+    rows = contact_rows()
+    digits = [re.sub(r"\D", "", line) for line in rows.splitlines()]
+    res.check(any("9876543210" in d for d in digits), "the number 9876543210 is saved in the phone's contacts")
+    res.check("ravi kumar" in rows.lower(), "the name Ravi Kumar is saved with it")
+
+
+APP_SCENARIOS = [
+    ("ra", "Real app: a note with a title and text in the Notes app", s_app_note, False),
+    ("rb", "Real app: a checklist with two items in the Notes app", s_app_checklist, False),
+    ("rc", "Real app: a new contact with a name and number", s_app_contact, False),
+]
+
+
 # ------------------------------------------------------------------ setup
 
 
@@ -3755,15 +3851,22 @@ def shard_keys(keys, shard):
 
 def main():
     only = set(a.lower() for a in sys.argv[1:]) or set(filter(None, os.environ.get("E2E_ONLY", "").lower().split(",")))
-    mine = shard_keys([s[0] for s in SCENARIOS], os.environ.get("E2E_SHARD", "").strip())
+    # The real-app suite runs on its own (E2E_SUITE=apps), or its scenarios by key; the warm-up comes first either way.
+    app_keys = {s[0] for s in APP_SCENARIOS}
+    apps = os.environ.get("E2E_SUITE", "").strip().lower() == "apps" or bool(only & app_keys)
+    pool = ([s for s in SCENARIOS if s[0] == "0"] + APP_SCENARIOS) if os.environ.get("E2E_SUITE", "").strip().lower() == "apps" \
+        else SCENARIOS + ([s for s in APP_SCENARIOS if s[0] in only] if apps else [])
+    mine = shard_keys([s[0] for s in pool], os.environ.get("E2E_SHARD", "").strip())
     setup()
+    if apps:
+        install_suite_apps()
     results = []
     gone = None
     # Scenarios not started once this machine's budget is spent fail as "not run", so the summary and scorecard
     # still come out; without it the job's own limit would end it with nothing reported.
     budget_s = float(os.environ.get("E2E_BUDGET_MIN", "0") or 0) * 60
     began = time.time()
-    for key, title, fn, *flags in SCENARIOS:
+    for key, title, fn, *flags in pool:
         if key not in mine or (only and key not in only and key != "0"):
             continue
         res = Result(key, title, core=flags[0] if flags else True)
