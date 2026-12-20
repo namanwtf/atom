@@ -170,10 +170,21 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.30, the current release**
+**4.0.31, the current release**
+
+- **Muscle memory:** once a task has worked, a request of the same shape ("search Settings for Battery", then "search Settings for Display") runs the learned steps with the new words filled in, without asking the AI for every step.
+- **Your memory in Engram:** with Engram installed, ATOM can search your memory, open an item and save a note there, a page at a time, and treats what it reads as private.
+- **ATOM's AI for your other apps:** apps you allow, Engram first, can ask the model you picked in ATOM to write titles, summaries and answers. ATOM asks you once per app, keeps a list of calls (never their text) and lets you switch any app off in Settings.
+- **The bubble steps aside in ATOM:** the floating bubble hides while ATOM itself is on screen and comes back in the same place.
+- **Tools by a plain word:** when the AI asks for tools by a word like "notifications", ATOM loads the right group and names its tools.
+
+<details>
+<summary><b>Earlier: 4.0.30</b></summary>
 
 - **A question gets an answer, not taps:** ask something like "What is 2 plus 2?" in the bubble or the chat and ATOM just answers. A question that names nothing on your phone no longer lets the AI tap, type or open apps; reading the screen and searching the web still work.
 - **Tested in other people's apps:** a new set of phone tests has ATOM work in open-source Notes and Contacts apps, so how often a task in an ordinary app gets done can be measured release by release.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.29</b></summary>
