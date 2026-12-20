@@ -2781,6 +2781,7 @@ def s_drawer_manage(res):
     res.check(not saved_conversation(conv).strip(), "the conversation file is gone")
     res.check(not any(s == "Fruit test" for s in on_screen()), "and it is no longer listed")
     res.check(app_alive(), "app alive")
+    close_drawer()
     capture.back()
 
 
@@ -2796,7 +2797,14 @@ def s_stop_summary(res):
         "report about all of it."
     )
     # Stop once a step has finished, so there is something to sum up.
-    run = w.wait(480, res.key, until=lambda r: any(c.get("result") is not None for c in r.get("toolCalls", [])))
+    stepped = lambda r: any(c.get("result") is not None for c in r.get("toolCalls", []))
+    run = w.wait(480, res.key, until=stepped)
+    if run is not None and run["active"] and not stepped(run):
+        # Nothing to sum up: the model made no step in the time (seen with the small test model writing for 8 minutes).
+        res.check(False, f"the model finished a step within 480 s (none: {run['phase']}, {len(run.get('toolCalls', []))} calls started)")
+        call("stop", run["conversationId"])
+        w.wait(120, res.key)
+        return
     if run is not None and not run["active"]:
         res.tools = names(run)
         res.skip(f"the run ended before it could be stopped ({run['phase']}, answer {answer(run)[:80]!r})")
@@ -3041,10 +3049,21 @@ def start_shizuku():
     return out.strip()[-300:]
 
 
+def close_drawer():
+    """Closes the conversation list and its search if an earlier scenario left them open: they cover the chat's
+    buttons (zt found no + button twice, right after the conversation list scenario)."""
+    for _ in range(3):
+        if find(r"^Close (search|conversations)$") is None:
+            return
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1.2)
+
+
 def s_chat_camera(res):
     """zt. Take photo in the chat's + menu: the phone's camera app opens, and the photo taken there comes back as an
     image attachment in the composer. No model."""
     launch(wait=4)
+    close_drawer()
     clear_composer()
     plus = find("^Attach$")
     if not res.check(plus is not None, "the + button"):
