@@ -175,8 +175,16 @@ class Replay(
         const val RETRIES = 2
         const val RETRY_WAIT_MS = 1_500L
 
-        /** A step that failed only because its element is not (or no longer) on the screen it read: worth a retry. */
+        /**
+         * A step that failed only because the screen is not ready for it yet: its element is not (or no longer) on the
+         * screen it read ([idsOutOfDate]), or the text field a new screen puts the cursor in has not got it yet. Worth
+         * a retry.
+         */
         fun notOnScreenYet(result: ToolResult): Boolean =
+            idsOutOfDate(result) || (result.isError && "No text field is focused" in result.text)
+
+        /** A step that failed because the element id it used is not on the latest screen read. */
+        fun idsOutOfDate(result: ToolResult): Boolean =
             result.isError && ("Unknown element id" in result.text || "is stale" in result.text)
 
         /**

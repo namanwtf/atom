@@ -77,6 +77,10 @@ class ReplayTest {
         assertTrue(Replay.worked(moved, before = "com.android.settings"))
         assertFalse(Replay.worked(moved, before = "com.google.android.settings.intelligence"))
         assertFalse(Replay.worked(moved))
+        // A new screen whose search field has not got the cursor yet is a screen not ready yet: the step is retried.
+        assertTrue(Replay.notOnScreenYet(ToolResult.error("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")))
+        assertFalse(Replay.idsOutOfDate(ToolResult.error("No text field is focused.")))
+        assertTrue(Replay.idsOutOfDate(ToolResult.error("Element n4 is stale (the screen changed since the last read).")))
     }
 
     @Test
