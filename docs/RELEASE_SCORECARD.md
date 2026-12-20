@@ -1,3 +1,138 @@
+# ATOM 4.0.27 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.27 brings
+
+### What changed
+
+- **Less battery.**
+  - "Hey ATOM" now pauses on battery saver and below 20% battery even with the screen on, and steps aside while ATOM
+    itself listens, so only one microphone is open. Settings > Speech shows today's measured microphone time and
+    processor time.
+  - Live ends by itself after 2 minutes with no words from either side, no speech and no phone action, instead of
+    keeping the microphone, the connection and a screen picture every second going for up to 10 minutes. While
+    muted with nothing under way, Live takes no screen pictures.
+  - A paused task (paused by the user, or waiting up to a day for an approval nobody answered) no longer keeps ATOM
+    following every app the user opens.
+- **Spoken requests work the phone faster.** When the user talks to ATOM, it waits less for the screen to settle,
+  each action brings the screen back so fewer separate looks are needed, and the extra check at the end is skipped.
+  In Live, a 1-second pause ends the sentence. A spoken task now stops once the screen shows it is done.
+- **One voice mode.** Audio chat and Live did the same job; Live now covers both, with every model, and sits where
+  Audio chat was in Settings. Old links to Audio chat open Live.
+- **"Open X and ..." starts sooner.** When a request starts by opening an app by its exact installed name ("Open the
+  Settings app and tap Network & internet"), ATOM opens it itself, checks it opened, and tells the model what is left
+  to do. That saves one model turn on every such request. "Start a timer" or "open my last email" open nothing.
+- **An answer that only announces the next step is sent back once.** A small model sometimes ended its turn with "I
+  will tap Network & internet now" or "Tapping on ..." instead of doing it. ATOM now sends such an answer back once:
+  take the step, or answer if the screen shows it is done.
+- **The second time is quicker.** The same request again repeats the steps that worked last time (open the app, tap
+  the same items) without asking the AI model for each one, checking every result. It hands over to the model at the
+  first step that needs something new or does not work. When every step ran and worked, the model is told to answer,
+  not to keep going.
+- **New one-step actions:** add a contact, write an email, and share text or a file to a named app, each opening the
+  right app already filled in.
+- **Fewer wrong taps after "Hey ATOM".** The screen snapshot that goes with a "Hey ATOM" request no longer carries
+  labels the AI could mistake for things to tap, and a tap on a label that does not exist brings back the current
+  screen so the next try works.
+- **Honest finished-task notification.** It says "done" only when the result was seen; otherwise it says ATOM could
+  not confirm it, or that the check showed it did not work, with Report a problem.
+- **ATOM is spelled in capitals** in the sentences people read; voices still say it as a word.
+- The background display setting now points to the right place: Settings > Root and system enhancements.
+
+### Found during testing and fixed
+
+- After "Hey ATOM", the test model tapped labels from the screen snapshot that cannot be tapped (4 failed taps;
+  Settings never opened). Fixed as described above.
+- A spoken task went past Network & internet and switched off a setting nobody asked about. Spoken requests are now
+  told to stop once the screen shows the request is done.
+- Answers could repeat ATOM's own notes to the model (the time, the learned steps). Those are now removed from the
+  answer.
+- After a replay that covered every learned step, the test model kept tapping into Settings and switched the hotspot
+  on and off. The note after a full replay now tells it to answer and change nothing more.
+- The spoken test model tapped the Phone icon on the home screen instead of opening Settings, and another time ended
+  with "I will tap Network & internet now". Both led to the two changes above.
+- Battery: Live kept running for up to 10 minutes after the user walked away, and a paused task kept screen events
+  coming. Both fixed as described above.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | replay build fix and spoken stop (373b789) | passed |
+| Replay (r2) | 373b789 | passed: 2 steps without the model, open_app 6.1 s, tap 6.1 s |
+| Build, unit tests and repo rules (CI) | notes removed from answers (e764e00) | passed |
+| Spoken task (zz), tap pointer (p1), replay (r2) | e764e00 | 3 of 3 passed |
+| Build, unit tests and repo rules (CI) | battery fixes (e0b9517) | passed |
+| Build, unit tests and repo rules (CI) | answer after a full replay (4a25721) | passed |
+| r2, zz | 4a25721 | r2 passed (2 steps, 77 s, answer "done"); zz failed (the model tapped the Google search bar) |
+| Build, unit tests and repo rules (CI) | announced steps sent back (b4899a7) | passed |
+| zz, r2, zy | b4899a7 | r2 and zy passed; zz failed (the model tapped the Phone icon) |
+| Build, unit tests and repo rules (CI) | the app opened first (4179f4a), what is left said (1bdec61) | passed, both |
+| zz, r2, p1 | 1bdec61 | r2 passed (2 steps, 51 s) and p1 passed; zz failed (the model tapped the profile picture) |
+| Full phone test run on the release pull request, 3 machines | final code (046d531) | machine 1 on a rerun after its emulator went offline: 44 of 50 core and 6 of 6 optional passed, 1 skipped; each failure is explained below |
+| Reruns of m, zi and zy | final code (046d531) | 3 of 3 passed (m 237 s, zi 21 s, zy 35 s) |
+
+### Phone test results
+
+- **Replay (r2)** seeds the steps that worked for "open Settings and tap Network & internet", then asks again. ATOM
+  opened Settings and tapped Network & internet itself, by its text, without asking the model for either step and
+  without reading the screen first. On the last run the whole task took 51 seconds on the test machine, most of it
+  the small model writing the one-word answer.
+- **Spoken task (zz)** says "Open the Settings app and tap Network & internet" to "Hey ATOM". It passed on e764e00 (3
+  actions, each returning the screen). On later code it failed 3 times, each time on a different wrong choice by the
+  small test model (Qwen2.5 3B on the test machine's processor): the Google search bar, the Phone icon, the profile
+  picture. Each failure led to a change in this release (the app opened first, what is left said, announced steps
+  sent back). Once (b4899a7) the model's answer said it had opened Settings and tapped Network & internet when it
+  had tapped the Phone app: a spoken request skips the end check to answer sooner, so that wrong answer was not
+  caught. This is not fixed in 4.0.27.
+- **Tap pointer (p1)** passed on the final changes.
+
+### The full run, machine by machine
+
+- **Machine 1** first lost the emulator ("device offline") before any scenario ran, so the app was gone when testing
+  started. Rerun alone: 14 of 17 core passed, 2 of 2 optional. Failures:
+  - **m, a shell command with the screen off:** the command ran and its output came back in 18 seconds; the small
+    model then asked to look at the screen, which waits for the phone to be unlocked, and the run hit its 10-minute
+    limit. The battery checks in the same scenario (wake lock held, then let go) passed.
+  - **zi, two tasks at once:** the Linux setup inside the test phone crashed (the processor translation the emulator
+    uses for Linux aborted while installing packages), before either task started.
+  - **zy, learned steps:** the routine was listed and had its Forget button, but the stored copy was still there after
+    the tap. This passed on every earlier run of this release and the code behind it did not change since.
+- **Machine 2:** 15 of 16 core passed, 3 of 3 optional, 1 skipped (vibe coding in the terminal: the Linux installer on the test phone printed nothing for 24 minutes).
+  **zb, a long chat**, failed as in every release since 4.0.21: asked for a code given four turns earlier, the small
+  model looks in saved memory instead of the chat.
+- **Machine 3:** 15 of 17 core passed, 1 of 1 optional.
+  - **zn, stopped mid-task:** ATOM's summary was right ("Stopped after 5 steps... Done: ... Not finished: ..."), but a
+    "System isn't responding" window from the emulator covered the chat when the check looked.
+  - **zz, the spoken task:** ATOM opened Settings itself (7.2 s), then the small model tapped the profile picture
+    instead of Network & internet, as in two earlier runs. The next release makes ATOM do a named tap like this
+    itself.
+- **Rerun of m, zi and zy alone on the final code:** all 3 passed (the shell command with the screen off finished in
+  237 s, two tasks ran at once in two conversations, and Forget removed the learned steps).
+- Scenarios that passed include the replay (r2, 143 s), the tap pointer (p1), a dropped tap retried (v1), a tap that
+  never lands reported honestly (v2), Hey ATOM, stopping and resuming, alarms, calls, texts, photos and reboots.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Battery on a real phone.** The battery changes are checked in code and unit tests (Live ends after 2 quiet
+  minutes; a paused task lets go of screen events), not measured on a phone.
+- **Speed with a real model.** The test machine runs a small model on 4 processor cores, so every model step takes
+  tens of seconds. The saved steps (replay, the app opened first) are steps no model has to write; how much faster
+  that feels with a cloud model was not measured here.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Every scenario of the full run passed or failed for a reason explained above: the emulator or its Linux translation
+(machine 1's first attempt, zi, zn), the small test model's choices (zb, as since 4.0.21; m and zz), or a check that
+passed on its rerun (zy). The one known gap that stays in 4.0.27 is the spoken answer that is not checked at the end
+(zz), which the next release narrows by having ATOM do a named tap itself; that change already passed zz, v1, v2 and
+p1 on its own branch.
+
+Result: ready
+
 # ATOM 4.0.26 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
