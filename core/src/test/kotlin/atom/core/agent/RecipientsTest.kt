@@ -98,4 +98,21 @@ class RecipientsTest {
         assertFalse(Recipients.callOnly("send_message", "Priya, I'm on my way"))
         assertFalse(Recipients.callOnly("phone_call", "Call 5551234"))
     }
+
+    @Test
+    fun aRequestToSaveANewContactIsKnownByItsNumber() {
+        assertEquals(
+            Recipients.ContactAsk("Ravi Kumar", "9876543210"),
+            Recipients.contactRequest("Open the Contacts app and add a new contact named Ravi Kumar with the phone number 9876543210."),
+        )
+        assertEquals(Recipients.ContactAsk("Mum", "98765 43210"), Recipients.contactRequest("save 98765 43210 as a contact called Mum"))
+        assertEquals(Recipients.ContactAsk(null, "+91 98765 43210"), Recipients.contactRequest("Add a contact for Asha, +91 98765 43210"))
+        assertEquals("98765 43210", Recipients.contactRequest("Save 98765 43210 as Mum")?.number)
+        // No number, or not a contact: nothing to hold the model to.
+        assertEquals(null, Recipients.contactRequest("Add Ravi to my contacts"))
+        assertEquals(null, Recipients.contactRequest("Save the 2024 report as a PDF"))
+        assertEquals(null, Recipients.contactRequest("Call 9876543210"))
+        val told = Recipients.contactNotSaved(Recipients.ContactAsk("Ravi Kumar", "9876543210"))
+        assertTrue("add_contact with name=\"Ravi Kumar\" and phone=\"9876543210\"" in told, told)
+    }
 }

@@ -315,6 +315,7 @@ class Agent(
         // Who the request asks to call when that is all it asks ("Call 5551234"); a run that ends without calling is
         // sent back once.
         val callTarget = if (inherited != null) null else history.lastOrNull { it.role == atom.core.llm.Role.User && !it.midTurn }?.ownText?.let(Recipients::callRequestTarget)
+        val contactAsk = if (inherited != null) null else history.lastOrNull { it.role == atom.core.llm.Role.User && !it.midTurn }?.ownText?.let(Recipients::contactRequest)
 
         // Internal: kept for the model (and the prompt cache) but not a step the user sees, so no tool events.
         preloaded?.let { (call, result) ->
@@ -397,6 +398,18 @@ class Agent(
                 state.nudgedToCall = true
                 record(state, turn, internal = true)
                 append(state, ChatMessage.user(Recipients.callNotMade(callTarget)).copy(midTurn = true), MessageInfo(internal = true))
+                continue
+            }
+
+            // Asked to save a new contact with a number, the model is about to finish without add_contact (a small model
+            // tapped through the Contacts app and said "added"): it is sent back once to call add_contact.
+            if (turn.calls.isEmpty() && cut.isEmpty() && !cutOff && contactAsk != null && !state.nudgedToContact &&
+                step < config.maxSteps && tools["add_contact"] != null &&
+                state.appended.none { m -> m.toolCalls.any { it.name == "add_contact" } }
+            ) {
+                state.nudgedToContact = true
+                record(state, turn, internal = true)
+                append(state, ChatMessage.user(Recipients.contactNotSaved(contactAsk)).copy(midTurn = true), MessageInfo(internal = true))
                 continue
             }
 
@@ -810,6 +823,7 @@ class Agent(
 
         /** Whether the run was sent back once because it was ending without the call the user asked for. */
         var nudgedToCall = false
+        var nudgedToContact = false
     }
 
     private suspend fun FlowCollector<AgentEvent>.append(state: RunState, message: ChatMessage, info: MessageInfo) {
