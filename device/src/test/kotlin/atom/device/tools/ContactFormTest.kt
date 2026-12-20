@@ -33,5 +33,9 @@ class ContactFormTest {
         assertTrue(ContactForm.stillOpen(form, "Ravi Kumar"))
         assertFalse(ContactForm.stillOpen(listOf(node("Ravi Kumar", top = 300), node("9876543210")), "Ravi Kumar"), "the saved contact's page")
         assertFalse(ContactForm.stillOpen(form, "Sam"), "a form for someone else")
+        // Google Contacts splits the name into a first name and a last name field.
+        val split = listOf(node("Save", top = 1236), node("Ravi", top = 1493, editable = true), node("Kumar", top = 1650, editable = true))
+        assertTrue(ContactForm.stillOpen(split, "Ravi Kumar"))
+        assertFalse(ContactForm.stillOpen(split.take(2), "Ravi Kumar"), "only half the name is there")
     }
 }

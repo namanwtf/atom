@@ -17,7 +17,15 @@ internal object ContactForm {
         }
         .minByOrNull { nodes[it].box.top }
 
-    /** True while the form is still open: a Save button and a field holding the [name] being added. */
-    fun stillOpen(nodes: List<VisibleNode>, name: String): Boolean =
-        saveButton(nodes) != null && nodes.any { it.editable && it.text?.contains(name, ignoreCase = true) == true }
+    /**
+     * True while the form is still open: a Save button and the [name] being added in its fields, whole in one field or
+     * split over several (a first name field and a last name field).
+     */
+    fun stillOpen(nodes: List<VisibleNode>, name: String): Boolean {
+        if (saveButton(nodes) == null) return false
+        val fields = nodes.filter { it.editable }.mapNotNull { it.text?.lowercase() }
+        if (fields.any { it.contains(name.lowercase()) }) return true
+        val words = name.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return words.isNotEmpty() && words.all { w -> fields.any { f -> w in f.split(Regex("\\s+")) } }
+    }
 }
