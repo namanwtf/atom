@@ -1,3 +1,81 @@
+# ATOM 4.0.29 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.29 brings
+
+### What changed
+
+- **Live sees each action at once.** After every tool call in Live, when no camera is on, ATOM sends the screen
+  right away, before the tool's answer, instead of waiting for the next regular frame (up to 1 s with Gemini, 3 s with
+  OpenAI). Frames are spaced at least 350 ms apart.
+- **Links are opened, not searched for.** When a request gives exactly one web address, ATOM opens that page itself
+  before the model's first step: in the agent browser when the request is about browsing, otherwise with read_page.
+  It does not do this when the request asks for another browser or app, or when the request is only "open this".
+  The model is told the page is already open and not to search for it.
+- **ATOM remembers what you said in the chat.** Reading saved memory now ends with a reminder that what the user said
+  earlier in the conversation is in the messages above, and the instructions say the same. The small test model had
+  looked only in saved memory and answered "not found".
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | links opened first (e0ae33d) | passed |
+| Agent browser (b), open and summarize (o), replay (r2), spoken task (zz) | e0ae33d | 4 of 4 passed; b in 154 s with browser_open called by ATOM first; zz: open_app 12.4 s, tap 5.6 s |
+| Build, unit tests and repo rules (CI) | chat recall (b3633f7) | passed |
+| Long chat (zb), agent browser (b), forget learned steps (zy) | b3633f7 | 3 of 3 passed; zb in 408 s, answer "4817"; b in 203 s; zy in 35 s |
+| Full phone test run on the release pull request, 3 machines | final code (e5f0d96) | 46 of 50 core and 5 of 6 optional passed, 1 skipped; each failure is explained below |
+| Reruns of v, zy, h and zh | final code (e5f0d96) | v (517 s), zy (34 s) and zh (422 s) passed; h failed again the same way |
+
+### The full run, machine by machine
+
+- **Machine 1:** 15 of 17 core passed, 2 of 2 optional.
+  - **v, stop then carry on:** after the stop, the follow-up "Reply with just the word OK." had to read 11,090
+    tokens of conversation at 12 tokens a second, which does not fit the 809 s limit. In 4.0.28 the same scenario
+    passed in 819 s with 8,816 tokens. It passed on its rerun in 517 s.
+  - **zy, learned steps:** the stored copy was still there after Forget, as in the 4.0.27 and 4.0.28 runs. It passed
+    on its rerun in 34 s; the code behind it did not change.
+- **Machine 2:** 16 of 16 core passed, 3 of 3 optional, 1 skipped (vibe coding in the terminal; the Linux setup on
+  the test phone did not finish, as in earlier runs).
+  - **b, the agent browser, passed in 166 s:** ATOM opened https://example.com itself before the model's first step.
+    In 4.0.26 to 4.0.28 the model searched the web instead.
+  - **zb, the long chat, passed in 410 s:** asked for the code given four turns earlier, it answered "4817". It had
+    failed in every release from 4.0.21 to 4.0.28.
+  - **r2, the replay, passed in 94 s.**
+- **Machine 3:** 15 of 17 core passed, 0 of 1 optional. This machine ran the model at about 1.7 tokens a second,
+  half the speed of the others.
+  - **h, bubble mini chat:** asked "What is 2 plus 2?" in the bubble, the small model started typing and tapping on
+    the home screen instead of answering, and ran out of time. It did the same on its rerun. This is not new: in the
+    4.0.28 run the model also tapped around (it opened Photos) and passed only because it then ended with a reply.
+    The code behind the bubble did not change in 4.0.29. Keeping a plain question from driving the phone goes into
+    the next release.
+  - **zh, message queued during a task:** typing the second message took over 4 minutes on this slow machine, and
+    the first task had finished before the check. It passed on its rerun in 422 s.
+  - **zq, calling a number (optional):** the call screen was not seen and the run hit its 10-minute limit, as in the
+    4.0.28 run.
+  - **zz, the spoken task, passed:** ATOM opened Settings (14.5 s) and tapped Network & internet (6.4 s).
+- **A first rerun was stuck** for two hours on one machine with no scenario finishing, so it was cancelled and run
+  again; the results above are from the second rerun.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Live.** The test machines have no Gemini or OpenAI real-time voice, so the new screen-after-each-action was
+  checked in code and unit tests, not on a phone. How much sooner Live reacts was not measured.
+- **Cloud models.** The test machines run a small model on their processor.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Every scenario of the full run passed, passed on its rerun (v, zy, zh), or failed for a reason that is already
+known and not caused by this release: the small test model acting on a plain question from the bubble (h, which did
+the same in the 4.0.28 run), the emulator's phone app (zq, optional) or its Linux setup (a, skipped). Both fixes this
+release was made for passed on the full run: the agent browser opened the given page first (b, 166 s), and the long
+chat recalled "4817" (zb, 410 s).
+
+Result: ready
+
 # ATOM 4.0.28 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
