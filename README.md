@@ -170,11 +170,19 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.29, the current release**
+**4.0.30, the current release**
+
+- **A question gets an answer, not taps:** ask something like "What is 2 plus 2?" in the bubble or the chat and ATOM just answers. A question that names nothing on your phone no longer lets the AI tap, type or open apps; reading the screen and searching the web still work.
+- **Tested in other people's apps:** a new set of phone tests has ATOM work in open-source Notes and Contacts apps, so how often a task in an ordinary app gets done can be measured release by release.
+
+<details>
+<summary><b>Earlier: 4.0.29</b></summary>
 
 - **Live sees each action at once:** after every tap or other phone action, Live gets a fresh picture of the screen straight away, before the result, instead of waiting up to a second (Gemini) or three (OpenAI) for its next regular look.
 - **Links are opened, not searched for:** when your request gives a web address ("summarize https://..."), ATOM opens that page itself before the AI's first step, so the answer comes from that page and not from a search for it.
 - **ATOM remembers what you said in the chat:** ask about something you told it a few messages earlier and it answers from the chat, instead of looking in its saved memory and finding nothing.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.28</b></summary>

@@ -10,6 +10,10 @@ on:
         description: "Scenarios to run, comma-separated (for example r,s). Empty runs all."
         required: false
         default: ""
+      suite:
+        description: "core: ATOM's own scenarios. apps: tasks in open-source apps installed for the run (never blocks a release)."
+        required: false
+        default: "core"
   schedule:
     - cron: "41 3 * * 1" # Mondays
   pull_request:
@@ -175,10 +179,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download --repo RikkaApps/Shizuku --pattern '*.apk' --output "$RUNNER_TEMP/shizuku.apk"
 
+      # Open-source apps for the real-app suite (E2E_SUITE=apps, or its scenarios by key): each project's latest
+      # published APK, the F-Droid-style build when there are several. Without them those scenarios are skipped.
+      - name: Open-source apps
+        if: inputs.suite == 'apps' || contains(inputs.only, 'r')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apps"
+          for repo in FossifyOrg/Notes FossifyOrg/Contacts; do
+            name=$(gh api "repos/$repo/releases/latest" --jq '[.assets[].name | select(endswith(".apk"))] | ((map(select(test("foss"; "i"))) + .) | .[0]) // empty')
+            if [ -n "$name" ]; then
+              gh release download --repo "$repo" --pattern "$name" --dir "$RUNNER_TEMP/apps" && echo "$repo: $name"
+            else
+              echo "::warning::$repo has no APK in its latest release"
+            fi
+          done
+          ls -la "$RUNNER_TEMP/apps"
+
       - name: Run the tasks
         uses: reactivecircus/android-emulator-runner@v2
         env:
           E2E_ONLY: ${{ inputs.only }}
+          E2E_SUITE: ${{ inputs.suite }}
+          E2E_APPS_DIR: ${{ runner.temp }}/apps
           E2E_SHARD: ${{ matrix.shard }}/3
           E2E_BUDGET_MIN: "130"
         with:

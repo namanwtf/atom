@@ -130,6 +130,24 @@ All of them are core except the warm-up (0) and p: the job fails if any core sce
 model may not manage a whole site; its result is still printed and shown as "FAIL (optional)" in the scorecard. Every scenario also fails on any entry in the crash buffer
 (`adb logcat -b crash`).
 
+### Real apps
+
+Every scenario above works in ATOM or in the phone's own apps. The real-app suite measures tasks in ordinary apps
+someone else made: run the workflow with `suite: apps` (or name `ra`, `rb`, `rc` in `only`). It installs the latest
+published Notes and Contacts APKs of the open-source Fossify projects and runs, from the home screen:
+
+| Key | Task | Checked afterwards |
+|---|---|---|
+| ra | "Open the Notes app and make a new note called Groceries with the text milk, eggs and bread." | the title and text show in the Notes app after reopening it |
+| rb | "Open the Notes app and make a checklist called Packing with two items: passport and charger." | the title and both items show in the Notes app |
+| rc | "Open the Contacts app and add a new contact named Ravi Kumar with the phone number 9876543210." | the name and number are in the phone's contacts |
+
+They are optional and never block a release. Each logs its tool calls, its time and the model's speed.
+
+First run (20 December 2026, the 3B test model on the runner's CPU): 0 of 3 done. Each ran into its time limit at
+about 15 minutes, after 11 to 21 tool calls, with one to three minutes per model step. In ra the note was created with
+its title but not its text. These are the numbers later releases are measured against.
+
 Before the scenarios start, the runner grants what a person would grant on the Permissions page: Atom's accessibility
 service, notification access, Do Not Disturb access, notifications, and later "display over other apps" for the
 bubble. It also queues the Linux (Alpine) install that the terminal task needs.

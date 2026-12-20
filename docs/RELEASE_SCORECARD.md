@@ -1,3 +1,68 @@
+# ATOM 4.0.30 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.30 brings
+
+### What changed
+
+- **A question gets an answer, not taps.** A short request that starts with a question word, names nothing on the
+  phone and needs no tool group now leaves the phone as it is: the tools that drive the screen refuse and tell the
+  model to answer in words. Reading the screen and web search still work. A refused step is not reported as an
+  action that could not be confirmed. In 4.0.29 the small test model, asked "What is 2 plus 2?" in the bubble, started
+  tapping on the home screen instead of answering.
+- **Tests on real apps.** A new optional set of phone tests installs the latest published Fossify Notes and Contacts
+  and asks ATOM to make a note, a checklist and a contact, each checked afterwards. With the small test model none of
+  the three finished in time on its first run; they are a measure for the next releases, not a gate.
+- **README** updated for 4.0.30.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | question guard (a28a694, d12b76a) | passed |
+| Bubble question (h), spoken task (zz), agent browser (b), s, ze, d | a28a694 | 6 of 6 passed; h in 134 s |
+| Bubble question (h), v2, replay (r2) | d12b76a | 3 of 3 passed; h in 67 s, answer "2 plus 2 is 4." |
+| Full phone test run on the release pull request, 3 machines | final code (2fe942f) | 45 of 50 core and 5 of 6 optional passed, 1 skipped; each failure is explained below |
+| Reruns of m, zy, d, zn, zq and zb | final code (2fe942f) | 6 of 6 passed: m 111 s, zy 32 s, d 94 s, zn 40 s, zq 222 s, zb 290 s |
+
+### The full run, machine by machine
+
+- **Machine 1:** 15 of 17 core passed, 2 of 2 optional.
+  - **m, a shell command with the screen off:** the command ran, then the small model tried to read the screen while
+    it was off and the run hit its 10-minute limit. It passed on its rerun in 111 s.
+  - **zy, learned steps:** the test's tap on Forget landed on ATOM's floating bubble, which an earlier scenario had
+    left over the button (seen on the test's screenshot). This explains the same failure in the 4.0.27 to 4.0.29 runs.
+    It passed on its rerun in 32 s. The next release hides the bubble while ATOM itself is on screen.
+- **Machine 2:** 15 of 16 core passed, 3 of 3 optional, 1 skipped (vibe coding in the terminal; the Linux setup on
+  the test phone did not finish, as in earlier runs).
+  - **zb, the long chat:** asked for the code given four turns earlier, the small model answered "Bonjour". It passed
+    on its rerun in 290 s with "The locker code is 4817."
+  - **r2, the replay, passed in 137 s.**
+- **Machine 3:** 15 of 17 core passed, 0 of 1 optional.
+  - **h, bubble mini chat, passed in 87 s:** the question this release was made for was answered in words.
+  - **d, the last notification:** the small model asked for a tool group called "notifications", which does not
+    exist, and gave up. It passed on its rerun in 94 s. The next release points such a request to the right tools.
+  - **zn, stopped mid-task:** ATOM's summary was right ("Stopped after 5 steps..."), but the check that the chat shows
+    it did not find it, as in the 4.0.27 run. It passed on its rerun in 40 s.
+  - **zq, calling a number (optional):** the call started with no approval asked, but the emulator's call screen was
+    not seen, as in earlier runs. It passed on its rerun in 222 s.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Cloud models.** The test machines run a small model on their processor.
+- **Live.** The test machines have no Gemini or OpenAI real-time voice.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Every scenario of the full run passed or passed on its rerun (m, zy, d, zn, zq, zb), apart from the Linux setup that
+the test phone cannot finish (a, skipped). The fix this release was made for passed on the full run: asked a plain
+question in the bubble, ATOM answered in 87 s instead of driving the phone.
+
+Result: ready
+
 # ATOM 4.0.29 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
