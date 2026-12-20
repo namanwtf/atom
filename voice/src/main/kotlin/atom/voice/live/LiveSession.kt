@@ -211,17 +211,19 @@ internal class LiveSession(private val context: Context, private val host: LiveH
             }
         }
 
+        // The last screen picture sent (its hash) and when, shared by the picture loop and the phone actions.
+        val lastFrame = java.util.concurrent.atomic.AtomicInteger(0)
+        val lastFrameAt = java.util.concurrent.atomic.AtomicLong(0L)
+
         // The screen, about once a second; only a changed screen is sent.
         jobs += guard {
-            var last = 0
             var lastKind = ""
-            var lastSent = 0L
             var camera = false
             while (true) {
                 // Muted and no phone action under way: nobody can ask anything about the screen, so no pictures are
                 // taken (each one costs a screen capture and a send). The next one after unmuting goes out in full.
                 if (Live.muted && (Live.state.value as? LiveState.On)?.doing == null) {
-                    last = 0
+                    lastFrame.set(0)
                     delay(FRAME_MS)
                     continue
                 }
@@ -230,29 +232,29 @@ internal class LiveSession(private val context: Context, private val host: LiveH
                 if ((cam != null) != camera) {
                     camera = cam != null
                     send(proto.note(if (camera) NOTE_CAMERA_ON else NOTE_CAMERA_OFF))
-                    last = 0
+                    lastFrame.set(0)
                     lastKind = ""
                 }
                 when (val f = cam ?: runCatching { host.frame(FRAME_SIDE) }.getOrDefault(LiveFrame.Unavailable)) {
                     is LiveFrame.Image -> {
                         val hash = f.jpeg.contentHashCode()
                         val now = System.currentTimeMillis()
-                        if (hash != last && now - lastSent >= proto.frameEveryMs) {
+                        if (hash != lastFrame.get() && now - lastFrameAt.get() >= proto.frameEveryMs) {
                             send(proto.frame(f.jpeg))
-                            last = hash
-                            lastSent = now
+                            lastFrame.set(hash)
+                            lastFrameAt.set(now)
                         }
                         lastKind = "image"
                     }
                     LiveFrame.Private -> {
                         if (lastKind != "private") send(proto.note(NOTE_PRIVATE))
-                        last = 0
+                        lastFrame.set(0)
                         lastKind = "private"
                     }
                     LiveFrame.Same -> Unit
                     LiveFrame.Unavailable -> {
                         if (lastKind != "none") send(proto.note(NOTE_NO_SCREEN))
-                        last = 0
+                        lastFrame.set(0)
                         lastKind = "none"
                     }
                 }
@@ -290,6 +292,22 @@ internal class LiveSession(private val context: Context, private val host: LiveH
                 Live.update { it.copy(doing = null) }
                 if (call.id in cancelled) continue
                 val (text, isError) = result ?: ("Cancelled." to true)
+                // The screen as the action left it goes out before the result, without waiting for the next regular
+                // picture (up to a second, three with OpenAI): the model takes its next step from what it sees now.
+                if (!isError && LiveCamera.frame() == null) {
+                    // Android allows a screen capture about every third of a second: one just taken by the picture
+                    // loop makes this one come back empty, so it is tried once more.
+                    val shot = runCatching { host.frame(FRAME_SIDE) }.getOrNull()
+                    val frame = if (shot == LiveFrame.Same) { delay(CAPTURE_GAP_MS); runCatching { host.frame(FRAME_SIDE) }.getOrNull() } else shot
+                    (frame as? LiveFrame.Image)?.let { f ->
+                        val hash = f.jpeg.contentHashCode()
+                        if (hash != lastFrame.get()) {
+                            send(proto.frame(f.jpeg))
+                            lastFrame.set(hash)
+                            lastFrameAt.set(System.currentTimeMillis())
+                        }
+                    }
+                }
                 proto.toolResponse(call.id, call.name, text.take(RESULT_CHARS), isError).forEach { send(it) }
             }
         }
@@ -358,6 +376,7 @@ internal class LiveSession(private val context: Context, private val host: LiveH
 
         private const val CONNECT_MS = 12_000L
         private const val FRAME_MS = 1_000L
+        private const val CAPTURE_GAP_MS = 350L
         private const val FRAME_SIDE = 1_024
         private const val WARN_MS = 60_000L
         private const val END_GRACE_MS = 2_500L
