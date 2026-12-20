@@ -474,8 +474,12 @@ internal object UiController {
         aim(svc, id, point)
         var first = ActionCheck.TapWay.Click
         withContext(ui) { looseName = null }
+        // A tap that cannot change anything (a field that has the cursor already, an option already chosen) says so,
+        // so the model goes on instead of tapping it again.
+        val already = if (id != null && !long) withContext(ui) { runCatching { alreadyNote(resolve(svc, id)) }.getOrNull() } else null
         return checked(
             svc,
+            nothingNote = already ?: " Nothing visibly changed; call read_screen to check before acting again.",
             // The element is found first, so the screen is read before the tap from the window it is in.
             target = id?.let { { aimAt(svc, it, withBox = true) } },
             action = {
@@ -494,6 +498,17 @@ internal object UiController {
                 }
             },
         )
+    }
+
+    /** What to say when a tap on [n] changes nothing because there was nothing to change; null otherwise. */
+    private fun alreadyNote(n: AccessibilityNodeInfo): String? = when {
+        n.isEditable && n.isFocused ->
+            " Nothing changed: this text field already has the cursor. Type into it with type_text and this same id, " +
+                "instead of tapping it again."
+        n.isCheckable && n.isChecked ->
+            " Nothing changed: this option is already chosen. Go on with the next step (for example OK or Save) " +
+                "instead of tapping it again."
+        else -> null
     }
 
     /**
