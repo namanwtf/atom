@@ -1,3 +1,85 @@
+# ATOM 4.0.28 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.28 brings
+
+### What changed
+
+- **"Open X and tap Y" in one go.** When a request opens an app by its exact name and then names up to three items to
+  tap ("Open the Settings app and tap Network & internet"), ATOM opens the app and taps those items itself, by their
+  text, checking each one. The model is then told what was done and what is still left. Taps that are not named
+  plainly ("tap the first result", "tap whichever is cheaper") are left to the model.
+- **Spoken answers are checked again with cloud models.** 4.0.27 skipped the end check on spoken requests to answer
+  sooner, which once let a wrong "done" through. With a cloud model the check is back; with the on-device model it
+  stays off, because there it costs tens of seconds.
+
+### Found during testing and fixed
+
+- In the 4.0.27 full run the small test model, after ATOM opened Settings, tapped the profile picture instead of
+  Network & internet. ATOM now does a named tap like this itself, which is the first change above.
+- "Tap Wi-Fi and then type home" was first read as one long name. Requests are now split at "then", and at "and" or
+  a comma only before an action word, so each named tap stands alone.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | named taps after opening (7dba18d) | passed |
+| Tap that never lands (v2), dropped tap retried (v1), tap pointer (p1), spoken task (zz) | 7dba18d | 4 of 4 passed; zz: open_app 11.9 s, tap 8.0 s |
+| Build, unit tests and repo rules (CI) | spoken end check with cloud models (5538dd5) | passed |
+| zz, s, za, r2 | 5538dd5 | 4 of 4 passed; zz in 250 s (open_app 6.5 s, tap 3.5 s), r2 in 85 s |
+| Full phone test run on the release pull request, 3 machines | final code (6b37a9e) | 45 of 50 core and 5 of 6 optional passed, 1 skipped; each failure is explained below |
+| Reruns of d, zk, zy and b | final code (6b37a9e) | d (59 s), zk and zy (39 s) passed; b failed again the same way (the model searched the web first) |
+
+### The full run, machine by machine
+
+- **Machine 1:** 16 of 17 core passed, 2 of 2 optional.
+  - **zy, learned steps:** the routine was listed with its Forget button, but the stored copy was still there after
+    the tap. The same check failed once in the 4.0.27 run and passed on its rerun; the code behind it did not change.
+- **Machine 2:** 15 of 17 core passed, 0 of 1 optional.
+  - **d, last notification:** ATOM read the notifications, but the small model answered about an older system
+    notification ("Serial console enabled") instead of the test's new one.
+  - **zk, character chat:** Lumen's page opened and Start chat was tapped, but the chat screen never came up, so no
+    message could be typed.
+  - **zq, calling a number (optional):** the call did start, with no approval asked, but the emulator's call screen
+    was not seen, and the small model took 9 minutes to its first step, so the run hit its 10-minute limit.
+  - **zz, the spoken task, passed:** ATOM opened Settings (14.8 s) and tapped Network & internet itself (8.8 s), with
+    no model step in between.
+- **Machine 3:** 14 of 16 core passed, 3 of 3 optional, 1 skipped (vibe coding in the terminal; the Linux setup on
+  the test phone did not finish).
+  - **b, the agent browser:** asked for the top story on example.com, the small model searched the web and read a
+    news site instead of opening the page. It did the same on its rerun. This is not new: in the 4.0.26 and 4.0.27
+    runs the model also searched first and passed only because it then opened a page from the search results (a
+    steakhouse and a dictionary page, not example.com). The code behind it did not change in 4.0.28. The next
+    release has ATOM open a link given in the request itself, before the model's first step.
+  - **zb, a long chat**, failed as in every release since 4.0.21: asked for a code given four turns earlier, the small
+    model looks in saved memory instead of the chat.
+- **Reruns on the final code:** d (the last notification, answered right in 59 s), zk (Lumen's chat) and zy (Forget
+  removed the learned steps, 39 s) passed. b failed again as described above.
+- Scenarios that passed include the replay (r2), the tap pointer (p1), a dropped tap retried (v1), Hey ATOM, stopping
+  mid-task with a summary (zn), alarms, texts, photos, approvals and reboots.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Cloud models.** The test machines run a small model on their processor; the end check for spoken requests only
+  runs with a cloud model, so it was checked in code and unit tests, not on the phone.
+- **Speed with a real model.** Every model step on the test machine takes tens of seconds. The named taps are steps
+  no model has to write; how much faster that feels with a cloud model was not measured here.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Every scenario of the full run passed, passed on its rerun (d, zk, zy), or failed for a reason that is already
+known and not caused by this release: the small test model's choices (zb, as since 4.0.21; b, which searched the web
+first in the 4.0.26 and 4.0.27 runs too), the emulator's phone app (zq, optional) or its Linux setup (a, skipped).
+The new named taps passed every time they were tested, on the release run as well (zz: open 14.8 s, tap 8.8 s). The
+fix for b, opening a link from the request before the model's first step, goes into the next release.
+
+Result: ready
+
+
 # ATOM 4.0.27 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
