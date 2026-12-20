@@ -371,6 +371,27 @@ internal object UiController {
         throw UiError("Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.")
     }
 
+    /**
+     * The text fields of the latest read that are still on screen, by id, for the error when the model types into
+     * something else: a small model told only "not a text field" tried the same wrong id again and again (a phone test
+     * in a notes app typed into a "Text note" choice five times while the name field sat focused). Call on [ui].
+     */
+    private fun textFieldsHint(): String {
+        val fields = registry.entries
+            .filter { (_, ref) -> ref.node.refresh() && ref.node.isVisibleToUser && ref.node.isEditable && ref.node.fingerprint() == ref.fingerprint }
+            .sortedBy { (key, _) -> key.removePrefix("n").toIntOrNull() ?: Int.MAX_VALUE }
+            .take(4)
+            .map { (key, ref) ->
+                val name = ref.label.takeIf { it.isNotBlank() }?.let { " \"${it.take(40)}\"" }.orEmpty()
+                key + name + if (ref.node.isFocused) " (focused)" else ""
+            }
+        return if (fields.isEmpty()) {
+            " There is no text field among the ids of the latest read_screen; tap the place to type first, then read_screen again."
+        } else {
+            " Type into a field marked 'edit': " + fields.joinToString(", ") + "."
+        }
+    }
+
     /** The node [lookup] found, kept until the next lookup; touched only on [ui]. */
     private var looseNode: AccessibilityNodeInfo? = null
 
@@ -638,7 +659,7 @@ internal object UiController {
                         ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
                 }
                 val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
-                    ?: throw UiError("${id ?: "The focused element"} is not a text field. Use an id marked 'edit' from read_screen.")
+                    ?: throw UiError("${id ?: "The focused element"} is not a text field." + textFieldsHint())
                 if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
                 if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
 
@@ -704,7 +725,7 @@ internal object UiController {
                     ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
             }
             val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
-                ?: throw UiError("${id ?: "The focused element"} is not a text field.")
+                ?: throw UiError("${id ?: "The focused element"} is not a text field." + textFieldsHint())
             if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val before = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
