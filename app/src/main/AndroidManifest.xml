@@ -10,6 +10,11 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Engram, the user's memory app: ATOM reads it over Cosmos Link when it is installed. -->
+    <queries>
+        <package android:name="io.github.namanwtf.engram" />
+    </queries>
+
     <!-- allowBackup is off: API keys are sealed with a Keystore key that never leaves this device. -->
     <application
         android:name=".AtomApp"
@@ -121,6 +126,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Opens Engram's approval screen for ATOM: Engram knows the caller only from startActivityForResult. -->
+        <activity
+            android:name=".link.EngramApproveActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".service.AgentService"

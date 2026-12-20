@@ -1,0 +1,111 @@
+package atom.app.link
+
+import android.content.Context
+import atom.core.llm.ToolSpec
+import atom.core.tool.Risk
+import atom.core.tool.Tool
+import atom.core.tool.ToolContext
+import atom.core.tool.ToolResult
+import atom.core.tool.optInt
+import atom.core.tool.optString
+import atom.core.tool.schema
+import atom.core.tool.string
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * The agent's tools over Engram's memory: search a page at a time, read one item whole, save a note. What they read is
+ * private (it leaves saved chats and gates sending data off the phone) and framed as data, since Engram holds messages
+ * and screenshots others wrote next to the user's own notes.
+ */
+internal object EngramTools {
+    const val SEARCH = "engram_search"
+    const val GET = "engram_get"
+    const val SAVE = "engram_save"
+
+    private const val DAY_MS = 86_400_000L
+
+    fun create(context: Context): List<Tool> {
+        val app = context.applicationContext
+        return listOf(search(app), get(app), save(app))
+    }
+
+    private fun tool(spec: ToolSpec, risk: Risk, body: suspend (JsonObject, ToolContext) -> ToolResult): Tool = object : Tool {
+        override val spec = spec
+        override val risk = risk
+        override val timeoutMs: Long = 150_000L // room for the person to answer Engram's approval screen
+        override suspend fun run(args: JsonObject, ctx: ToolContext) = body(args, ctx)
+    }
+
+    private fun search(app: Context) = tool(
+        ToolSpec(
+            name = SEARCH,
+            description = "Search what the user saved and saw, kept in the Engram app: notes, screenshots, saved posts and " +
+                "pages, messages, voice notes, photos, events, people. Use a few key words (a name, a place, a topic). " +
+                "Returns a short page; read one item whole with $GET. Ask only for what the request needs.",
+            parameters = schema {
+                string("query", "Key words to look for. Empty lists the newest items.", required = true)
+                string("kinds", "Only these kinds, comma separated: ${EngramMemory.KINDS.joinToString()}.")
+                integer("since_days", "Only items from the last this many days.")
+                integer("limit", "Items per page (default ${EngramMemory.DEFAULT_LIMIT}, max ${EngramMemory.MAX_LIMIT}).")
+                string("cursor", "The cursor a previous page gave, to read the next page of the same search.")
+            },
+        ),
+        Risk.Read,
+    ) { args, _ ->
+        val query = args.optString("query").orEmpty().trim()
+        val kinds = args.optString("kinds").orEmpty().split(',').map { it.trim().lowercase() }.filter { it in EngramMemory.KINDS }
+        val since = args.optInt("since_days")?.takeIf { it > 0 }?.let { System.currentTimeMillis() - it * DAY_MS }
+        val limit = (args.optInt("limit") ?: EngramMemory.DEFAULT_LIMIT).coerceIn(1, EngramMemory.MAX_LIMIT)
+        val cursor = args.optString("cursor")?.takeIf { it.isNotBlank() }
+        when (val r = EngramClient.ask(app) { EngramMemory.search(it, query, limit, cursor, kinds, since) }) {
+            is EngramMemory.Reply.Ok -> ToolResult(EngramMemory.describe(query, EngramMemory.page(r.result)), sensitive = true)
+            is EngramMemory.Reply.Failed -> ToolResult(EngramMemory.explain(r), isError = true)
+        }
+    }
+
+    private fun get(app: Context) = tool(
+        ToolSpec(
+            name = GET,
+            description = "Read one item from Engram whole, by the id $SEARCH showed.",
+            parameters = schema { string("id", "The item's id.", required = true) },
+        ),
+        Risk.Read,
+    ) { args, _ ->
+        val id = args.string("id").trim()
+        when (val r = EngramClient.ask(app) { EngramMemory.get(it, id) }) {
+            is EngramMemory.Reply.Ok -> {
+                val item = (r.result["item"] as? JsonObject)?.let(EngramMemory::item)
+                if (item == null) ToolResult("Engram gave no item for $id.", isError = true)
+                else ToolResult(EngramMemory.describe(item), sensitive = true)
+            }
+            is EngramMemory.Reply.Failed -> ToolResult(EngramMemory.explain(r), isError = true)
+        }
+    }
+
+    private fun save(app: Context) = tool(
+        ToolSpec(
+            name = SAVE,
+            description = "Save a note to the user's Engram memory, so every app and AI the user allows can find it later. " +
+                "For something the user asked to remember or keep, not for short facts about the user (memory_append).",
+            parameters = schema {
+                string("text", "What to keep, in full.", required = true)
+                string("title", "A short title.")
+                string("people", "Names of people it is about, comma separated.")
+            },
+        ),
+        Risk.Act,
+    ) { args, _ ->
+        val text = args.string("text").trim()
+        if (text.isEmpty()) return@tool ToolResult("Nothing to save.", isError = true)
+        val title = args.optString("title")?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
+        val people = args.optString("people").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(20)
+        when (val r = EngramClient.ask(app) { EngramMemory.capture(it, text.take(20_000), title, "note", people, null) }) {
+            is EngramMemory.Reply.Ok -> when ((r.result["status"] as? JsonPrimitive)?.content) {
+                "queued" -> ToolResult("Saved to Engram's inbox; it is filed when the user next unlocks Engram.")
+                else -> ToolResult("Saved to Engram.")
+            }
+            is EngramMemory.Reply.Failed -> ToolResult(EngramMemory.explain(r), isError = true)
+        }
+    }
+}

@@ -58,7 +58,7 @@ internal object LinkCallers {
         return Caller(pkg, cert, label)
     }
 
-    private fun certificate(pm: PackageManager, pkg: String): String? = runCatching {
+    fun certificate(pm: PackageManager, pkg: String): String? = runCatching {
         val signers = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners
         val one = signers?.singleOrNull() ?: return null
         hex(MessageDigest.getInstance("SHA-256").digest(one.toByteArray()))
