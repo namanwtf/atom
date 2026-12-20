@@ -528,7 +528,16 @@ class Agent(
             append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
             emit(AgentEvent.ToolStarted(call))
             val started = System.nanoTime()
-            val result = execute(call, ctx, control, trust)
+            var result = execute(call, ctx, control, trust)
+            // A learned step can name an element of a screen that is still drawing (a phone test opened Settings and
+            // tapped its search bar before it showed, and the model then wandered off): tried again after a short wait.
+            var tries = 0
+            while (tries < Replay.RETRIES && Replay.notOnScreenYet(result)) {
+                tries++
+                delay(Replay.RETRY_WAIT_MS * tries)
+                control.checkpoint()
+                result = execute(call, ctx, control, trust)
+            }
             trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
             val duration = (System.nanoTime() - started) / 1_000_000
             emit(AgentEvent.ToolFinished(call, result, duration))
