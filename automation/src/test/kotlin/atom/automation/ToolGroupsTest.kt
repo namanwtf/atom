@@ -90,4 +90,20 @@ class ToolGroupsTest {
         val reachable = loadout.groups.flatMap { g -> loadout.load(listOf(g)); loadout.specs().map { it.name } }.toSet()
         assertEquals(all.map { it.name }.toSet() + ToolLoadout.LOADER, reachable + first.map { it.name })
     }
+
+    @Test
+    fun aWordOfSomeToolsNamesLoadsTheirGroupAndNamesThem() {
+        val loadout = ToolLoadout(everyTool.map { Fake(it) }, { ToolGroups.groupsOf(it.spec.name, it.spec.description) }, ToolGroups.SUMMARIES)
+        loadout.load(listOf("messages"))
+        val r = loadout.load(listOf("notifications"))
+        assertTrue(!r.isError, r.text)
+        assertTrue("Already available: messages" in r.text, r.text)
+        assertTrue("For 'notifications' use: notifications_current, notification_history" in r.text, r.text)
+
+        val fresh = ToolLoadout(everyTool.map { Fake(it) }, { ToolGroups.groupsOf(it.spec.name, it.spec.description) }, ToolGroups.SUMMARIES)
+        val alarm = fresh.load(listOf("alarms"))
+        assertTrue(!alarm.isError, alarm.text)
+        assertTrue("- clock:" in alarm.text, alarm.text)
+        assertTrue(fresh.load(listOf("zzzz")).isError)
+    }
 }
