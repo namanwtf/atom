@@ -27,15 +27,19 @@ import kotlin.test.assertTrue
 
 /** Steps that worked before run again without a model call for each, and stop at the first that does not work. */
 class ReplayTest {
-    private class Phone(val failTapOn: String? = null) {
+    private class Phone(val failTapOn: String? = null, val failTimes: Int = Int.MAX_VALUE) {
         val done = ArrayList<String>()
+        var failed = 0
         fun tool(name: String) = object : Tool {
             override val spec = ToolSpec(name, "Does $name.", schema { string("app", "a"); string("id", "i"); string("action", "a") })
             override val risk = Risk.Read
             override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
                 val what = args.values.joinToString { it.toString().trim('"') }
                 done += "$name $what"
-                if (name == "tap" && what == failTapOn) return ToolResult.error("Unknown element id '$what'. Call read_screen again.")
+                if (name == "tap" && what == failTapOn && failed < failTimes) {
+                    failed++
+                    return ToolResult.error("Unknown element id '$what'. Call read_screen again.")
+                }
                 return ToolResult.ok(if (name == "open_app") "Opened $what (com.example)" else "Outcome: done. Tapped \"$what\".")
             }
         }
@@ -88,8 +92,8 @@ class ReplayTest {
         val replay = assertNotNull(Replay.of(listOf("open the app Settings", "tap \"Network & internet\"", "tap \"Internet\"")))
         Agent(engine, phone.registry(), AgentConfig("m", "system"))
             .run(listOf(ChatMessage.user("open settings and tap internet")), FixedContext(), replay = replay).toList()
-        // The third step never ran: the second failed, and the model was told so.
-        assertEquals(listOf("open_app Settings", "tap Network & internet"), phone.done)
+        // The third step never ran: the second failed (first try and two more after a wait), and the model was told so.
+        assertEquals(listOf("open_app Settings") + List(3) { "tap Network & internet" }, phone.done)
         val note = engine.requests.first().messages.last().text
         assertTrue("did not work" in note && "stopped there" in note.lowercase(), note)
     }
@@ -136,5 +140,19 @@ class ReplayTest {
         // A blank with no value stops the replay.
         assertEquals(listOf("open_app"), assertNotNull(Replay.of(listOf("open the app Notes", "tap {3}"), values = values)).steps.map { it.first.name })
         assertEquals(listOf("open_app", "tap"), assertNotNull(Replay.of(listOf("open the app Notes", "tap {1}"), values = values)).steps.map { it.first.name })
+    }
+
+    @Test
+    fun aStepWhoseScreenIsStillDrawingIsTriedAgainAfterAWait() = runTest {
+        val phone = Phone(failTapOn = "Search settings", failTimes = 1)
+        val engine = answers(2)
+        val replay = assertNotNull(Replay.of(listOf("open the app Settings", "tap \"Search settings\"", "tap \"Display\"")))
+        Agent(engine, phone.registry(), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("open settings and search for display")), FixedContext(), replay = replay).toList()
+        assertEquals(listOf("open_app Settings", "tap Search settings", "tap Search settings", "tap Display"), phone.done)
+        // The model sees one call and its last result for the retried step, not the retry.
+        assertEquals(3, engine.requests.first().messages.count { it.role == Role.Tool })
+        assertTrue(Replay.notOnScreenYet(ToolResult.error("Element n3 is stale (the screen changed since the last read).")))
+        assertFalse(Replay.notOnScreenYet(ToolResult.error("n4 is not a text field.")))
     }
 }

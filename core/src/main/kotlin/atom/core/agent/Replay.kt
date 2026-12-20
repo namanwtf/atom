@@ -171,6 +171,14 @@ class Replay(
         private const val FAILED = " (this one did not work)"
         private val TAP_WORDING = Regex("""^tap "(.+)"(?: \(this one did not work\))?$""")
 
+        /** How many more times a step whose element is not on screen yet is tried, the n-th after n × [RETRY_WAIT_MS]. */
+        const val RETRIES = 2
+        const val RETRY_WAIT_MS = 1_500L
+
+        /** A step that failed only because its element is not (or no longer) on the screen it read: worth a retry. */
+        fun notOnScreenYet(result: ToolResult): Boolean =
+            result.isError && ("Unknown element id" in result.text || "is stale" in result.text)
+
         /** Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. */
         fun worked(result: ToolResult): Boolean {
             if (result.isError) return false
