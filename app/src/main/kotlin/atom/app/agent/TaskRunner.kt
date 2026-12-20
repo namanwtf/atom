@@ -539,6 +539,19 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         return atom.core.agent.Replay.opening(label, taken, atom.core.agent.OpenFirst.rest(request.prompt.orEmpty()))
     }
 
+    /**
+     * The one web address [request] gives, as a step ATOM takes itself: opened in the agent browser when the request
+     * is about it ([routedGroups] has the browser, whose tools are loaded), otherwise read with read_page. A small
+     * model given a link otherwise often searches the web for it and reads some other page.
+     */
+    private fun pageFor(request: TurnRequest, plain: Boolean, taken: Set<String>, routedGroups: List<String>, registry: ToolRegistry): atom.core.agent.Replay? {
+        if (!plain || request.regenerate != null || !learnsFrom(request.source)) return null
+        val browsing = "browser" in routedGroups && registry["browser_open"] != null
+        val url = atom.core.agent.OpenFirst.url(request.prompt.orEmpty(), browsing) ?: return null
+        val tool = if (browsing) "browser_open" else "read_page".takeIf { registry[it] != null } ?: return null
+        return atom.core.agent.Replay.page(tool, url, taken)
+    }
+
     /** Keeps the steps of a finished run ([run]: its stored entries) for requests like [prompt]. */
     private fun learn(prompt: String, run: List<StoredMessage>) {
         val results = run.filter { it.kind == EntryKind.Message && it.message.role == Role.Tool }.associateBy { it.message.toolCallId }
@@ -1071,6 +1084,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // Without learned steps, a request that starts by opening an installed app by its name ("Open the
                 // Settings app and ...") gets that app opened before the model's first call.
                 val replay = learnedReplay ?: openingFor(request, character == null, taken)
+                    // Or a request that gives one web address ("summarize the top story on https://...") gets the page
+                    // opened first, so the model reads it instead of searching the web for it.
+                    ?: pageFor(request, character == null && !tiny, taken, routedGroups, registry)
                 // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
                     LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))

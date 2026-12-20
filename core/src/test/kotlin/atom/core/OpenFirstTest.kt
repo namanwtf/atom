@@ -3,8 +3,10 @@ package atom.core
 import atom.core.agent.AppNotes
 import atom.core.agent.OpenFirst
 import atom.core.agent.Replay
+import atom.core.tool.ToolResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -100,5 +102,39 @@ class OpenFirstTest {
         val after = more.noteAfter(listOf("open the app Settings", "tap \"Wi-Fi\""))
         assertTrue("Still to do: \"type home\"" in after, after)
         assertEquals("Wi-Fi is open.", AppNotes.stripEchoes("Wi-Fi is open.\n\n$all"))
+    }
+
+    @Test
+    fun theOneWebAddressIsRead() {
+        assertEquals("https://example.com", OpenFirst.url("Open the agent browser and summarize the top story on https://example.com.", browsing = true))
+        assertEquals("https://example.com/a?b=1", OpenFirst.url("What does https://example.com/a?b=1 say?"))
+        assertEquals("https://example.com/x", OpenFirst.url("Summarize (https://example.com/x)"))
+        // None, or two different ones: the model chooses.
+        assertNull(OpenFirst.url("Summarize the top story on example.com"))
+        assertNull(OpenFirst.url("Compare https://example.com and https://example.org"))
+        // Only opening it is the phone's browser's job, unless the agent browser is asked for.
+        assertNull(OpenFirst.url("Open https://example.com"))
+        assertNull(OpenFirst.url("go to https://example.com please"))
+        assertEquals("https://example.com", OpenFirst.url("Open https://example.com", browsing = true))
+        // Another app or the phone's own browser is asked for.
+        assertNull(OpenFirst.url("Read https://example.com in Chrome"))
+        assertNull(OpenFirst.url("Summarize https://youtube.com/watch?v=1 in the YouTube app"))
+        assertNull(OpenFirst.url("open https://example.com in my phone's browser and read it"))
+    }
+
+    @Test
+    fun theWebAddressOpensBeforeTheModel() {
+        val r = assertNotNull(Replay.page("browser_open", "https://example.com"))
+        assertEquals(listOf("browser_open"), r.steps.map { it.first.name })
+        assertEquals("""{"url":"https://example.com"}""", r.steps[0].first.argumentsJson)
+        assertNull(Replay.page("read_page", " "))
+        // A page's text is not read for an outcome: only an error counts against it.
+        assertTrue(r.stepWorked(ToolResult.ok("Title: Example Domain. Outcome: submitted, unconfirmed.")))
+        assertFalse(r.stepWorked(ToolResult.error("Could not load the page.")))
+        val ok = r.noteAfter(listOf("open the page https://example.com"))
+        assertTrue(ok.startsWith("[ATOM opened https://example.com for this request") && "Do not search the web" in ok, ok)
+        val failed = r.noteAfter(listOf("open the page https://example.com (this one did not work)"))
+        assertTrue(failed.startsWith("[ATOM tried to open https://example.com first") && "another way" in failed, failed)
+        assertEquals("The page says hello.", AppNotes.stripEchoes("The page says hello.\n\n$ok"))
     }
 }

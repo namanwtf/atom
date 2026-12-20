@@ -60,6 +60,33 @@ object OpenFirst {
         return hits.singleOrNull()
     }
 
+    /**
+     * The one web address [request] gives to read ("Summarize the top story on https://example.com"), or null: none,
+     * several, or a request only to open it somewhere ("open https://... in Chrome", "go to https://..."), which is
+     * the phone's browser's job ([browsing]: the request asks for the agent browser, which may open it either way).
+     */
+    fun url(request: String, browsing: Boolean = false): String? {
+        val found = URL.findAll(request).map { it.value.trimEnd(*TRAILING) }.filter { it.length > 10 }.distinct().toList()
+        val url = found.singleOrNull() ?: return null
+        if (ELSEWHERE.containsMatchIn(request)) return null
+        if (!browsing && ONLY_OPEN.matches(request.replace(url, "").trim())) return null
+        return url
+    }
+
+    private val URL = Regex("""https?://[^\s<>"'`]+""", RegexOption.IGNORE_CASE)
+    private val TRAILING = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\'')
+    /** Asked to open it in another app or the phone's own browser. */
+    private val ELSEWHERE = Regex(
+        """\b(?:in|with|on|using)\s+(?:the\s+|my\s+)?(?:chrome|firefox|edge|brave|opera|samsung internet|duckduckgo|""" +
+            """(?:phone'?s?\s+|default\s+|external\s+|own\s+)browser|[a-z]+\s+app)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    /** Nothing asked but opening it: "open", "go to", "visit", "launch", with the address taken out. */
+    private val ONLY_OPEN = Regex(
+        """^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:open|go to|visit|launch|load|show me)?(?:\s+(?:up|this|the link|the page|the site|link|page|site))*\s*(?:please)?[.!?]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private const val MAX_NAME = 40
     private const val MAX_WORDS = 4
     private const val MAX_TAPS = 3

@@ -170,10 +170,19 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.28, the current release**
+**4.0.29, the current release**
+
+- **Live sees each action at once:** after every tap or other phone action, Live gets a fresh picture of the screen straight away, before the result, instead of waiting up to a second (Gemini) or three (OpenAI) for its next regular look.
+- **Links are opened, not searched for:** when your request gives a web address ("summarize https://..."), ATOM opens that page itself before the AI's first step, so the answer comes from that page and not from a search for it.
+- **ATOM remembers what you said in the chat:** ask about something you told it a few messages earlier and it answers from the chat, instead of looking in its saved memory and finding nothing.
+
+<details>
+<summary><b>Earlier: 4.0.28</b></summary>
 
 - **"Open X and tap Y" in one go:** when a request opens an app and then names what to tap ("Open Settings and tap Network & internet"), ATOM taps it too, by its name, checks it worked, and leaves the AI only the answer. That saves another AI step and the wrong taps a small model makes on a busy screen. A tap that would pay, delete or post still asks you first.
 - **Spoken answers are checked with cloud models:** when you talk to ATOM with a cloud model, the one short check at the end is back, so a spoken "done" that the screen doesn't show is caught and said. A model on your phone still skips it, to answer sooner.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.27</b></summary>

@@ -13,6 +13,13 @@ import kotlinx.serialization.json.JsonObject
 
 /** The agent's memory tools. Every result is sensitive: memory is personal and never kept in saved chats. */
 object MemoryTools {
+    /**
+     * Memory holds only what was saved to it. A small model asked "what was my code?" in a long chat looked here, found
+     * nothing and said so, while the user had said it four messages earlier; this sends it back to the chat.
+     */
+    private const val CHAT_FIRST = "(Only what was saved to memory is here. What the user said earlier in this " +
+        "conversation is in the messages above: if the answer is there, answer from it.)"
+
     private const val DEFAULT_LINES = 200
     private const val MAX_LINES = 400
 
@@ -75,6 +82,7 @@ object MemoryTools {
             append("\n--- lines ${from + 1}-$to ---\n")
             append(body)
             if (to <= range.last) append("\n--- more: offset=${to - range.first + 1} ---")
+            append("\n").append(CHAT_FIRST)
         })
     }
 

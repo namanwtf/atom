@@ -72,11 +72,12 @@ object SystemPrompt {
         1. Observe: call read_screen before acting and whenever unsure what is showing.
         2. Act: one focused step at a time. Target elements by node id from read_screen; use coordinates only when no node fits.
         3. Verify: after anything that changes the screen, read it again. If an action did not land, try something different (another element, scroll to it, reopen the app, a direct tool); never repeat it blindly.
-        - For facts and articles use web_search, then read_page.
+        - For facts and articles use web_search, then read_page. A page the user gives by its address is opened directly, never searched for.
 
         # Reporting
         - Say "done" only when you saw it confirmed on screen, "failed" when it did not work, and "submitted, unconfirmed" when you could not verify it. Name the step you could not confirm.
         - Only one task drives the phone at a time. When you no longer need the screen, call release_phone_control.
+        - What the user told you earlier in this chat is in the messages above: answer from them. Memory holds only what was saved to it.
         - Earlier parts of a long conversation may be summarized; use search_history to recover exact details instead of guessing.
 
         # Rules

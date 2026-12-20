@@ -20,10 +20,14 @@ class Replay(
     val rest: List<String> = emptyList(),
     /** Not steps learned before: the app the request starts by naming, opened before the model's first call. */
     val opening: Boolean = false,
+    /** Not steps learned before: the one web address the request gives, opened before the model's first call. */
+    val page: Boolean = false,
 ) {
     /** What the model is told after the steps ran ([done]: each step's wording, marked when it did not work). */
     fun noteAfter(done: List<String>): String =
-        if (opening) {
+        if (page) {
+            pageNote(done.firstOrNull().orEmpty())
+        } else if (opening) {
             // A step that did not work is tried again by the model, so it comes first in what is left.
             val failed = done.lastOrNull()?.endsWith(" (this one did not work)") == true
             val left = steps.drop(if (failed) done.size - 1 else done.size).map { it.second } + rest
@@ -31,6 +35,12 @@ class Replay(
         } else {
             note(done, steps.size, steps.drop(done.size).map { it.second } + rest)
         }
+
+    /**
+     * Whether step [result] worked well enough to go on. A page's text is someone else's words, so only an error
+     * counts against it there; an action's result is read for its outcome ([worked]).
+     */
+    fun stepWorked(result: ToolResult): Boolean = if (page) !result.isError else worked(result)
 
     companion object {
         /** At most this many steps run without the model. */
@@ -103,6 +113,31 @@ class Replay(
             }
         }
 
+        /**
+         * The request gives one web address ([OpenFirst.url]): ATOM opens it itself with [tool] (the agent browser's
+         * browser_open, or read_page), so the model starts from the page instead of searching the web for it.
+         */
+        fun page(tool: String, url: String, taken: Set<String> = emptySet()): Replay? {
+            if (tool.isBlank() || url.isBlank()) return null
+            val id = ToolCallIds.fresh(taken)
+            val call = ToolCall(id, tool, JsonObject(mapOf("url" to JsonPrimitive(url))).toString())
+            return Replay(listOf(call to "$PAGE$url"), page = true)
+        }
+
+        /** What the model is told after ATOM opened the request's web address ([step]: its wording, as in [note]). */
+        fun pageNote(step: String): String {
+            val url = step.removePrefix(PAGE).removeSuffix(FAILED)
+            return if (step.endsWith(FAILED)) {
+                "[ATOM tried to open $url first for this request, without asking you, and it did not work; the result " +
+                    "above says why. Finish the request another way; check the result before you answer.]"
+            } else {
+                "[ATOM opened $url for this request, without asking you; the result above is that page. Finish the request " +
+                    "from it: answer from the page, or take the next step the request asks for on it. Do not search the " +
+                    "web for this page or open it again.]"
+            }
+        }
+
+        private const val PAGE = "open the page "
         private const val FAILED = " (this one did not work)"
         private val TAP_WORDING = Regex("""^tap "(.+)"(?: \(this one did not work\))?$""")
 
