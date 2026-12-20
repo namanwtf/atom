@@ -16,6 +16,8 @@ import atom.core.llm.ToolSpec
 import atom.core.llm.ReasoningEffort
 import atom.core.llm.TextOrigin
 import atom.core.llm.ToolCall
+import atom.core.tool.Risk
+import atom.core.tool.Tool
 import atom.core.tool.ToolArgumentException
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolExposure
@@ -485,6 +487,7 @@ class Agent(
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
                 checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
+                checks.noteStep(call.name, tools[call.name], result, call.argumentsJson)
                 append(
                     state,
                     ChatMessage.toolResult(call, result.toParts()),
@@ -564,6 +567,7 @@ class Agent(
             val duration = (System.nanoTime() - started) / 1_000_000
             emit(AgentEvent.ToolFinished(call, result, duration))
             checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
+            checks.noteStep(call.name, tools[call.name], result, call.argumentsJson)
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
             if (!replay.stepWorked(result, inFront)) {
                 done += "$label (this one did not work)"
@@ -618,6 +622,21 @@ class Agent(
 
         /** The model was already sent back once for ending on a step it only announced ([PendingStep]). */
         var announced = false
+
+        /** What the last phone action typed, while no other phone action came after it ([UnsavedForm]). */
+        var typed: String? = null
+
+        /** The model was already sent back once to save a form it typed into. */
+        var formNudged = false
+
+        fun noteStep(name: String, tool: Tool?, result: ToolResult, arguments: String) {
+            if (tool == null || tool.risk == Risk.Read) return
+            if (name in UnsavedForm.TYPING) {
+                typed = if (result.isError) null else UnsavedForm.typed(arguments)
+            } else if (tool.usesPhoneUi) {
+                typed = null
+            }
+        }
     }
 
     private sealed interface Finish {
@@ -651,6 +670,20 @@ class Agent(
         if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.announced(answer)) {
             checks.announced = true
             return Finish.Continue(PendingStep.NOTE)
+        }
+        val typed = checks.typed
+        if (canRetry && specs.isNotEmpty() && typed != null && !checks.formNudged) {
+            checks.formNudged = true
+            control.checkpoint()
+            val screen = try {
+                control.finalState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            val button = screen?.let { UnsavedForm.button(it, typed) }
+            if (button != null) return Finish.Continue(UnsavedForm.note(typed, button))
         }
         val policy = config.verify
         if (!policy.enabled || !checks.ledger.acted) return Finish.Final(answer, null)
