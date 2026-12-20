@@ -467,7 +467,7 @@ class Agent(
                         firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
                     )
                 }
-                if (Replay.notOnScreenYet(result)) idsOutOfDate = true
+                if (Replay.idsOutOfDate(result)) idsOutOfDate = true
                 trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
