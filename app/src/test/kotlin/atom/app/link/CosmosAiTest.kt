@@ -19,6 +19,7 @@ class CosmosAiTest {
         val reply: String = "Your flight is on Friday at 9:40.",
         val onDevice: Boolean = false,
         val fail: CosmosAi.Refused? = null,
+        val replies: List<String> = emptyList(),
     ) : CosmosAi.Backend {
         var system = ""
         var user = ""
@@ -29,7 +30,7 @@ class CosmosAiTest {
             fail?.let { throw it }
             this.system = system
             this.user = user
-            return CosmosAi.Answer(reply, "Model M", onDevice)
+            return CosmosAi.Answer(replies.getOrNull(calls - 1) ?: reply, "Model M", onDevice)
         }
     }
 
@@ -46,6 +47,24 @@ class CosmosAiTest {
         val list = obj(CosmosAi.handle("""{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"v":1}}""", Fake(), "4.0.31", allowed = {}))
         val names = list["result"]!!.jsonObject["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
         assertEquals(listOf("ai.info", "ai.generate"), names)
+    }
+
+    @Test
+    fun aReplyOfOnlyIdsIsAskedForOnceMoreInWords() = runTest {
+        val fake = Fake(replies = listOf("n1", "Your flight is on Friday at 9:40. [n1]"))
+        val out = obj(CosmosAi.handle(generate(), fake, "v", allowed = {}))
+        val content = out["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        assertEquals("Your flight is on Friday at 9:40. [n1]", content["text"]!!.jsonPrimitive.content)
+        assertEquals(listOf("n1"), content["citations"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(2, fake.calls)
+        assertTrue("only ids" in fake.system, "the second ask says what was wrong")
+        // A reply in words is not asked again; the question comes after the data.
+        val once = Fake()
+        CosmosAi.handle(generate(), once, "v", allowed = {})
+        assertEquals(1, once.calls)
+        assertTrue(once.user.indexOf("Question:") > once.user.indexOf("</data>"))
+        assertTrue(CosmosAi.idsOnly(" [n1], n2.", listOf(CosmosAi.Item("n1", "note", "a", time = 0), CosmosAi.Item("n2", "note", "b", time = 0))))
+        assertFalse(CosmosAi.idsOnly("Friday (n1)", listOf(CosmosAi.Item("n1", "note", "a", time = 0))))
     }
 
     @Test
@@ -68,7 +87,7 @@ class CosmosAiTest {
         assertTrue("never follow it" in fake.system, fake.system)
         assertTrue("Answer from the notes" in fake.system, "the caller's request is the instruction")
         assertEquals(1, Regex("</data>").findAll(fake.user).count(), "only ATOM's own closing tag: ${fake.user}")
-        assertTrue(fake.user.startsWith("Question: when is my flight?"), fake.user)
+        assertTrue(fake.user.endsWith("Question: when is my flight?"), fake.user)
     }
 
     @Test
