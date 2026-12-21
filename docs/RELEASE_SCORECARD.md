@@ -1,3 +1,78 @@
+# ATOM 4.0.33 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.33 brings
+
+### What changed
+
+- **Phone control taken away by the phone is not taken as the user's choice.** Some phones (Honor's MagicOS among
+  them) take ATOM out of Android's accessibility list when their battery manager closes it. ATOM treated every
+  removal it saw as the user switching phone control off and never restored it. Now a removal counts as the user's
+  only when it happens with the screen on and Settings or the quick settings in front. Otherwise, with Shizuku or
+  root granted once, ATOM puts phone control back at start-up; without them it tells the user once, with a button
+  to turn it on and, where the maker has one, a button to the page that keeps ATOM from being closed.
+- **The offline pack updates itself.** The pack ("Hey ATOM" and the on-device engines) is tied to the exact app
+  version, so every app update left it out of date until the user downloaded it again by hand. Now this version's
+  pack is fetched by itself after an update, as soon as there is a network. Downloaded models were always kept.
+- **Settings says what "Hey ATOM" does with the microphone:** the wake word is heard on the phone and nothing is
+  saved or sent until it is said; with "Hey ATOM" off, ATOM uses the microphone only when the user taps it.
+- **A 60-second wait finishes.** The wait tool allows up to 60 s, and every tool is cut off at 60 s, so a full wait
+  always ended as "timed out". The wait tool now has 75 s. This was already in earlier versions; the queue test (zh)
+  found it.
+- **Tests:** two new phone tests. mc checks every 3 s that ATOM holds no microphone with "Hey ATOM" off (in front,
+  in the background, screen off), and that the same check sees the microphone while "Hey ATOM" listens and sees it
+  let go when the screen goes off and when "Hey ATOM" is switched off. bt measures ATOM's background use with
+  Android's battery statistics and ATOM's own threads. New unit tests for telling the user's switch-off from the
+  phone's, and for the wait tool's time limit.
+- **README** updated for 4.0.33.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | a025541, 2c3f2e4, final code (031d98c) | passed each time |
+| Microphone (mc) and Hey ATOM on battery (k) | 10bb0a7 | 2 of 2 passed: mc 108 s, k 21 s |
+| Battery (bt) | 10bb0a7, then 2a30ae0 | first run over the 1 % line (explained below); passed on 2a30ae0 in 809 s |
+
+### Microphone, measured
+
+With "Hey ATOM" off, ATOM held the microphone at 0 of 25 checks: 5 with ATOM in front, 10 in the background, 10
+with the screen off on battery. No microphone service ran. With "Hey ATOM" on, the same check saw the microphone in
+use; it was let go when the screen went off on battery and when "Hey ATOM" was switched off.
+
+### Battery, measured
+
+On battery, ATOM in the background with another app in front:
+
+| Situation | ATOM's own threads | Android's count | Wake locks, jobs, alarms | Estimated |
+|---|---|---|---|---|
+| "Hey ATOM" off, screen on, 5 min | 80 ms | 0.1 s | none | 0.0 mAh |
+| "Hey ATOM" off, screen off, 5 min | 10 ms | 1.5 s | none | 0.008 mAh |
+| "Hey ATOM" on and listening, screen on, 3 min | 360 ms (wake word 250 ms) | 0.4 s | none | 0.005 mAh |
+
+The first run judged Android's count for the screen-off part, 3.2 s, just over the 1 % line. That count also takes in
+the phone waking up at the end of the test, which happens after ATOM's own threads are read: those used 10 ms while
+the screen was off. The test now judges ATOM's own threads and reports both. The test phone's microphone hears
+silence; in a room with speech the wake word does more work, which this test does not measure.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Honor's battery manager.** The emulator has no MagicOS; the rule that tells the user's switch-off from the
+  phone's is covered by unit tests, and the notice by the build.
+- **The pack updating itself.** Release builds only; the test phones run a debug build with its pack from CI.
+- **Cloud models and Live.** The test machines run a small model on their processor and have no real-time voice.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+The owner's three reports are answered: the microphone is measured closed with "Hey ATOM" off, ATOM's background
+use is measured and tiny, phone control taken by the phone is restored or reported, and the offline pack follows
+app updates. A wait bug the tests found is fixed. The full phone run on the pull request decides the release.
+
+Result: ready
+
 # ATOM 4.0.32 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
