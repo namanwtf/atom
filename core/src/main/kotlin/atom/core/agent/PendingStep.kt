@@ -20,11 +20,39 @@ object PendingStep {
     )
     private val SENTENCE_END = Regex("(?<=[.!?:])\\s+")
 
+    /** A step left to the user: "Please tap the checklist button again", "You need to press Save". */
+    private val ASKS = Regex(
+        """\b(?:please|kindly|you(?:'ll| will)? (?:need|have|want) to|you (?:should|must) (?:now\s+)?(?:just\s+)?)\s*""" +
+            """(?:now\s+|then\s+|manually\s+|just\s+|go ahead and\s+)?""" +
+            """(?:tap|click|press|hit|select|type|enter|scroll|swipe|choose|toggle|open)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Steps only the user can or should take: their secrets, their money, their body, their consent. */
+    private val USERS_OWN = Regex(
+        """\b(?:password|passcode|pin|sign[ -]?in|log[ -]?in|fingerprint|face|captcha|verification|one-time|otp|code|pay|payment|purchase|buy|order|card|permission|allow|grant|unlock|delete|post|publish)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** True when one of the last two sentences of [answer] announces a phone step still to be taken. */
     fun announced(answer: String): Boolean {
         val sentences = answer.trim().takeLast(MAX_TAIL).split(SENTENCE_END).filter { it.isNotBlank() }
         return sentences.takeLast(2).any { SAYS.containsMatchIn(it) || DOING.containsMatchIn(it.trim()) }
     }
+
+    /**
+     * True when one of the last two sentences of [answer] leaves a phone step to the user that ATOM could take itself.
+     * Steps that need the user (a password, a payment, a permission prompt...) are left alone.
+     */
+    fun handedOff(answer: String): Boolean {
+        val sentences = answer.trim().takeLast(MAX_TAIL).split(SENTENCE_END).filter { it.isNotBlank() }
+        return sentences.takeLast(2).any { ASKS.containsMatchIn(it) && !USERS_OWN.containsMatchIn(it) }
+    }
+
+    const val HANDOFF_NOTE =
+        "Your reply asks the user to do a step on the phone that you can do yourself. If the request is not done yet, " +
+            "do that step now with a tool call (read_screen gives the ids), then carry on until it is done. Leave a step " +
+            "to the user only when it needs them: a password, a payment or a permission prompt."
 
     const val NOTE =
         "Your reply says what you will do next, but you stopped without doing it. If the request is not done yet, take " +

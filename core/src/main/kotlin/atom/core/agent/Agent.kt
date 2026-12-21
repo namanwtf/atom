@@ -671,6 +671,11 @@ class Agent(
             checks.announced = true
             return Finish.Continue(PendingStep.NOTE)
         }
+        // Only a run that was operating the phone: a "how do I…" answer that lists steps for the user is left alone.
+        if (canRetry && specs.isNotEmpty() && !checks.announced && checks.ledger.acted && PendingStep.handedOff(answer)) {
+            checks.announced = true
+            return Finish.Continue(PendingStep.HANDOFF_NOTE)
+        }
         val typed = checks.typed
         if (canRetry && specs.isNotEmpty() && typed != null && !checks.formNudged) {
             checks.formNudged = true
