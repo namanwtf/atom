@@ -269,7 +269,7 @@ class LiteRtEngine(
      * (estimated generously), otherwise null: a conversation near its end starts again from the packed prompt.
      */
     private fun tokensIfRoom(conversation: Conversation, tail: List<ChatMessage>, maxOut: Int): Int? {
-        if (!runCatching { conversation.isAlive() }.getOrDefault(false)) return null
+        if (!runCatching { conversation.isAlive }.getOrDefault(false)) return null
         val used = runCatching { conversation.getTokenCount() }.getOrNull()?.takeIf { it > 0 } ?: return null
         val adding = tail.sumOf { m -> m.text.length / 3 + 16 + m.parts.count { it is ContentPart.Image } * IMAGE_TOKENS }
         return used.takeIf { it + adding + maxOut <= effectiveContext }
