@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Base64
 import atom.core.llm.ChatMessage
 import atom.core.llm.ContentPart
+import atom.core.llm.ConversationTail
 import atom.core.llm.EngineCapabilities
 import atom.core.llm.FinishReason
 import atom.core.llm.LlmEngine
@@ -33,10 +34,16 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
@@ -55,10 +62,10 @@ enum class LiteRtBackend { Auto, Npu, Gpu, Cpu }
 /**
  * On-device engine for `.litertlm` models via Google's LiteRT-LM runtime.
  *
- * The model loads lazily on the first [stream] call. Each request builds a fresh LiteRT-LM
- * [Conversation] from the full message list (the model's own chat template is applied by the
- * runtime), streams the reply, and closes the conversation again, so the engine is stateless
- * between requests just like a cloud engine.
+ * The model loads lazily on the first [stream] call. A request builds a LiteRT-LM [Conversation] from the full
+ * message list (the model's own chat template is applied by the runtime) and streams the reply. The conversation
+ * then stays open: when the next request repeats it and only adds messages (an agent's next step, a follow-up),
+ * just those are sent, so the phone does not read the whole prompt again. Anything else starts a new conversation.
  */
 class LiteRtEngine(
     context: Context,
@@ -119,49 +126,183 @@ class LiteRtEngine(
     override fun stream(request: LlmRequest): Flow<LlmEvent> = channelFlow {
         mutex.withLock {
             val eng = withContext(worker) { ensureLoaded() }
-            val plan = toConversationPlan(request.messages, visionLoaded)
+            val vision = visionLoaded
+            val plan = toConversationPlan(request.messages, vision)
             val maxOut = request.maxOutputTokens.coerceAtLeast(1)
             // Only a thinking model (Qwen3) is told whether to think; others keep their defaults untouched.
-            val thinks = facts.thinks
-            val thinking = !thinks || thinkingFor(request.reasoning, effectiveContext)
+            val thinking = !facts.thinks || thinkingFor(request.reasoning, effectiveContext)
+            val settings = Settings(plan.systemText, request.temperature, thinking, maxOut)
+            val turns = request.messages.filter { it.role != Role.System }
 
-            val conversation = withContext(worker) {
-                try {
-                    eng.createConversation(
-                        ConversationConfig(
-                            systemInstruction = plan.system,
-                            initialMessages = plan.history,
-                            samplerConfig = samplerFor(request.temperature, thinking),
-                            automaticToolCalling = false,
-                            maxOutputToken = maxOut,
-                            // Null keeps the model's own default (Qwen3 thinks unless told not to).
-                            thinkingConfig = if (thinking) null else ThinkingConfig(enableThinking = false),
-                        ),
-                    )
-                } catch (t: Throwable) {
-                    throw LlmException("LiteRT-LM could not start a conversation: ${t.message}", retryable = true, cause = t)
+            // The conversation the last request left open continues when this request only adds to it: the runtime
+            // then reads just the new messages instead of the whole prompt again.
+            val kept = held
+            held = null
+            val tail = kept?.takeIf { it.settings == settings }?.let { ConversationTail.after(it.messages, it.reply, turns) }
+            val reusedTokens = if (kept != null && tail != null) withContext(worker) { tokensIfRoom(kept.conversation, tail, maxOut) } else null
+            if (kept != null && reusedTokens == null) withContext(worker) { runCatching { kept.conversation.close() } }
+
+            var conversation: Conversation? = null
+            var run = Run()
+            var keep = false
+            try {
+                var reused = reusedTokens != null
+                val first = if (reused) kept!!.conversation else open(eng, plan, settings)
+                conversation = first
+                var outcome = generate(first, if (reused) tailMessage(tail!!, vision) else plan.last, maxOut, run)
+                if (outcome.error != null && reused && outcome.generated == 0 && !outcome.stopped) {
+                    // The kept conversation failed before writing anything: start again from the whole prompt.
+                    withContext(worker) { runCatching { first.close() } }
+                    conversation = null
+                    reused = false
+                    run = Run()
+                    val fresh = open(eng, plan, settings)
+                    conversation = fresh
+                    outcome = generate(fresh, plan.last, maxOut, run)
+                }
+                val current = checkNotNull(conversation)
+                outcome.error?.let { t ->
+                    if (t is LlmException) throw t
+                    // A prompt longer than the model's context fails the same way on every retry.
+                    if (isPromptTooLong(t)) {
+                        throw LlmException(
+                            "The prompt does not fit this model's context window of $effectiveContext tokens: ${t.message}",
+                            retryable = false,
+                            cause = t,
+                        )
+                    }
+                    throw LlmException("LiteRT-LM generation failed: ${t.message}", retryable = true, cause = t)
+                }
+
+                val generated = outcome.generated
+                val length = generated >= maxOut || outcome.contextFull
+                // LiteRT-LM streams one chunk per decode step, so chunks approximate generated tokens.
+                val total = withContext(worker) { runCatching { current.getTokenCount() }.getOrDefault(0) }
+                // A reply that ran to its end stays open for the next request; a cut-off one does not.
+                if (!length && !outcome.stopped) {
+                    val h = Held(current, settings, turns, outcome.text)
+                    held = h
+                    keep = true
+                    closeWhenIdle(h)
+                }
+                send(
+                    LlmEvent.Usage(
+                        inputTokens = (total - generated).coerceAtLeast(0),
+                        outputTokens = generated,
+                        cacheReadTokens = if (reused) reusedTokens ?: 0 else 0,
+                    ),
+                )
+                send(LlmEvent.Finished(if (length) FinishReason.Length else FinishReason.Stop))
+            } finally {
+                withContext(NonCancellable) {
+                    val c = conversation
+                    // Freeing a conversation the native loop still decodes into aborts the process; when Stop's
+                    // cancel was not honoured in time, leave it to the engine's own release instead.
+                    if (c != null && !keep && run.finished) withContext(worker) { runCatching { c.close() } }
                 }
             }
+        }
+    }.buffer(Channel.UNLIMITED)
 
-            // The answer text can still carry the model's own tags: Qwen3 with thinking off gets an empty
-            // "<think>\n\n</think>" from its template and often writes "</think>" again, which the runtime passes
-            // through as text. Stray tags and chat-format markers never reach the answer.
-            val splitter = ThinkTagSplitter()
-            val chunks = AtomicInteger(0)
-            val cancelRequested = AtomicBoolean(false)
-            val contextFull = AtomicBoolean(false)
-            val done = CompletableDeferred<Unit>()
-            val cancelNative = {
-                if (cancelRequested.compareAndSet(false, true)) {
-                    // Off the callback thread: never call back into the runtime from inside its callback.
-                    launch(Dispatchers.Default) { runCatching { conversation.cancelProcess() } }
+    /** What a conversation was opened with; a request with other settings starts a new one. */
+    private data class Settings(val system: String, val temperature: Double?, val thinking: Boolean, val maxOut: Int)
+
+    /** The conversation kept open after the last request: what it was given ([messages]) and what the model wrote. */
+    private class Held(val conversation: Conversation, val settings: Settings, val messages: List<ChatMessage>, val reply: String)
+
+    /** The last request's conversation, while the next request may continue it. Guarded by [mutex]. */
+    private var held: Held? = null
+
+    private val idleScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var idleClose: Job? = null
+
+    /**
+     * An open conversation keeps its memory on the phone, so one nobody continues for [HELD_IDLE_MS] is closed. The
+     * steps of a task come seconds apart; a follow-up question a few minutes later still finds it.
+     */
+    private fun closeWhenIdle(h: Held) {
+        idleClose?.cancel()
+        idleClose = idleScope.launch {
+            delay(HELD_IDLE_MS)
+            mutex.withLock {
+                if (held === h) {
+                    held = null
+                    withContext(worker) { runCatching { h.conversation.close() } }
                 }
             }
+        }
+    }
 
+    /** One generation's native state: whether its decode loop has ended, so the conversation may be freed. */
+    private class Run {
+        val done = CompletableDeferred<Unit>()
+        @Volatile var started = false
+        val finished: Boolean get() = !started || done.isCompleted
+    }
+
+    private class Outcome(
+        val generated: Int,
+        val text: String,
+        val contextFull: Boolean,
+        val stopped: Boolean,
+        val error: Throwable? = null,
+    )
+
+    private fun open(eng: Engine, plan: ConversationPlan, settings: Settings): Conversation = try {
+        eng.createConversation(
+            ConversationConfig(
+                systemInstruction = plan.system,
+                initialMessages = plan.history,
+                samplerConfig = samplerFor(settings.temperature, settings.thinking),
+                automaticToolCalling = false,
+                maxOutputToken = settings.maxOut,
+                // Null keeps the model's own default (Qwen3 thinks unless told not to).
+                thinkingConfig = if (settings.thinking) null else ThinkingConfig(enableThinking = false),
+            ),
+        )
+    } catch (t: Throwable) {
+        throw LlmException("LiteRT-LM could not start a conversation: ${t.message}", retryable = true, cause = t)
+    }
+
+    /**
+     * The tokens [conversation] already holds, when [tail] and an answer of [maxOut] tokens still fit after them
+     * (estimated generously), otherwise null: a conversation near its end starts again from the packed prompt.
+     */
+    private fun tokensIfRoom(conversation: Conversation, tail: List<ChatMessage>, maxOut: Int): Int? {
+        if (!runCatching { conversation.isAlive() }.getOrDefault(false)) return null
+        val used = runCatching { conversation.getTokenCount() }.getOrNull()?.takeIf { it > 0 } ?: return null
+        val adding = tail.sumOf { m -> m.text.length / 3 + 16 + m.parts.count { it is ContentPart.Image } * IMAGE_TOKENS }
+        return used.takeIf { it + adding + maxOut <= effectiveContext }
+    }
+
+    /** Streams the model's reply to [message] in [conversation]; failures come back in the [Outcome], not thrown. */
+    private suspend fun ProducerScope<LlmEvent>.generate(conversation: Conversation, input: Message, maxOut: Int, run: Run): Outcome {
+        // The answer text can still carry the model's own tags: Qwen3 with thinking off gets an empty
+        // "<think>\n\n</think>" from its template and often writes "</think>" again, which the runtime passes
+        // through as text. Stray tags and chat-format markers never reach the answer.
+        val splitter = ThinkTagSplitter()
+        val visible = StringBuffer()
+        val chunks = AtomicInteger(0)
+        val cancelRequested = AtomicBoolean(false)
+        val contextFull = AtomicBoolean(false)
+        val done = run.done
+        val cancelNative = {
+            if (cancelRequested.compareAndSet(false, true)) {
+                // Off the callback thread: never call back into the runtime from inside its callback.
+                launch(Dispatchers.Default) { runCatching { conversation.cancelProcess() } }
+            }
+        }
+        fun emit(events: List<LlmEvent>): Boolean = events.all { event ->
+            if (event is LlmEvent.TextDelta) visible.append(event.text)
+            trySend(event).isSuccess
+        }
+
+        try {
             try {
                 withContext(worker) {
+                    run.started = true
                     conversation.sendMessageAsync(
-                        plan.last,
+                        input,
                         object : MessageCallback {
                             override fun onMessage(message: Message) {
                                 // Thinking models (Qwen3) stream their reasoning in the "thought" channel.
@@ -172,7 +313,7 @@ class LiteRtEngine(
                                 if (text.isEmpty() && thought.isEmpty()) return
                                 val n = chunks.incrementAndGet()
                                 if (thought.isNotEmpty() && trySend(LlmEvent.ReasoningDelta(thought)).isFailure) cancelNative()
-                                if (text.isNotEmpty() && !splitter.feed(text).all { trySend(it).isSuccess }) cancelNative()
+                                if (text.isNotEmpty() && !emit(splitter.feed(text))) cancelNative()
                                 if (n >= maxOut) cancelNative()
                             }
 
@@ -194,50 +335,37 @@ class LiteRtEngine(
                         },
                     )
                 }
-                try {
-                    done.await()
-                } catch (e: LlmException) {
-                    throw e
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    // A prompt longer than the model's context fails the same way on every retry.
-                    if (isPromptTooLong(t)) {
-                        throw LlmException(
-                            "The prompt does not fit this model's context window of $effectiveContext tokens: ${t.message}",
-                            retryable = false,
-                            cause = t,
-                        )
-                    }
-                    throw LlmException("LiteRT-LM generation failed: ${t.message}", retryable = true, cause = t)
-                }
-
-                splitter.finish().forEach { send(it) }
-                val generated = chunks.get()
-                // LiteRT-LM streams one chunk per decode step, so chunks approximate generated tokens.
-                val total = withContext(worker) { runCatching { conversation.getTokenCount() }.getOrDefault(0) }
-                send(LlmEvent.Usage(inputTokens = (total - generated).coerceAtLeast(0), outputTokens = generated))
-                send(LlmEvent.Finished(if (generated >= maxOut || contextFull.get()) FinishReason.Length else FinishReason.Stop))
-            } finally {
-                withContext(NonCancellable) {
-                    if (!done.isCompleted) {
-                        cancelRequested.set(true)
-                        runCatching { conversation.cancelProcess() }
-                        // Wait for the native decode loop to wind down before the conversation is freed.
-                        withTimeoutOrNull(10_000) { runCatching { done.await() } }
-                    }
-                    // Freeing a conversation the native loop still decodes into aborts the process; when Stop's
-                    // cancel was not honoured in time, leave it to the engine's own release instead.
-                    if (done.isCompleted) withContext(worker) { runCatching { conversation.close() } }
+                done.await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // Nothing decodes after a refused or failed start; the conversation may be freed.
+                if (!done.isCompleted) done.complete(Unit)
+                return Outcome(chunks.get(), visible.toString(), contextFull.get(), cancelRequested.get(), error = t)
+            }
+            val rest = splitter.finish()
+            rest.forEach { if (it is LlmEvent.TextDelta) visible.append(it.text) }
+            rest.forEach { send(it) }
+            return Outcome(chunks.get(), visible.toString(), contextFull.get(), cancelRequested.get())
+        } finally {
+            withContext(NonCancellable) {
+                if (!done.isCompleted) {
+                    cancelRequested.set(true)
+                    runCatching { conversation.cancelProcess() }
+                    // Wait for the native decode loop to wind down before the conversation is freed.
+                    withTimeoutOrNull(10_000) { runCatching { done.await() } }
                 }
             }
         }
-    }.buffer(Channel.UNLIMITED)
+    }
 
     override suspend fun release() {
         withContext(NonCancellable) {
             mutex.withLock {
+                idleClose?.cancel()
                 withContext(worker) {
+                    held?.let { runCatching { it.conversation.close() } }
+                    held = null
                     engine?.let { runCatching { it.close() } }
                     engine = null
                     activeBackend = null
@@ -389,6 +517,12 @@ class LiteRtEngine(
 
         const val THOUGHT_CHANNEL = "thought"
 
+        /** How long a conversation nobody continues stays open. */
+        const val HELD_IDLE_MS = 3 * 60_000L
+
+        /** Rough tokens an image takes in a vision model's prompt, for the room check only. */
+        const val IMAGE_TOKENS = 300
+
         /** Windows this small leave no room for a thinking model to think and still answer. */
         const val THINKING_MIN_CONTEXT = 8_192
 
@@ -428,7 +562,7 @@ class LiteRtEngine(
 
 // ---- message mapping ---------------------------------------------------------------------------
 
-private class ConversationPlan(val system: Contents?, val history: List<Message>, val last: Message)
+private class ConversationPlan(val systemText: String, val system: Contents?, val history: List<Message>, val last: Message)
 
 private fun toConversationPlan(messages: List<ChatMessage>, vision: Boolean): ConversationPlan {
     val systemText = messages.filter { it.role == Role.System }.joinToString("\n\n") { it.text }.trim()
@@ -439,10 +573,20 @@ private fun toConversationPlan(messages: List<ChatMessage>, vision: Boolean): Co
         throw LlmException("The last message must come from the user or a tool, not the assistant", retryable = false)
     }
     return ConversationPlan(
+        systemText = systemText,
         system = systemText.takeIf { it.isNotEmpty() }?.let { Contents.of(it) },
         history = turns.dropLast(1).map { it.toLiteRt(vision) },
         last = lastTurn.toLiteRt(vision),
     )
+}
+
+/** The messages a continued conversation adds, as one user message (tool results and notes alike come from the user's side). */
+private fun tailMessage(tail: List<ChatMessage>, vision: Boolean): Message {
+    if (tail.size == 1) return tail[0].toLiteRt(vision)
+    val contents = tail.flatMapIndexed { i, m ->
+        (if (i > 0) listOf<Content>(Content.Text("\n\n")) else emptyList()) + m.toLiteRt(vision).contents.contents
+    }
+    return Message.user(Contents.of(contents))
 }
 
 private fun ChatMessage.toLiteRt(vision: Boolean): Message = when (role) {

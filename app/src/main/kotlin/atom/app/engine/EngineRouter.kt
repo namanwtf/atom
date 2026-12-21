@@ -161,6 +161,8 @@ class RoutedEngine internal constructor(
                 keepFullToolResults = 2,
                 maxToolResultChars = plan.maxToolResultChars,
                 compactedToolResultChars = 160,
+                // Old results shrink in batches, so the engines' saved reading of the prompt stays valid between them.
+                shrinkStride = if (window <= 4_096) 2 else 3,
                 keepImages = if (vision) 1 else 0,
                 // Tool descriptions go into the on-device prompt, and the offered set grows as groups load: each
                 // request's message budget is what its tools and the answer leave of the window.

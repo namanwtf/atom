@@ -20,6 +20,13 @@ data class ContextPolicy(
     val keepFullToolResults: Int = ModelLimits.KEEP_FULL_STEPS,
     val maxToolResultChars: Int = ModelLimits.TOOL_RESULT_CHARS,
     val compactedToolResultChars: Int = ModelLimits.COMPACTED_CHARS,
+    /**
+     * How many steps at a time age out of [keepFullToolResults]. With 1 the oldest full result shrinks at every step,
+     * which changes the prompt a few steps back each time, so an engine that reuses what it already read of the last
+     * prompt (on-device) has to read those steps again. With more, results shrink in batches: between 0 and
+     * `shrinkStride - 1` extra steps stay in full, and the start of the prompt only changes once every that many steps.
+     */
+    val shrinkStride: Int = 1,
     /** Screenshots are the most expensive input; only the newest few survive. */
     val keepImages: Int = 1,
     /**
@@ -101,25 +108,25 @@ object ContextPacker {
      * calls made in parallel all stay in full together.
      */
     private fun shrinkToolResults(convo: List<ChatMessage>, policy: ContextPolicy): List<ChatMessage> {
-        val out = ArrayList<ChatMessage>(convo.size)
+        // Steps are numbered from the oldest, so a step keeps its number as the conversation grows.
+        val stepOf = IntArray(convo.size)
         var steps = 0
-        var inStep = false
-        for (msg in convo.asReversed()) {
-            if (msg.role != Role.Tool) {
-                inStep = false
-                out += msg
-                continue
-            }
-            if (!inStep) {
-                steps++
-                inStep = true
-            }
-            val limit = if (steps <= policy.keepFullToolResults) policy.maxToolResultChars else policy.compactedToolResultChars
-            out += msg.copy(parts = msg.parts.map { part ->
+        for (i in convo.indices) {
+            if (convo[i].role != Role.Tool) continue
+            if (i == 0 || convo[i - 1].role != Role.Tool) steps++
+            stepOf[i] = steps
+        }
+        val keep = policy.keepFullToolResults.coerceAtLeast(0)
+        val stride = policy.shrinkStride.coerceAtLeast(1)
+        // Steps up to [shrunkThrough] are shrunk. It moves in whole strides, so it stays put between them.
+        val shrunkThrough = if (steps <= keep) 0 else (steps - keep) / stride * stride
+        return convo.mapIndexed { i, msg ->
+            if (msg.role != Role.Tool) return@mapIndexed msg
+            val limit = if (stepOf[i] > shrunkThrough) policy.maxToolResultChars else policy.compactedToolResultChars
+            msg.copy(parts = msg.parts.map { part ->
                 if (part is ContentPart.Text && part.text.length > limit) ContentPart.Text(trimResult(part.text, limit)) else part
             })
         }
-        return out.asReversed()
     }
 
     /**
