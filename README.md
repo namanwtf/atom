@@ -172,7 +172,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 **4.0.32, the current release**
 
-- **Faster on your phone's own AI:** the offline models now keep what they have already read between the steps of a task and between your follow-ups, instead of reading the whole conversation again each time. Loading more tools mid-task and older results being shortened no longer make them start over.
+- **Faster on your phone's own AI:** the offline models now keep what they have already read between the steps of a task and between your follow-ups, instead of reading the whole conversation again each time. Loading more tools mid-task, older results being shortened or a task saving a note to memory no longer make them start over.
 - **One step at a time on screen:** when the AI tries to tap a whole plan at once, ATOM runs the first tap and has it look at the new screen before the next one, so it no longer undoes its own work (picking an option, then another, then Cancel).
 - **Finishes the job itself:** if the AI ends by asking you to tap a button it could tap itself, ATOM sends it back once to do it. Passwords, codes, payments and permission prompts are still left to you.
 - **Forms get saved:** a task that typed into a form but never tapped its OK or Save button is sent back once to save it.
