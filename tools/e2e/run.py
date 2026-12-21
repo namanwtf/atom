@@ -3285,6 +3285,11 @@ def s_chat_camera(res):
     close_drawer()
     clear_composer()
     plus = find("^Attach$")
+    if plus is None:
+        # An earlier scenario (the Today ones) can leave ATOM on Today: Back returns to the chat.
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
+        plus = find("^Attach$")
     if not res.check(plus is not None, "the + button"):
         return
     tap_bounds(plus)
