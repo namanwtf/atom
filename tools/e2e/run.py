@@ -1891,6 +1891,12 @@ def s_stop_continue(res):
         stop = find("^Stop$") or find("^Stop the running task$")
         if stop:
             break
+        # A step that asks first (keeping a memory, say) puts its approval sheet over the chat and its Stop button.
+        # Denying it lets the run carry on, and the Stop button shows again.
+        deny = find("^Deny$") if find("^Allow this action\\?$") else None
+        if deny:
+            log("  an approval sheet covers the chat; denying it")
+            tap_bounds(deny)
         time.sleep(2)
     shot(f"e2e_{res.key}_running")
     if not res.check(stop is not None, "the chat shows a Stop button while it works"):
