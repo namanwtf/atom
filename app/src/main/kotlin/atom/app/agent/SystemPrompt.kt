@@ -50,20 +50,52 @@ object SystemPrompt {
     /** Today's date as the system prompt writes it ("Friday 27 November 2026"). */
     fun today(now: ZonedDateTime = ZonedDateTime.now()): String = dateFormat.format(now)
 
-    /** The clock time, appended to the latest user message as the model sees it (the stored message is unchanged). */
-    fun withTime(messages: List<ChatMessage>, now: ZonedDateTime = ZonedDateTime.now()): List<ChatMessage> {
-        val at = messages.indexOfLast { it.role == Role.User && !Compactor.isSummary(it) }
-        if (at < 0) return messages
-        val note = "[Current time: ${timeFormat.format(now)}]"
-        val m = messages[at]
+    /**
+     * The clock time on the user's messages as the model sees them (the stored messages are unchanged). The latest
+     * user message gets the time it was sent ([sentAt], epoch milliseconds by position in [messages]) when that was
+     * within the last few minutes, and the time now otherwise. Each earlier message that starts a turn keeps the time
+     * it was sent. So a message reads the same in every later run, and an on-device model's cached prompt still
+     * matches the earlier turns of the conversation instead of being read again from the first changed message.
+     */
+    fun withTime(
+        messages: List<ChatMessage>,
+        sentAt: List<Long?> = emptyList(),
+        now: ZonedDateTime = ZonedDateTime.now(),
+    ): List<ChatMessage> {
+        val latest = messages.indexOfLast { it.role == Role.User && !Compactor.isSummary(it) }
+        if (latest < 0) return messages
+        return messages.mapIndexed { i, m ->
+            val starts = m.role == Role.User && !m.midTurn && !Compactor.isSummary(m)
+            if (i != latest && !starts) return@mapIndexed m
+            val sent = sentAt.getOrNull(i)?.takeIf { it > 0 }
+                ?.let { ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), now.zone) }
+            val at = if (i == latest) {
+                sent?.takeIf { !it.isAfter(now) && java.time.Duration.between(it, now) <= FRESH } ?: now
+            } else {
+                sent ?: return@mapIndexed m
+            }
+            noted(m, timeNote(at, now))
+        }
+    }
+
+    /** "[Current time: 14:05]", with the date in front when [at] is not today. */
+    private fun timeNote(at: ZonedDateTime, now: ZonedDateTime): String {
+        val day = if (at.toLocalDate() == now.toLocalDate()) "" else dateFormat.format(at) + ", "
+        return "[Current time: $day${timeFormat.format(at)}]"
+    }
+
+    private fun noted(m: ChatMessage, note: String): ChatMessage {
         val textAt = m.parts.indexOfFirst { it is ContentPart.Text }
         val parts = if (textAt < 0) {
             listOf(ContentPart.Text(note)) + m.parts
         } else {
             m.parts.mapIndexed { i, p -> if (i == textAt) ContentPart.Text(((p as ContentPart.Text).text + "\n\n" + note).trimStart()) else p }
         }
-        return messages.toMutableList().also { it[at] = m.copy(parts = parts) }
+        return m.copy(parts = parts)
     }
+
+    /** How long after a message was sent its own time still counts as now. */
+    private val FRESH: java.time.Duration = java.time.Duration.ofMinutes(10)
 
     internal val FULL = """
         You are Atom, an agent that operates this Android phone for its owner. You see the screen through tools and act by tapping, typing, scrolling and opening apps, the way a careful person would.

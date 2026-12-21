@@ -47,21 +47,67 @@ class PromptedToolEngine(private val inner: LlmEngine) : LlmEngine {
         emit(LlmEvent.Finished(if (keepCalls && scanner.callCount > 0) FinishReason.ToolCalls else finish))
     }
 
-    private fun rewrite(messages: List<ChatMessage>, tools: List<ToolSpec>): List<ChatMessage> {
-        val instructions = toolInstructions(tools)
-        val out = mutableListOf<ChatMessage>()
-        var hasSystem = false
-        for (msg in asPlainText(messages)) {
-            out += if (msg.role == Role.System) {
-                hasSystem = true
-                ChatMessage.system(msg.text + "\n\n" + instructions)
-            } else {
-                msg
-            }
+    /**
+     * Where the tools were written for the conversation this engine last served: [base] in the system prompt, and
+     * each tool loaded later ([Added]) at the end of the message that was last when it first came. An on-device engine
+     * keeps its cache for the longest common prefix, so while the conversation only grows this layout stays put: a
+     * tool group loaded mid-run (enable_tools), or a follow-up that preloads the groups the last run used, costs the
+     * new tokens only instead of the whole conversation read again.
+     */
+    private class Layout(val system: String?, val base: List<ToolSpec>) {
+        val added = ArrayList<Added>()
+
+        /** Still right for [plain] and [tools]: same system prompt, every tool already written still offered as is. */
+        fun fits(system: String?, plain: List<ChatMessage>, tools: List<ToolSpec>): Boolean {
+            if (system != this.system) return false
+            val offered = tools.associateBy { it.name }
+            if ((base + added.flatMap { it.specs }).any { offered[it.name] != it }) return false
+            return added.all { it.at < plain.size && plain[it.at].role == it.role && plain[it.at].text.hashCode() == it.key }
         }
-        if (!hasSystem) out.add(0, ChatMessage.system(instructions))
-        return out
     }
+
+    private class Added(val at: Int, val role: Role, val key: Int, val specs: List<ToolSpec>)
+
+    private var layout: Layout? = null
+
+    @Synchronized
+    private fun rewrite(messages: List<ChatMessage>, tools: List<ToolSpec>): List<ChatMessage> {
+        val plain = asPlainText(messages)
+        val system = plain.firstOrNull()?.takeIf { it.role == Role.System }?.text
+        val l = layout?.takeIf { it.fits(system, plain, tools) } ?: Layout(system, tools).also { layout = it }
+        val written = (l.base + l.added.flatMap { it.specs }).mapTo(HashSet()) { it.name }
+        val fresh = tools.filter { it.name !in written }
+        if (fresh.isNotEmpty()) {
+            val at = plain.indexOfLast { it.role != Role.System }
+            if (at < 0) {
+                // Nothing to write them after: the layout starts again with every tool in the system prompt.
+                return rewrite(messages, tools, Layout(system, tools).also { layout = it })
+            }
+            l.added += Added(at, plain[at].role, plain[at].text.hashCode(), fresh)
+        }
+        return rewrite(messages, tools, l)
+    }
+
+    private fun rewrite(messages: List<ChatMessage>, tools: List<ToolSpec>, l: Layout): List<ChatMessage> {
+        val out = asPlainText(messages).toMutableList()
+        for (a in l.added) {
+            val m = out[a.at]
+            val note = "\n\n" + PromptedTools.more(a.specs, compact)
+            val textAt = m.parts.indexOfLast { it is ContentPart.Text }
+            val parts = if (textAt < 0) m.parts + ContentPart.Text(note.trimStart()) else m.parts.mapIndexed { i, p ->
+                if (i == textAt) (p as ContentPart.Text).copy(text = p.text + note) else p
+            }
+            out[a.at] = m.copy(parts = parts)
+        }
+        val instructions = PromptedTools.instructions(l.base, compact)
+        return if (out.firstOrNull()?.role == Role.System) {
+            out.also { it[0] = ChatMessage.system(it[0].text + "\n\n" + instructions) }
+        } else {
+            listOf(ChatMessage.system(instructions)) + out
+        }
+    }
+
+    private val compact: Boolean get() = PromptedTools.compact(inner.capabilities.contextWindow)
 
     companion object {
         fun hasToolTurns(messages: List<ChatMessage>): Boolean = messages.any { it.role == Role.Tool || it.toolCalls.isNotEmpty() }
@@ -90,8 +136,6 @@ class PromptedToolEngine(private val inner: LlmEngine) : LlmEngine {
         }
     }
 
-    private fun toolInstructions(tools: List<ToolSpec>): String =
-        PromptedTools.instructions(tools, PromptedTools.compact(inner.capabilities.contextWindow))
 }
 
 /** How [PromptedToolEngine] writes the tools into the prompt; the agent measures the same text for its budget. */
@@ -113,6 +157,18 @@ object PromptedTools {
         appendLine("Then stop and wait; the result arrives in a <tool_result> message. Never invent results.")
         appendLine("When the task is done, answer normally without any <tool_call>.")
         appendLine()
+        describe(tools, compact)
+    }
+
+    /** Tools loaded after the conversation began, written where they came in; called the same way as the others. */
+    fun more(tools: List<ToolSpec>, compact: Boolean): String = buildString {
+        appendLine("# More tools, loaded now")
+        appendLine("Call these the same way, with a <tool_call> block.")
+        appendLine()
+        describe(tools, compact)
+    }.trimEnd()
+
+    private fun StringBuilder.describe(tools: List<ToolSpec>, compact: Boolean) {
         for (tool in tools) {
             appendLine("## ${tool.name}")
             appendLine(tool.description)

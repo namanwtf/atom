@@ -1104,7 +1104,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     ?: pageFor(request, character == null && !tiny, taken, routedGroups, registry)
                 // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
-                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
+                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages, history.storedIndex.map { stored.getOrNull(it)?.createdAt }), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
                 } else {
                     history.messages
                 }
