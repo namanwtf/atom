@@ -1,3 +1,94 @@
+# ATOM 4.0.31 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.31 brings
+
+### What changed
+
+- **Muscle memory.** A request of the same shape as one that worked before runs the learned steps with the new words
+  filled in, without asking the model. A learned step whose screen is still drawing, or whose text field has not got
+  the cursor yet, is tried again after a short wait; a step that brought another app's screen to the front counts as
+  done.
+- **ATOM's AI for other apps (Cosmos Link).** Apps the user allows, Engram first, can ask ATOM's chosen model for
+  text. Every call is checked, asked about once, logged without its content, and can be switched off. The answer is
+  always in words, with the ids of the notes it used.
+- **ATOM reads and saves to Engram.** ATOM can search, open and save the user's memory in Engram, a page at a time,
+  treated as private data.
+- **The floating bubble steps aside** while ATOM itself is on screen.
+- **Tool groups by word.** Asking for tools with a word like "notifications" loads the right group.
+- **New phone tests:** AI for other apps (ck), the Engram link with Engram's published app (eg), the bubble inside
+  ATOM (bh) and learned steps with new words (r3). Fixes to the phone tests for the + button, the chat list and a
+  stopped run.
+- **README** updated for 4.0.31.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | final code (faa442a) | passed |
+| Learned steps with new words (r3), reruns while fixing it | 1625949, then faa442a | failed twice (explained below), then passed in 63 s on faa442a |
+| Full phone test run, 3 machines | final code (faa442a) | 47 of 54 core and 6 of 6 optional passed, 1 skipped; each failure is explained below |
+| Reruns of e, zn, d and zb | final code (faa442a) | 4 of 4 passed: e 210 s, zn 57 s, d 113 s, zb 403 s |
+| Rerun of v, zu and zx | final code (faa442a) | 0 of 3 passed, on a machine as slow as the first; explained below |
+| v, zu and zx on the published 4.0.30 code, to compare | 4.0.30 (36eb48e) | 1 of 3 passed: zu in 66 s; v and zx failed there too |
+| First full run of 4.0.31, before the learned-step fixes | 7c614bc | v passed in 485 s, zu in 78 s, zx in 81 s |
+
+### Fixing learned steps (r3)
+
+- **First try:** the learned tap on "Search settings" opened the search screen, but the screen was still moving, so
+  the tap came back "not confirmed" and the replay stopped. Fixed: a step that brought another app's screen to the
+  front now counts as done.
+- **Second try:** the learned typing step ran before the search field had the cursor ("No text field is focused").
+  Fixed: such a step is tried again after a short wait (up to 2 times).
+- **Third try:** passed in 63 s. It passed again in the full run in 108 s.
+
+### The full run, machine by machine
+
+- **Machine 1:** 15 of 18 core passed, 3 of 3 optional. The bubble inside ATOM (bh) passed in 26 s.
+  - **v, stop then carry on:** the stop worked; the next message, "Reply with just the word OK.", did not get an
+    answer within the test's 480 s. After a stop, the small model reads the whole chat again (about 8,300 tokens).
+    This machine was slower: its warm-up read 31 tokens a second, against 45 on the machine where
+    v passed in 485 s in the first 4.0.31 run. It failed the same way on its rerun on a machine of the same speed.
+  - **zu, Today across apps:** everything passed except the day's story, which the model never wrote: it was still
+    busy reading v's chat (the story request showed 6,144 tokens read, against 605 when it works). It passed in the
+    first 4.0.31 run in 78 s and on the 4.0.30 code in 66 s. The code it uses did not change in 4.0.31.
+  - **zx, the on-device text reader pack (optional):** the download from huggingface.co failed at once with
+    "Chain validation failed" (the site's security certificate was not accepted on the test machine). It failed the
+    same way on the published 4.0.30 code, and passed in the first 4.0.31 run in 81 s.
+- **Machine 2:** 16 of 18 core passed, 1 of 1 optional, 1 skipped (vibe coding in the terminal; the Linux setup on
+  the test phone did not finish, as in earlier runs). AI for other apps (ck) passed in 70 s; learned steps (zy) in
+  34 s; the replay (r2) in 141 s.
+  - **d, the last notification:** the newest notification on the test phone was the emulator's own keyboard notice,
+    so the answer named that. It passed on its rerun in 113 s.
+  - **zb, the long chat:** asked for the code given four turns earlier, the small model did not remember it. It
+    passed on its rerun in 403 s.
+- **Machine 3:** 16 of 18 core passed, 2 of 2 optional. Learned steps with new words (r3) passed in 108 s; the
+  Engram link with Engram's published app (eg) passed in 7 s.
+  - **e, a scheduled task:** the small model asked "enable it now?" instead of making the task. It passed on its
+    rerun in 210 s.
+  - **zn, stopped mid-task:** the stop worked, but the check that the chat shows the summary did not find it, as in
+    the 4.0.27 and 4.0.30 runs. It passed on its rerun in 57 s.
+
+## What was not tested, and what an emulator cannot tell
+
+- **Cloud models.** The test machines run a small model on their processor.
+- **Live.** The test machines have no Gemini or OpenAI real-time voice.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Every scenario passed, passed on its rerun, or failed for a reason outside this release: v and zu on a slower test
+machine (both passed in the first 4.0.31 run, and the code they use did not change since), and zx on a download
+certificate that failed on the published 4.0.30 too. The Linux setup that the test phone cannot finish was skipped
+(a). What this release was made for passed: learned steps with new words (r3) in 108 s, AI for other apps (ck) in
+70 s, the Engram link (eg) in 7 s and the bubble inside ATOM (bh) in 26 s.
+
+For the next release: after a stop, the on-device model should not have to read the whole chat again.
+
+Result: ready
+
 # ATOM 4.0.30 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
