@@ -214,7 +214,7 @@
     <string name="voice_assistant_text">Long-press the power button to open ATOM. Costs nothing: no microphone, nothing in the background.</string>
     <string name="voice_assistant_set">Set as assistant</string>
     <string name="voice_hey_atom">\"Hey ATOM\"</string>
-    <string name="voice_hey_atom_text">Listens only while the screen is on or charging. Pauses on battery saver, heat, low battery and calls.</string>
+    <string name="voice_hey_atom_text">Keeps the microphone open to hear the wake word on the phone; nothing is saved or sent until you say it. Listens only while the screen is on or charging; pauses on battery saver, heat, low battery and calls. Off: ATOM uses the microphone only when you tap it.</string>
     <string name="voice_model_missing">Needs the on-device AI pack. Tap to get it.</string>
     <string name="voice_state_listening">Listening for \"Hey ATOM\"</string>
     <string name="voice_state_paused">Paused: %1$s</string>
