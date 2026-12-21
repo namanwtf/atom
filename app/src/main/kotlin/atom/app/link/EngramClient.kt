@@ -78,6 +78,10 @@ internal object EngramClient {
     }
 
     private suspend fun send(context: Context, build: (Int) -> String): EngramMemory.Reply {
+        // Never while ATOM is serving a request from Engram: no Engram, ATOM, Engram circles.
+        if (!LinkServing.mayCallOut(kotlinx.coroutines.currentCoroutineContext())) {
+            return EngramMemory.Reply.Failed(-32002, "not_allowed", "ATOM does not call Engram back while it answers Engram.", null, null)
+        }
         val raw = lock.withLock {
             main.removeCallbacks(release)
             try {

@@ -45,7 +45,7 @@ internal object AgentLinkHost {
     /** Tasks started for an app and still known in this process, by conversation id: the text the person approved, if any. */
     private val running = ConcurrentHashMap<String, Approved>()
 
-    private class Approved(val draft: String?, val at: Long = System.currentTimeMillis())
+    private class Approved(val approval: AgentLink.Approval?, val signal: JsonObject?, val at: Long = System.currentTimeMillis())
 
     @Volatile
     private var app: Context? = null
@@ -64,6 +64,7 @@ internal object AgentLinkHost {
 
     private class Worker(private val app: Context, private val caller: String, private val backend: CosmosAi.Backend) : CosmosAi.Agent {
         override suspend fun prepare(p: AgentLink.Prepare): String {
+            if (!LinkServing.mayPrepare(kotlinx.coroutines.currentCoroutineContext())) throw CosmosAi.notAllowed()
             val now = System.currentTimeMillis()
             var made: AgentLink.Prepared? = null
             var reused: String? = null
@@ -82,7 +83,7 @@ internal object AgentLinkHost {
             }
             reused?.let { return it }
             val entry = made ?: throw CosmosAi.busy()
-            scope.launch { make(entry, p) }
+            scope.launch(LinkServing(caller, preparing = true)) { make(entry, p) }
             return entry.id
         }
 
@@ -135,16 +136,16 @@ internal object AgentLinkHost {
             if (!AgentLink.underLimit(times, now, AgentLink.ACT_PER_HOUR)) throw CosmosAi.rateLimited()
             val prepared = a.preparedId?.let { id -> state.prepared.firstOrNull { it.id == id } }
             val draft = AgentLink.draftFor(a, prepared, caller, now)
-            val approved = draft?.takeIf { a.confirmed }
+            val approval = AgentLink.approval(a, draft)
             val prompt = AgentLink.actPrompt(a, draft)
-            val context = AgentLink.actContext(a, draft)?.let {
-                TurnContext(text = it, imageJpeg = null, note = "From Engram: ${a.work.title.take(80)}", source = "Engram")
-            }
+            val context = TurnContext(
+                text = AgentLink.actContext(a, draft), imageJpeg = null, note = "From Engram: ${a.work.title.take(80)}", source = "Engram",
+            )
             val tasks = app.graph.tasks
             // Registered before the run starts, so its very first step already follows the rule.
             val conversationId = atom.app.data.Conversation.newId()
             forgetFinished(tasks)
-            running[conversationId] = Approved(approved)
+            running[conversationId] = Approved(approval, a.work.signal)
             val started = tasks.start(prompt, conversationId, RunSource.Chat, emptyList(), capabilities = null, context = context)
             if (started == null) {
                 running.remove(conversationId)
@@ -153,7 +154,7 @@ internal object AgentLinkHost {
             val taskId = "t-" + token()
             val task = AgentLink.Task(
                 taskId = taskId, caller = caller, conversationId = started, workId = a.work.id, title = a.work.title,
-                status = AgentLink.RUNNING, message = "ATOM is working on it.", draft = approved, startedAt = now,
+                status = AgentLink.RUNNING, message = "ATOM is working on it.", draft = approval?.text, startedAt = now,
             )
             update(app) { s -> s.copy(tasks = s.tasks + task, actTimes = s.actTimes + (caller to AgentLink.counted(times, now))) }
             scope.launch { watch(app, task) }
@@ -212,7 +213,8 @@ internal object AgentLinkHost {
         val conversation = runCatching { context.graph.tasks.conversationOf(ctx.taskId) }.getOrNull() ?: return null
         val approved = running[conversation] ?: return null
         val name = tool.spec.name
-        val question = AgentLink.mustAsk(name, args, approved.draft)
+        val question = AgentLink.mustAsk(name, args, approved.approval)
+            ?: AgentLink.linkQuestion(name, args, approved.signal)
             ?: if (atom.device.screen.SendTaps.sends(name, args)) "Send what is on the screen ($name)" else null
         question ?: return null
         return if (ctx.approve(ApprovalRequest(question, reason = AgentLink.ASK_REASON, alwaysAsk = true))) null

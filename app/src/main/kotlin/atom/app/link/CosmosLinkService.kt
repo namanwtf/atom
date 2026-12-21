@@ -32,7 +32,7 @@ class CosmosLinkService : Service() {
         override fun call(request: String?): String {
             val app = applicationContext
             val caller = LinkCallers.identify(app, Binder.getCallingUid())
-            return runBlocking(Dispatchers.IO) {
+            return runBlocking(Dispatchers.IO + LinkServing(caller?.pkg.orEmpty())) {
                 val backend = AtomAi(app)
                 CosmosAi.handle(
                     raw = request.orEmpty(),

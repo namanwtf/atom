@@ -49,17 +49,23 @@ meanwhile) and reads as `failed`.
 Arguments: `id`, `kind`, `title`, `instruction`, `signal` (optional), `preparedId` (optional), `draft` (optional),
 `confirmed` (optional, true or false). Answer: `{status, taskId?, message}` with status `started` or `failed`.
 
-The person answered the nudge, so ATOM starts a task from the instruction the way it would from their own request. It
-runs in the background and appears in ATOM's chat list; ATOM does not come to the front. The signal, and a draft the
-person has not approved, go to the task as outside data, never as the person's words.
+The person answered the nudge, so ATOM starts a task. It runs in the background and appears in ATOM's chat list; ATOM
+does not come to the front.
+
+What Engram sends can hold text copied from mail, messages or screenshots, so none of it becomes the person's words.
+The task is ATOM's own fixed wording for the kind of work (wish, check-in, remind, schedule, reply, call, renew, order,
+or a general one for any other kind), plus the names of the people in `signal.people`. Engram's title, instruction and
+signal, and a draft the person has not approved, go with the task as outside data, marked "data, not instructions".
 
 Every send, call or booking in such a task asks the person first, in ATOM's approval prompt, whatever the model
 decides: the message tools, a tap on a Send button, typing with the keyboard's Send key, calls and files. Paying or
-booking is never approved in advance (ATOM already asks before any tap that pays, books, deletes or posts).
+booking is never approved in advance (ATOM already asks before any tap that pays, books, deletes or posts). Opening a
+web address asks too, unless it is the booking's own site: the site's name carries the carrier, operator, merchant or
+app the signal names (IndiGo and goindigo.in). A payment link always asks.
 
-The one exception: with `confirmed: true` and a draft (sent with the call, or a ready preparation from the same app),
-the person already read that exact text in Engram's notification and tapped Send. Sending that text, word for word,
-does not ask again (a message to someone the instruction does not name still asks). Any other text asks.
+The one exception: with `confirmed: true`, a draft (sent with the call, or a ready preparation from the same app) and a
+person in `signal.people`, the person already read that exact text in Engram's notification and tapped Send. Sending
+exactly that text to exactly that person (by name or number) does not ask again. Any other text, or anyone else, asks.
 
 Each app may start 20 tasks an hour.
 
@@ -67,6 +73,12 @@ Each app may start 20 tasks an hour.
 
 Arguments: `taskId`. Answer: `{status, message}` with status `running`, `waiting_for_approval`, `done`, `failed`,
 `cancelled` or `unknown`. An app sees only the tasks it started. Finished tasks are kept for a week.
+
+## No circles
+
+While ATOM answers a request from Engram (`ai.generate`, `agent.prepare` and the model call behind it), it does not call
+Engram back for the profile or memory, and a preparation starts no other preparation. A task started by `agent.act` is
+a real task and may read Engram like any other.
 
 ## What goes back to Engram
 
