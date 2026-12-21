@@ -276,6 +276,32 @@ class TaskNotifications(private val context: Context) {
         notifySafely(TAG_RESULT, childId(run.conversation.id), notification)
     }
 
+    /**
+     * Phone control was taken away while ATOM was closed, most likely by the phone's own battery manager (Honor's
+     * MagicOS does this). One notice per loss: turn it back on, and, on phones whose maker has one, the page that
+     * keeps ATOM from being closed in the background.
+     */
+    fun phoneControlLost() {
+        if (!canPost()) return
+        val turnOn = PendingIntent.getActivity(
+            context, REQ_PHONE_CONTROL, atom.device.AccessibilityRestore.settingsIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val keep = atom.device.caps.OemBackground.intent(context)?.let { i ->
+            PendingIntent.getActivity(context, REQ_KEEP_RUNNING, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+        val text = context.getString(if (keep != null) R.string.notif_phone_control_lost_oem else R.string.notif_phone_control_lost)
+        val builder = base(CH_RESULT)
+            .setContentTitle(context.getString(R.string.notif_phone_control_lost_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(turnOn)
+            .setAutoCancel(true)
+            .addAction(0, context.getString(R.string.notif_phone_control_turn_on), turnOn)
+        if (keep != null) builder.addAction(0, context.getString(R.string.notif_phone_control_keep_running), keep)
+        notifySafely(null, ID_PHONE_CONTROL, builder.build())
+    }
+
     fun notifyForeground(active: List<LiveRun>) {
         if (canPost()) notifySafely(null, ID_TASK, foreground(active))
     }
@@ -353,6 +379,7 @@ class TaskNotifications(private val context: Context) {
         const val CH_RESULT = "result"
         const val ID_TASK = 1001
         const val ID_APPROVAL = 1002
+        const val ID_PHONE_CONTROL = 1003
         private const val TAG_RUN = "run"
         private const val TAG_RESULT = "result"
         private const val GROUP_RUNS = "atom.runs"
@@ -365,6 +392,8 @@ class TaskNotifications(private val context: Context) {
         private const val REQ_RESUME = 16
         private const val REQ_OPEN_CONVERSATION = 17
         private const val REQ_REPORT = 18
+        private const val REQ_PHONE_CONTROL = 19
+        private const val REQ_KEEP_RUNNING = 20
 
         /** Black, so phones draw the emblem on a black disc like the launcher icon. */
         private const val ACCENT = 0xFF000000.toInt()

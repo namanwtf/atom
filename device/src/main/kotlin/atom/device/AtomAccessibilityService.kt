@@ -36,7 +36,9 @@ class AtomAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
-        runCatching { AccessibilityRestore.noteUnbound(this) }
+        // The app in front as the service lets go: Settings means the user switched it off, anything else the phone.
+        val front = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        runCatching { AccessibilityRestore.noteUnbound(this, front) }
         Accessibility.serviceHook?.let { runCatching { it.onDisconnected(this) } }
         Accessibility.detach(this)
         UiController.reset()

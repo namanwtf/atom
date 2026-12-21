@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 object AccessibilityRestore {
     private const val PREFS = "atom4_a11y_restore"
     private const val KEY_WAS_ON = "was_on"
+    private const val KEY_LOSS_NOTICED = "loss_noticed"
     private const val RETRY_AFTER_MS = 30_000L
     private const val CONNECT_WAIT_MS = 5_000L
 
@@ -44,7 +46,7 @@ object AccessibilityRestore {
     /** Called when the service connects: from now on a lost connection is worth restoring. */
     internal fun markOn(context: Context) {
         remember(context)
-        prefs(context).edit().putBoolean(KEY_WAS_ON, true).apply()
+        prefs(context).edit().putBoolean(KEY_WAS_ON, true).putBoolean(KEY_LOSS_NOTICED, false).apply()
     }
 
     /** ATOM itself is rewriting the setting (a restore): the service letting go then is not the user's doing. */
@@ -52,19 +54,67 @@ object AccessibilityRestore {
     private var rewriting = false
 
     /**
-     * The service let go while ATOM was running. If it is no longer switched on in Android's settings, the user
-     * switched it off (in Settings, a shortcut or another app): it is never switched back on behind their back, until
-     * they turn it on again. When Android itself drops it (an update, a crash), ATOM is not running to see it, so
-     * that case stays restorable.
+     * The service let go while ATOM was running. If it is no longer switched on in Android's settings and the user was
+     * at a settings screen (or the quick settings) with the screen on, the user switched it off: it is never switched
+     * back on behind their back, until they turn it on again. Taken away with the screen off, or while another app was
+     * in front, it was the phone's own battery manager (Honor's MagicOS does this to apps it closes): that stays
+     * restorable. When Android itself drops it (an update, a crash), ATOM is not running to see it, so that case
+     * stays restorable too. [activePackage] is the app in front as the service let go, when it could still be read.
      */
-    internal fun noteUnbound(context: Context) {
+    internal fun noteUnbound(context: Context, activePackage: String? = null) {
         if (rewriting) return
         val ours = ComponentName(context, AtomAccessibilityService::class.java).flattenToString()
         val current = runCatching {
             Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         }.getOrNull()
         val listed = servicesWithout(current, ours).size != splitServices(current).size
-        if (!listed) prefs(context).edit().putBoolean(KEY_WAS_ON, false).apply()
+        if (listed) return
+        val screenOn = runCatching { context.getSystemService(PowerManager::class.java)?.isInteractive }.getOrNull() ?: true
+        if (switchedOffByUser(screenOn, activePackage)) prefs(context).edit().putBoolean(KEY_WAS_ON, false).apply()
+    }
+
+    /**
+     * Whether the user, rather than the phone, switched phone control off. With the app in front unknown and the screen
+     * on, it counts as the user's choice: ATOM never turns it back on behind their back when it cannot tell.
+     */
+    internal fun switchedOffByUser(screenOn: Boolean, activePackage: String?): Boolean {
+        if (!screenOn) return false
+        val pkg = activePackage?.lowercase() ?: return true
+        return pkg in SWITCH_PLACES || "settings" in pkg || pkg.endsWith(".systemui")
+    }
+
+    /** Where phone control is switched off by hand: Settings, the quick settings, the accessibility menu. */
+    private val SWITCH_PLACES = setOf(
+        "com.android.settings", "com.android.systemui", "com.google.android.accessibility.suite",
+        "com.samsung.accessibility", "com.hihonor.systemmanager", "com.huawei.systemmanager",
+    )
+
+    /**
+     * Phone control was on, ATOM did not see the user switch it off, and now it is off in Android's settings: most
+     * likely the phone's battery manager took it away while ATOM was closed. True only once per loss, so the user is
+     * told once; switching it on again resets that.
+     */
+    fun lostWithoutUser(context: Context): Boolean {
+        if (Accessibility.service != null) return false
+        val p = prefs(context)
+        if (!p.getBoolean(KEY_WAS_ON, false) || p.getBoolean(KEY_LOSS_NOTICED, false)) return false
+        val ours = ComponentName(context, AtomAccessibilityService::class.java).flattenToString()
+        val current = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull()
+        if (servicesWithout(current, ours).size != splitServices(current).size) return false
+        p.edit().putBoolean(KEY_LOSS_NOTICED, true).apply()
+        return true
+    }
+
+    /** ATOM's own page in Android's accessibility settings (Android 11+), else the accessibility list. */
+    fun settingsIntent(context: Context): android.content.Intent {
+        val ours = ComponentName(context, AtomAccessibilityService::class.java).flattenToString()
+        val details = android.content.Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+            .putExtra(android.content.Intent.EXTRA_COMPONENT_NAME, ours)
+        val fallback = android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        val target = if (details.resolveActivity(context.packageManager) != null) details else fallback
+        return target.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** True when ATOM can switch phone control on by itself, without the user opening settings. */
@@ -79,7 +129,9 @@ object AccessibilityRestore {
      * system to bind the service. Repeated failures are not retried for [RETRY_AFTER_MS].
      *
      * With [onlyIfListed] (app start, nobody asked for a phone task) only a service that is still switched on in
-     * Android's settings but not running is repaired. One the user switched off is never restored ([noteUnbound]).
+     * Android's settings but not running is repaired, unless ATOM may write the setting itself (Shizuku or root granted
+     * it once): then one the phone's battery manager took out of the list is put back too. One the user switched off is
+     * never restored ([noteUnbound]).
      */
     suspend fun restoreIfLost(context: Context, onlyIfListed: Boolean = false): Outcome = mutex.withLock {
         remember(context)
@@ -93,7 +145,7 @@ object AccessibilityRestore {
         val others = servicesWithout(current, ours)
         // Listed but not bound: the system lost it. Writing the list without us and then with us rebinds it.
         val listed = others.size != splitServices(current).size
-        if (onlyIfListed && !listed) return@withLock Outcome.NotAllowed
+        if (onlyIfListed && !listed && !hasSecureSettings(context)) return@withLock Outcome.NotAllowed
         rewriting = true
         val bound = try {
             val wrote = write(context, others, ours, listed)
