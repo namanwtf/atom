@@ -91,9 +91,10 @@ models that the app loads into its own process.
   **Download** (the size comes from that release). The "Hey Atom" switches point there while the pack is missing.
   The pack is downloaded with the updater's code (`ReleaseFiles`) into `cache/atom4_ondevice_download/`, only from
   `https://github.com/namanwtf/atom/releases/download/`, and must match its published `.sha256`.
-- **Checks before use.** `PackageManager.getPackageArchiveInfo(…, GET_SIGNING_CERTIFICATES)` must show the pack's
-  package name, exactly the running app's `versionCode`, and exactly the app's signing certificate set (no key
-  rotation for code that runs inside the app). The file then moves to `files/atom4_ondevice/pack-<time>.apk` and is
+- **Checks before use.** `PackageManager.getPackageArchiveInfo(…, GET_SIGNING_CERTIFICATES | GET_META_DATA)` must
+  show the pack's package name, exactly the app's signing certificate set (no key rotation for code that runs inside
+  the app), and either exactly the running app's `versionCode` or the same pack interface fingerprint as the app
+  (`atom.pack.interface` meta-data in both manifests). The file then moves to `files/atom4_ondevice/pack-<time>.apk` and is
   made read-only (Android 14 refuses writable dynamic code).
 - **Loading.** A `DexClassLoader` with the app's class loader as parent and the native library path
   `<pack.apk>!/lib/arm64-v8a`: the pack's libraries are stored uncompressed and 16 KB page-aligned, so the linker maps
@@ -101,8 +102,14 @@ models that the app loads into its own process.
   Kotlin and kotlinx come from the app (kept unrenamed by `app/proguard-rules.pro`); the pack's other classes are
   looked up in the pack first. The entry class `atom.ondevice.pack.PackEntry` implements
   `atom.core.ondevice.OnDeviceEngines`, and every call goes through that interface.
-- **Versions.** After an app update the installed pack has an older `versionCode`: it is not loaded, and the screen
-  shows "Update the on-device AI pack" with **Update pack**. **Remove pack** deletes it and frees the space; downloaded
+- **Versions.** The pack interface fingerprint (`packInterface` in the root `build.gradle.kts`) is a SHA-256 of
+  what the pack is built from: `ondevice-pack/`, the engines, llama.cpp's pinned commit, `atom.core.llm` and
+  `atom.core.ondevice` (the only parts of the app the pack calls; `PackInterfaceInputsTest` keeps it that way) and
+  `gradle/libs.versions.toml`. After an app update with the same fingerprint the pack the user has stays in use, with
+  nothing to download. When the fingerprint changed, the old pack is not loaded and this version's pack is fetched by
+  itself as soon as there is a network (release builds); until then the screen shows "Update the on-device AI pack"
+  with **Update pack**. A kept pack that still fails to link is treated the same way. The release workflow refuses
+  to publish an app and pack whose fingerprints differ. **Remove pack** deletes it and frees the space; downloaded
   models stay.
 - **Without the pack** on-device choices are hidden from the model picker, a saved on-device selection reads
   "Not selected" with a note, and "Hey Atom" explains that it needs the pack.

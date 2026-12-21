@@ -63,6 +63,8 @@ android {
         versionCode = 2026112600
         versionName = "4.0.0"
         ndk { abiFilters += "arm64-v8a" }
+        // Which on-device AI packs this app can load (see packInterface in the root build file).
+        manifestPlaceholders["packInterface"] = rootProject.extra["packInterface"] as String
     }
 
     buildTypes {

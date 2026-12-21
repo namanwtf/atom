@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// The pack must carry exactly the app's version: the app loads only a pack with its own versionCode. Both are read
-// from the app's build file, the only place they are written (the release workflow stamps them there).
+// The pack carries the app's version (read from the app's build file, the only place it is written; the release
+// workflow stamps it there) and the pack interface fingerprint: a later app loads it while the fingerprint matches.
 val appBuildFile = rootProject.file("app/build.gradle.kts").readText()
 val appVersionCode = Regex("""(?m)^\s*versionCode = (\d+)\s*$""").find(appBuildFile)?.groupValues?.get(1)?.toInt()
     ?: error("No versionCode in app/build.gradle.kts")
@@ -28,6 +28,9 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         ndk { abiFilters += "arm64-v8a" }
+        // What this pack is built from (see packInterface in the root build file): a later app with the same value
+        // keeps using this pack instead of downloading a new one.
+        manifestPlaceholders["packInterface"] = rootProject.extra["packInterface"] as String
     }
 
     buildTypes {

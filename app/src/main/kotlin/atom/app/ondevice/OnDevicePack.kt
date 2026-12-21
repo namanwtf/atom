@@ -59,15 +59,17 @@ sealed interface PackOffer {
  * version only (the same code and checks as the app updater, no other hosts).
  *
  * Before the pack is used it must match its published SHA-256 and be signed with exactly the running app's
- * certificate and built for exactly the app's versionCode (an app update therefore asks for a pack update; until
- * then the old pack is not loaded, so the app never calls code built against other interfaces). The file is kept
+ * certificate, and be built either for exactly the app's versionCode or from the same code: the same pack interface
+ * fingerprint (pack code, engines, models, llama.cpp commit, the core types it calls, library versions; see the root
+ * build file). So an app update keeps the pack the user has; only an update that changes one of those asks for a new
+ * pack, and until then the old pack is not loaded, so the app never calls code built against other interfaces. The file is kept
  * read-only (Android 14 refuses writable dynamic code) and loaded by a [DexClassLoader] whose native library path
  * points into the APK: the libraries are stored uncompressed and page-aligned, so the system linker maps them
  * from the file and nothing is extracted. Every call goes through [OnDeviceEngines].
  *
- * One file check at start-up, and network only when the user taps Download, with one exception: after an app update the
- * pack the user already had is for the old version, so this version's pack is fetched once by itself ([autoUpdate]),
- * as soon as there is a network. "Hey ATOM" and the on-device models then come back without a second download by hand.
+ * One file check at start-up, and network only when the user taps Download, with one exception: after an app update
+ * that changed the pack, the pack the user already had no longer fits, so this version's pack is fetched once by
+ * itself ([autoUpdate]), as soon as there is a network. "Hey ATOM" and the on-device models then come back without a second download by hand.
  */
 object OnDevicePack {
     private const val TAG = "AtomPack"
@@ -100,6 +102,7 @@ object OnDevicePack {
     /** Called once from `Application.onCreate`: a quick file check on an I/O thread, nothing is loaded. */
     fun init(context: Context, scope: CoroutineScope) {
         app = context.applicationContext
+        this.scope = scope
         scope.launch(Dispatchers.IO) {
             mutex.withLock { checkInstalled() }
             autoUpdate(scope)
@@ -107,6 +110,8 @@ object OnDevicePack {
     }
 
     @Volatile private var waitingForNetwork = false
+
+    private lateinit var scope: CoroutineScope
 
     /**
      * The app was updated and the pack the user had is for the old version: this version's pack replaces it now. With
@@ -152,12 +157,32 @@ object OnDevicePack {
         val file = installed?.takeIf { _ready.value } ?: return null
         synchronized(this) {
             loaded?.let { return it.engines }
-            val engines = load(file)
+            val engines = try {
+                load(file)
+            } catch (e: LinkageError) {
+                replaceIfStale(file)
+                throw e
+            }
             loaded = Loaded(file, engines)
             val s = _state.value
             if (s is PackState.Ready) set(s.copy(engines = engines.engineNames))
             return engines
         }
+    }
+
+    /**
+     * A pack kept from an earlier app version (same fingerprint) that still does not link against this app: the
+     * fingerprint missed a change. It is treated as outdated, so this version's pack is fetched by itself, as after
+     * any update that changes the pack.
+     */
+    private fun replaceIfStale(file: File) {
+        val facts = ReleaseFiles.archiveFacts(app, file.path) ?: return
+        val self = ReleaseFiles.installedFacts(app) ?: return
+        if (facts.versionCode == self.versionCode) return
+        Log.w(TAG, "a pack kept from version ${facts.versionCode} does not link against this app; fetching this version's")
+        installed = null
+        set(PackState.Outdated(facts.versionCode))
+        autoUpdate(scope)
     }
 
     /** Path of the loaded pack file, for the wake-word models (they are read from it). */
@@ -170,6 +195,7 @@ object OnDevicePack {
             engines()
         } catch (e: Throwable) {
             Log.w(TAG, "pack failed to load", e)
+            if (state.value is PackState.Outdated) return@withContext
             set(PackState.Failed("the pack could not be loaded: " + (e.message ?: e.javaClass.simpleName).take(200)))
         }
     }

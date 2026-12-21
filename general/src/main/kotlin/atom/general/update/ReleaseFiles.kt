@@ -189,21 +189,24 @@ object ReleaseFiles {
     fun installedFacts(context: Context): UpdateVerify.ApkFacts? = facts(runCatching {
         val pm = context.packageManager
         if (Build.VERSION.SDK_INT >= 33) {
-            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of((PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_META_DATA).toLong()))
         } else {
             @Suppress("DEPRECATION")
-            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_META_DATA)
         }
     }.getOrNull())
+
+    /** Manifest meta-data naming the on-device AI pack interface (see packInterface in the root build file). */
+    private const val PACK_INTERFACE = "atom.pack.interface"
 
     /** The same facts read from the APK file at [path] (not installed), or null when it is not a readable APK. */
     fun archiveFacts(context: Context, path: String): UpdateVerify.ApkFacts? = facts(runCatching {
         val pm = context.packageManager
         if (Build.VERSION.SDK_INT >= 33) {
-            pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+            pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of((PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_META_DATA).toLong()))
         } else {
             @Suppress("DEPRECATION")
-            pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+            pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_META_DATA)
         }
     }.getOrNull())
 
@@ -213,7 +216,8 @@ object ReleaseFiles {
         fun digest(s: Signature) = UpdateVerify.sha256Hex(s.toByteArray())
         val current = signing.apkContentsSigners.orEmpty().map(::digest).toSet()
         val history = if (signing.hasMultipleSigners()) emptyList() else signing.signingCertificateHistory.orEmpty().map(::digest)
-        return UpdateVerify.ApkFacts(info.packageName, info.longVersionCode, current, history)
+        val packInterface = runCatching { info.applicationInfo?.metaData?.getString(PACK_INTERFACE) }.getOrNull()
+        return UpdateVerify.ApkFacts(info.packageName, info.longVersionCode, current, history, packInterface)
     }
 
     /** Flat, non-recursive clean: download folders hold plain files only. */

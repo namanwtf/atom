@@ -55,6 +55,11 @@ object UpdateVerify {
         val signers: Set<String>,
         /** Signing lineage, oldest first (single-signer APKs with key rotation). Empty when unknown. */
         val signerHistory: List<String> = emptyList(),
+        /**
+         * The on-device AI pack interface ("atom.pack.interface" in the manifest): a fingerprint of what the pack is
+         * built from, the same in the app and the pack of one build. Null when the APK carries none.
+         */
+        val packInterface: String? = null,
     )
 
     sealed interface ApkCheck {
@@ -89,8 +94,10 @@ object UpdateVerify {
     }
 
     /**
-     * The on-device AI pack is code that runs inside the app, so it must be the pack ([packPackage]), built for
-     * exactly this app version, and signed by exactly the app's own certificate set (no rotation is accepted).
+     * The on-device AI pack is code that runs inside the app, so it must be the pack ([packPackage]), signed by
+     * exactly the app's own certificate set (no rotation is accepted), and built either for exactly this app version or
+     * from the same code: the same pack interface fingerprint as the app's. So an app update keeps the pack the user
+     * already has, unless the pack's code, engines, models or the core types it calls changed.
      */
     fun checkPack(app: ApkFacts, pack: ApkFacts?, packPackage: String): PackCheck {
         if (pack == null || pack.signers.isEmpty() || app.signers.isEmpty()) return PackCheck.Unreadable
@@ -98,8 +105,14 @@ object UpdateVerify {
         val a = app.signers.map { it.lowercase() }.toSet()
         val b = pack.signers.map { it.lowercase() }.toSet()
         if (a != b) return PackCheck.SignerMismatch
-        if (pack.versionCode != app.versionCode) return PackCheck.WrongVersion(pack.versionCode, app.versionCode)
-        return PackCheck.Ok
+        if (pack.versionCode == app.versionCode) return PackCheck.Ok
+        if (sameInterface(app.packInterface, pack.packInterface)) return PackCheck.Ok
+        return PackCheck.WrongVersion(pack.versionCode, app.versionCode)
+    }
+
+    /** Only a real fingerprint counts: none, or the exact-version fallback of a build without git, never matches. */
+    private fun sameInterface(app: String?, pack: String?): Boolean =
+        app != null && app == pack && app.startsWith("1-") && app.length > 10
     }
 
     private fun signersMatch(installed: ApkFacts, candidate: ApkFacts): Boolean {

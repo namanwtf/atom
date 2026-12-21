@@ -185,5 +185,7 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- The on-device AI packs this app loads: the same value as in the pack (see packInterface in build.gradle.kts). -->
+        <meta-data android:name="atom.pack.interface" android:value="${packInterface}" />
     </application>
 </manifest>
