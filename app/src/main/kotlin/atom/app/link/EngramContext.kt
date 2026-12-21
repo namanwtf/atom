@@ -81,11 +81,20 @@ internal object EngramContext {
 
     /**
      * A finished task as Engram keeps it: what was asked, how it ended (checked or not, and the answer's start), and
-     * whether ATOM learned its steps. Null for a run with nothing worth keeping (no tool used, nothing asked).
+     * whether ATOM learned its steps. Null for a run with nothing worth keeping (no tool used, nothing asked), unless
+     * [always]: a task Engram handed over is always written back, so Engram knows how the person's answer ended.
      */
-    fun session(prompt: String?, outcome: String, answer: String?, usedTools: Boolean, learned: Boolean, at: Long): EngramMemory.Session? {
+    fun session(
+        prompt: String?,
+        outcome: String,
+        answer: String?,
+        usedTools: Boolean,
+        learned: Boolean,
+        at: Long,
+        always: Boolean = false,
+    ): EngramMemory.Session? {
         val task = prompt?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (!usedTools) return null
+        if (!usedTools && !always) return null
         val said = answer?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
         val end = listOfNotNull(outcome, said).joinToString(": ")
         val learnedLines = if (learned) listOf("ATOM learned the steps that worked for this request") else emptyList()

@@ -1660,7 +1660,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     else -> "done, not checked"
                 }
                 val learned = outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Verified && learnsFrom(request.source)
-                atom.app.link.EngramContext.session(request.prompt, ended, finalText?.take(400), usedTools, learned, System.currentTimeMillis())
+                atom.app.link.EngramContext.session(
+                    request.prompt, ended, finalText?.take(400), usedTools, learned, System.currentTimeMillis(),
+                    always = atom.app.link.AgentLinkHost.isLinkRun(id),
+                )
                     ?.let { atom.app.link.EngramContext.recordSession(app, it) }
             }
             // Steps that led a run astray count against themselves: it ran out of steps, or its check found the task

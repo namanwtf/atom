@@ -34,6 +34,8 @@ class EngramContextTest {
     @Test fun onlyTasksThatDidSomethingAreKept() {
         assertNull(EngramContext.session("What is 2+2?", "done, not checked", "4", usedTools = false, learned = false, at = 1L))
         assertNull(EngramContext.session("  ", "done and checked", null, usedTools = true, learned = false, at = 1L))
+        // A task Engram handed over is always written back, so Engram knows how the person's answer ended.
+        assertNotNull(EngramContext.session("Wish Sam", "done, not checked", "Here is a draft.", usedTools = false, learned = false, at = 1L, always = true))
         val s = assertNotNull(EngramContext.session("Text Sam I'm late", "done and checked", "Sent  it.", usedTools = true, learned = true, at = 5L))
         assertEquals("done and checked: Sent it.", s.outcome)
         assertEquals(1, s.learned.size)

@@ -41,12 +41,12 @@ class CosmosAiTest {
             """"instructions":"Answer from the notes and cite the ids.","question":"when is my flight?","data":$data,"privacy":"$privacy"}}}"""
 
     @Test
-    fun initializeAndListNameTheTwoTools() = runTest {
+    fun initializeAndListNameTheTools() = runTest {
         val init = obj(CosmosAi.handle("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"v":1}}""", Fake(), "4.0.31", allowed = {}))
         assertEquals("atom", init["result"]!!.jsonObject["serverInfo"]!!.jsonObject["name"]!!.jsonPrimitive.content)
         val list = obj(CosmosAi.handle("""{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"v":1}}""", Fake(), "4.0.31", allowed = {}))
         val names = list["result"]!!.jsonObject["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
-        assertEquals(listOf("ai.info", "ai.generate"), names)
+        assertEquals(listOf("ai.info", "ai.generate", "agent.prepare", "agent.prepared", "agent.act", "agent.status"), names)
     }
 
     @Test
@@ -135,6 +135,66 @@ class CosmosAiTest {
         assertEquals("a", CosmosAi.clean("a\uD83D\uDE00", 2), "never half a character")
         val ask = CosmosAi.Ask("answer", "x", null, listOf(CosmosAi.Item("n1", "note", "hi", time = 0)), false, 100, 1000)
         assertTrue("1970-01-01 00:00" in CosmosAi.user(ask, ZoneOffset.UTC))
+    }
+
+    private class Worker : CosmosAi.Agent {
+        val prepared = ArrayList<AgentLink.Prepare>()
+        val acted = ArrayList<AgentLink.Act>()
+        override suspend fun prepare(p: AgentLink.Prepare): String { prepared += p; return "p-1" }
+        override suspend fun prepared(id: String) = AgentLink.View(AgentLink.READY, "A wish for Sam.", "Happy birthday, Sam!")
+        override suspend fun act(a: AgentLink.Act): Pair<String, String?> { acted += a; return AgentLink.STARTED to "t-1" }
+        override suspend fun status(taskId: String) = AgentLink.DONE to "Sent."
+    }
+
+    private fun tool(name: String, args: String) =
+        """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"v":1,"name":"$name","arguments":$args}}"""
+
+    private val work = """{"id":"b-sam","kind":"birthday","title":"Sam's birthday","instruction":"Wish Sam a happy birthday on WhatsApp.","signal":{"people":[{"name":"Sam"}]}}"""
+
+    @Test
+    fun theAppsOfTheSuiteHandWorkToAtom() = runTest {
+        val worker = Worker()
+        val prep = obj(CosmosAi.handle(tool("agent.prepare", work), Fake(), "v", allowed = {}, agent = worker, suite = {}))
+        assertEquals("p-1", prep["result"]!!.jsonObject["structuredContent"]!!.jsonObject["preparedId"]!!.jsonPrimitive.content)
+        assertFalse(worker.prepared.single().allowCloud, "a preparation stays on the phone unless the app says otherwise")
+        val ready = obj(CosmosAi.handle(tool("agent.prepared", """{"preparedId":"p-1"}"""), Fake(), "v", allowed = {}, agent = worker, suite = {}))
+        val view = ready["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        assertEquals("ready", view["status"]!!.jsonPrimitive.content)
+        assertEquals("Happy birthday, Sam!", view["draft"]!!.jsonPrimitive.content)
+        val act = work.dropLast(1) + ""","preparedId":"p-1","draft":"Happy birthday, Sam!","confirmed":true}"""
+        val started = obj(CosmosAi.handle(tool("agent.act", act), Fake(), "v", allowed = {}, agent = worker, suite = {}))
+        val content = started["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        assertEquals("started", content["status"]!!.jsonPrimitive.content)
+        assertEquals("t-1", content["taskId"]!!.jsonPrimitive.content)
+        assertTrue(worker.acted.single().confirmed)
+        val status = obj(CosmosAi.handle(tool("agent.status", """{"taskId":"t-1"}"""), Fake(), "v", allowed = {}, agent = worker, suite = {}))
+        assertEquals("done", status["result"]!!.jsonObject["structuredContent"]!!.jsonObject["status"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun onlyTheAppsOfTheSuiteMayHandWorkToAtom() = runTest {
+        val worker = Worker()
+        // An app the person allowed for AI, but not one of the suite by its key: refused before anything runs.
+        val out = obj(CosmosAi.handle(tool("agent.act", work), Fake(), "v", allowed = {}, agent = worker))
+        assertEquals(-32002, code(out.toString()))
+        assertTrue(worker.acted.isEmpty())
+        // The person's decision comes first, as for the AI calls.
+        val undecided = obj(CosmosAi.handle(tool("agent.prepare", work), Fake(), "v", allowed = { throw CosmosAi.approvalRequired() }, agent = worker, suite = {}))
+        assertEquals(-32003, code(undecided.toString()))
+        assertTrue(worker.prepared.isEmpty())
+    }
+
+    @Test
+    fun malformedWorkIsRefused() = runTest {
+        val worker = Worker()
+        val noInstruction = """{"id":"x","kind":"birthday","title":"Sam"}"""
+        assertEquals(-32602, code(CosmosAi.handle(tool("agent.prepare", noInstruction), Fake(), "v", allowed = {}, agent = worker, suite = {})))
+        val badSignal = """{"id":"x","kind":"k","title":"t","instruction":"i","signal":"not an object"}"""
+        assertEquals(-32602, code(CosmosAi.handle(tool("agent.act", badSignal), Fake(), "v", allowed = {}, agent = worker, suite = {})))
+        assertEquals(-32602, code(CosmosAi.handle(tool("agent.status", "{}"), Fake(), "v", allowed = {}, agent = worker, suite = {})))
+        val badPrivacy = work.dropLast(1) + ""","privacy":"anywhere"}"""
+        assertEquals(-32602, code(CosmosAi.handle(tool("agent.prepare", badPrivacy), Fake(), "v", allowed = {}, agent = worker, suite = {})))
+        assertTrue(worker.prepared.isEmpty() && worker.acted.isEmpty())
     }
 
     private fun code(s: String) = obj(s)["error"]!!.jsonObject["code"]!!.jsonPrimitive.content.toInt()

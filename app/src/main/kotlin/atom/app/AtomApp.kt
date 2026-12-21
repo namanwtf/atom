@@ -29,6 +29,8 @@ class AtomApp : Application() {
         graph = AppGraph(this)
         graph.notifications.createChannels()
         Atom.install(graph.tasks)
+        // Tasks another app of the suite hands ATOM (Engram, after the person answered its nudge) ask before sending.
+        atom.app.link.AgentLinkHost.install(this)
         // The optional on-device AI pack: one file check on an I/O thread; nothing is loaded until it is used.
         atom.app.ondevice.OnDevicePack.init(this, graph.appScope)
         // Reading text in pictures on the phone (off unless the user switched it on); runs through the pack.

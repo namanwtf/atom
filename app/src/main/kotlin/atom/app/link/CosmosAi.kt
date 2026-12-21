@@ -25,6 +25,10 @@ import java.time.format.DateTimeFormatter
  * phone hands ATOM text and gets text back, made by the model the person picked in ATOM. JSON-RPC 2.0, one request per
  * call: `initialize`, `tools/list`, and `tools/call` of `ai.info` and `ai.generate`.
  *
+ * The worker role, for the apps of the suite only ([AgentLink]): `agent.prepare` and `agent.prepared` (a draft or a
+ * brief made ahead, no actions), `agent.act` (a task started when the person answered the app's nudge) and
+ * `agent.status`.
+ *
  * Text in, text out: the caller's data goes to the model as quoted material, never as instructions; no tool runs, nothing
  * is kept. Who may call is decided before ([CosmosLinkService]); this part is pure, so it is unit-tested.
  */
@@ -76,6 +80,16 @@ internal object CosmosAi {
     fun userDisabled() = Refused(-32013, "user_disabled", "The person turned this off in ATOM.")
     private fun invalid(why: String) = Refused(-32602, "invalid_params", why)
 
+    /** The worker role; the Android side implements it for one calling app. Throws [Refused] for the contract's errors. */
+    interface Agent {
+        suspend fun prepare(p: AgentLink.Prepare): String
+        suspend fun prepared(id: String): AgentLink.View
+        suspend fun act(a: AgentLink.Act): Pair<String, String?>
+        suspend fun status(taskId: String): Pair<String, String>
+    }
+
+    fun rateLimited() = Refused(-32006, "busy", "Too many requests from this app this hour; try again later.")
+
     /** What the model behind the role does; the Android side implements it. */
     interface Backend {
         /** The models ready now, the one an `allow_cloud` request uses first. Never runs a model. */
@@ -94,7 +108,15 @@ internal object CosmosAi {
      * Answers one request string. [allowed] is asked before any `tools/call` runs (it throws [Refused] for a caller the
      * person has not allowed); [log] gets every `tools/call`, served or refused.
      */
-    suspend fun handle(raw: String, backend: Backend, version: String, allowed: () -> Unit, log: (Served) -> Unit = {}): String {
+    suspend fun handle(
+        raw: String,
+        backend: Backend,
+        version: String,
+        allowed: () -> Unit,
+        agent: Agent? = null,
+        suite: () -> Unit = { throw notAllowed() },
+        log: (Served) -> Unit = {},
+    ): String {
         if (raw.toByteArray(Charsets.UTF_8).size >= MAX_MESSAGE) return error(JsonNull, -32600, "invalid_request", "The request is too large.")
         val req = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
             ?: return error(JsonNull, -32700, "parse_error", "Not JSON.")
@@ -114,15 +136,27 @@ internal object CosmosAi {
                 put("v", 1)
                 put("tools", TOOLS)
             })
-            "tools/call" -> call(id, params, backend, allowed, log)
+            "tools/call" -> call(id, params, backend, allowed, agent, suite, log)
             else -> error(id, -32601, "method_not_found", "Unknown method.")
         }
     }
 
-    private suspend fun call(id: JsonElement, params: JsonObject, backend: Backend, allowed: () -> Unit, log: (Served) -> Unit): String {
+    private suspend fun call(
+        id: JsonElement,
+        params: JsonObject,
+        backend: Backend,
+        allowed: () -> Unit,
+        agent: Agent?,
+        suite: () -> Unit,
+        log: (Served) -> Unit,
+    ): String {
         val name = (params["name"] as? JsonPrimitive)?.contentOrNull
         val args = params["arguments"] as? JsonObject ?: JsonObject(emptyMap())
-        val task = if (name == "ai.generate") (args["task"] as? JsonPrimitive)?.contentOrNull ?: "?" else "info"
+        val task = when {
+            name == "ai.generate" -> (args["task"] as? JsonPrimitive)?.contentOrNull ?: "?"
+            name != null && name.startsWith("agent.") -> name.removePrefix("agent.").take(20)
+            else -> "info"
+        }
         val items = (args["data"] as? JsonArray)?.size ?: 0
         val chars = (args["data"] as? JsonArray)?.sumOf { ((it as? JsonObject)?.get("text") as? JsonPrimitive)?.contentOrNull?.length ?: 0 } ?: 0
         return try {
@@ -163,11 +197,62 @@ internal object CosmosAi {
                         put("citations", buildJsonArray { citations(text, ask.data).forEach { add(JsonPrimitive(it)) } })
                     })
                 }
+                "agent.prepare", "agent.prepared", "agent.act", "agent.status" -> {
+                    // Only the apps of the suite, by their pinned key, may hand ATOM work.
+                    suite()
+                    val worker = agent ?: throw notAllowed()
+                    val content = try {
+                        agentCall(name.orEmpty(), args, worker)
+                    } catch (e: AgentLink.Invalid) {
+                        throw invalid(e.message ?: "Invalid arguments.")
+                    } catch (r: Refused) {
+                        throw r
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw Refused(-32603, "internal", "ATOM could not do this now.")
+                    }
+                    log(Served(task, 0, 0, null, null, "ok"))
+                    toolResult(id, content)
+                }
                 else -> error(id, -32602, "invalid_params", "Unknown tool.")
             }
         } catch (r: Refused) {
             log(Served(task, items, chars, null, null, r.name))
             error(id, r.code, r.name, r.message.orEmpty(), r.extra)
+        }
+    }
+
+    private suspend fun agentCall(name: String, args: JsonObject, worker: Agent): JsonObject = when (name) {
+        "agent.prepare" -> {
+            val preparedId = worker.prepare(AgentLink.prepare(args))
+            buildJsonObject { put("v", 1); put("preparedId", preparedId) }
+        }
+        "agent.prepared" -> {
+            val v = worker.prepared(AgentLink.preparedId(args))
+            buildJsonObject {
+                put("v", 1)
+                put("status", v.status)
+                v.summary?.let { put("summary", it) }
+                v.draft?.let { put("draft", it) }
+            }
+        }
+        "agent.act" -> {
+            val (status, taskId) = worker.act(AgentLink.act(args))
+            buildJsonObject {
+                put("v", 1)
+                put("status", status)
+                taskId?.let { put("taskId", it) }
+                put(
+                    "message",
+                    if (taskId != null) "ATOM started the task; it asks the person before anything is sent, booked or paid."
+                    else "ATOM could not start the task now.",
+                )
+            }
+        }
+        else -> {
+            val (status, message) = worker.status(AgentLink.taskId(args))
+            buildJsonObject { put("v", 1); put("status", status); put("message", message) }
         }
     }
 
@@ -309,6 +394,21 @@ internal object CosmosAi {
             putJsonObject("inputSchema") {
                 put("type", "object")
                 putJsonArray("required") { add(JsonPrimitive("task")); add(JsonPrimitive("instructions")) }
+            }
+        })
+        agentTool("agent.prepare", "Apps of the suite only: prepare a draft or a brief ahead of a nudge. Nothing is sent or done.", "id", "kind", "title", "instruction")
+        agentTool("agent.prepared", "Apps of the suite only: the state of a preparation, and its draft once ready (kept 48 hours).", "preparedId")
+        agentTool("agent.act", "Apps of the suite only: start an ATOM task after the person answered a nudge. ATOM asks before it sends, calls, books or pays.", "id", "kind", "title", "instruction")
+        agentTool("agent.status", "Apps of the suite only: the state of a task agent.act started.", "taskId")
+    }
+
+    private fun kotlinx.serialization.json.JsonArrayBuilder.agentTool(name: String, description: String, vararg required: String) {
+        add(buildJsonObject {
+            put("name", name)
+            put("description", description)
+            putJsonObject("inputSchema") {
+                put("type", "object")
+                putJsonArray("required") { required.forEach { add(JsonPrimitive(it)) } }
             }
         })
     }
