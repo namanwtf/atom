@@ -997,6 +997,184 @@ def s_hey_atom_charging(res):
         log("  " + call("hey_atom", "off"))
 
 
+def mic_in_use():
+    """(in use, evidence): ATOM holds the microphone now. App ops marks RECORD_AUDIO "running" while a recording is
+    open; the audio service's recording monitor lists the package of every open recording."""
+    ops = sh(f"cmd appops get {PKG} RECORD_AUDIO").strip()
+    running = bool(re.search(r"RECORD_AUDIO:[^\n]*\brunning\b", ops))
+    audio = sh("dumpsys audio")
+    m = re.search(r"RecordActivityMonitor.*?(?=\n\S|\Z)", audio, re.S)
+    monitor = m.group(0) if m else ""
+    listed = PKG in monitor
+    line = next((l.strip() for l in ops.splitlines() if "RECORD_AUDIO" in l), "no RECORD_AUDIO op")
+    return running or listed, f"app ops: {line[:120]}; recording monitor lists ATOM: {listed}"
+
+
+def mic_services():
+    """ATOM's services that may hold the microphone, running now (wake word, Live)."""
+    out = sh(f"dumpsys activity services {PKG}")
+    return sorted(set(re.findall(r"(WakeWordService|LiveSessionService|\w*Live\w*Service)", out)))
+
+
+def watch_mic(res, seconds, label):
+    """Samples every 3 s for [seconds]; fails if ATOM holds the microphone at any sample."""
+    end = time.time() + seconds
+    samples, held = 0, []
+    while time.time() < end:
+        used, why = mic_in_use()
+        samples += 1
+        if used:
+            held.append(why)
+        time.sleep(3)
+    res.notes.append(f"{label}: microphone held at {len(held)} of {samples} samples")
+    res.check(not held, f"{label}: microphone never in use ({samples} samples over {seconds} s)" + (f"; {held[0]}" if held else ""))
+
+
+def s_mic_off(res):
+    """mc. Privacy check: with "Hey ATOM" off, ATOM never holds the microphone: in front, in the background and with the
+    screen off. With it on, the same probe sees the microphone in use while listening (so the probe works), and it is
+    let go at once when the screen goes off on battery and when "Hey ATOM" is switched off."""
+    sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
+    log("  " + call("hey_atom", "off"))
+    launch(wait=3)
+    res.check(not mic_services(), f"no microphone service running ({mic_services()})")
+    watch_mic(res, 15, "ATOM in front")
+    sh("input keyevent KEYCODE_HOME")
+    watch_mic(res, 30, "ATOM in the background")
+    try:
+        sh("dumpsys battery unplug")
+        sh("input keyevent KEYCODE_SLEEP")
+        watch_mic(res, 30, "screen off, on battery")
+    finally:
+        sh("dumpsys battery reset")
+        sh("input keyevent KEYCODE_WAKEUP")
+        sh("wm dismiss-keyguard")
+    res.check(not mic_services(), f"still no microphone service ({mic_services()})")
+    if not state().get("packReady"):
+        res.notes.append("on-device AI pack not installed: the 'Hey ATOM on' half was not run")
+        return
+    launch(wait=3)
+    log("  " + call("hey_atom", "on"))
+    try:
+        ok, w = wait_wake(r"^Listening")
+        res.check(ok, f"Hey ATOM on: listening ({w})")
+        seen = False
+        for _ in range(10):
+            used, why = mic_in_use()
+            if used:
+                seen = True
+                break
+            time.sleep(2)
+        res.check(seen, f"Hey ATOM on: the probe sees the microphone in use ({why})")
+        sh("dumpsys battery unplug")
+        sh("input keyevent KEYCODE_SLEEP")
+        ok, w = wait_wake(r"Paused")
+        res.check(ok, f"screen off on battery: paused ({w})")
+        time.sleep(3)
+        used, why = mic_in_use()
+        res.check(not used, f"paused: microphone let go ({why})")
+    finally:
+        sh("dumpsys battery reset")
+        sh("input keyevent KEYCODE_WAKEUP")
+        sh("wm dismiss-keyguard")
+    ok, w = wait_wake(r"^Listening")
+    log("  " + call("hey_atom", "off"))
+    time.sleep(4)
+    used, why = mic_in_use()
+    res.check(not used, f"Hey ATOM switched off: microphone let go ({why})")
+    res.check(not mic_services(), f"Hey ATOM switched off: no microphone service ({mic_services()})")
+
+
+def app_uid():
+    m = re.search(r"uid:(\d+)", sh(f"cmd package list packages -U {PKG}"))
+    return int(m.group(1)) if m else None
+
+
+def battery_use(uid):
+    """ATOM's own use since the last batterystats reset, from the checkin dump: CPU time, wake locks, jobs, alarms
+    and the estimated power."""
+    out = sh("dumpsys batterystats -c", timeout=90)
+    cpu_ms = wl_ms = jobs = wakeups = 0
+    mah = 0.0
+    for line in out.splitlines():
+        f = line.split(",")
+        if len(f) < 5 or f[1] != str(uid) or f[2] != "l":
+            continue
+        try:
+            if f[3] == "cpu":
+                cpu_ms += int(f[4]) + int(f[5])
+            elif f[3] == "wl":
+                # name, then full/partial/window times in ms with counts: partial is fields 8.
+                wl_ms += int(f[8]) if len(f) > 8 and f[8].isdigit() else 0
+            elif f[3] == "jb":
+                jobs += int(f[6]) if len(f) > 6 and f[6].isdigit() else 0
+            elif f[3] == "wua":
+                wakeups += int(f[5]) if len(f) > 5 and f[5].isdigit() else 0
+            elif f[3] == "pwi" and f[4] == "uid":
+                mah += float(f[5])
+        except (ValueError, IndexError):
+            pass
+    return dict(cpu_ms=cpu_ms, wakelock_ms=wl_ms, jobs=jobs, alarm_wakeups=wakeups, mah=round(mah, 3))
+
+
+def measure_background(res, uid, seconds, label, screen_on):
+    sh("dumpsys batterystats --reset")
+    if not screen_on:
+        sh("input keyevent KEYCODE_SLEEP")
+    time.sleep(seconds)
+    if not screen_on:
+        sh("input keyevent KEYCODE_WAKEUP")
+        sh("wm dismiss-keyguard")
+    use = battery_use(uid)
+    per_hour = 3600 / seconds
+    res.notes.append(
+        f"{label}, {seconds // 60} min: CPU {use['cpu_ms'] / 1000:.1f} s ({use['cpu_ms'] / 10 / seconds:.2f} % of one core), "
+        f"wake locks {use['wakelock_ms'] / 1000:.1f} s, jobs {use['jobs']}, alarm wake-ups {use['alarm_wakeups']}, "
+        f"estimated {use['mah']} mAh (about {use['mah'] * per_hour:.1f} mAh an hour)"
+    )
+    log("  " + res.notes[-1])
+    return use
+
+
+def s_battery(res):
+    """bt. Battery: what ATOM itself uses while it sits in the background, measured by Android's battery statistics.
+    Hey ATOM off: 5 minutes with the screen on (another app in front) and 5 with the screen off, on battery. CPU
+    must stay under 1 % of one core and wake locks under 30 s. Then, if the pack is installed, 3 minutes with Hey
+    ATOM listening, for the comparison (reported, not judged)."""
+    uid = app_uid()
+    if not res.check(uid is not None, f"ATOM's user id found ({uid})"):
+        return
+    log("  " + call("hey_atom", "off"))
+    launch(wait=5)
+    sh("am start -a android.settings.SETTINGS")  # another app in front, ATOM in the background
+    time.sleep(3)
+    timeout = sh("settings get system screen_off_timeout").strip()
+    sh("settings put system screen_off_timeout 1800000")
+    try:
+        sh("dumpsys battery unplug")
+        on = measure_background(res, uid, 300, "Hey ATOM off, screen on", screen_on=True)
+        off = measure_background(res, uid, 300, "Hey ATOM off, screen off", screen_on=False)
+        for name, use in (("screen on", on), ("screen off", off)):
+            res.check(use["cpu_ms"] < 3000, f"{name}: CPU under 1 % of one core ({use['cpu_ms']} ms in 300 s)")
+            res.check(use["wakelock_ms"] < 30000, f"{name}: wake locks under 30 s ({use['wakelock_ms']} ms)")
+        if state().get("packReady"):
+            sh("dumpsys battery reset")
+            sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
+            launch(wait=3)
+            log("  " + call("hey_atom", "on"))
+            wait_wake(r"^Listening")
+            sh("am start -a android.settings.SETTINGS")
+            sh("dumpsys battery unplug")
+            measure_background(res, uid, 180, "Hey ATOM on, screen on", screen_on=True)
+    finally:
+        sh("dumpsys battery reset")
+        sh(f"settings put system screen_off_timeout {timeout or 60000}")
+        sh("input keyevent KEYCODE_WAKEUP")
+        sh("wm dismiss-keyguard")
+        log("  " + call("hey_atom", "off"))
+        sh("input keyevent KEYCODE_HOME")
+
+
 def hey_overlay(event, **fields):
     spec = json.dumps(dict(event=event, **fields), separators=(",", ":"))
     out = call("hey_overlay", spec)
@@ -3845,6 +4023,8 @@ SCENARIOS = [
     ("j", "Notification history keeps ordinary notifications", s_notification_history),
     ("q", "Hey Atom models: every stage loads and runs on silence", s_wake_models),
     ("k", "Hey Atom: pauses on battery, listens when charging", s_hey_atom_charging),
+    ("mc", "Privacy: no microphone while Hey ATOM is off", s_mic_off),
+    ("bt", "Battery: ATOM in the background, measured", s_battery),
     ("r", "Hey ATOM overlay: listens, runs in place with the screen, result stays until closed", s_hey_atom_overlay),
     ("s", "Hey ATOM chat bar: typed command runs in place, follow-up continues the conversation", s_hey_atom_type),
     # The owner's question: does a run survive the screen turning off mid-task?
@@ -4086,7 +4266,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900,
 }
 SHARD_DEFAULT_SECONDS = 300
 
