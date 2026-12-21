@@ -175,6 +175,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **The microphone, plainly:** ATOM keeps the microphone open only while "Hey ATOM" is on, and Settings now says so: the wake word is heard on the phone and nothing is saved or sent until you say it. With "Hey ATOM" off, ATOM uses the microphone only when you tap it. A new phone test checks this every release.
 - **Battery, measured:** a new phone test measures what ATOM uses while it sits in the background. On the test phone, with "Hey ATOM" off: 0.1 s of processor time in 5 minutes with the screen on, 10 ms with the screen off, no wake locks, no background jobs, no alarms.
 - **Phone control stays yours to switch off:** some phones (Honor's MagicOS among them) take ATOM out of the accessibility list when their battery manager closes it. ATOM no longer mistakes that for you switching it off: with Shizuku or root granted once, it turns phone control back on by itself; otherwise it tells you once, with a button to turn it on and one to stop the phone closing ATOM.
+- **Waits finish:** a task that waits a full minute (for a page to load, say) no longer ends as "timed out".
 - **No second download after an update:** the offline pack ("Hey ATOM" and the on-device models) now updates itself after an app update, as soon as there is a network. Your downloaded models were always kept.
 
 <details>
