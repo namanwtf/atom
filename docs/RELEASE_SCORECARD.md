@@ -1,3 +1,73 @@
+# ATOM 4.0.34 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.34 brings
+
+- **Start in one tap.** A new chat no longer lets the first message fail for want of an AI. The empty chat asks first:
+  "On this phone" (free, private, works offline) or "Online AI". "On this phone" gets the offline pack, downloads the
+  model that suits the phone (Gemma 4 E2B with 6 GB of memory or more, otherwise Qwen3 0.6B), picks it and shows one
+  progress line in the chat. It asks before using mobile data for more than 200 MB, and says in one sentence what went
+  wrong (no internet, not enough space) with Try again. Before: about 8 taps and a failed message. After: 1.
+- **Plain words.** Examples a child understands in an empty chat ("Set an alarm for 7 am", "Call Mom"), plainer
+  names for buttons and settings, and "Permissions & setup" is now "Make ATOM do more", an optional list. Expert
+  options are kept, one step further in.
+- **Engram feeds ATOM.** With Engram installed, the few profile lines Engram allows go into requests as data (never
+  as instructions), short facts can be kept in Engram (engram_remember), and each finished task is written back.
+- **ATOM acts on Engram's nudges.** Four new calls for Engram over the Link: agent.prepare (a draft or brief made
+  ahead, kept 48 h, sealed), agent.prepared, agent.act and agent.status. Only suite apps with the pinned signing key
+  may call, after the person allowed them, with hourly limits. Sending exactly the draft the person saw to exactly the
+  person named does not ask again; any other send asks, and paying always does. Text from Engram goes in as data
+  inside ATOM's own fixed wording, and ATOM and Engram cannot call each other in circles.
+- **Skills stay in ATOM, with a copy in Engram.** Installed skills, built-in skill names and learned steps are copied
+  to Engram, and a fresh install with Engram offers to restore them in one tap. ATOM's saved facts and reminders move
+  to Engram once; nothing on the phone is deleted. Until Engram offers these calls, ATOM works exactly as before.
+- **Docs:** docs/LINK.md (what ATOM serves to other apps and asks of Engram), docs/PERMISSIONS.md ("Simple start").
+- **README** updated for 4.0.34.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | c948f62, 5bce9d0, 9025dc7, 0a07049, 14bd537, final code (5415245) | passed each time; on 5415245 18:28 to 18:39 UTC |
+| Full phone tests, final code | 3 test phones, 18:39 to 20:46 UTC | 60 of 67 passed, 1 skipped (a, the Linux terminal, as in every run); 7 failed, below |
+| Reruns and side-by-side runs against 4.0.33 (main) | 20:53 to 23:15 UTC | below |
+| Screenshots, compare, on-device model | final code | passed |
+
+The 7 failures, each run again, most of them also on 4.0.33 on the same kind of machine:
+
+- **b** (browsing): passed on rerun in 190 s.
+- **zq** (the call screen on a slow phone): passed on rerun in 374 s. Failed the same way in earlier releases.
+- **zu** (the day story): failed on the slowest phones (about 1 word a second); passed on 4.0.34 in 77 s. Failed on
+  4.0.33 in the same round, so not this release.
+- **e** (daily reminder): failed on 4.0.34 once, then passed in 115 s; failed on 4.0.33 in the same round. The small
+  test AI asked "say Yes", or built an automation in a shape ATOM rejects.
+- **v** (stop, then carry on): failed on 4.0.34 and on 4.0.33 in the same round, the same way (the follow-up gets no
+  answer from the overloaded test AI in time). Passed in 4.0.33's own release run, so it is the test machines.
+- **zh** (a message typed while a task runs waits its turn): passed on 4.0.34 in 397 s and on 4.0.33 in 639 s and
+  461 s. The failed tries on 4.0.34 were the test AI reading "Call the wait tool" as a phone call and tapping
+  around, or the slow phone dropping letters while typing. Its server log shows the same request on both versions
+  (8,371 tokens to warm up, 353 for zh's first step, the same 123 tools), and nothing new reaches the AI unless
+  Engram is installed. The test AI answers with some randomness; giving it a fixed seed is the next test change.
+- **zo** (text a number, optional): the known small-model slip from 4.0.33 (it texted "Mom", who is not in the test
+  contacts). ATOM asked first, found no contact and sent nothing.
+
+## What was not tested, and what an emulator cannot tell
+
+- **ATOM with Engram installed.** Engram does not offer the new calls yet, so the test phones have no Engram; every
+  new call is unit-tested and returns "not offered" quietly. A phone test with both apps comes when Engram ships them.
+- **One-tap setup.** The test phones use their own model server, so the start card never shows there; its decisions
+  are unit-tested.
+- **Cloud models and Live**, **real phones** and **the pack updating itself** (release builds only), as before.
+
+## Verdict
+
+Every failure is explained by the slow test machines or the small test AI, and each one that is about ATOM passed on
+rerun or failed the same way on 4.0.33. The new parts work as before when Engram is not installed.
+
+Result: ready
+
 # ATOM 4.0.33 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

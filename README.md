@@ -170,13 +170,24 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.33, the current release**
+**4.0.34, the current release**
+
+- **Start in one tap:** a new chat asks first how ATOM should think. "On this phone" gets the offline pack and the right model for your phone, picks it, and shows the progress in the chat; no trip to Settings, and it asks before using more than 200 MB of mobile data. "Online AI" opens the sign-in or key screen.
+- **Plain words:** easy examples to try in an empty chat, plainer names for buttons and settings, and "Permissions & setup" is now "Make ATOM do more", an optional list. Expert options are still there, one step further in.
+- **Engram feeds ATOM:** with Engram installed, what Engram knows about you goes into ATOM's requests as information, facts you tell ATOM can be kept in Engram, and each finished task is written back so Engram learns what you did.
+- **Engram's nudges, done by ATOM:** Engram can ask ATOM to get something ready ahead of time (a draft wish, a short brief) and to do it when you tap. ATOM sends exactly the text you saw to exactly the person shown without asking again; anything else asks first, and paying always does.
+- **Skills stay in ATOM, with a copy in Engram:** your installed skills and the steps ATOM learned are copied to Engram, and a fresh install offers to restore them in one tap. ATOM's saved facts and reminders move to Engram once, and nothing is deleted from the phone.
+
+<details>
+<summary><b>Earlier: 4.0.33</b></summary>
 
 - **The microphone, plainly:** ATOM keeps the microphone open only while "Hey ATOM" is on, and Settings now says so: the wake word is heard on the phone and nothing is saved or sent until you say it. With "Hey ATOM" off, ATOM uses the microphone only when you tap it. A new phone test checks this every release.
 - **Battery, measured:** a new phone test measures what ATOM uses while it sits in the background. On the test phone, with "Hey ATOM" off: 0.1 s of processor time in 5 minutes with the screen on, 10 ms with the screen off, no wake locks, no background jobs, no alarms.
 - **Phone control stays yours to switch off:** some phones (Honor's MagicOS among them) take ATOM out of the accessibility list when their battery manager closes it. ATOM no longer mistakes that for you switching it off: with Shizuku or root granted once, it turns phone control back on by itself; otherwise it tells you once, with a button to turn it on. Permissions & setup now shows, under phone control, how to stop your phone closing ATOM, with a "Keep ATOM running" button.
 - **Waits finish:** a task that waits a full minute (for a page to load, say) no longer ends as "timed out".
 - **The offline pack stays after an update:** the pack ("Hey ATOM" and the on-device engines) is kept when an app update leaves it unchanged, so there is nothing to download again. When an update does change it, the new pack downloads by itself as soon as there is a network. Updating to 4.0.33 fetches it once more.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.32</b></summary>
