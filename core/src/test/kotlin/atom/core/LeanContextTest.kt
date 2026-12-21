@@ -181,10 +181,40 @@ class LeanContextTest {
 
         val text = l.load(listOf("browser")).text
         assertTrue("browser_open" in text && "BROWSER NOTE" in text)
-        // Original order is kept, so the prefix is the same however groups were loaded.
-        assertEquals(listOf("read_screen", "tap", "browser_open", "browser_click", ToolLoadout.LOADER), l.specs().map { it.name })
+        // A loaded group's tools come after everything offered before, so the start of the request stays the same.
+        assertEquals(listOf("read_screen", "tap", ToolLoadout.LOADER, "browser_open", "browser_click"), l.specs().map { it.name })
         // The note goes out once.
         assertFalse("BROWSER NOTE" in l.load(listOf("browser")).text)
+    }
+
+    @Test
+    fun groupsAreAddedInTheOrderTheyWereLoaded() {
+        val (l, _) = loadout()
+        l.load(listOf("clock"))
+        val before = l.specs().map { it.name }
+        assertEquals(listOf("read_screen", "tap", ToolLoadout.LOADER, "set_alarm", "calendar_read"), before)
+        l.load(listOf("browser"))
+        val after = l.specs().map { it.name }
+        // Loading a group later only adds to the end, even one listed earlier in the catalog.
+        assertEquals(before, after.take(before.size))
+        assertEquals(listOf("browser_open", "browser_click"), after.drop(before.size))
+        // A tool in two groups shows once, with the group loaded first.
+        l.load(listOf("calendar"))
+        assertEquals(after, l.specs().map { it.name })
+    }
+
+    @Test
+    fun aFollowUpLoadsTheConversationsGroupsAgainInTheSameOrder() {
+        val (first, _) = loadout()
+        first.load(listOf("clock"))
+        first.load(listOf("browser"))
+        val history = listOf(
+            ChatMessage.assistant("", listOf(ToolCall("a", ToolLoadout.LOADER, """{"groups":"clock"}"""))),
+            ChatMessage.assistant("", listOf(ToolCall("b", "browser_open", "{}"))),
+        )
+        val (next, _) = loadout()
+        next.preload(history)
+        assertEquals(first.specs().map { it.name }, next.specs().map { it.name })
     }
 
     @Test
