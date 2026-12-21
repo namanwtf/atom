@@ -21,6 +21,12 @@ object WebLinkRouting {
 
     fun schemeOf(raw: String): String? = SCHEME.find(withScheme(raw))?.groupValues?.get(1)?.lowercase(Locale.ROOT)
 
+    /**
+     * Pages only a web browser opens: http(s), and a browser's own pages ("about:version", "chrome://flags"). Handed
+     * to another app, each of these opens the user's external browser, which then covers ATOM.
+     */
+    private val BROWSER_SCHEMES = setOf("http", "https", "about", "chrome", "view-source", "data", "blob")
+
     fun isWebPage(raw: String): Boolean = schemeOf(raw) in setOf("http", "https")
 
     /**
@@ -31,7 +37,7 @@ object WebLinkRouting {
         if (atom.core.io.AtomOnlyUrls.isAtomOnly(withScheme(raw.trim()))) return SITE_REFUSAL
         val scheme = schemeOf(raw)
         if (scheme in BLOCKED_SCHEMES) return "Opening $scheme: links is not allowed."
-        if (scheme in setOf("http", "https") && !external) return WEB_PAGE_REFUSAL
+        if (scheme in BROWSER_SCHEMES && !external) return WEB_PAGE_REFUSAL
         return null
     }
 

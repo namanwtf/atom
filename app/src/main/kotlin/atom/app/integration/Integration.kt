@@ -64,6 +64,9 @@ internal object Integration {
             // in Android's settings (switched off by the user, it stays off until a phone task needs it).
             kotlinx.coroutines.delay(4_000)
             atom.device.AccessibilityRestore.restoreIfLost(app, onlyIfListed = true)
+            // Taken out of Android's list while ATOM was closed (Honor's battery manager does this): said once, with
+            // a tap to turn it back on and, where the maker has one, the page that keeps ATOM running.
+            if (atom.device.AccessibilityRestore.lostWithoutUser(app)) graph.notifications.phoneControlLost()
         }
         // Prices for the cost meter: parsed once, off the main thread, before the first chat needs them.
         graph.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { atom.app.agent.ModelPrices.preload(app) }

@@ -110,6 +110,11 @@
     <string name="notif_waiting_text">Tap Allow or Deny</string>
     <string name="notif_unlock_to_answer">Unlock to answer</string>
     <string name="notif_unlock_to_see">Unlock to see it</string>
+    <string name="notif_phone_control_lost_title">Phone control was switched off</string>
+    <string name="notif_phone_control_lost">Android switched off ATOM\'s phone control while ATOM was closed. Turn it back on so ATOM can act on your phone.</string>
+    <string name="notif_phone_control_lost_oem">Your phone\'s battery manager switched off ATOM\'s phone control while ATOM was closed. Turn it back on, and let ATOM run in the background so it stays on.</string>
+    <string name="notif_phone_control_turn_on">Turn on</string>
+    <string name="notif_phone_control_keep_running">Keep ATOM running</string>
     <string name="notif_starting">Starting…</string>
     <string name="notif_thinking">Thinking…</string>
     <!-- Live Update status-bar chip (keep very short). -->
@@ -203,13 +208,16 @@
     <string name="status_enabled_not_connected">Enabled, waiting to connect</string>
     <string name="setup_restricted_hint">Installed outside a store? Android blocks this switch until you open ATOM\'s App info, tap ⋮ and choose \"Allow restricted settings\".</string>
     <string name="setup_open_app_info">Open App info</string>
+    <string name="setup_keep_running">Your phone\'s battery manager can close ATOM, and Android then switches this off. Let ATOM start and run in the background so it stays on.</string>
+    <string name="setup_keep_running_honor">Your phone\'s battery manager can close ATOM, and Android then switches this off. To stop that: in App launch, set ATOM to Manage manually and turn on all three switches.</string>
+    <string name="setup_keep_running_button">Keep ATOM running</string>
     <string name="setup_voice_title">Voice</string>
     <string name="voice_assistant_on">ATOM is your assistant</string>
     <string name="voice_assistant_off">Not your assistant yet</string>
     <string name="voice_assistant_text">Long-press the power button to open ATOM. Costs nothing: no microphone, nothing in the background.</string>
     <string name="voice_assistant_set">Set as assistant</string>
     <string name="voice_hey_atom">\"Hey ATOM\"</string>
-    <string name="voice_hey_atom_text">Listens only while the screen is on or charging. Pauses on battery saver, heat, low battery and calls.</string>
+    <string name="voice_hey_atom_text">Keeps the microphone open to hear the wake word on the phone; nothing is saved or sent until you say it. Listens only while the screen is on or charging; pauses on battery saver, heat, low battery and calls. Off: ATOM uses the microphone only when you tap it.</string>
     <string name="voice_model_missing">Needs the on-device AI pack. Tap to get it.</string>
     <string name="voice_state_listening">Listening for \"Hey ATOM\"</string>
     <string name="voice_state_paused">Paused: %1$s</string>

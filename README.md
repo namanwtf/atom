@@ -170,7 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.32, the current release**
+**4.0.33, the current release**
+
+- **The microphone, plainly:** ATOM keeps the microphone open only while "Hey ATOM" is on, and Settings now says so: the wake word is heard on the phone and nothing is saved or sent until you say it. With "Hey ATOM" off, ATOM uses the microphone only when you tap it. A new phone test checks this every release.
+- **Battery, measured:** a new phone test measures what ATOM uses while it sits in the background. On the test phone, with "Hey ATOM" off: 0.1 s of processor time in 5 minutes with the screen on, 10 ms with the screen off, no wake locks, no background jobs, no alarms.
+- **Phone control stays yours to switch off:** some phones (Honor's MagicOS among them) take ATOM out of the accessibility list when their battery manager closes it. ATOM no longer mistakes that for you switching it off: with Shizuku or root granted once, it turns phone control back on by itself; otherwise it tells you once, with a button to turn it on. Permissions & setup now shows, under phone control, how to stop your phone closing ATOM, with a "Keep ATOM running" button.
+- **Waits finish:** a task that waits a full minute (for a page to load, say) no longer ends as "timed out".
+- **The offline pack stays after an update:** the pack ("Hey ATOM" and the on-device engines) is kept when an app update leaves it unchanged, so there is nothing to download again. When an update does change it, the new pack downloads by itself as soon as there is a network. Updating to 4.0.33 fetches it once more.
+
+<details>
+<summary><b>Earlier: 4.0.32</b></summary>
 
 - **Faster on your phone's own AI:** the offline models now keep what they have already read between the steps of a task and between your follow-ups, instead of reading the whole conversation again each time. Loading more tools mid-task, older results being shortened or a task saving a note to memory no longer make them start over.
 - **One step at a time on screen:** when the AI tries to tap a whole plan at once, ATOM runs the first tap and has it look at the new screen before the next one, so it no longer undoes its own work (picking an option, then another, then Cancel).
@@ -179,6 +188,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Contacts:** asked to save a number as a new contact, ATOM uses its one-step contact tool, including in apps that split the name into first and last name.
 - **Engram:** the title, summary and to-dos ATOM wrote for a memory item show with it when searched or opened.
 - **Cheaper cloud requests:** older tool results are shortened a few at a time, so providers that charge less for a repeated start of a request can reuse more of it.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.31</b></summary>

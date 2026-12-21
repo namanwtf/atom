@@ -188,7 +188,8 @@ jobs:
         run: ./gradlew test testDebugUnitTest --continue --stacktrace
 
       # The app and the optional on-device AI pack (engines, wake word), built from the same stamped version: the
-      # app loads only a pack with its own versionCode and signing certificate.
+      # app loads only a pack with its signing certificate and either its versionCode or its pack interface
+      # fingerprint (a later app keeps the pack while the pack's code is unchanged).
       - name: Build release APKs
         if: steps.plan.outputs.skip == 'false'
         run: ./gradlew :app:assembleRelease :ondevice-pack:assembleRelease --stacktrace
@@ -248,8 +249,21 @@ jobs:
           }
 
           sign_and_check app/build/outputs/apk/release "atom-$VERSION.apk" io.github.namanwtf.atom
-          # The pack is never installed; the app loads it only with this same certificate and versionCode.
+          # The pack is never installed; the app loads it only with this same certificate, and this versionCode or
+          # the same pack interface fingerprint.
           sign_and_check ondevice-pack/build/outputs/apk/release "atom-ondevice-$VERSION.apk" io.github.namanwtf.atom.ondevice
+
+          # Both must carry the same real fingerprint (root build.gradle.kts), or later apps could not keep this pack.
+          pack_interface() {
+            ("$bt/aapt2" dump xmltree --file AndroidManifest.xml "$1" | grep -A2 'atom.pack.interface' | grep -oE '"1-[0-9a-f]{32}"' | head -n 1) || true
+          }
+          app_fp=$(pack_interface "dist/atom-$VERSION.apk")
+          pack_fp=$(pack_interface "dist/atom-ondevice-$VERSION.apk")
+          echo "pack interface: app $app_fp, pack $pack_fp"
+          if [ -z "$app_fp" ] || [ "$app_fp" != "$pack_fp" ]; then
+            echo "::error::The app and the pack must carry the same pack interface fingerprint (app '$app_fp', pack '$pack_fp'). Nothing was published."
+            exit 1
+          fi
 
       - name: Write release notes
         if: steps.plan.outputs.skip == 'false'

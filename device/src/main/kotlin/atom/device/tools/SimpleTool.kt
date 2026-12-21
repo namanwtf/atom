@@ -24,6 +24,8 @@ internal open class SimpleTool(
     private val phoneUiFor: ((JsonObject) -> Boolean)? = null,
     /** Per call, when some calls ask first (see [Tool.riskFor]) and what they show; null: [risk], default prompt. */
     private val guard: ((JsonObject) -> ApprovalRequest?)? = null,
+    /** Longer than the run's usual tool time limit, for a tool that waits by design; null: the run's limit. */
+    override val timeoutMs: Long? = null,
     private val body: suspend (JsonObject, ToolContext) -> ToolResult,
 ) : Tool {
     override val spec = ToolSpec(name, description, parameters)
@@ -45,7 +47,7 @@ internal class SelfConfirmingTool(
     description: String,
     parameters: JsonObject,
     body: suspend (JsonObject, ToolContext) -> ToolResult,
-) : SimpleTool(name, description, Risk.Act, parameters, false, null, null, body), ConfirmsItself
+) : SimpleTool(name, description, Risk.Act, parameters, false, null, null, null, body), ConfirmsItself
 
 internal fun capText(s: String, max: Int): String =
     if (s.length <= max) s else s.take(max) + "\n… [${s.length - max} more chars cut]"

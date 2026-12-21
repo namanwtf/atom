@@ -16,6 +16,13 @@ class WebLinkRoutingTest {
         }
     }
 
+    @Test fun aBrowsersOwnPagesStayOutUnlessAskedFor() {
+        for (url in listOf("about:version", "chrome://flags", "view-source:https://example.com", "data:text/html,hi")) {
+            assertNotNull(WebLinkRouting.openUrlRefusal(url, external = false), url)
+            assertNull(WebLinkRouting.openUrlRefusal(url, external = true), url)
+        }
+    }
+
     @Test fun webPagesOpenOutsideOnlyWhenTheUserAskedForIt() {
         assertNull(WebLinkRouting.openUrlRefusal("https://example.com", external = true))
         assertNull(WebLinkRouting.openUrlRefusal("example.com", external = true))

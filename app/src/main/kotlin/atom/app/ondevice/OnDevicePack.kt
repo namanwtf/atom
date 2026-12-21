@@ -2,6 +2,10 @@ package atom.app.ondevice
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.util.Log
 import atom.core.ondevice.OnDeviceEngines
 import atom.general.GeneralConfig
@@ -14,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,19 +59,24 @@ sealed interface PackOffer {
  * version only (the same code and checks as the app updater, no other hosts).
  *
  * Before the pack is used it must match its published SHA-256 and be signed with exactly the running app's
- * certificate and built for exactly the app's versionCode (an app update therefore asks for a pack update; until
- * then the old pack is not loaded, so the app never calls code built against other interfaces). The file is kept
+ * certificate, and be built either for exactly the app's versionCode or from the same code: the same pack interface
+ * fingerprint (pack code, engines, models, llama.cpp commit, the core types it calls, library versions; see the root
+ * build file). So an app update keeps the pack the user has; only an update that changes one of those asks for a new
+ * pack, and until then the old pack is not loaded, so the app never calls code built against other interfaces. The file is kept
  * read-only (Android 14 refuses writable dynamic code) and loaded by a [DexClassLoader] whose native library path
  * points into the APK: the libraries are stored uncompressed and page-aligned, so the system linker maps them
  * from the file and nothing is extracted. Every call goes through [OnDeviceEngines].
  *
- * Nothing here runs in the background: one file check at start-up, and network only when the user taps Download.
+ * One file check at start-up, and network only when the user taps Download, with one exception: after an app update
+ * that changed the pack, the pack the user already had no longer fits, so this version's pack is fetched once by
+ * itself ([autoUpdate]), as soon as there is a network. "Hey ATOM" and the on-device models then come back without a second download by hand.
  */
 object OnDevicePack {
     private const val TAG = "AtomPack"
     private const val DIR = "atom4_ondevice"
     private const val DOWNLOADS = "atom4_ondevice_download"
     private const val ABI = "arm64-v8a"
+    private const val NETWORK_SETTLE_MS = 3_000L
 
     private lateinit var app: Context
     private val mutex = Mutex()
@@ -92,7 +102,48 @@ object OnDevicePack {
     /** Called once from `Application.onCreate`: a quick file check on an I/O thread, nothing is loaded. */
     fun init(context: Context, scope: CoroutineScope) {
         app = context.applicationContext
-        scope.launch(Dispatchers.IO) { mutex.withLock { checkInstalled() } }
+        this.scope = scope
+        scope.launch(Dispatchers.IO) {
+            mutex.withLock { checkInstalled() }
+            autoUpdate(scope)
+        }
+    }
+
+    @Volatile private var waitingForNetwork = false
+
+    private lateinit var scope: CoroutineScope
+
+    /**
+     * The app was updated and the pack the user had is for the old version: this version's pack replaces it now. With
+     * no network yet (or GitHub not reachable), the old pack stays as it is and the update is tried again once a
+     * network comes up, and at the next start. Release builds only: a debug build's pack comes from CI, not GitHub.
+     */
+    private fun autoUpdate(scope: CoroutineScope) {
+        if (state.value !is PackState.Outdated) return
+        if ((app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) return
+        scope.launch(Dispatchers.IO) {
+            download(keepOutdated = true)
+            if (state.value is PackState.Outdated) retryOnNetwork(scope)
+        }
+    }
+
+    private fun retryOnNetwork(scope: CoroutineScope) {
+        if (waitingForNetwork) return
+        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return
+        waitingForNetwork = true
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                runCatching { cm.unregisterNetworkCallback(this) }
+                waitingForNetwork = false
+                scope.launch(Dispatchers.IO) {
+                    // A network that has just come up is often not usable for a second or two.
+                    delay(NETWORK_SETTLE_MS)
+                    autoUpdate(scope)
+                }
+            }
+        }
+        val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED).build()
+        if (runCatching { cm.registerNetworkCallback(request, callback) }.isFailure) waitingForNetwork = false
     }
 
     private val busy: Boolean get() = state.value.let { it is PackState.Downloading || it is PackState.Verifying }
@@ -106,12 +157,32 @@ object OnDevicePack {
         val file = installed?.takeIf { _ready.value } ?: return null
         synchronized(this) {
             loaded?.let { return it.engines }
-            val engines = load(file)
+            val engines = try {
+                load(file)
+            } catch (e: LinkageError) {
+                replaceIfStale(file)
+                throw e
+            }
             loaded = Loaded(file, engines)
             val s = _state.value
             if (s is PackState.Ready) set(s.copy(engines = engines.engineNames))
             return engines
         }
+    }
+
+    /**
+     * A pack kept from an earlier app version (same fingerprint) that still does not link against this app: the
+     * fingerprint missed a change. It is treated as outdated, so this version's pack is fetched by itself, as after
+     * any update that changes the pack.
+     */
+    private fun replaceIfStale(file: File) {
+        val facts = ReleaseFiles.archiveFacts(app, file.path) ?: return
+        val self = ReleaseFiles.installedFacts(app) ?: return
+        if (facts.versionCode == self.versionCode) return
+        Log.w(TAG, "a pack kept from version ${facts.versionCode} does not link against this app; fetching this version's")
+        installed = null
+        set(PackState.Outdated(facts.versionCode))
+        autoUpdate(scope)
     }
 
     /** Path of the loaded pack file, for the wake-word models (they are read from it). */
@@ -124,6 +195,7 @@ object OnDevicePack {
             engines()
         } catch (e: Throwable) {
             Log.w(TAG, "pack failed to load", e)
+            if (state.value is PackState.Outdated) return@withContext
             set(PackState.Failed("the pack could not be loaded: " + (e.message ?: e.javaClass.simpleName).take(200)))
         }
     }
@@ -150,9 +222,13 @@ object OnDevicePack {
         }
     }
 
-    /** Downloads, checks and installs this version's pack. Safe to call twice: a running download is not repeated. */
-    suspend fun download() = withContext(Dispatchers.IO) {
+    /**
+     * Downloads, checks and installs this version's pack. Safe to call twice: a running download is not repeated.
+     * With [keepOutdated] (the update after an app update) a failure leaves the old pack shown as outdated, to try again.
+     */
+    suspend fun download(keepOutdated: Boolean = false) = withContext(Dispatchers.IO) {
         if (busy) return@withContext
+        val before = state.value
         set(PackState.Downloading(0, 0))
         mutex.withLock {
             try {
@@ -175,6 +251,7 @@ object OnDevicePack {
             } catch (e: Exception) {
                 fail("could not check the download")
             }
+            if (keepOutdated && before is PackState.Outdated && state.value is PackState.Failed) set(before)
         }
     }
 

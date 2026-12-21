@@ -140,6 +140,26 @@ class UpdatePathTest {
         assertEquals(UpdateVerify.PackCheck.Unreadable, UpdateVerify.checkPack(installed, null, pkg))
     }
 
+    @Test fun anAppUpdateKeepsAPackBuiltFromTheSameCode() {
+        val pkg = "io.github.namanwtf.atom.ondevice"
+        val fp = "1-0123456789abcdef0123456789abcdef"
+        val app = installed.copy(versionCode = installed.versionCode + 7, packInterface = fp)
+        val kept = UpdateVerify.ApkFacts(pkg, installed.versionCode, setOf(CERT), packInterface = fp)
+        // Same fingerprint, older version: still used, nothing to download.
+        assertEquals(UpdateVerify.PackCheck.Ok, UpdateVerify.checkPack(app, kept, pkg))
+        // The pack changed in this update: a new one is needed.
+        assertIs<UpdateVerify.PackCheck.WrongVersion>(UpdateVerify.checkPack(app, kept.copy(packInterface = "1-ffffffffffffffffffffffffffffffff"), pkg))
+        // A pack from before fingerprints (4.0.32 and earlier) is replaced once.
+        assertIs<UpdateVerify.PackCheck.WrongVersion>(UpdateVerify.checkPack(app, kept.copy(packInterface = null), pkg))
+        // A build without git has no real fingerprint: back to one pack per version.
+        val exact = "exact-${installed.versionCode}"
+        assertIs<UpdateVerify.PackCheck.WrongVersion>(
+            UpdateVerify.checkPack(app.copy(packInterface = exact), kept.copy(packInterface = exact), pkg),
+        )
+        // The fingerprint never stands in for the signature.
+        assertEquals(UpdateVerify.PackCheck.SignerMismatch, UpdateVerify.checkPack(app, kept.copy(signers = setOf(OTHER)), pkg))
+    }
+
     @Test fun onlyTheReleaseBuildInstallsReleasesOverItself() {
         assertTrue(Releases.canSelfUpdate("io.github.namanwtf.atom"))
         assertFalse(Releases.canSelfUpdate("io.github.namanwtf.atom.debug"))

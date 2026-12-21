@@ -60,6 +60,7 @@ import atom.app.graph
 import atom.app.ondevice.OnDevicePack
 import atom.app.ondevice.PackOffer
 import atom.app.ondevice.PackState
+import atom.device.caps.OemBackground
 import atom.app.ui.common.formatBytes
 import atom.ui.components.AtomSwitch
 import atom.ui.components.BottomActionBar
@@ -168,6 +169,21 @@ fun SetupScreen(
                                 }
                             })
                         }
+                    }
+                }
+                // Phone makers' battery managers close ATOM, and Android switches phone control off with it.
+                val keepRunning = remember { OemBackground.intent(context) }
+                if (keepRunning != null) {
+                    val honor = remember {
+                        OemBackground.makerFor(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())?.names
+                            ?.any { it == "honor" || it == "huawei" } == true
+                    }
+                    Hint(stringResource(if (honor) R.string.setup_keep_running_honor else R.string.setup_keep_running))
+                    Actions {
+                        CompactButton(stringResource(R.string.setup_keep_running_button), primary = false, onClick = {
+                            OemBackground.markOpened(context)
+                            runCatching { context.startActivity(keepRunning) }
+                        })
                     }
                 }
             }
