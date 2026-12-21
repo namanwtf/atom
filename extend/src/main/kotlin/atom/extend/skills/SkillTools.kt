@@ -44,6 +44,7 @@ object SkillTools {
         if (bytes.take(8_000).any { it == 0.toByte() }) {
             return@tool ToolResult.ok("\"$path\" is a binary file (${bytes.size} bytes).${location(store, info)}")
         }
+        if (path == SkillManifest.FILE && (args.optInt("offset") ?: 0) == 0) runCatching { atom.extend.Extend.memoryLink?.skillUsed(name) }
         val text = bytes.toString(Charsets.UTF_8)
         val offset = (args.optInt("offset") ?: 0).coerceIn(0, text.length)
         val page = text.substring(offset, minOf(text.length, offset + PAGE_CHARS))

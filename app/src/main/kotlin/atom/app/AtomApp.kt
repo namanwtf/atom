@@ -38,6 +38,10 @@ class AtomApp : Application() {
         // Every module's install / bind call (extend, voice, overlay, automation, web, vdisplay, backup) first,
         // so each feature's onAppCreate already sees the app's adapters.
         Integration.install(this)
+        // ATOM's memory joined to Engram's, and a copy of ATOM's skills and routines kept there for a new phone.
+        // Nothing connects before Engram is found, and the first calls wait until well after start.
+        atom.app.link.EngramMemoryLink.install(this)
+        atom.app.link.EngramBackup.start(this)
         Features.all.forEach { runCatching { it.onAppCreate(this) } }
         // After the characters feature installed its store: renamed characters rename their chats.
         atom.app.integration.CharacterChatTitles.start(graph)

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,10 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import atom.extend.Extend
 import atom.extend.R
+import atom.extend.RestoreOffer
+import atom.ui.components.AtomCard
 import atom.extend.ui.ConfirmDialog
 import atom.extend.ui.Hint
 import atom.extend.ui.Message
@@ -72,6 +77,12 @@ internal fun SkillsScreen(store: SkillStore, installer: SkillInstaller, nav: Fea
     var replace by remember { mutableStateOf<Pair<List<String>, CompletableDeferred<Boolean>>?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     var describing by remember { mutableStateOf<SkillInfo?>(null) }
+    var restore by remember { mutableStateOf<RestoreOffer?>(null) }
+    var restoring by remember { mutableStateOf(false) }
+    // A fresh install linked to Engram: offer what the person had on another phone. One background question.
+    LaunchedEffect(Unit) {
+        restore = withContext(Dispatchers.IO) { runCatching { Extend.memoryLink?.restoreOffer() }.getOrNull() }
+    }
     val importedFmt = stringResource(R.string.sk_imported)
     val skippedFmt = stringResource(R.string.sk_skipped)
 
@@ -109,7 +120,42 @@ internal fun SkillsScreen(store: SkillStore, installer: SkillInstaller, nav: Fea
         if (on) Toast.makeText(context, context.getString(R.string.sk_enabled_toast, s.name), Toast.LENGTH_SHORT).show()
     }
 
+    fun runRestore() {
+        val link = Extend.memoryLink ?: return
+        restoring = true
+        scope.launch {
+            val done = withContext(Dispatchers.IO) { runCatching { link.restore() }.getOrNull() }
+            restoring = false
+            restore = null
+            message = when {
+                done == null -> null
+                done.restored > 0 -> Message(context.resources.getQuantityString(R.plurals.sk_restored, done.restored, done.restored), false)
+                else -> Message(context.getString(R.string.sk_restore_none, done.skipped.joinToString("; ")), true)
+            }
+        }
+    }
+
     LargeTitleScreen(title = stringResource(R.string.ext_entry_skills), onBack = nav::back) {
+        restore?.let { offer ->
+            item {
+                AtomCard(Modifier.padding(top = 12.dp)) {
+                    Text(pluralStringResource(R.plurals.sk_restore_title, offer.count, offer.count), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.sk_restore_sub), style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CompactButton(
+                            stringResource(R.string.sk_restore_not_now),
+                            onClick = {
+                                Extend.memoryLink?.dismissRestore()
+                                restore = null
+                            },
+                            primary = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CompactButton(stringResource(R.string.sk_restore), onClick = ::runRestore, enabled = !restoring, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
         item {
             Hint(stringResource(R.string.sk_how), Modifier.padding(top = 12.dp, bottom = 4.dp))
             Group(Modifier.padding(top = 8.dp)) {

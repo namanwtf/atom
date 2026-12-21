@@ -1671,6 +1671,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             val failedRun = outcome == RunOutcome.StepLimit ||
                 (outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Failed)
             learnedInUse?.takeIf { failedRun }?.let { r -> runCatching { LearnedSteps.recordMiss(learnedFile(), r) } }
+            // Engram keeps a copy of the routines and hears how each one did.
+            if (outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit) {
+                learnedInUse?.let { r -> runCatching { atom.app.link.EngramBackup.routineUsed(app, r, if (failedRun) "failed" else "done") } }
+            }
             val final = request.regenerate?.let { regenerated(it) } ?: snapshot()
             saved = runCatching { graph.conversations.save(final) }.isSuccess
             if (saved && journalOpen) {

@@ -116,6 +116,30 @@ internal object EngramMemory {
 
     data class Session(val task: String, val outcome: String, val learned: List<String>, val todo: List<String>, val at: Long)
 
+    /** One skill or learned routine kept by Engram as a backup, so another phone can get it back (Engram only keeps it). */
+    fun skillPut(id: Int, entry: JsonObject): String = call(id, "memory.skill.put", entry)
+
+    /** Every skill and routine Engram keeps for ATOM. */
+    fun skills(id: Int): String = call(id, "memory.skills", buildJsonObject {})
+
+    /** A kept skill or routine was used, and how that went. */
+    fun skillUsed(id: Int, skillId: String, outcome: String): String = call(id, "memory.skill.used", buildJsonObject {
+        put("id", skillId)
+        put("outcome", outcome)
+    })
+
+    /** ATOM's own facts, preferences and to-dos, moved into Engram once. */
+    fun import(id: Int, items: JsonArray): String = call(id, "memory.import", buildJsonObject {
+        put("from", "atom")
+        put("items", items)
+    })
+
+    /** What changed in Engram since [since] (Engram's own cursor; null the first time). */
+    fun changes(id: Int, since: String?, types: List<String>): String = call(id, "memory.changes", buildJsonObject {
+        if (since != null) put("since", since) else put("since", 0)
+        if (types.isNotEmpty()) put("types", buildJsonArray { types.forEach { add(JsonPrimitive(it)) } })
+    })
+
     /** The profile's lines, in order, each cut to size, the whole capped at [PROFILE_CHARS]. */
     fun profileLines(result: JsonObject): List<String> {
         val lines = (result["lines"] as? JsonArray).orEmpty().mapNotNull { e ->

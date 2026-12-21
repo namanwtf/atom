@@ -9,6 +9,7 @@ import atom.core.tool.optInt
 import atom.core.tool.optString
 import atom.core.tool.schema
 import atom.core.tool.string
+import atom.extend.Extend
 import kotlinx.serialization.json.JsonObject
 
 /** The agent's memory tools. Every result is sensitive: memory is personal and never kept in saved chats. */
@@ -82,6 +83,8 @@ object MemoryTools {
             append("\n--- lines ${from + 1}-$to ---\n")
             append(body)
             if (to <= range.last) append("\n--- more: offset=${to - range.first + 1} ---")
+            // What the linked memory app keeps about the person, as data, after this phone's own file.
+            runCatching { Extend.memoryLink?.readNote() }.getOrNull()?.let { append("\n\n").append(it) }
             append("\n").append(CHAT_FIRST)
         })
     }
@@ -98,7 +101,12 @@ object MemoryTools {
         ),
         Risk.Act,
     ) { args, _ ->
-        outcome(store.append(args.string("text"), args.optString("section")), "Saved to memory.")
+        val text = args.string("text")
+        val section = args.optString("section")
+        val edit = store.append(text, section)
+        // Kept here first; the linked memory app gets the same lines in the background.
+        if (edit is MemoryEdit.Saved) runCatching { Extend.memoryLink?.remembered(text, section) }
+        outcome(edit, "Saved to memory.")
     }
 
     private fun update(store: MemoryStore) = tool(
