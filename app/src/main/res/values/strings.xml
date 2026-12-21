@@ -208,6 +208,9 @@
     <string name="status_enabled_not_connected">Enabled, waiting to connect</string>
     <string name="setup_restricted_hint">Installed outside a store? Android blocks this switch until you open ATOM\'s App info, tap ⋮ and choose \"Allow restricted settings\".</string>
     <string name="setup_open_app_info">Open App info</string>
+    <string name="setup_keep_running">Your phone\'s battery manager can close ATOM, and Android then switches this off. Let ATOM start and run in the background so it stays on.</string>
+    <string name="setup_keep_running_honor">Your phone\'s battery manager can close ATOM, and Android then switches this off. To stop that: in App launch, set ATOM to Manage manually and turn on all three switches.</string>
+    <string name="setup_keep_running_button">Keep ATOM running</string>
     <string name="setup_voice_title">Voice</string>
     <string name="voice_assistant_on">ATOM is your assistant</string>
     <string name="voice_assistant_off">Not your assistant yet</string>
