@@ -1006,7 +1006,8 @@ def mic_in_use():
     m = re.search(r"RecordActivityMonitor.*?(?=\n\S|\Z)", audio, re.S)
     monitor = m.group(0) if m else ""
     listed = PKG in monitor
-    line = next((l.strip() for l in ops.splitlines() if "RECORD_AUDIO" in l), "no RECORD_AUDIO op")
+    lines = [l.strip() for l in ops.splitlines() if "RECORD_AUDIO" in l]
+    line = next((l for l in lines if "running" in l), lines[-1] if lines else "no RECORD_AUDIO op")
     return running or listed, f"app ops: {line[:120]}; recording monitor lists ATOM: {listed}"
 
 
@@ -1117,11 +1118,41 @@ def battery_use(uid):
     return dict(cpu_ms=cpu_ms, wakelock_ms=wl_ms, jobs=jobs, alarm_wakeups=wakeups, mah=round(mah, 3))
 
 
+def thread_ticks():
+    """{(pid, tid): (process:thread name, CPU clock ticks)} for every thread of ATOM's processes, from /proc."""
+    out = sh(
+        f"for p in $(pidof {PKG}); do for t in /proc/$p/task/*; do "
+        f"echo \"$p $(cat $t/stat 2>/dev/null)\"; done; done"
+    )
+    ticks = {}
+    for line in out.splitlines():
+        m = re.match(r"(\d+) (\d+) \((.*)\) \S+ " + r"(?:\S+ ){10}(\d+) (\d+)", line.strip())
+        if m:
+            ticks[(m.group(1), m.group(2))] = (m.group(3), int(m.group(4)) + int(m.group(5)))
+    return ticks
+
+
+def busiest_threads(before, after, top=5):
+    """The threads that used the most CPU between two [thread_ticks] snapshots, in ms (100 ticks a second)."""
+    used = []
+    for key, (name, t) in after.items():
+        d = t - before.get(key, (name, 0))[1]
+        if d > 0:
+            used.append((d * 10, name))
+    used.sort(reverse=True)
+    total = sum(ms for ms, _ in used)
+    return total, ", ".join(f"{name} {ms} ms" for ms, name in used[:top]) or "none"
+
+
 def measure_background(res, uid, seconds, label, screen_on):
     sh("dumpsys batterystats --reset")
+    t0 = thread_ticks()
     if not screen_on:
         sh("input keyevent KEYCODE_SLEEP")
     time.sleep(seconds)
+    # Read before the screen comes back on, so waking the phone is not counted in this part.
+    proc_ms, busiest = busiest_threads(t0, thread_ticks())
+    wake = wake_state()
     if not screen_on:
         sh("input keyevent KEYCODE_WAKEUP")
         sh("wm dismiss-keyguard")
@@ -1130,9 +1161,11 @@ def measure_background(res, uid, seconds, label, screen_on):
     res.notes.append(
         f"{label}, {seconds // 60} min: CPU {use['cpu_ms'] / 1000:.1f} s ({use['cpu_ms'] / 10 / seconds:.2f} % of one core), "
         f"wake locks {use['wakelock_ms'] / 1000:.1f} s, jobs {use['jobs']}, alarm wake-ups {use['alarm_wakeups']}, "
-        f"estimated {use['mah']} mAh (about {use['mah'] * per_hour:.1f} mAh an hour)"
+        f"estimated {use['mah']} mAh (about {use['mah'] * per_hour:.1f} mAh an hour); "
+        f"ATOM's threads {proc_ms} ms before the screen came back (busiest: {busiest}); Hey ATOM: {wake or '-'}"
     )
     log("  " + res.notes[-1])
+    use["proc_ms"] = proc_ms
     return use
 
 
