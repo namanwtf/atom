@@ -1173,7 +1173,8 @@ def s_battery(res):
     """bt. Battery: what ATOM itself uses while it sits in the background, measured by Android's battery statistics.
     Hey ATOM off: 5 minutes with the screen on (another app in front) and 5 with the screen off, on battery. CPU
     must stay under 1 % of one core and wake locks under 30 s. Then, if the pack is installed, 3 minutes with Hey
-    ATOM listening, for the comparison (reported, not judged)."""
+    ATOM listening, for the comparison (reported, not judged). CPU is judged on ATOM's own threads, read before the screen
+    comes back on; Android's battery statistics, also reported, take in waking the phone at the end."""
     uid = app_uid()
     if not res.check(uid is not None, f"ATOM's user id found ({uid})"):
         return
@@ -1188,7 +1189,8 @@ def s_battery(res):
         on = measure_background(res, uid, 300, "Hey ATOM off, screen on", screen_on=True)
         off = measure_background(res, uid, 300, "Hey ATOM off, screen off", screen_on=False)
         for name, use in (("screen on", on), ("screen off", off)):
-            res.check(use["cpu_ms"] < 3000, f"{name}: CPU under 1 % of one core ({use['cpu_ms']} ms in 300 s)")
+            # ATOM's own threads, read before the screen comes back on: Android's count also takes in waking the phone.
+            res.check(use["proc_ms"] < 3000, f"{name}: CPU under 1 % of one core ({use['proc_ms']} ms in 300 s)")
             res.check(use["wakelock_ms"] < 30000, f"{name}: wake locks under 30 s ({use['wakelock_ms']} ms)")
         if state().get("packReady"):
             sh("dumpsys battery reset")
