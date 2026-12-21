@@ -86,6 +86,31 @@ Each task Engram handed over is written back to Engram when it ends (`memory.ses
 the start of ATOM's answer), including tasks that failed or were stopped, so Engram knows how the person's answer
 ended.
 
+## What ATOM asks of Engram
+
+ATOM is also a client of Engram's memory. Every one of these calls is in the background, without an approval screen,
+and an Engram that does not offer a call yet (-32601) is asked again only hours later; ATOM then works exactly as
+before, from its own stores.
+
+- **Memory.** ATOM keeps its own sealed MEMORY.md and runs from it, so it works offline and without Engram. Once, on
+  the first link, its entries (one per bullet or line: `fact` or `pref`) and Today's reminders (`todo` with `remindAt`)
+  go to Engram (`memory.import`, in batches of at most 50). This counts as done only when Engram took every batch;
+  nothing on the phone is deleted, now or later. After that, each fact the agent saves goes to Engram too
+  (`memory.remember`), and `memory_read` shows what Engram keeps about the person (`memory.profile`), framed as data.
+  A small sealed copy of Engram's facts (`memory.changes`, whose deletions are honoured, at most 200 entries) stands
+  in when the profile cannot be had. Settings > Memory says the memory is kept in Engram and opens it.
+- **Skills and learned routines stay in ATOM**, which runs them and where the person manages them. Engram keeps a copy
+  so a new phone can get them back (`memory.skill.put`): built-in skills by name and app version, installed skills with
+  SKILL.md and their files (each file at most 64 KB, a skill at most 512 KB, one copy at most 240 KB once encoded;
+  files left out are named in `filesLeftOut`), routines with their steps (`origin: learned`). Only what changed since
+  Engram's last copy is sent, a few seconds after the change; a skill or routine removed from the phone is sent as
+  `deleted: true`, switched off and empty. Each use is reported (`memory.skill.used`: "loaded" for a skill, "done" or
+  "failed" for a routine).
+- **Restore.** On a fresh install (no installed skills, no routines) with Engram linked, Settings > Skills offers to
+  restore what Engram kept (`memory.skills`). Skills go through the same checked install as a zip (a valid SKILL.md
+  whose name matches, safe paths, the same size limits) and never replace a skill already on the phone; routines are
+  read back and checked before they are kept.
+
 ## Errors
 
 The contract's codes: -32002 `not_allowed`, -32003 `approval_required` (with `approveAction`), -32004 `too_large`,
