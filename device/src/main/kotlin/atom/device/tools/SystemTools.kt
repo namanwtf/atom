@@ -119,7 +119,7 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
             return@SimpleTool ToolResult.error("Android would not open ${best.app.label}.")
         }
         val pkg = best.app.packageName
-        val first = launched("Opened ${best.app.label} ($pkg)", pkg)
+        val first = launched("Opened ${best.app.label} ($pkg)", pkg).let { r -> oneStepHint(pkg).let { if (it.isEmpty()) r else r.copy(text = r.text + it) } }
         if (first.outcome != ActionOutcome.Unconfirmed || Accessibility.service == null) return@SimpleTool first
         // Not in front after the first start (a splash that hung, another window on top): open it once more, the
         // package's own launch intent brought to the front, and check again.
@@ -128,6 +128,24 @@ internal class SystemTools(context: Context, private val shell: ShellExecutor) {
             ?: Apps.launchIntent(target)
         if (!start(again, null)) return@SimpleTool first
         launched("Opened ${best.app.label} ($pkg); it was not in front after the first start, so ATOM opened it again", pkg)
+    }
+
+    /**
+     * A one-step tool that does the usual job of the app just opened, named after opening it: a small model on the phone
+     * tests opened Contacts to add a contact and got lost in its screens while add_contact would have filled and saved it.
+     */
+    private fun oneStepHint(pkg: String): String {
+        val pm = app.packageManager
+        fun handles(intent: Intent) = runCatching { pm.queryIntentActivities(intent, 0).any { it.activityInfo.packageName == pkg } }.getOrDefault(false)
+        return when {
+            handles(Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)) ->
+                " To add a new contact here, call add_contact now with the name and number instead of tapping: it fills in " +
+                    "this app's form and saves it in one step (in the messages group)."
+            handles(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))) ->
+                " To write an email here, call compose_email now instead of tapping: it opens a filled-in draft in one " +
+                    "step (in the messages group)."
+            else -> ""
+        }
     }
 
     private fun listApps() = SimpleTool(

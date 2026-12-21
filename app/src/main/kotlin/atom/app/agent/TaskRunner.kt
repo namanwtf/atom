@@ -272,6 +272,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         return launchTurn(TurnRequest(conversation.id, conversation, prompt = null, attachments = emptyList(), source = source))
     }
 
+    /** The feature notes each recent conversation's system prompt was built with, for its follow-ups. */
+    private val stableHints = atom.core.agent.StableHints()
+
     private val queuedAttachments = ConcurrentHashMap<String, List<Attachment>>()
 
     /** Conversations reserved by [start] while their attachments are prepared, so a second start is refused. */
@@ -1017,7 +1020,12 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 this.tools = tools
                 // A small core set goes with every request; the rest is loaded by the model when a task needs it.
                 // Hints about on-demand tools go out with them instead of in every system prompt.
-                val hints = Features.all.mapNotNull { f -> runCatching { f.promptHint(app) }.getOrNull()?.let { f.id to it } }
+                // A line the task saved to memory keeps the conversation's earlier notes, so a follow-up reuses the
+                // prompt the model already read; anything removed or changed is taken fresh (StableHints).
+                val hints = stableHints.forRun(
+                    id,
+                    Features.all.mapNotNull { f -> runCatching { f.promptHint(app) }.getOrNull()?.let { f.id to it } },
+                )
                 val loadout = ToolFamilies.loadout(
                     tools = tools,
                     featureOf = toolFeature,
@@ -1104,7 +1112,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     ?: pageFor(request, character == null && !tiny, taken, routedGroups, registry)
                 // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
-                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
+                    LearnedSteps.withHint(SystemPrompt.withTime(history.messages, history.storedIndex.map { stored.getOrNull(it)?.createdAt }), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
                 } else {
                     history.messages
                 }

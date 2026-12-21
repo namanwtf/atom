@@ -81,7 +81,7 @@ class ModelLimitsTest {
     @Test
     fun anUnknownModelKeepsWhatAtomAlwaysUsed() {
         val d = ModelLimits.Default
-        assertEquals(ContextPolicy(), d.policy().copy(keepImages = 1))
+        assertEquals(ContextPolicy(), d.policy().copy(keepImages = 1, shrinkStride = 1))
         assertEquals(0, d.imagesKept, "no vision known")
         assertEquals(1_000, d.mcpDescriptionChars)
         assertEquals(6_000, d.historyEntryChars)

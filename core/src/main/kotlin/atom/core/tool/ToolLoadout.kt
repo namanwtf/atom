@@ -34,9 +34,9 @@ interface ToolExposure {
  * of the run.
  *
  * Only [tools] can ever be offered: build it after the per-tool switches and capability filters, which stay
- * authoritative. The offered list keeps [tools]' order and the loader's description lists every group, so the
- * request prefix stays identical from step to step (and run to run) until a group is loaded, keeping provider
- * prompt caches warm.
+ * authoritative. The loader's description lists every group and a loaded group's tools are added at the end of the
+ * offered list, so the request prefix stays identical from step to step, and loading a group only adds to it, keeping
+ * provider and on-device prompt caches warm.
  */
 class ToolLoadout(
     tools: List<Tool>,
@@ -68,8 +68,21 @@ class ToolLoadout(
     @Synchronized
     fun loadedGroups(): Set<String> = loaded.toSet()
 
+    private val specByName: Map<String, ToolSpec> = this.tools.associate { it.spec.name to it.spec }
+
+    /**
+     * The always-sent tools and the loader first, then each loaded group's tools in the order the groups were loaded.
+     * Loading a group only adds to the end, so the start of the request (which providers and on-device engines keep
+     * from the last one) stays the same; a follow-up in the same conversation loads its groups again in that order.
+     */
     @Synchronized
-    override fun specs(): List<ToolSpec> = tools.filter { visible(it.spec.name) }.map { it.spec } + listOfNotNull(loader?.spec)
+    override fun specs(): List<ToolSpec> {
+        val out = LinkedHashMap<String, ToolSpec>()
+        tools.forEach { if (groupsByTool.getValue(it.spec.name).isEmpty()) out[it.spec.name] = it.spec }
+        loader?.let { out[LOADER] = it.spec }
+        for (g in loaded) members[g]?.forEach { name -> if (name !in out) out[name] = specByName.getValue(name) }
+        return out.values.toList()
+    }
 
     /** The step each loaded group was last loaded or used in; groups from earlier turns count as long unused. */
     private val touched = HashMap<String, Int>()

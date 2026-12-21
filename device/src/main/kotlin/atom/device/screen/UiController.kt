@@ -371,6 +371,27 @@ internal object UiController {
         throw UiError("Unknown element id '$id'. Ids come from the latest read_screen only; call read_screen again.")
     }
 
+    /**
+     * The text fields of the latest read that are still on screen, by id, for the error when the model types into
+     * something else: a small model told only "not a text field" tried the same wrong id again and again (a phone test
+     * in a notes app typed into a "Text note" choice five times while the name field sat focused). Call on [ui].
+     */
+    private fun textFieldsHint(): String {
+        val fields = registry.entries
+            .filter { (_, ref) -> ref.node.refresh() && ref.node.isVisibleToUser && ref.node.isEditable && ref.node.fingerprint() == ref.fingerprint }
+            .sortedBy { (key, _) -> key.removePrefix("n").toIntOrNull() ?: Int.MAX_VALUE }
+            .take(4)
+            .map { (key, ref) ->
+                val name = ref.label.takeIf { it.isNotBlank() }?.let { " \"${it.take(40)}\"" }.orEmpty()
+                key + name + if (ref.node.isFocused) " (focused)" else ""
+            }
+        return if (fields.isEmpty()) {
+            " There is no text field among the ids of the latest read_screen; tap the place to type first, then read_screen again."
+        } else {
+            " Type into a field marked 'edit': " + fields.joinToString(", ") + "."
+        }
+    }
+
     /** The node [lookup] found, kept until the next lookup; touched only on [ui]. */
     private var looseNode: AccessibilityNodeInfo? = null
 
@@ -453,8 +474,12 @@ internal object UiController {
         aim(svc, id, point)
         var first = ActionCheck.TapWay.Click
         withContext(ui) { looseName = null }
+        // A tap that cannot change anything (a field that has the cursor already, an option already chosen) says so,
+        // so the model goes on instead of tapping it again.
+        val already = if (id != null && !long) withContext(ui) { runCatching { alreadyNote(resolve(svc, id)) }.getOrNull() } else null
         return checked(
             svc,
+            nothingNote = already ?: " Nothing visibly changed; call read_screen to check before acting again.",
             // The element is found first, so the screen is read before the tap from the window it is in.
             target = id?.let { { aimAt(svc, it, withBox = true) } },
             action = {
@@ -473,6 +498,17 @@ internal object UiController {
                 }
             },
         )
+    }
+
+    /** What to say when a tap on [n] changes nothing because there was nothing to change; null otherwise. */
+    private fun alreadyNote(n: AccessibilityNodeInfo): String? = when {
+        n.isEditable && n.isFocused ->
+            " Nothing changed: this text field already has the cursor. Type into it with type_text and this same id, " +
+                "instead of tapping it again."
+        n.isCheckable && n.isChecked ->
+            " Nothing changed: this option is already chosen. Go on with the next step (for example OK or Save) " +
+                "instead of tapping it again."
+        else -> null
     }
 
     /**
@@ -638,7 +674,7 @@ internal object UiController {
                         ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
                 }
                 val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
-                    ?: throw UiError("${id ?: "The focused element"} is not a text field. Use an id marked 'edit' from read_screen.")
+                    ?: throw UiError("${id ?: "The focused element"} is not a text field." + textFieldsHint())
                 if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
                 if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
 
@@ -704,7 +740,7 @@ internal object UiController {
                     ?: throw UiError("No text field is focused. Pass the id of a field marked 'edit' from read_screen.")
             }
             val field = if (start.isEditable) start else findDescendant(start, bag) { it.isEditable }
-                ?: throw UiError("${id ?: "The focused element"} is not a text field.")
+                ?: throw UiError("${id ?: "The focused element"} is not a text field." + textFieldsHint())
             if (field.isPassword && !passwordOk) throw UiError(PASSWORD_HANDOVER)
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val before = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()

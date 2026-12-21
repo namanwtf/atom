@@ -102,6 +102,51 @@ class PromptedToolEngineTest {
         assertEquals(Role.User, sent.messages[3].role)
     }
 
+    private val enable = ToolSpec("enable_tools", "Load a group", schema { string("groups", "names") })
+    private val send = ToolSpec("send_message", "Send a text", schema { string("to", "who") })
+
+    @Test
+    fun aToolLoadedLaterLeavesTheStartOfThePromptAsItWas() = runTest {
+        // An on-device engine reuses its cache for the longest common prefix: the system prompt and the turns before
+        // a tool group was loaded must read the same in every later request, follow-ups included.
+        val inner = ScriptedEngine(listOf(listOf(LlmEvent.TextDelta("ok"), LlmEvent.Finished(FinishReason.Stop))))
+        val engine = PromptedToolEngine(inner)
+        val call = ToolCall("c1", "enable_tools", """{"groups":"messages"}""")
+        val turn1 = listOf(ChatMessage.system("sys"), ChatMessage.user("text Ravi"))
+        engine.stream(LlmRequest("m", turn1, tools + enable)).toList()
+        val turn2 = turn1 + ChatMessage.assistant("", listOf(call)) + ChatMessage.toolResult(call, listOf(ContentPart.Text("Loaded.")))
+        engine.stream(LlmRequest("m", turn2, tools + enable + send)).toList()
+        val turn3 = turn2 + ChatMessage.assistant("Sent.") + ChatMessage.user("thanks")
+        engine.stream(LlmRequest("m", turn3, tools + enable + send)).toList()
+
+        val (r1, r2, r3) = inner.requests.map { it.messages }
+        assertEquals(r1[0], r2[0], "the system prompt with its tool list is unchanged")
+        assertTrue("## send_message" !in r2[0].text)
+        assertEquals(r1, r2.take(r1.size), "the first turn reads the same")
+        assertTrue(r2.last().text.startsWith("<tool_result"))
+        assertTrue("# More tools, loaded now" in r2.last().text && "## send_message" in r2.last().text)
+        assertEquals(r2, r3.take(r2.size), "the follow-up keeps every earlier message as it was sent")
+        assertTrue("## send_message" !in r3.last().text)
+    }
+
+    @Test
+    fun aNewConversationOrSystemPromptStartsTheToolListAgain() = runTest {
+        val inner = ScriptedEngine(listOf(listOf(LlmEvent.TextDelta("ok"), LlmEvent.Finished(FinishReason.Stop))))
+        val engine = PromptedToolEngine(inner)
+        engine.stream(LlmRequest("m", listOf(ChatMessage.system("sys"), ChatMessage.user("a")), tools)).toList()
+        engine.stream(LlmRequest("m", listOf(ChatMessage.system("sys"), ChatMessage.user("a"), ChatMessage.assistant("b"), ChatMessage.user("c")), tools + send)).toList()
+        engine.stream(LlmRequest("m", listOf(ChatMessage.system("other day"), ChatMessage.user("x")), tools + send)).toList()
+        engine.stream(LlmRequest("m", listOf(ChatMessage.system("other day"), ChatMessage.user("y")), tools)).toList()
+
+        val sent = inner.requests.map { it.messages }
+        assertTrue("## send_message" in sent[1].last().text)
+        // A new system prompt: every tool goes back into it.
+        assertTrue("## send_message" in sent[2].first().text && "## tap" in sent[2].first().text)
+        assertEquals("x", sent[2].last().text)
+        // A tool no longer offered is no longer described.
+        assertTrue("## send_message" !in sent[3].first().text && "## send_message" !in sent[3].last().text)
+    }
+
     @Test
     fun requestWithoutToolsStillWritesOutEarlierCalls() = runTest {
         val inner = chunked("Done for now.")

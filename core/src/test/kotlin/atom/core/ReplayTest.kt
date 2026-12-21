@@ -8,6 +8,7 @@ import atom.core.llm.ChatMessage
 import atom.core.llm.FinishReason
 import atom.core.llm.LlmEvent
 import atom.core.llm.Role
+import atom.core.llm.ToolCall
 import atom.core.llm.ToolSpec
 import atom.core.tool.Risk
 import atom.core.tool.Tool
@@ -168,5 +169,35 @@ class ReplayTest {
         assertEquals(3, engine.requests.first().messages.count { it.role == Role.Tool })
         assertTrue(Replay.notOnScreenYet(ToolResult.error("Element n3 is stale (the screen changed since the last read).")))
         assertFalse(Replay.notOnScreenYet(ToolResult.error("n4 is not a text field.")))
+    }
+
+    @Test
+    fun afterAStepFindsTheIdsOutOfDateTheRestOfTheTurnThatNamesAnElementIsNotRun() = runTest {
+        val phone = Phone(failTapOn = "n12")
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(
+                    LlmEvent.ToolCallReady(ToolCall("c1", "tap", """{"id":"n12"}""")),
+                    LlmEvent.ToolCallReady(ToolCall("c2", "tap", """{"id": "n13"}""")),
+                    LlmEvent.ToolCallReady(ToolCall("c3", "global_action", """{"action":"back"}""")),
+                    LlmEvent.ToolCallReady(ToolCall("c4", "tap", """{"id":"n13"}""")),
+                    // A small model's word in place of an id is looked up on the same old screen: not run either.
+                    LlmEvent.ToolCallReady(ToolCall("c5", "tap", """{"id":"save"}""")),
+                    LlmEvent.Finished(FinishReason.ToolCalls),
+                ),
+                listOf(LlmEvent.TextDelta("Done."), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+        )
+        val events = Agent(engine, phone.registry(), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("tap things")), FixedContext()).toList()
+        // The first tap failed on an old id; the taps after it used the same old screen and did not run. A step that
+        // names no element still ran.
+        assertEquals(listOf("tap n12", "global_action back"), phone.done)
+        val finished = events.filterIsInstance<AgentEvent.ToolFinished>()
+        assertEquals(5, finished.size)
+        assertEquals(Agent.NOT_RUN_OLD_IDS, finished[1].result.text)
+        assertTrue(finished[1].result.isError)
+        assertEquals(Agent.NOT_RUN_OLD_IDS, finished[3].result.text)
+        assertEquals(Agent.NOT_RUN_OLD_IDS, finished[4].result.text)
     }
 }

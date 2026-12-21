@@ -151,6 +151,8 @@ data class ModelLimits(
             maxToolResultChars = toolResultChars,
             compactedToolResultChars = compactedToolResultChars,
             keepImages = imagesKept,
+            // Providers reuse (and charge less for) a prompt that starts like the last one: shrink in batches.
+            shrinkStride = SHRINK_STRIDE,
         )
 
     companion object {
@@ -162,6 +164,9 @@ data class ModelLimits(
         const val MIN_TOOL_RESULT_CHARS = 1_000
         const val MAX_TOOL_RESULT_CHARS = 200_000
         const val KEEP_FULL_STEPS = 3
+
+        /** Steps that age out of [KEEP_FULL_STEPS] together ([ContextPolicy.shrinkStride]). */
+        const val SHRINK_STRIDE = 3
         const val COMPACTED_CHARS = 280
         const val MAX_IMAGES = 12
         const val MAX_STEPS = 2_000

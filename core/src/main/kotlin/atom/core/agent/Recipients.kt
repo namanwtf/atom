@@ -116,6 +116,38 @@ internal object Recipients {
     private fun ownWords(request: String): String =
         request.split(Regex("\\n\\s*\\n")).map { it.trim() }.filterNot { it.isEmpty() || APP_NOTE.matches(it) }.joinToString("\n\n")
 
+    /** A request to save a new contact: the name when the user said it ("named ...", "called ..."), and the number. */
+    data class ContactAsk(val name: String?, val number: String)
+
+    private val CONTACT_INTENT = Regex("\\b(?:add|save|create|store)\\b[^.\\n]{0,40}\\bcontacts?\\b", RegexOption.IGNORE_CASE)
+    /** "save 98765 43210 as Mum": the number itself is what is saved. */
+    private val SAVE_AS = Regex("\\bsave\\s+(?:the\\s+number\\s+)?\\+?\\d[\\d\\s().-]{5,}\\d\\s+as\\b", RegexOption.IGNORE_CASE)
+    private val CONTACT_NUMBER = Regex("\\+?\\d[\\d\\s().-]{5,}\\d")
+    private val CONTACT_NAME = Regex(
+        "\\b(?:named|called)\\s+([\\p{L}][\\p{L}\\p{M}'.-]*(?:\\s+[\\p{L}][\\p{L}\\p{M}'.-]*){0,3}?)" +
+            "(?=\\s+(?:with|and|on|at|whose|number|phone|mobile)\\b|\\s*[,.!?]|\\s*$)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The new contact [request] asks to save, or null when it does not ask for one with a number. */
+    fun contactRequest(request: String): ContactAsk? {
+        val text = ownWords(request)
+        if (!CONTACT_INTENT.containsMatchIn(text) && !SAVE_AS.containsMatchIn(text)) return null
+        val number = CONTACT_NUMBER.find(text)?.value?.trim() ?: return null
+        val name = CONTACT_NAME.find(text)?.groupValues?.get(1)?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() }
+        return ContactAsk(name, number)
+    }
+
+    /** What the model is told, once, when a run asked to save a contact is ending without add_contact. */
+    fun contactNotSaved(ask: ContactAsk): String {
+        val who = ask.name?.let { "named $it " }.orEmpty()
+        val args = (ask.name?.let { "name=\"$it\" and " } ?: "the name the user gave and ") + "phone=\"${ask.number}\""
+        return "The user asked you to save a new contact ${who}with the number ${ask.number}, and it has not been saved: " +
+            "add_contact was not called. Call add_contact with $args now (it is in the messages group; load that with " +
+            "enable_tools if add_contact is not listed): it fills in the contact form and saves it itself. Do not tell " +
+            "the user it is saved until add_contact says so."
+    }
+
     /** What the model is told, once, when a run asked only to call [target] is ending without phone_call. */
     fun callNotMade(target: String): String =
         "The user asked you to call $target, and no call has been made. Call phone_call with to=\"$target\" now: it " +

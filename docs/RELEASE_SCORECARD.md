@@ -1,3 +1,100 @@
+# ATOM 4.0.32 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.32 brings
+
+### What changed
+
+- **The phone's own AI keeps what it already read.** On-device models keep their conversation open between the steps
+  of a task and between follow-ups, and read only the new part. Tools loaded mid-task go at the end of the tool list,
+  older tool results are shortened a few at a time, and the time of each message rides on that message, so none of
+  these makes the model read everything again.
+- **A note saved to memory no longer starts the prompt over.** A task that saved a line to memory changed the
+  instructions sent with the next message. Now a conversation keeps its earlier instructions for follow-ups within
+  30 minutes when the only change is a line added; memory edited or cleared, or a skill switched off, is taken fresh
+  on the very next message.
+- **One screen move per reply.** When the model sends several taps at once, the first runs and the rest wait for it
+  to see the new screen. Typing into several fields of one form still goes together.
+- **Finishes the job itself.** A run that worked the phone and ends by asking the user to tap or type something it
+  could do is sent back once to do it. Passwords, codes, payments and permission prompts stay with the user.
+- **Forms get saved.** A run that typed into a form and never tapped its OK or Save is sent back once to save it.
+- **Contacts.** Asked to save a number as a new contact, ATOM uses its one-step contact tool, which also handles
+  apps that split the name into first and last name.
+- **Steps sent together** skip the ones written for a screen that has since changed.
+- **Engram items** show the title, summary and to-dos ATOM wrote for them.
+- **Cheaper cloud requests:** older tool results are shortened in batches, so a provider's cache of the start of a
+  request lasts longer.
+- **Tests:** new unit tests for the prompt staying the same, the one-move rule, the hand-off check, the stable
+  instructions and the "call when asked to call" safety net. The stop test (v) now looks past an approval sheet that
+  covers the Stop button.
+- **README** updated for 4.0.32.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 5504a7a, 2d51e1a, final code (bc7f0a5) | passed each time |
+| Targeted run of the follow-up tests v, zu, b, zb, h | 5504a7a | 5 of 5 passed: v 399 s, zu 81 s, b 172 s, zb 394 s, h 81 s |
+| Full phone test run, 3 machines | 5504a7a | 55 of 61 passed, 1 skipped; each failure is explained below |
+| Real-app tests ra, rb, rc (optional, never block a release) | 5504a7a | 0 of 3 passed; explained below |
+| Reruns of v (twice), zo, e, zn, zq, rc | 2d51e1a (with the memory fix) | v passed in 196 s and 584 s; zo 463 s; e 207 s; zn 63 s; zq and rc failed (below) |
+| Reruns of zq (twice) and rc | final code (bc7f0a5) | 3 of 3 passed: zq 110 s and 161 s, rc 207 s |
+
+### The full run, machine by machine
+
+- **Machine 1:** 19 of 21 passed.
+  - **v, stop then carry on:** the check for the Stop button ran while an approval sheet (for keeping a memory note)
+    covered the chat, and the follow-up answer came only at the time limit. The server log showed why: the task had
+    saved a line to memory, which changed the instructions, so the follow-up read its whole prompt again, 10,082
+    tokens in 524 s. Fixed in 4.0.32 (stable instructions) and in the test; v then passed twice, reading at most
+    5,871 tokens over the whole test.
+  - **zo, text a number:** the small model sent the text to "Mom" instead of the number the user gave. ATOM did
+    what it should: it asked first because Mom was not named, and sent nothing because there is no such contact.
+    zo passed on its rerun in 463 s.
+- **Machine 2:** 19 of 20 passed, 1 skipped (vibe coding in the terminal; the Linux setup on the test phone does not
+  finish, as in earlier runs). The long chat (zb) passed in 757 s, the replay (r2) in 94 s, AI for other apps (ck)
+  in 64 s.
+- **Machine 3:** 17 of 20 passed. Learned steps with new words (r3) passed in 190 s and the Engram link (eg) in 7 s.
+  - **e, a daily reminder:** the small model asked "which would you prefer?" instead of making the task, as in the
+    4.0.31 run. It passed on its rerun in 207 s.
+  - **zn, stopped mid-task:** the model locked the phone's screen as its first step, so the check could not see the
+    chat; the summary itself was right. It passed on its rerun in 63 s.
+  - **zq, call a number:** the call started, but on this machine, rated twice as slow as a normal one, the call
+    screen showed later than the tool waits, so the tool said "started, not seen yet". On its first rerun the tool
+    saw the call screen in 12 s, but the small model looked for a "phone_call" skill and wrote about making one
+    instead of calling. ATOM's safety net for "Call X" had no unit test; new tests now play this exact case and its
+    variants, and they pass. zq then passed twice, in 110 s and 161 s.
+
+### Real-app tests
+
+- **ra (a note) and rb (a checklist):** the small model typed into the wrong field or made up element ids again and
+  again. Both failed on 4.0.31 too; the one-move rule worked as meant (it held back the steps written for an old
+  screen).
+- **rc (a contact):** on a slow machine (1.3 tokens a second written) the model guessed ids and ran out of its 900 s.
+  It failed the same way on its first rerun and passed on the final code in 207 s.
+
+## What was not tested, and what an emulator cannot tell
+
+- **The phone's own AI engine.** The test machines run the model through a desktop model server, not ATOM's
+  on-device engine, so keeping the conversation open on a real phone is covered by unit tests and the build only.
+- **Cloud models.** The test machines run a small model on their processor.
+- **Live.** The test machines have no Gemini or OpenAI real-time voice.
+- **Real phones.** The emulator runs one Android version on one screen size, with the Pixel home screen.
+
+## Verdict
+
+Every core scenario passed, passed on its rerun, or failed for a reason explained above. The one real problem the
+tests found, a follow-up reading its whole prompt again after a memory note, is fixed and the test that showed it
+passed twice. What this release was made for passed: the follow-up tests (v, zu, b, zb, h), learned steps with new
+words (r3) and the call and text tests (zq, zo) on the final code.
+
+For the next release: check on a real phone that the on-device engine keeps its conversation between follow-ups,
+and make the real-app tests pass with the small model.
+
+Result: ready
+
 # ATOM 4.0.31 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

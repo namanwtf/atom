@@ -199,6 +199,39 @@ class AgentTest {
         assertTrue(engine.requests[1].messages.any { "no call has been made" in it.text })
     }
 
+    private class ContactTool : Tool {
+        var args: JsonObject? = null
+        override val risk = Risk.Act
+        override val spec = ToolSpec("add_contact", "Save a contact", schema { string("name", "n", required = true); string("phone", "p") })
+        override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+            this.args = args
+            return ToolResult.ok("Outcome: done. Saved Ravi Kumar.")
+        }
+    }
+
+    @Test
+    fun aRunAskedToSaveAContactThatEndsWithoutAddContactIsSentBackOnce() = runTest {
+        // A small model tapped around the Contacts app and said "added" without saving. It is sent back once.
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(LlmEvent.TextDelta("The contact named Ravi Kumar has been added."), LlmEvent.Finished(FinishReason.Stop)),
+                listOf(
+                    LlmEvent.ToolCallReady(ToolCall("c1", "add_contact", """{"name":"Ravi Kumar","phone":"9876543210"}""")),
+                    LlmEvent.Finished(FinishReason.ToolCalls),
+                ),
+                listOf(LlmEvent.TextDelta("Saved Ravi Kumar."), LlmEvent.Finished(FinishReason.Stop)),
+                listOf(LlmEvent.TextDelta("Saved Ravi Kumar."), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+        )
+        val tool = ContactTool()
+        val events = Agent(engine, ToolRegistry(listOf(tool)), config())
+            .run(listOf(ChatMessage.user("Add a new contact named Ravi Kumar with the phone number 9876543210.")), FixedContext()).toList()
+
+        assertEquals("9876543210", tool.args?.get("phone")?.toString()?.trim('"'))
+        assertTrue(engine.requests[1].messages.any { "it has not been saved" in it.text })
+        assertTrue(assertIs<AgentEvent.Done>(events.last()).finalText.startsWith("Saved Ravi Kumar."))
+    }
+
     @Test
     fun aRunAskedOnlyToCallIsSentBackAtMostOnce() = runTest {
         val engine = ScriptedEngine(listOf(listOf(LlmEvent.TextDelta("Which number?"), LlmEvent.Finished(FinishReason.Stop))))

@@ -170,13 +170,26 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.31, the current release**
+**4.0.32, the current release**
+
+- **Faster on your phone's own AI:** the offline models now keep what they have already read between the steps of a task and between your follow-ups, instead of reading the whole conversation again each time. Loading more tools mid-task, older results being shortened or a task saving a note to memory no longer make them start over.
+- **One step at a time on screen:** when the AI tries to tap a whole plan at once, ATOM runs the first tap and has it look at the new screen before the next one, so it no longer undoes its own work (picking an option, then another, then Cancel).
+- **Finishes the job itself:** if the AI ends by asking you to tap a button it could tap itself, ATOM sends it back once to do it. Passwords, codes, payments and permission prompts are still left to you.
+- **Forms get saved:** a task that typed into a form but never tapped its OK or Save button is sent back once to save it.
+- **Contacts:** asked to save a number as a new contact, ATOM uses its one-step contact tool, including in apps that split the name into first and last name.
+- **Engram:** the title, summary and to-dos ATOM wrote for a memory item show with it when searched or opened.
+- **Cheaper cloud requests:** older tool results are shortened a few at a time, so providers that charge less for a repeated start of a request can reuse more of it.
+
+<details>
+<summary><b>Earlier: 4.0.31</b></summary>
 
 - **Muscle memory:** once a task has worked, a request of the same shape ("search Settings for Battery", then "search Settings for Display") runs the learned steps with the new words filled in, without asking the AI for every step.
 - **Your memory in Engram:** with Engram installed, ATOM can search your memory, open an item and save a note there, a page at a time, and treats what it reads as private.
 - **ATOM's AI for your other apps:** apps you allow, Engram first, can ask the model you picked in ATOM to write titles, summaries and answers. ATOM asks you once per app, keeps a list of calls (never their text) and lets you switch any app off in Settings.
 - **The bubble steps aside in ATOM:** the floating bubble hides while ATOM itself is on screen and comes back in the same place.
 - **Tools by a plain word:** when the AI asks for tools by a word like "notifications", ATOM loads the right group and names its tools.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.30</b></summary>

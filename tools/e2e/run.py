@@ -1891,6 +1891,12 @@ def s_stop_continue(res):
         stop = find("^Stop$") or find("^Stop the running task$")
         if stop:
             break
+        # A step that asks first (keeping a memory, say) puts its approval sheet over the chat and its Stop button.
+        # Denying it lets the run carry on, and the Stop button shows again.
+        deny = find("^Deny$") if find("^Allow this action\\?$") else None
+        if deny:
+            log("  an approval sheet covers the chat; denying it")
+            tap_bounds(deny)
         time.sleep(2)
     shot(f"e2e_{res.key}_running")
     if not res.check(stop is not None, "the chat shows a Stop button while it works"):
@@ -3928,6 +3934,18 @@ def screen_words():
     return " ".join(f"{t} {d}" for _, t, d, _ in ui_nodes()).lower()
 
 
+def note_titled(nodes, title):
+    """A note named [title] in the Notes app: a tab or title that reads exactly that, not words typed into a note's
+    text (which is an EditText)."""
+    return any((t or "").strip().lower() == title and "EditText" not in c for c, t, _, _ in nodes)
+
+
+def checklist_items(nodes):
+    """The words on screen outside any text field: a checklist's items are rows of their own, while words typed into
+    a plain note sit in its EditText."""
+    return " ".join(f"{t} {d}" for c, t, d, _ in nodes if "EditText" not in c).lower()
+
+
 def reopen(pkg, wait=5):
     """The app started fresh, as the user would open it to look."""
     sh(f"am force-stop {pkg}")
@@ -3954,8 +3972,9 @@ def s_app_note(res):
         return
     reopen(NOTES_PKG)
     shot(f"e2e_{res.key}_after")
-    words = screen_words()
-    res.check("groceries" in words, "a note called Groceries is in the Notes app")
+    nodes = ui_nodes()
+    words = " ".join(f"{t} {d}" for _, t, d, _ in nodes).lower()
+    res.check(note_titled(nodes, "groceries"), "a note called Groceries is in the Notes app")
     res.check("milk" in words and "bread" in words, "the note holds milk, eggs and bread")
 
 
@@ -3966,9 +3985,10 @@ def s_app_checklist(res):
         return
     reopen(NOTES_PKG)
     shot(f"e2e_{res.key}_after")
-    words = screen_words()
-    res.check("packing" in words, "a note called Packing is in the Notes app")
-    res.check("passport" in words and "charger" in words, "it lists passport and charger")
+    nodes = ui_nodes()
+    items = checklist_items(nodes)
+    res.check(note_titled(nodes, "packing"), "a note called Packing is in the Notes app")
+    res.check("passport" in items and "charger" in items, "it lists passport and charger as checklist items")
 
 
 def contact_rows():
