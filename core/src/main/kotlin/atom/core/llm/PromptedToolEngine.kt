@@ -155,6 +155,7 @@ object PromptedTools {
         appendLine("To use a tool, reply with one or more blocks exactly like:")
         appendLine("<tool_call>{\"name\": \"tool_name\", \"arguments\": {\"arg\": \"value\"}}</tool_call>")
         appendLine("Then stop and wait; the result arrives in a <tool_result> message. Never invent results.")
+        appendLine("A tap, typing or scrolling changes the screen and its element ids, so send at most one of them per reply.")
         appendLine("When the task is done, answer normally without any <tool_call>.")
         appendLine()
         describe(tools, compact)
