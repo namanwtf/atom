@@ -113,7 +113,6 @@ object UpdateVerify {
     /** Only a real fingerprint counts: none, or the exact-version fallback of a build without git, never matches. */
     private fun sameInterface(app: String?, pack: String?): Boolean =
         app != null && app == pack && app.startsWith("1-") && app.length > 10
-    }
 
     private fun signersMatch(installed: ApkFacts, candidate: ApkFacts): Boolean {
         val a = installed.signers.map { it.lowercase() }.toSet()
