@@ -32,12 +32,16 @@ class CosmosLinkService : Service() {
         override fun call(request: String?): String {
             val app = applicationContext
             val caller = LinkCallers.identify(app, Binder.getCallingUid())
-            return runBlocking(Dispatchers.IO) {
+            return runBlocking(Dispatchers.IO + LinkServing(caller?.pkg.orEmpty())) {
+                val backend = AtomAi(app)
                 CosmosAi.handle(
                     raw = request.orEmpty(),
-                    backend = AtomAi(app),
+                    backend = backend,
                     version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
                     allowed = { LinkCallers.check(app, caller) },
+                    // The worker calls (agent.*) are for the apps of the suite only, known by their pinned key.
+                    agent = caller?.takeIf { LinkCallers.pinned(it) }?.let { AgentLinkHost.worker(app, it.pkg, backend) },
+                    suite = { if (caller == null || !LinkCallers.pinned(caller)) throw CosmosAi.notAllowed() },
                     log = { s -> caller?.let { LinkCallers.record(app, it.pkg, s) } },
                 )
             }
@@ -50,7 +54,7 @@ class CosmosLinkService : Service() {
 }
 
 /** [CosmosAi.Backend] over ATOM's own models: the person's chosen model, or an on-device one when the request must stay here. */
-private class AtomAi(private val app: Context) : CosmosAi.Backend {
+internal class AtomAi(private val app: Context) : CosmosAi.Backend {
     override suspend fun models(): List<CosmosAi.Model> {
         val chosen = chosen()?.let(::model)
         val local = app.graph.models.installed.value.map { CosmosAi.Model("local:" + it.id, it.name, onDevice = true) }

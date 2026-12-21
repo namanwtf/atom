@@ -263,7 +263,11 @@ internal object LearnedSteps {
     /** Forgets every learned routine (Settings > Advanced). */
     fun clear(context: android.content.Context) {
         synchronized(lock) { runCatching { file(context).delete() } }
+        runCatching { onSaved?.invoke() }
     }
+
+    /** Told after every change to the routine file (Engram keeps a copy of the routines; see EngramBackup). */
+    @Volatile var onSaved: (() -> Unit)? = null
 
     @Serializable
     private data class FileDto(val routines: List<Routine> = emptyList())
@@ -284,6 +288,7 @@ internal object LearnedSteps {
     /** Sealed with the at-rest key (see atom.core.io.AtRest). */
     fun save(file: File, routines: List<Routine>) {
         runCatching { atom.core.io.AtRest.writeTextAtomic(file, json.encodeToString(FileDto.serializer(), FileDto(routines))) }
+        runCatching { onSaved?.invoke() }
     }
 
     private val OPENED = Regex("""^Opened (.+?) \(""")

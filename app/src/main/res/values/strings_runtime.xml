@@ -114,13 +114,13 @@
 
     <!-- Transcript -->
     <string name="chat_empty_title">How can I help you?</string>
-    <string name="chat_suggest_screen">Analyze current screen</string>
-    <string name="chat_suggest_screen_prompt">Take a screenshot and describe the current screen</string>
-    <string name="chat_suggest_web">Browse the web</string>
+    <string name="chat_suggest_screen">What’s on my screen?</string>
+    <string name="chat_suggest_screen_prompt">Take a screenshot and tell me in simple words what is on my screen</string>
+    <string name="chat_suggest_web">Today’s top news</string>
     <string name="chat_suggest_web_prompt">In ATOM’s built-in agent browser (not an external browser app), search for today’s top technology news and summarize it</string>
-    <string name="chat_suggest_memory">Check memory pressure</string>
-    <string name="chat_suggest_memory_prompt">Read /proc/meminfo and /proc/pressure/, focus on PSI (Pressure Stall Information), and summarize current memory pressure and system status</string>
-    <string name="chat_configure_model">Please configure the model provider and model first</string>
+    <string name="chat_suggest_memory">Is my phone slow?</string>
+    <string name="chat_suggest_memory_prompt">Is my phone running slow right now? Read /proc/meminfo and /proc/pressure/ (PSI), then explain in simple words how busy the memory is and what would help</string>
+    <string name="chat_configure_model">First choose how ATOM thinks: free on this phone, or an online AI.</string>
     <plurals name="timeline_thought">
         <item quantity="one">Thought once</item>
         <item quantity="other">Thought %d times</item>
@@ -185,7 +185,7 @@
     <string name="drawer_stop_and_delete">Stop task and delete</string>
     <string name="drawer_stop_and_delete_text">A task is running here. It will be stopped and its results saved first; if saving fails, the conversation is kept.</string>
     <string name="drawer_characters">Characters</string>
-    <string name="drawer_permissions">Permissions</string>
+    <string name="drawer_permissions">Make ATOM do more</string>
     <string name="drawer_permissions_attention">Permissions need attention</string>
     <string name="delete_save_failed">The task\'s results could not be saved, so the conversation was kept.</string>
     <string name="export_done">Conversation exported</string>

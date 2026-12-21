@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,9 @@ internal fun MemoryScreen(store: MemoryStore, nav: FeatureNav) {
     var confirmLeave by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Message?>(null) }
     val dirty = draft != null && draft != state.text
+    val context = LocalContext.current
+    // Asked once per visit: a package lookup, no connection.
+    val link = remember { Extend.memoryLink?.takeIf { runCatching { it.linked() }.getOrDefault(false) } }
     val saved = stringResource(R.string.mem_saved)
     val cleared = stringResource(R.string.mem_cleared)
 
@@ -94,6 +98,15 @@ internal fun MemoryScreen(store: MemoryStore, nav: FeatureNav) {
                     subtitle = stringResource(R.string.mem_use_sub),
                     trailing = { AtomSwitch(state.enabled, { store.setEnabled(it) }) },
                 )
+            }
+        }
+        if (link != null) {
+            item {
+                Spacer(Modifier.height(12.dp))
+                AtomCard {
+                    Text(stringResource(R.string.mem_in_engram), style = MaterialTheme.typography.bodyMedium)
+                    CompactButton(stringResource(R.string.mem_open_engram), onClick = { link.open(context) })
+                }
             }
         }
         item {

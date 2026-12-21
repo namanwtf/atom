@@ -206,6 +206,13 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
     private val _attachments = MutableStateFlow<List<Attachment>>(emptyList())
     val attachments: StateFlow<List<Attachment>> = _attachments.asStateFlow()
 
+    /** One-tap "On this phone" from the start card: pack, model and choice in one go. */
+    val quickStart: StateFlow<atom.app.ondevice.QuickStartState> = atom.app.ondevice.QuickStart.state
+
+    /** [mobileData]: null asks before a big download on mobile data, true uses it, false waits for Wi-Fi. */
+    fun startOnDevice(context: Context, mobileData: Boolean? = null) =
+        atom.app.ondevice.QuickStart.start(context, graph, mobileData)
+
     private val _editing = MutableStateFlow<EditState?>(null)
     val editing: StateFlow<EditState?> = _editing.asStateFlow()
 

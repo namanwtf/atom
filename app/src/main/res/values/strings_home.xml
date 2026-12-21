@@ -26,12 +26,27 @@
     <string name="home_suggest_morning_prompt">Give me a short morning catch-up: today\'s calendar and any notifications I missed</string>
     <string name="home_suggest_evening">Tomorrow at a glance</string>
     <string name="home_suggest_evening_prompt">Check my calendar for tomorrow and give me a short rundown</string>
-    <string name="home_suggest_storage">Check free storage</string>
+    <string name="home_suggest_storage">How much space is left?</string>
     <string name="home_suggest_storage_prompt">How much storage is free on this phone, and what takes up the most space?</string>
-    <string name="home_usage_hint">Allow usage access so ATOM can suggest the apps you use.</string>
-    <string name="home_usage_enable">Enable</string>
+    <string name="home_usage_hint">Let ATOM see which apps you use most, so it can suggest them here.</string>
+    <string name="home_usage_enable">Allow</string>
 
     <!-- Home empty state -->
+    <string name="home_try_examples">Type or say anything, like “Set an alarm for 7 am”, “Call Mom” or “What’s the weather today?”</string>
+    <string name="home_brain_title">First, choose how ATOM thinks</string>
+    <string name="home_brain_text">On this phone: free and private, works without internet, a one-time download. Online AI: faster and smarter; sign in or add a key.</string>
+    <string name="home_brain_on_device">On this phone</string>
+    <string name="home_brain_online">Online AI</string>
+    <string name="home_quick_working">Getting ATOM ready on this phone… %1$d%%</string>
+    <string name="home_quick_wifi">Waiting for Wi-Fi to get ATOM ready on this phone.</string>
+    <string name="home_quick_mobile">This needs %1$s. You are on mobile data. Use it now, or wait for Wi-Fi?</string>
+    <string name="home_quick_use_mobile">Use mobile data</string>
+    <string name="home_quick_wait_wifi">Wait for Wi-Fi</string>
+    <string name="home_quick_failed_network">No internet right now. Connect to Wi-Fi and try again.</string>
+    <string name="home_quick_failed_storage">Your phone is almost full. Free up some space and try again.</string>
+    <string name="home_quick_failed">That did not finish. Try again.</string>
+    <string name="home_quick_retry">Try again</string>
+    <string name="home_quick_more">More choices</string>
     <string name="home_story_begins">The story begins here</string>
 
     <!-- Composer -->
@@ -81,7 +96,7 @@
     <string name="chat_load_failed">Load failed. Tap to retry</string>
 
     <!-- Drawer -->
-    <string name="drawer_empty_hint">Tap the new chat button above to start</string>
+    <string name="drawer_empty_hint">Tap the new chat button above and ask anything, like “Set an alarm for 7 am”.</string>
     <string name="drawer_rename_title">Rename conversation</string>
     <string name="drawer_tools">Tools</string>
     <string name="drawer_skills">Skills</string>

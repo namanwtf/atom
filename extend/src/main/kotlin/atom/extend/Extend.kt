@@ -1,9 +1,12 @@
 package atom.extend
 
+import android.content.Context
 import atom.core.agent.RunControl
 import atom.core.llm.LlmEngine
 import atom.core.llm.ReasoningEffort
 import atom.core.tool.Tool
+import atom.extend.memory.MemoryStore
+import atom.extend.skills.SkillStore
 
 /** Context window of the model the next run will use. */
 fun interface ContextWindowProvider {
@@ -82,6 +85,41 @@ interface ToolScope {
     val subagentTimeBudgetMs: Long get() = atom.core.agent.ModelLimits.SUBAGENT_MS
 }
 
+/**
+ * A memory app the person linked (Engram). ATOM keeps running from its own stores; the linked app keeps a copy the
+ * person sees and manages there, and can give a new phone back what this one had. Every call is best effort, runs in
+ * the background and never changes what the local store did.
+ */
+interface MemoryLink {
+    /** True when the linked app is on this phone and can be reached. */
+    fun linked(): Boolean
+
+    /** Opens the linked app; false when it cannot be opened. */
+    fun open(context: Context): Boolean
+
+    /** Lines the agent just saved to memory, also kept by the linked app. */
+    fun remembered(text: String, section: String?)
+
+    /** What the linked app keeps about the person, framed as data, for memory_read; null when there is nothing. */
+    fun readNote(): String?
+
+    /** A skill was loaded for a task. */
+    fun skillUsed(name: String)
+
+    /** What this phone can get back from the linked app (a fresh install only); null when there is nothing. */
+    suspend fun restoreOffer(): RestoreOffer?
+
+    /** Brings back what [restoreOffer] counted; skills already on the phone are never replaced. */
+    suspend fun restore(): RestoreDone
+
+    /** The person said not now: the offer is not shown again. */
+    fun dismissRestore()
+}
+
+data class RestoreOffer(val count: Int)
+
+data class RestoreDone(val restored: Int, val skipped: List<String>)
+
 /** Wiring the app provides once, from Application.onCreate. Everything has a working default except subagents. */
 object Extend {
     @Volatile var contextWindow: ContextWindowProvider = ContextWindowProvider { null }
@@ -96,6 +134,22 @@ object Extend {
     @Volatile var toolScope: ToolScope? = null
         private set
 
+    /** The linked memory app, or null when the app wires none. */
+    @Volatile var memoryLink: MemoryLink? = null
+        private set
+
+    /** The skills on this phone (built-in and installed), opened on first use. */
+    fun skillStore(context: Context): SkillStore {
+        ExtendRuntime.init(context)
+        return ExtendRuntime.skills
+    }
+
+    /** The memory file on this phone, opened on first use. */
+    fun memoryStore(context: Context): MemoryStore {
+        ExtendRuntime.init(context)
+        return ExtendRuntime.memory
+    }
+
     /**
      * The saved MCP servers' tokens and the secret parts of their URLs, for the problem report's redaction only.
      * Empty when the extend runtime is not set up yet.
@@ -107,10 +161,12 @@ object Extend {
         secrets: SecretStore? = null,
         engines: SubagentEngineProvider? = null,
         toolScope: ToolScope? = null,
+        memoryLink: MemoryLink? = null,
     ) {
         contextWindow?.let { this.contextWindow = it }
         secrets?.let { this.secrets = it }
         engines?.let { this.engines = it }
         toolScope?.let { this.toolScope = it }
+        memoryLink?.let { this.memoryLink = it }
     }
 }

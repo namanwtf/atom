@@ -190,4 +190,18 @@
     <string name="sa_cat_memory">Memory</string>
     <string name="sa_cat_device">Device</string>
     <string name="sa_cat_phone">Phone screen</string>
+    <string name="mem_in_engram">Your memory is kept in Engram as well. See, change or delete what it holds there; ATOM keeps this copy so it works offline.</string>
+    <string name="mem_open_engram">Open Engram</string>
+    <plurals name="sk_restore_title">
+        <item quantity="one">Restore %1$d skill from Engram</item>
+        <item quantity="other">Restore %1$d skills from Engram</item>
+    </plurals>
+    <string name="sk_restore_sub">The skills and learned steps you had on another phone. Nothing already here is replaced.</string>
+    <string name="sk_restore">Restore</string>
+    <string name="sk_restore_not_now">Not now</string>
+    <plurals name="sk_restored">
+        <item quantity="one">Restored %1$d skill.</item>
+        <item quantity="other">Restored %1$d skills.</item>
+    </plurals>
+    <string name="sk_restore_none">Nothing could be restored: %1$s</string>
 </resources>

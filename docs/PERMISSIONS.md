@@ -9,6 +9,34 @@ How the asking works: a tool that lacks a permission returns "needs X, ask the u
 in-context prompt (`atom.ui.permission.PermissionAsks`, shown by `PermissionAskHost`). The answer is remembered per
 permission, so the same prompt never comes back in a loop.
 
+## Simple start
+
+ATOM has to work for a child on their first day and for an expert every day. The rules:
+
+- **No setup wall.** ATOM opens straight on the chat. Nothing is asked at launch.
+- **One choice on a fresh install.** Until something can answer, the empty chat shows a single card, "First, choose
+  how ATOM thinks", with two buttons: **On this phone** (free, private, works offline, a one-time download) and
+  **Online AI**, which opens the selected provider's key or sign-in screen. The suggestion chips wait until a model
+  works, because tapping them before that only shows an error.
+- **"On this phone" is one tap.** It gets the on-device pack (loaded inside ATOM, so Android shows no install screen),
+  downloads the model that suits the phone (Gemma 4 E2B from 6 GB of RAM, Qwen3 0.6B below), and makes it the one
+  ATOM uses. The card shows one line, "Getting ATOM ready on this phone… 46%", and the examples appear when it is
+  done. On mobile data with more than 200 MB to fetch it asks first: **Use mobile data** or **Wait for Wi-Fi**. With
+  no internet or too little free space (the download plus 500 MB) it says so in one sentence, with **Try again**.
+  **More choices** under the card opens the full on-device screen for anyone who wants to pick a model. The
+  decisions are in `QuickStartPlan` and unit-tested.
+- **Examples, not instructions.** Once a model works, the empty chat shows three things to try ("Set an alarm for
+  7 am", "Call Mom", "What's the weather today?") above the suggestion chips.
+- **Asked when needed.** Each permission is asked the first time a feature needs it, with one sentence saying why
+  (see below).
+- **"Make ATOM do more"** (formerly Permissions & setup) is an optional checklist. "How ATOM thinks" comes first
+  while nothing is chosen, then tapping in other apps, voice, offline use, notifications and battery. Shell access
+  is marked "For experts" and comes last.
+- **Plain words on screen.** Words like "PSI" or "CPU wake lock" stay in the prompts ATOM sends and in Advanced,
+  not on the screens a new user sees.
+- **Screenshots always work.** ATOM never marks its own windows as secure (`FLAG_SECURE`), so you can screenshot
+  any ATOM screen. It only reads that flag on other apps' windows, to stay out of them.
+
 The Permissions page has two groups: **Needed for core features** (accessibility, floating window) and
 **Optional — asked only when used** (everything else).
 

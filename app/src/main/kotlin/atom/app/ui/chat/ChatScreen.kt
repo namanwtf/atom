@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -459,6 +460,7 @@ fun ChatScreen(
                 onOpenDrawer = { scope.launch { drawer.animateTo(true) } },
                 onPickModel = capsuleTap,
                 onOpenModels = onOpenModels,
+                onOpenOnDevice = { onOpenRoute?.invoke(atom.app.ui.Routes.ON_DEVICE) ?: onOpenModels() },
                 onOpenSetup = onOpenSetup,
                 onOpenSettings = onOpenSettings,
                 onOpenTerminal = onOpenTerminal,
@@ -719,6 +721,7 @@ private fun ChatPane(
     onOpenDrawer: () -> Unit,
     onPickModel: () -> Unit,
     onOpenModels: () -> Unit,
+    onOpenOnDevice: () -> Unit,
     onOpenSetup: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTerminal: (() -> Unit)?,
@@ -738,6 +741,7 @@ private fun ChatPane(
     val context = LocalContext.current
     val home by vm.home.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
+    val quickStart by vm.quickStart.collectAsStateWithLifecycle()
     // The transcript is the glass source; the bands blur it only while it actually sits under them.
     val glass = rememberGlassState()
     val cover = remember { BarCover() }
@@ -759,6 +763,11 @@ private fun ChatPane(
                 },
                 onSuggestion = onSuggestion,
                 onOpenSetup = onOpenSetup,
+                needsBrain = StartChoice.show(state.engine.status, state.engine.live),
+                onPickModel = onPickModel,
+                onOpenOnDevice = onOpenOnDevice,
+                quickStart = quickStart,
+                onQuickStart = { mobile -> vm.startOnDevice(context, mobile) },
                 today = if (onOpenToday != null) today else emptyList(),
                 onOpenToday = onOpenToday ?: {},
             )
@@ -1208,6 +1217,11 @@ private fun EmptyState(
     onOpenUsageAccess: () -> Unit,
     onSuggestion: (String) -> Unit,
     onOpenSetup: () -> Unit,
+    needsBrain: Boolean,
+    onPickModel: () -> Unit,
+    onOpenOnDevice: () -> Unit,
+    quickStart: atom.app.ondevice.QuickStartState,
+    onQuickStart: (Boolean?) -> Unit,
     today: List<atom.app.today.WidgetRow>,
     onOpenToday: () -> Unit,
 ) {
@@ -1232,7 +1246,7 @@ private fun EmptyState(
             if (character != null) {
                 CharacterEmpty(character)
             } else {
-                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess, today, onOpenToday)
+                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess, today, onOpenToday, needsBrain, onPickModel, onOpenOnDevice, quickStart, onQuickStart)
             }
         }
     }
@@ -1267,6 +1281,11 @@ private fun HomeEmpty(
     onOpenUsageAccess: () -> Unit,
     today: List<atom.app.today.WidgetRow>,
     onOpenToday: () -> Unit,
+    needsBrain: Boolean,
+    onPickModel: () -> Unit,
+    onOpenOnDevice: () -> Unit,
+    quickStart: atom.app.ondevice.QuickStartState,
+    onQuickStart: (Boolean?) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1290,8 +1309,23 @@ private fun HomeEmpty(
                 exit = fadeOut(tween(130)) + slideOutVertically(tween(180)) { it / 4 },
             ) {
                 Column {
+                    if (!needsBrain) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.home_try_examples),
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.height(26.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // A fresh install has nothing that can answer yet: one card with the two ways to fix that, and
+                    // nothing else to tap until one works.
+                    if (needsBrain) {
+                        BrainCard(quickStart, onQuickStart = onQuickStart, onMoreChoices = onOpenOnDevice, onOnline = onPickModel)
+                    } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (today.isNotEmpty()) TodayCard(today, onOpenToday)
                         home?.suggestions.orEmpty().chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1308,6 +1342,91 @@ private fun HomeEmpty(
                     }
                 }
             }
+    }
+}
+
+/**
+ * The empty home's first card on a fresh install: how ATOM thinks, in plain words, with the two choices. "On this
+ * phone" does everything in one tap ([atom.app.ondevice.QuickStart]): the card then shows one progress line, a
+ * question before a big download on mobile data, or one sentence and Try again. "More choices" opens the full
+ * on-device screen for people who want to pick a model themselves.
+ */
+@Composable
+private fun BrainCard(
+    quickStart: atom.app.ondevice.QuickStartState,
+    onQuickStart: (Boolean?) -> Unit,
+    onMoreChoices: () -> Unit,
+    onOnline: () -> Unit,
+) {
+    val ink = homeInk()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(15.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(ink.cardFill)
+            .border(0.5.dp, ink.cardBorder, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(R.string.home_brain_title), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+        when (quickStart) {
+            is atom.app.ondevice.QuickStartState.Working -> {
+                Text(
+                    if (quickStart.waitingForWifi) stringResource(R.string.home_quick_wifi)
+                    else stringResource(R.string.home_quick_working, quickStart.percent),
+                    fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant,
+                )
+                if (quickStart.waitingForWifi) {
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { quickStart.percent / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            is atom.app.ondevice.QuickStartState.AskMobileData -> {
+                Text(
+                    stringResource(R.string.home_quick_mobile, atom.app.ui.common.formatBytes(quickStart.bytes)),
+                    fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_quick_use_mobile), Modifier.weight(1f)) { onQuickStart(true) }
+                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_quick_wait_wifi), Modifier.weight(1f)) { onQuickStart(false) }
+                }
+            }
+            is atom.app.ondevice.QuickStartState.Failed -> {
+                Text(
+                    stringResource(
+                        when (quickStart.reason) {
+                            atom.app.ondevice.QuickStartPlan.Problem.NoNetwork -> R.string.home_quick_failed_network
+                            atom.app.ondevice.QuickStartPlan.Problem.LowStorage -> R.string.home_quick_failed_storage
+                            else -> R.string.home_quick_failed
+                        },
+                    ),
+                    fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_quick_retry), Modifier.weight(1f)) { onQuickStart(null) }
+                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f), onOnline)
+                }
+            }
+            else -> {
+                Text(stringResource(R.string.home_brain_text), fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_brain_on_device), Modifier.weight(1f)) { onQuickStart(null) }
+                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f), onOnline)
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.home_quick_more),
+            fontSize = 12.5.sp,
+            color = colors.primary,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onMoreChoices).padding(vertical = 4.dp, horizontal = 2.dp),
+        )
     }
 }
 

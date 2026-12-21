@@ -210,7 +210,7 @@ object Egress {
      * Tools that keep text for later runs: memory goes into every prompt, Engram is searched by later runs and other apps,
      * skills and saved subagents are followed later.
      */
-    private val KEEPS = setOf("memory_append", "memory_update", "engram_save", "skill_write", "skill_install_github", "subagent_save")
+    private val KEEPS = setOf("memory_append", "memory_update", "engram_save", "engram_remember", "skill_write", "skill_install_github", "subagent_save")
 
     /** Tools whose results are text someone else wrote. Sensitive results count whatever the tool. */
     private val READS = setOf(
@@ -326,6 +326,12 @@ object ToolGate {
     var policy: (suspend (Tool, JsonObject, ToolContext) -> ToolResult?)? = null
 
     /**
+     * More rules of the same shape, checked after [policy], each by the module that owns it (for example the runs
+     * another app of the suite started over the Link, which ask before anything is sent).
+     */
+    val policies = java.util.concurrent.CopyOnWriteArrayList<suspend (Tool, JsonObject, ToolContext) -> ToolResult?>()
+
+    /**
      * Null when the call may run; otherwise the result to give the model instead. [firstCallSteer] turns a text
      * back once when the user asked only for a call; [describe] is the default approval text.
      */
@@ -339,6 +345,7 @@ object ToolGate {
         describe: () -> String,
     ): ToolResult? {
         policy?.let { rule -> rule(tool, args, ctx)?.let { return it } }
+        for (rule in policies) rule(tool, args, ctx)?.let { return it }
         // A message or call to someone the user never named asks first, whatever the tool's own risk. A message when
         // the user asked only for a call is turned back to the model once (small models text "Call 5551234" instead of
         // calling); if the model sends it again, the user is asked.
