@@ -51,6 +51,10 @@ internal object Bubble {
     private var panelOpen = false
     private var passThrough = false
 
+    /** One of ATOM's own screens is in front: the bubble would only cover ATOM's own buttons there. */
+    private var appInFront = false
+    private val covered get() = panelOpen || appInFront
+
     private var mood by mutableStateOf(BubbleMood.Idle)
     private var pressed by mutableStateOf(false)
     private var status by mutableStateOf<String?>(null)
@@ -102,7 +106,19 @@ internal object Bubble {
     /** The panel covers the bubble while open; the bubble keeps its place and simply reappears. */
     fun onPanel(open: Boolean) {
         panelOpen = open
-        window?.setHidden(open)
+        window?.setHidden(covered)
+        updatePill()
+    }
+
+    /**
+     * Hidden while ATOM itself is on screen, as chat heads are inside their own app: there it is not needed, and it sat
+     * over ATOM's own buttons (a Forget button in Settings took the bubble's tap). It comes back where it was.
+     */
+    fun onAppInFront(front: Boolean) {
+        if (appInFront == front) return
+        appInFront = front
+        if (!front) closeMenu()
+        window?.setHidden(covered)
         updatePill()
     }
 
@@ -143,7 +159,7 @@ internal object Bubble {
         applyPassThrough(w)
         if (!w.show()) return
         window = w
-        if (panelOpen) w.setHidden(true)
+        if (covered) w.setHidden(true)
         removeConfigListener = Windows.onConfigurationChanged {
             window?.let {
                 closeMenu()
@@ -242,7 +258,7 @@ internal object Bubble {
 
     private fun updatePill() {
         val w = window
-        val visible = w != null && status != null && !panelOpen && !passThrough && drag == null && menuWindow == null
+        val visible = w != null && status != null && !covered && !passThrough && drag == null && menuWindow == null
         if (!visible) {
             removePill()
             return

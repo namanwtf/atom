@@ -17,4 +17,14 @@ internal object LearnedReplay {
         if (a.isEmpty() || b.isEmpty()) return false
         return (a intersect b).size.toDouble() / (a union b).size >= MIN_SIMILARITY
     }
+
+    /**
+     * What a new [request] gives for the blanks of routine [r] ("a note called {1}..." -> {1}="Packing"), so its
+     * steps with blanks ([LearnedSteps.Routine.filled]) can run again; null when it has no blanks, failed since, or
+     * the request has other words around them.
+     */
+    fun values(request: String, r: LearnedSteps.Routine): Map<Int, String>? {
+        if (r.misses > 0 || r.template.isBlank() || r.filled.isEmpty()) return null
+        return LearnedSteps.fill(r.template, request)
+    }
 }

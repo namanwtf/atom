@@ -102,4 +102,46 @@ class LearnedStepsTest {
         assertEquals(0, LearnedSteps.add(once, fresh).first { it.savedAt == 3L }.misses)
         assertEquals(2, LearnedSteps.add(once, fresh).size, "the fresh steps replace the ones that failed")
     }
+
+    private val noteRun = listOf(
+        call("open_app", """{"app":"notes"}""", "Opened Notes (org.fossify.notes)"),
+        call("tap", """{"id":"n3"}""", "Tapped n3 \"New note\"\nOutcome: done"),
+        call("tap", """{"id":"n5"}""", "Tapped n5 \"Title\"\nOutcome: done"),
+        call("type_text", """{"text":"Groceries"}""", "Typed 9 chars"),
+        call("tap", """{"id":"n7"}""", "Tapped n7 \"OK\"\nOutcome: done"),
+        call("tap", """{"id":"n9"}""", "Tapped n9 \"Note\"\nOutcome: done"),
+        call("type_text", """{"text":"milk and eggs"}""", "Typed 13 chars"),
+    )
+
+    @Test
+    fun whatTheRequestNamedBecomesABlank() {
+        val r = assertNotNull(LearnedSteps.learn("Make a note called Groceries with the text milk and eggs", noteRun, now = 1))
+        assertEquals("Make a note called {1} with the text {2}", r.template)
+        assertEquals(
+            listOf("open the app Notes", "tap \"New note\"", "tap \"Title\"", "type {1}", "tap \"OK\"", "tap \"Note\"", "type {2}"),
+            r.filled,
+        )
+        // The readable steps keep no typed text, as before.
+        assertFalse(r.steps.any { "Groceries" in it || "milk" in it })
+        assertFalse(r.filled.any { "Groceries" in it || "milk" in it })
+    }
+
+    @Test
+    fun aRequestOfTheSameShapeFillsTheBlanks() {
+        assertEquals(
+            mapOf(1 to "Packing", 2 to "passport, charger"),
+            LearnedSteps.fill("Make a note called {1} with the text {2}", "make a note called  Packing with the text passport, charger."),
+        )
+        assertNull(LearnedSteps.fill("Make a note called {1} with the text {2}", "Make a list called Packing"))
+        assertNull(LearnedSteps.fill("", "anything"))
+        assertNull(LearnedSteps.template("Open Notes", emptyList()))
+    }
+
+    @Test
+    fun aRoutineWithTheSameShapeIsMatchedFirstAndReplacedByANewerOne() {
+        val a = assertNotNull(LearnedSteps.learn("Make a note called Groceries with the text milk and eggs", noteRun, now = 1))
+        assertEquals(a, LearnedSteps.match("Make a note called Packing with the text passport", listOf(a)))
+        val b = a.copy(savedAt = 2, words = LearnedSteps.words("Make a note called Packing with the text passport"))
+        assertEquals(listOf(b), LearnedSteps.add(listOf(a), b), "one routine per shape and app")
+    }
 }

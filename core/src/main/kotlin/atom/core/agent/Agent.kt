@@ -522,22 +522,33 @@ class Agent(
         checks: Checks,
     ) {
         val done = ArrayList<String>()
+        var inFront: String? = null
         for ((call, label) in replay.steps) {
             if (tools[call.name] == null) break
             control.checkpoint()
             append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
             emit(AgentEvent.ToolStarted(call))
             val started = System.nanoTime()
-            val result = execute(call, ctx, control, trust)
+            var result = execute(call, ctx, control, trust)
+            // A learned step can name an element of a screen that is still drawing (a phone test opened Settings and
+            // tapped its search bar before it showed, and the model then wandered off): tried again after a short wait.
+            var tries = 0
+            while (tries < Replay.RETRIES && Replay.notOnScreenYet(result)) {
+                tries++
+                delay(Replay.RETRY_WAIT_MS * tries)
+                control.checkpoint()
+                result = execute(call, ctx, control, trust)
+            }
             trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
             val duration = (System.nanoTime() - started) / 1_000_000
             emit(AgentEvent.ToolFinished(call, result, duration))
             checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
-            if (!replay.stepWorked(result)) {
+            if (!replay.stepWorked(result, inFront)) {
                 done += "$label (this one did not work)"
                 break
             }
+            Replay.foreground(result.text)?.let { inFront = it }
             done += label
         }
         if (done.isEmpty()) return

@@ -22,6 +22,7 @@ object Features {
         DeviceFeature,
         ContextFeature,
         ExtendFeature,
+        EngramFeature,
         CharactersFeature,
         LinuxFeature,
         SystemFeature,

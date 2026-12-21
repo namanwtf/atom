@@ -206,8 +206,11 @@ object Egress {
     /** Tools whose words leave the phone: a search query, text typed or submitted on a web page. */
     private val WORDS_OUT = setOf("web_search", "browser_type", "browser_submit")
 
-    /** Tools that keep text for later runs: memory goes into every prompt; skills and saved subagents are followed later. */
-    private val KEEPS = setOf("memory_append", "memory_update", "skill_write", "skill_install_github", "subagent_save")
+    /**
+     * Tools that keep text for later runs: memory goes into every prompt, Engram is searched by later runs and other apps,
+     * skills and saved subagents are followed later.
+     */
+    private val KEEPS = setOf("memory_append", "memory_update", "engram_save", "skill_write", "skill_install_github", "subagent_save")
 
     /** Tools whose results are text someone else wrote. Sensitive results count whatever the tool. */
     private val READS = setOf(

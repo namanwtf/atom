@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -8,6 +9,11 @@
     <!-- Android 16+: lets the running-task notification be promoted to a Live Update (normal permission). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Engram, the user's memory app: ATOM reads it over Cosmos Link when it is installed. -->
+    <queries>
+        <package android:name="io.github.namanwtf.engram" />
+    </queries>
 
     <!-- allowBackup is off: API keys are sealed with a Keystore key that never leaves this device. -->
     <application
@@ -98,6 +104,36 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Exists only while user-requested tasks run; stops itself when the last one ends. -->
+        <!-- Cosmos Link: other apps of the suite (Engram) ask ATOM's AI for text. Every call checks the calling app. -->
+        <service
+            android:name=".link.CosmosLinkService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="io.github.namanwtf.cosmos.action.LINK" />
+            </intent-filter>
+            <meta-data android:name="io.github.namanwtf.cosmos.PROVIDER" android:value="1" />
+            <meta-data android:name="io.github.namanwtf.cosmos.AI" android:value="1" />
+        </service>
+
+        <activity
+            android:name=".link.LinkApprovalActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="atom.app.action.ALLOW_AI_FOR_APP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opens Engram's approval screen for ATOM: Engram knows the caller only from startActivityForResult. -->
+        <activity
+            android:name=".link.EngramApproveActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".service.AgentService"
             android:exported="false"

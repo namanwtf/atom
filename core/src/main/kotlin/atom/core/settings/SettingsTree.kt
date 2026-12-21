@@ -39,6 +39,8 @@ object SettingsRows {
     const val REPORT_PROBLEM = "row:report_problem"
     const val SOURCE_CODE = "row:source_code"
     const val LICENSES = "row:licenses"
+    /** Apps of the suite (Engram) that may use ATOM's AI, and the log of what they asked. */
+    const val AI_FOR_APPS = "row:ai_for_apps"
 
     fun isRow(key: String): Boolean = key.startsWith("row:")
 
@@ -79,6 +81,8 @@ object SettingsTree {
             // Newer: notification history and event-triggered automations.
             "context/notifications",
             "automation/rules",
+            // Newer: other apps of the suite (Engram) using ATOM's AI.
+            SettingsRows.AI_FOR_APPS,
         ),
         SettingsGroup.Tools to listOf(
             "device/tools",

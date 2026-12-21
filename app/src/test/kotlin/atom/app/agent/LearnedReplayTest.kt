@@ -1,6 +1,8 @@
 package atom.app.agent
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -28,5 +30,14 @@ class LearnedReplayTest {
     fun stepsThatFailedSinceAreNotReplayed() {
         val r = routine("Open the Settings app and tap Network & internet", misses = 1)
         assertFalse(LearnedReplay.closeEnough("Open the Settings app and tap Network & internet", r))
+    }
+
+    @Test
+    fun blanksAreFilledOnlyForARequestOfTheSameShapeThatDidNotFailSince() {
+        val r = routine("Make a note called Groceries").copy(template = "Make a note called {1}", filled = listOf("open the app Notes", "tap {1}"))
+        assertEquals(mapOf(1 to "Packing"), LearnedReplay.values("make a note called Packing", r))
+        assertNull(LearnedReplay.values("delete the note called Packing", r))
+        assertNull(LearnedReplay.values("make a note called Packing", r.copy(misses = 1)))
+        assertNull(LearnedReplay.values("make a note called Packing", r.copy(template = "")))
     }
 }

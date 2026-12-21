@@ -183,8 +183,10 @@ class ToolLoadout(
         val added = LinkedHashSet<String>()
         val already = LinkedHashSet<String>()
         val unknown = ArrayList<String>()
+        val meant = LinkedHashMap<String, List<String>>()
         for (w in wanted) {
-            val group = if (w in members) w else groupsByTool[w]?.firstOrNull { it in loaded } ?: groupsByTool[w]?.firstOrNull()
+            val exact = if (w in members) w else groupsByTool[w]?.firstOrNull { it in loaded } ?: groupsByTool[w]?.firstOrNull()
+            val group = exact ?: if (w !in groupsByTool) byWord(w)?.also { (_, tools) -> meant[w] = tools }?.first else null
             when {
                 group == null -> if (groupsByTool[w]?.isEmpty() == true) already += w else unknown += w
                 group in loaded -> {
@@ -211,11 +213,26 @@ class ToolLoadout(
                     if (isNotEmpty()) append('\n')
                     append("Already available: ").append(already.joinToString()).append('.')
                 }
+                meant.forEach { (w, tools) -> append("\nFor '").append(w).append("' use: ").append(tools.joinToString()).append('.') }
                 if (unknown.isNotEmpty()) append("\nUnknown, ignored: ").append(unknown.joinToString()).append('.')
                 val fresh = added.flatMap { notes[it].orEmpty() }.distinct().filter { sentNotes.add(it) }
                 fresh.forEach { append("\n\n").append(it) }
             },
         )
+    }
+
+    /**
+     * A word that names no group or tool ("notifications", "alarm") but is a word of some grouped tools' names: their
+     * group (a loaded one first) and those tools. A small model asked for "notifications" and, told the group was
+     * unknown, gave up on a question notifications_current answers.
+     */
+    private fun byWord(word: String): Pair<String, List<String>>? {
+        val stem = word.removeSuffix("s")
+        if (stem.length < 4) return null
+        val tools = groupsByTool.filter { (name, gs) -> gs.isNotEmpty() && name.split('_').any { it.removeSuffix("s") == stem } }
+        val groups = tools.values.flatten().distinct()
+        val group = groups.firstOrNull { it in loaded } ?: groups.firstOrNull() ?: return null
+        return group to tools.filterValues { group in it }.keys.toList()
     }
 
     private fun loaderGroups(argumentsJson: String): List<String> {

@@ -40,7 +40,7 @@ class Replay(
      * Whether step [result] worked well enough to go on. A page's text is someone else's words, so only an error
      * counts against it there; an action's result is read for its outcome ([worked]).
      */
-    fun stepWorked(result: ToolResult): Boolean = if (page) !result.isError else worked(result)
+    fun stepWorked(result: ToolResult, before: String? = null): Boolean = if (page) !result.isError else worked(result, before)
 
     companion object {
         /** At most this many steps run without the model. */
@@ -49,26 +49,56 @@ class Replay(
         private val OPEN = Regex("""^open the app (.+)$""")
         private val TAP = Regex("""^tap "(.+)"$""")
         private val PRESS = Regex("""^press (back|home)$""")
+        private val TAP_BLANK = Regex("""^tap \{(\d+)\}$""")
+        private val TYPE_BLANK = Regex("""^type \{(\d+)\}(, then press Enter)?$""")
+        private val BLANK = Regex("""\{(\d+)\}""")
 
         /**
          * The replayable start of [steps] (the wording [atom.app.agent.LearnedSteps] keeps), as tool calls with ids new
-         * in the conversation ([taken]); null when not even the first step can be replayed.
+         * in the conversation ([taken]); null when not even the first step can be replayed. With [values], a step with
+         * a blank ("type {2}", "tap {1}") runs with what the new request gives for it: the text is typed into the field
+         * that has the focus, only right after a replayed tap (which put it there), and the item is tapped by its text.
          */
-        fun of(steps: List<String>, taken: Set<String> = emptySet()): Replay? {
+        fun of(steps: List<String>, taken: Set<String> = emptySet(), values: Map<Int, String> = emptyMap()): Replay? {
             val ids = taken.toMutableSet()
             val out = ArrayList<Pair<ToolCall, String>>()
             for (step in steps) {
                 if (out.size >= MAX_STEPS) break
-                val (name, args) = OPEN.find(step)?.let { "open_app" to mapOf("app" to it.groupValues[1].trim()) }
-                    ?: TAP.find(step)?.let { "tap" to mapOf("id" to it.groupValues[1].trim()) }
-                    ?: PRESS.find(step)?.let { "global_action" to mapOf("action" to it.groupValues[1]) }
-                    ?: break
-                if (args.values.any { it.isBlank() }) break
+                val (name, callArgs) = call(step, values) ?: break
+                // Text goes into the field that has the focus, so only right after a tap that gave a field the focus.
+                if (name == "type_text" && out.lastOrNull()?.first?.name != "tap") break
+                if (callArgs.values.any { it.isString && it.content.isBlank() }) break
                 val id = ToolCallIds.fresh(ids).also { ids += it }
-                val json = JsonObject(args.mapValues { JsonPrimitive(it.value) }).toString()
-                out += ToolCall(id, name, json) to step
+                out += ToolCall(id, name, JsonObject(callArgs).toString()) to readable(step, values)
             }
-            return if (out.isEmpty()) null else Replay(out, steps.drop(out.size))
+            return if (out.isEmpty()) null else Replay(out, steps.drop(out.size).map { readable(it, values) })
+        }
+
+        /** The tool call [step] stands for, with [values] in its blanks; null when it cannot run without the model. */
+        private fun call(step: String, values: Map<Int, String>): Pair<String, Map<String, JsonPrimitive>>? {
+            OPEN.find(step)?.let { return "open_app" to mapOf("app" to JsonPrimitive(it.groupValues[1].trim())) }
+            TAP.find(step)?.let { return "tap" to mapOf("id" to JsonPrimitive(it.groupValues[1].trim())) }
+            PRESS.find(step)?.let { return "global_action" to mapOf("action" to JsonPrimitive(it.groupValues[1])) }
+            TAP_BLANK.find(step)?.let { m ->
+                val v = values[m.groupValues[1].toInt()] ?: return null
+                return "tap" to mapOf("id" to JsonPrimitive(v))
+            }
+            TYPE_BLANK.find(step)?.let { m ->
+                val v = values[m.groupValues[1].toInt()] ?: return null
+                val enter = if (m.groupValues[2].isNotEmpty()) mapOf("submit" to JsonPrimitive(true)) else emptyMap()
+                return "type_text" to mapOf("text" to JsonPrimitive(v)) + enter
+            }
+            return null
+        }
+
+        /** [step] as the model reads it: a blank shows what fills it ("type \"Packing\""), or a plain wording without one. */
+        fun readable(step: String, values: Map<Int, String> = emptyMap()): String {
+            TYPE_BLANK.find(step)?.let { m ->
+                val v = values[m.groupValues[1].toInt()]
+                return (if (v == null) "type the text" else "type \"$v\"") + m.groupValues[2]
+            }
+            TAP_BLANK.find(step)?.let { m -> return values[m.groupValues[1].toInt()]?.let { "tap \"$it\"" } ?: "tap the item named in the request" }
+            return BLANK.replace(step) { m -> values[m.groupValues[1].toInt()] ?: "the one named in the request" }
         }
 
         /**
@@ -141,12 +171,40 @@ class Replay(
         private const val FAILED = " (this one did not work)"
         private val TAP_WORDING = Regex("""^tap "(.+)"(?: \(this one did not work\))?$""")
 
-        /** Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. */
-        fun worked(result: ToolResult): Boolean {
+        /** How many more times a step whose element is not on screen yet is tried, the n-th after n × [RETRY_WAIT_MS]. */
+        const val RETRIES = 2
+        const val RETRY_WAIT_MS = 1_500L
+
+        /**
+         * A step that failed only because the screen is not ready for it yet: its element is not (or no longer) on the
+         * screen it read ([idsOutOfDate]), or the text field a new screen puts the cursor in has not got it yet. Worth
+         * a retry.
+         */
+        fun notOnScreenYet(result: ToolResult): Boolean =
+            idsOutOfDate(result) || (result.isError && "No text field is focused" in result.text)
+
+        /** A step that failed because the element id it used is not on the latest screen read. */
+        fun idsOutOfDate(result: ToolResult): Boolean =
+            result.isError && ("Unknown element id" in result.text || "is stale" in result.text)
+
+        /**
+         * Whether a replayed step worked well enough to go on with the next: no error, and not seen to fail. A step
+         * left unconfirmed (the screen was still moving when it was checked) still counts when the app in front is a
+         * different one from [before], the app in front after the step before it: opening a new screen is the effect.
+         */
+        fun worked(result: ToolResult, before: String? = null): Boolean {
             if (result.isError) return false
             val outcome = result.outcome ?: Verification.infer(result)
-            return outcome != ActionOutcome.Unconfirmed && outcome != ActionOutcome.Failed
+            if (outcome == ActionOutcome.Failed) return false
+            if (outcome != ActionOutcome.Unconfirmed) return true
+            val after = foreground(result.text)
+            return before != null && after != null && after != before
         }
+
+        private val FOREGROUND = Regex("""foreground: ([A-Za-z0-9_.]+)""")
+
+        /** The app in front after a step, as a screen tool's result names it ("foreground: com.android.settings"). */
+        fun foreground(text: String): String? = FOREGROUND.findAll(text).lastOrNull()?.groupValues?.get(1)?.trimEnd('.')
 
         /** What the model is told after the replay: what was done and that it goes on from there. */
         fun note(done: List<String>, planned: Int, next: List<String> = emptyList()): String {
