@@ -131,6 +131,26 @@ fun SetupScreen(
     ) {
         if (firstRun) {
             item(key = "welcome") { Welcome() }
+        } else {
+            item(key = "intro") {
+                Text(
+                    stringResource(R.string.setup_welcome_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
+                )
+            }
+        }
+
+        // What matters most first: how ATOM thinks (only while nothing is chosen), then tapping in other apps. The
+        // expert-only shell section comes last.
+        if (!engineChosen) {
+            item(key = "model") {
+                CapabilityGroup(icon = AtomIcons.Chip, title = stringResource(R.string.setup_model_title)) {
+                    Body(stringResource(R.string.setup_model_text))
+                    Actions { CompactButton(stringResource(R.string.empty_choose_model), onClick = onOpenModels) }
+                }
+            }
         }
 
         item(key = "accessibility") {
@@ -206,6 +226,18 @@ fun SetupScreen(
             }
         }
 
+        item(key = "battery") {
+            CapabilityGroup(icon = AtomIcons.Battery, title = stringResource(R.string.setup_battery_title)) {
+                Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Bullet(stringResource(R.string.setup_battery_1))
+                    Bullet(stringResource(R.string.setup_battery_2))
+                    Bullet(stringResource(R.string.setup_battery_3))
+                    Bullet(stringResource(R.string.setup_battery_4))
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+
         item(key = "shell") {
             val detecting = checkingShell || tier == null || rootStatus == RootStatus.Checking
             CapabilityGroup(
@@ -241,27 +273,6 @@ fun SetupScreen(
                             }
                         },
                     )
-                }
-            }
-        }
-
-        item(key = "battery") {
-            CapabilityGroup(icon = AtomIcons.Battery, title = stringResource(R.string.setup_battery_title)) {
-                Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Bullet(stringResource(R.string.setup_battery_1))
-                    Bullet(stringResource(R.string.setup_battery_2))
-                    Bullet(stringResource(R.string.setup_battery_3))
-                    Bullet(stringResource(R.string.setup_battery_4))
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-        }
-
-        if (!engineChosen) {
-            item(key = "model") {
-                CapabilityGroup(icon = AtomIcons.Chip, title = stringResource(R.string.setup_model_title)) {
-                    Body(stringResource(R.string.setup_model_text))
-                    Actions { CompactButton(stringResource(R.string.empty_choose_model), onClick = onOpenModels) }
                 }
             }
         }

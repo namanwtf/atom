@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -459,6 +460,7 @@ fun ChatScreen(
                 onOpenDrawer = { scope.launch { drawer.animateTo(true) } },
                 onPickModel = capsuleTap,
                 onOpenModels = onOpenModels,
+                onOpenOnDevice = { onOpenRoute?.invoke(atom.app.ui.Routes.ON_DEVICE) ?: onOpenModels() },
                 onOpenSetup = onOpenSetup,
                 onOpenSettings = onOpenSettings,
                 onOpenTerminal = onOpenTerminal,
@@ -719,6 +721,7 @@ private fun ChatPane(
     onOpenDrawer: () -> Unit,
     onPickModel: () -> Unit,
     onOpenModels: () -> Unit,
+    onOpenOnDevice: () -> Unit,
     onOpenSetup: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTerminal: (() -> Unit)?,
@@ -759,6 +762,9 @@ private fun ChatPane(
                 },
                 onSuggestion = onSuggestion,
                 onOpenSetup = onOpenSetup,
+                needsBrain = StartChoice.show(state.engine.status, state.engine.live),
+                onPickModel = onPickModel,
+                onOpenOnDevice = onOpenOnDevice,
                 today = if (onOpenToday != null) today else emptyList(),
                 onOpenToday = onOpenToday ?: {},
             )
@@ -1208,6 +1214,9 @@ private fun EmptyState(
     onOpenUsageAccess: () -> Unit,
     onSuggestion: (String) -> Unit,
     onOpenSetup: () -> Unit,
+    needsBrain: Boolean,
+    onPickModel: () -> Unit,
+    onOpenOnDevice: () -> Unit,
     today: List<atom.app.today.WidgetRow>,
     onOpenToday: () -> Unit,
 ) {
@@ -1232,7 +1241,7 @@ private fun EmptyState(
             if (character != null) {
                 CharacterEmpty(character)
             } else {
-                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess, today, onOpenToday)
+                HomeEmpty(keyboardOpen, accessibilityOff, home, onSuggestion, onOpenSetup, onOpenUsageAccess, today, onOpenToday, needsBrain, onPickModel, onOpenOnDevice)
             }
         }
     }
@@ -1267,6 +1276,9 @@ private fun HomeEmpty(
     onOpenUsageAccess: () -> Unit,
     today: List<atom.app.today.WidgetRow>,
     onOpenToday: () -> Unit,
+    needsBrain: Boolean,
+    onPickModel: () -> Unit,
+    onOpenOnDevice: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1290,8 +1302,23 @@ private fun HomeEmpty(
                 exit = fadeOut(tween(130)) + slideOutVertically(tween(180)) { it / 4 },
             ) {
                 Column {
+                    if (!needsBrain) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.home_try_examples),
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.height(26.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // A fresh install has nothing that can answer yet: one card with the two ways to fix that, and
+                    // nothing else to tap until one works.
+                    if (needsBrain) {
+                        BrainCard(onOnDevice = onOpenOnDevice, onOnline = onPickModel)
+                    } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (today.isNotEmpty()) TodayCard(today, onOpenToday)
                         home?.suggestions.orEmpty().chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1308,6 +1335,30 @@ private fun HomeEmpty(
                     }
                 }
             }
+    }
+}
+
+/** The empty home's first card on a fresh install: how ATOM thinks, in plain words, with the two choices. */
+@Composable
+private fun BrainCard(onOnDevice: () -> Unit, onOnline: () -> Unit) {
+    val ink = homeInk()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(15.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(ink.cardFill)
+            .border(0.5.dp, ink.cardBorder, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(R.string.home_brain_title), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+        Text(stringResource(R.string.home_brain_text), fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_brain_on_device), Modifier.weight(1f), onOnDevice)
+            SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f), onOnline)
+        }
     }
 }
 

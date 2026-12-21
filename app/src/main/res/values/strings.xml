@@ -5,7 +5,7 @@
     <!-- Screens -->
     <string name="screen_models">Models</string>
     <string name="screen_settings">Settings</string>
-    <string name="screen_setup">Permissions &amp; setup</string>
+    <string name="screen_setup">Make ATOM do more</string>
     <string name="screen_licenses">Open-source notices</string>
 
     <!-- Common actions -->
@@ -42,10 +42,10 @@
     <string name="input_hint_running">ATOM is working…</string>
     <string name="empty_title">What should I do?</string>
     <string name="empty_subtitle">ATOM reads your screen and taps through apps for you.</string>
-    <string name="empty_no_engine">Pick a model to get started.</string>
-    <string name="empty_choose_model">Choose a model</string>
-    <string name="empty_no_accessibility">Turn on Accessibility so ATOM can see and tap.</string>
-    <string name="empty_open_setup">Set up</string>
+    <string name="empty_no_engine">Choose how ATOM thinks to get started.</string>
+    <string name="empty_choose_model">Choose how ATOM thinks</string>
+    <string name="empty_no_accessibility">Let ATOM tap and type in other apps for you.</string>
+    <string name="empty_open_setup">Turn on</string>
     <string name="suggestion_1">What\'s on my screen right now?</string>
     <string name="suggestion_2">Turn on Do Not Disturb until 8 am</string>
     <string name="suggestion_3">Open YouTube and search for lo-fi music</string>
@@ -178,23 +178,23 @@
 
     <!-- Setup -->
     <string name="setup_welcome_title">Welcome to ATOM</string>
-    <string name="setup_welcome_text">A few permissions and ATOM can work your phone for you.</string>
-    <string name="setup_accessibility_title">Accessibility</string>
-    <string name="setup_accessibility_text">Lets ATOM read what is on screen and tap, type and scroll for you. It is only active while a task runs.</string>
-    <string name="setup_open_accessibility">Open Accessibility settings</string>
+    <string name="setup_welcome_text">Everything here is optional. Turn on what you want; ATOM also asks the first time a feature needs something.</string>
+    <string name="setup_accessibility_title">Tap and type in other apps</string>
+    <string name="setup_accessibility_text">Lets ATOM see the screen and tap, type and scroll in other apps for you. It works only while a job you asked for is running. Android calls this Accessibility.</string>
+    <string name="setup_open_accessibility">Turn on</string>
     <string name="setup_notifications_title">Notifications</string>
-    <string name="setup_notifications_text">Shows progress with a Stop button, and asks for approval while ATOM works in other apps.</string>
+    <string name="setup_notifications_text">Shows what ATOM is doing with a Stop button, and asks you before it does something important.</string>
     <string name="setup_notifications_later">Nothing to do now: ATOM asks once, the first time a task keeps running in the background.</string>
-    <string name="setup_shell_title">Shell access</string>
+    <string name="setup_shell_title">For experts: shell access</string>
     <string name="setup_battery_title">Battery</string>
-    <string name="setup_battery_1">ATOM does nothing in the background. It runs only while a task you started is in progress, and the notification disappears when it ends.</string>
-    <string name="setup_battery_2">On-device models are unloaded from memory after 5 minutes idle, or sooner if the system needs the memory.</string>
-    <string name="setup_battery_3">When the phone is hot or the battery is low, on-device inference pauses and your cloud fallback (if set) takes over.</string>
-    <string name="setup_battery_4">The screen is never kept awake. A short CPU wake lock is held only if a task is still running with the screen off.</string>
-    <string name="setup_model_title">Model</string>
-    <string name="setup_model_text">Download a model to run on this phone, or add a cloud API key.</string>
+    <string name="setup_battery_1">ATOM works only when you ask it to. When the job is done, it stops and its notification goes away.</string>
+    <string name="setup_battery_2">The AI on this phone is cleared from memory after 5 minutes without use, or sooner if the phone needs the room.</string>
+    <string name="setup_battery_3">When the phone is hot or the battery is low, the AI on this phone rests, and your online AI (if you set one) takes over.</string>
+    <string name="setup_battery_4">ATOM never keeps the screen on. If a job is still running when the screen turns off, the phone stays awake only until it ends.</string>
+    <string name="setup_model_title">How ATOM thinks</string>
+    <string name="setup_model_text">Use a free AI that runs on this phone, or sign in or add a key for an online AI.</string>
     <string name="setup_continue">Continue</string>
-    <string name="setup_offline_title">Offline AI &amp; Hey ATOM</string>
+    <string name="setup_offline_title">Works without internet + “Hey ATOM”</string>
     <string name="setup_offline_text">Run models offline and answer “Hey ATOM”. A one-time download of about %1$s; the app itself stays small.</string>
     <string name="setup_offline_text_nosize">Run models offline and answer “Hey ATOM”. A one-time download; the app itself stays small.</string>
     <string name="setup_offline_later">Optional. Skip it and ATOM stays light — you can still get it later in Models.</string>
