@@ -187,6 +187,8 @@ internal class ScreenExtraTools(private val context: Context) {
         usesPhoneUi = true,
         // A plain timed wait looks at nothing: it neither takes phone control nor counts as driving the screen.
         phoneUiFor = ::waitWatchesScreen,
+        // Up to 60 s by design: the run's usual 60 s tool limit would cut a full wait off and call it a failure.
+        timeoutMs = WAIT_LIMIT_MS,
     ) { args, _ ->
         val text = args.optString("text")?.takeIf { it.isNotBlank() }
         val appQuery = args.optString("app")?.takeIf { it.isNotBlank() }
@@ -236,3 +238,6 @@ internal class ScreenExtraTools(private val context: Context) {
 /** True when a wait call watches the screen (for text or an app); a plain timed wait does not. */
 internal fun waitWatchesScreen(args: JsonObject): Boolean =
     !args.optString("text").isNullOrBlank() || !args.optString("app").isNullOrBlank()
+
+/** The wait tool's own time limit: its longest wait (60 s) plus room for the last screen check. */
+internal const val WAIT_LIMIT_MS = 75_000L

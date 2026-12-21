@@ -33,6 +33,14 @@ class WaitPhoneUiTest {
     }
 
     @Test
+    fun aFullWaitIsNotCutOffByTheUsualToolLimit() {
+        val wait = SimpleTool("wait", "Wait", Risk.Read, JsonObject(emptyMap()), timeoutMs = WAIT_LIMIT_MS) { _, _ -> ToolResult.ok("") }
+        for (tool in listOf(wait, UiTools.ScreenTool(wait), GatedTool(wait, emptySet()))) {
+            assertTrue((tool.timeoutMs ?: 0) > 60_000, "the 60 s wait has room to finish (${tool.timeoutMs})")
+        }
+    }
+
+    @Test
     fun otherToolsKeepTheirFlag() {
         val tap = SimpleTool("tap", "Tap", Risk.Act, JsonObject(emptyMap()), usesPhoneUi = true) { _, _ -> ToolResult.ok("") }
         assertTrue(tap.usesPhoneUiFor(args("id" to "n1")))
