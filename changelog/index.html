@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.31 repeats a task you did before with new words, without the model, and links with Engram. 4.0.30 answers a plain question in words and is tested on real apps. 4.0.29 opens the links you give and remembers what you said in the chat. 4.0.28 opens an app and taps what you name in one go. 4.0.27 brought less battery use, faster spoken requests, one voice mode and steps repeated from last time. 4.0.26 brought text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.32 keeps what the phone’s own AI already read between steps and follow-ups, one screen move at a time, and finishes tasks itself. 4.0.30 answers a plain question in words and is tested on real apps. 4.0.29 opens the links you give and remembers what you said in the chat. 4.0.28 opens an app and taps what you name in one go. 4.0.27 brought less battery use, faster spoken requests, one voice mode and steps repeated from last time. 4.0.26 brought text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.31 repeats a task you did before with new words, without the model, and links with Engram. 4.0.30 answers a plain question in words and is tested on real apps. 4.0.29 opens the links you give and remembers what you said in the chat. 4.0.28 opens an app and taps what you name in one go. 4.0.27 brought less battery use, faster spoken requests, one voice mode and steps repeated from last time. 4.0.26 brought text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.32 keeps what the phone’s own AI already read between steps and follow-ups, one screen move at a time, and finishes tasks itself. 4.0.30 answers a plain question in words and is tested on real apps. 4.0.29 opens the links you give and remembers what you said in the chat. 4.0.28 opens an app and taps what you name in one go. 4.0.27 brought less battery use, faster spoken requests, one voice mode and steps repeated from last time. 4.0.26 brought text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.31 repeats a task you did before with new words, without the model, and links with Engram. 4.0.30 answers a plain question in words and is tested on real apps. 4.0.29 opens the links you give and remembers what you said in the chat. 4.0.28 opens an app and taps what you name in one go. 4.0.27 brought less battery use, faster spoken requests, one voice mode and steps repeated from last time. 4.0.26 brought text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.32 keeps what the phone’s own AI already read between steps and follow-ups, one screen move at a time, and finishes tasks itself. 4.0.30 answers a plain question in words and is tested on real apps. 4.0.29 opens the links you give and remembers what you said in the chat. 4.0.28 opens an app and taps what you name in one go. 4.0.27 brought less battery use, faster spoken requests, one voice mode and steps repeated from last time. 4.0.26 brought text read from pictures, calendar clashes in Today and learned steps you can see in Settings. 4.0.24 and 4.0.25 brought Live mode and app rules.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -61,11 +61,27 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.32">
+      <header>
+        <h2>4.0.32</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">21 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Faster on your phone’s own AI:</strong> the offline models keep what they have already read between the steps of a task and between your follow-ups, instead of reading the whole conversation again. Loading more tools mid-task, older results being shortened or a task saving a note to memory no longer make them start over.</li>
+          <li><strong>One step at a time on screen:</strong> when the AI tries to tap a whole plan at once, ATOM runs the first tap and lets it see the new screen before the next, so it no longer undoes its own work.</li>
+          <li><strong>Finishes the job itself:</strong> if the AI ends by asking you to tap something it could tap itself, ATOM sends it back once to do it. Passwords, codes, payments and permission prompts stay with you. A form typed into but never saved is sent back to tap OK or Save.</li>
+          <li><strong>Smaller things:</strong> new contacts are saved in one step, also in apps that split first and last name; Engram items show the title, summary and to-dos ATOM wrote; cloud requests reuse more of the provider’s cache.</li>
+        </ul>
+      </div>
+    </article>
     <article class="release" id="v4.0.31">
       <header>
         <h2>4.0.31</h2>
         <p class="when">
-          <span class="status on">Current release</span>
           <span class="caption">21 December 2026</span>
         </p>
       </header>
