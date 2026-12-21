@@ -470,12 +470,17 @@ class Agent(
             // Set once a call in this turn finds its element ids out of date: the later calls that name an element
             // were written from the same old screen, so they are not run (each would fail and repeat the screen).
             var idsOutOfDate = false
+            // Set once a tap, scroll or other move on the screen ran in this turn: the screen actions after it were
+            // written for the screen before it, so they wait for the model to see where that move led.
+            var moved = false
             for (call in turn.calls) {
                 control.checkpoint()
                 emit(AgentEvent.ToolStarted(call))
                 val started = System.nanoTime()
                 val result = if (idsOutOfDate && namesElement(call)) {
                     ToolResult.error(NOT_RUN_OLD_IDS)
+                } else if (moved && actsOnScreen(tools[call.name])) {
+                    ToolResult.error(NOT_RUN_AFTER_MOVE)
                 } else {
                     execute(
                         call, ctx, control, trust,
@@ -483,6 +488,7 @@ class Agent(
                     )
                 }
                 if (Replay.idsOutOfDate(result)) idsOutOfDate = true
+                if (!result.isError && actsOnScreen(tools[call.name]) && call.name !in UnsavedForm.TYPING) moved = true
                 trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
                 val duration = (System.nanoTime() - started) / 1_000_000
                 emit(AgentEvent.ToolFinished(call, result, duration))
@@ -974,6 +980,9 @@ class Agent(
      * Whether [call] acts on an on-screen element by an id from read_screen: "n4", or the words a small model writes
      * there instead ("edit", "save"), which the phone also looks up on the screen as it was read.
      */
+    /** A tool that changes something on the screen (taps, typing, scrolling, opening an app), not one that only looks. */
+    private fun actsOnScreen(tool: Tool?): Boolean = tool != null && tool.risk != Risk.Read && tool.usesPhoneUi
+
     private fun namesElement(call: ToolCall): Boolean = call.name in ELEMENT_TOOLS && ELEMENT_ID.containsMatchIn(call.argumentsJson)
 
     /** Whether a tool call's arguments are complete: a JSON object, or nothing at all. */
@@ -1133,6 +1142,15 @@ class Agent(
         const val WRAP_UP =
             "Reply to the user now: what you did, what you found, what's left, and how they can continue " +
                 "(for example by asking you to carry on)."
+
+        /**
+         * The result of a screen action not run because an earlier one in the same turn already moved the screen: a
+         * small model otherwise taps a whole plan in one go (an option, then another, then Cancel) without looking.
+         */
+        const val NOT_RUN_AFTER_MOVE =
+            "Not run: one tap, scroll or other screen move per reply. The step before this one changed (or tried to " +
+                "change) the screen, so this step may no longer fit. Read that step's result and choose the next step " +
+                "from the screen it shows."
 
         /** The result of a call not run because an earlier call in the same turn found the element ids out of date. */
         const val NOT_RUN_OLD_IDS =
