@@ -54,14 +54,15 @@ object AccessibilityRestore {
     private var rewriting = false
 
     /**
-     * The service let go while ATOM was running. If it is no longer switched on in Android's settings and the user was
-     * at a settings screen (or the quick settings) with the screen on, the user switched it off: it is never switched
-     * back on behind their back, until they turn it on again. Taken away with the screen off, or while another app was
-     * in front, it was the phone's own battery manager (Honor's MagicOS does this to apps it closes): that stays
-     * restorable. When Android itself drops it (an update, a crash), ATOM is not running to see it, so that case
-     * stays restorable too. [activePackage] is the app in front as the service let go, when it could still be read.
+     * The service let go while ATOM was running. If it is no longer switched on in Android's settings and the screen is
+     * on, the user switched it off (in Settings, the quick settings, the accessibility shortcut or another app): it is
+     * never switched back on behind their back, until they turn it on again. Taken away with the screen off, it was
+     * not the user. When the phone's battery manager closes ATOM (Honor's MagicOS does this) Android takes phone
+     * control out of the list as it stops ATOM, so ATOM is not running to see it: that case stays restorable, and is
+     * put back or reported at the next start ([lostWithoutUser]). Android dropping it for an update or a crash does
+     * the same.
      */
-    internal fun noteUnbound(context: Context, activePackage: String? = null) {
+    internal fun noteUnbound(context: Context) {
         if (rewriting) return
         val ours = ComponentName(context, AtomAccessibilityService::class.java).flattenToString()
         val current = runCatching {
@@ -70,24 +71,11 @@ object AccessibilityRestore {
         val listed = servicesWithout(current, ours).size != splitServices(current).size
         if (listed) return
         val screenOn = runCatching { context.getSystemService(PowerManager::class.java)?.isInteractive }.getOrNull() ?: true
-        if (switchedOffByUser(screenOn, activePackage)) prefs(context).edit().putBoolean(KEY_WAS_ON, false).apply()
+        if (switchedOffByUser(screenOn)) prefs(context).edit().putBoolean(KEY_WAS_ON, false).apply()
     }
 
-    /**
-     * Whether the user, rather than the phone, switched phone control off. With the app in front unknown and the screen
-     * on, it counts as the user's choice: ATOM never turns it back on behind their back when it cannot tell.
-     */
-    internal fun switchedOffByUser(screenOn: Boolean, activePackage: String?): Boolean {
-        if (!screenOn) return false
-        val pkg = activePackage?.lowercase() ?: return true
-        return pkg in SWITCH_PLACES || "settings" in pkg || pkg.endsWith(".systemui")
-    }
-
-    /** Where phone control is switched off by hand: Settings, the quick settings, the accessibility menu. */
-    private val SWITCH_PLACES = setOf(
-        "com.android.settings", "com.android.systemui", "com.google.android.accessibility.suite",
-        "com.samsung.accessibility", "com.hihonor.systemmanager", "com.huawei.systemmanager",
-    )
+    /** Whether the user, rather than the phone, switched phone control off while ATOM was running to see it. */
+    internal fun switchedOffByUser(screenOn: Boolean): Boolean = screenOn
 
     /**
      * Phone control was on, ATOM did not see the user switch it off, and now it is off in Android's settings: most

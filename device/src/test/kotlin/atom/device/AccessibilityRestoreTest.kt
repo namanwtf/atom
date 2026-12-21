@@ -21,19 +21,13 @@ class AccessibilityRestoreTest {
     }
 
     @Test
-    fun switchedOffFromSettingsOrTheQuickSettingsIsTheUsersChoice() {
-        assertTrue(AccessibilityRestore.switchedOffByUser(screenOn = true, activePackage = "com.android.settings"))
-        assertTrue(AccessibilityRestore.switchedOffByUser(screenOn = true, activePackage = "com.android.systemui"))
-        assertTrue(AccessibilityRestore.switchedOffByUser(screenOn = true, activePackage = "com.hihonor.android.settings"))
-        // Not known which app was in front: ATOM never turns it back on behind the user's back.
-        assertTrue(AccessibilityRestore.switchedOffByUser(screenOn = true, activePackage = null))
+    fun switchedOffWithTheScreenOnIsTheUsersChoice() {
+        // Settings, the quick settings, the accessibility shortcut from any app: ATOM never turns it back on.
+        assertTrue(AccessibilityRestore.switchedOffByUser(screenOn = true))
     }
 
     @Test
-    fun takenAwayWithTheScreenOffOrInAnotherAppIsThePhonesDoing() {
-        assertFalse(AccessibilityRestore.switchedOffByUser(screenOn = false, activePackage = null))
-        assertFalse(AccessibilityRestore.switchedOffByUser(screenOn = false, activePackage = "com.android.settings"))
-        assertFalse(AccessibilityRestore.switchedOffByUser(screenOn = true, activePackage = "com.instagram.android"))
-        assertFalse(AccessibilityRestore.switchedOffByUser(screenOn = true, activePackage = "com.hihonor.android.launcher"))
+    fun takenAwayWithTheScreenOffIsThePhonesDoing() {
+        assertFalse(AccessibilityRestore.switchedOffByUser(screenOn = false))
     }
 }
