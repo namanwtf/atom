@@ -37,6 +37,16 @@
     <string name="home_brain_text">On this phone: free and private, works without internet, a one-time download. Online AI: faster and smarter; sign in or add a key.</string>
     <string name="home_brain_on_device">On this phone</string>
     <string name="home_brain_online">Online AI</string>
+    <string name="home_quick_working">Getting ATOM ready on this phone… %1$d%%</string>
+    <string name="home_quick_wifi">Waiting for Wi-Fi to get ATOM ready on this phone.</string>
+    <string name="home_quick_mobile">This needs %1$s. You are on mobile data. Use it now, or wait for Wi-Fi?</string>
+    <string name="home_quick_use_mobile">Use mobile data</string>
+    <string name="home_quick_wait_wifi">Wait for Wi-Fi</string>
+    <string name="home_quick_failed_network">No internet right now. Connect to Wi-Fi and try again.</string>
+    <string name="home_quick_failed_storage">Your phone is almost full. Free up some space and try again.</string>
+    <string name="home_quick_failed">That did not finish. Try again.</string>
+    <string name="home_quick_retry">Try again</string>
+    <string name="home_quick_more">More choices</string>
     <string name="home_story_begins">The story begins here</string>
 
     <!-- Composer -->

@@ -15,9 +15,16 @@ ATOM has to work for a child on their first day and for an expert every day. The
 
 - **No setup wall.** ATOM opens straight on the chat. Nothing is asked at launch.
 - **One choice on a fresh install.** Until something can answer, the empty chat shows a single card, "First, choose
-  how ATOM thinks", with two buttons: **On this phone** (free, private, works offline, a one-time download) opens
-  the on-device models, and **Online AI** opens the selected provider's key or sign-in screen. The suggestion chips
-  wait until a model works, because tapping them before that only shows an error.
+  how ATOM thinks", with two buttons: **On this phone** (free, private, works offline, a one-time download) and
+  **Online AI**, which opens the selected provider's key or sign-in screen. The suggestion chips wait until a model
+  works, because tapping them before that only shows an error.
+- **"On this phone" is one tap.** It gets the on-device pack (loaded inside ATOM, so Android shows no install screen),
+  downloads the model that suits the phone (Gemma 4 E2B from 6 GB of RAM, Qwen3 0.6B below), and makes it the one
+  ATOM uses. The card shows one line, "Getting ATOM ready on this phone… 46%", and the examples appear when it is
+  done. On mobile data with more than 200 MB to fetch it asks first: **Use mobile data** or **Wait for Wi-Fi**. With
+  no internet or too little free space (the download plus 500 MB) it says so in one sentence, with **Try again**.
+  **More choices** under the card opens the full on-device screen for anyone who wants to pick a model. The
+  decisions are in `QuickStartPlan` and unit-tested.
 - **Examples, not instructions.** Once a model works, the empty chat shows three things to try ("Set an alarm for
   7 am", "Call Mom", "What's the weather today?") above the suggestion chips.
 - **Asked when needed.** Each permission is asked the first time a feature needs it, with one sentence saying why
