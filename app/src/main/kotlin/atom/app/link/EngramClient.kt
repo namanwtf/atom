@@ -64,6 +64,19 @@ internal object EngramClient {
         return reply
     }
 
+    /**
+     * One call made in the background (the profile, a finished task's note): never opens Engram's approval screen,
+     * since the person is not waiting on it. A call Engram has not approved yet simply does not happen.
+     */
+    suspend fun askQuietly(context: Context, build: (Int) -> String): EngramMemory.Reply {
+        var reply = send(context, build)
+        if (reply is EngramMemory.Reply.Failed && reply.code == -32006) {
+            delay(600)
+            reply = send(context, build)
+        }
+        return reply
+    }
+
     private suspend fun send(context: Context, build: (Int) -> String): EngramMemory.Reply {
         val raw = lock.withLock {
             main.removeCallbacks(release)

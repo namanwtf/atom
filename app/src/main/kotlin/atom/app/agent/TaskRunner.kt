@@ -1649,6 +1649,20 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             ) {
                 request.prompt?.let { prompt -> learn(prompt, stored.drop(turnStart.coerceIn(0, stored.size))) }
             }
+            // The finished task goes to Engram, the journal, so the next task on any device starts from it.
+            if (request.regenerate == null && (outcome == RunOutcome.Completed || outcome == RunOutcome.StepLimit)) {
+                val run = stored.drop(turnStart.coerceIn(0, stored.size))
+                val usedTools = run.any { it.kind == EntryKind.Message && it.message.toolCalls.isNotEmpty() }
+                val ended = when {
+                    outcome == RunOutcome.StepLimit -> "ran out of steps"
+                    verdict?.status == atom.core.agent.TaskStatus.Verified -> "done and checked"
+                    verdict?.status == atom.core.agent.TaskStatus.Failed -> "checked and not done"
+                    else -> "done, not checked"
+                }
+                val learned = outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Verified && learnsFrom(request.source)
+                atom.app.link.EngramContext.session(request.prompt, ended, finalText?.take(400), usedTools, learned, System.currentTimeMillis())
+                    ?.let { atom.app.link.EngramContext.recordSession(app, it) }
+            }
             // Steps that led a run astray count against themselves: it ran out of steps, or its check found the task
             // not done. A run the user stopped, or one that failed on a network or model error, says nothing about them.
             val failedRun = outcome == RunOutcome.StepLimit ||

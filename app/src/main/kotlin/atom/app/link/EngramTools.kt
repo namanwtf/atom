@@ -22,12 +22,13 @@ internal object EngramTools {
     const val SEARCH = "engram_search"
     const val GET = "engram_get"
     const val SAVE = "engram_save"
+    const val REMEMBER = "engram_remember"
 
     private const val DAY_MS = 86_400_000L
 
     fun create(context: Context): List<Tool> {
         val app = context.applicationContext
-        return listOf(search(app), get(app), save(app))
+        return listOf(search(app), get(app), save(app), remember(app))
     }
 
     private fun tool(spec: ToolSpec, risk: Risk, body: suspend (JsonObject, ToolContext) -> ToolResult): Tool = object : Tool {
@@ -83,11 +84,38 @@ internal object EngramTools {
         }
     }
 
+    private fun remember(app: Context) = tool(
+        ToolSpec(
+            name = REMEMBER,
+            description = "Keep a short fact about the user in Engram, their one memory across devices and AIs: a " +
+                "preference, a person in their life, where they live or work, a habit. Engram keeps when it became true " +
+                "and marks an older fact it replaces as past. One fact per call, in plain words.",
+            parameters = schema {
+                string("fact", "The fact, one sentence.", required = true)
+                string("about", "What it is about in a word or two (a person's name, 'home', 'work', 'food').")
+            },
+        ),
+        Risk.Act,
+    ) { args, _ ->
+        val fact = args.string("fact").trim()
+        if (fact.isEmpty()) return@tool ToolResult("No fact to keep.", isError = true)
+        val about = args.optString("about")?.trim()?.takeIf { it.isNotEmpty() }
+        when (val r = EngramClient.ask(app) { EngramMemory.remember(it, fact, about) }) {
+            is EngramMemory.Reply.Ok -> ToolResult("Kept in Engram.")
+            is EngramMemory.Reply.Failed ->
+                if (r.code == EngramMemory.NOT_OFFERED) {
+                    ToolResult("This Engram cannot keep facts yet; keep it with memory_append instead.", isError = true)
+                } else {
+                    ToolResult(EngramMemory.explain(r), isError = true)
+                }
+        }
+    }
+
     private fun save(app: Context) = tool(
         ToolSpec(
             name = SAVE,
             description = "Save a note to the user's Engram memory, so every app and AI the user allows can find it later. " +
-                "For something the user asked to remember or keep, not for short facts about the user (memory_append).",
+                "For something the user asked to remember or keep, not for short facts about the user ($REMEMBER).",
             parameters = schema {
                 string("text", "What to keep, in full.", required = true)
                 string("title", "A short title.")

@@ -94,6 +94,52 @@ internal object EngramMemory {
             dueAt?.let { put("dueAt", it) }
         })
 
+    /** The few lines of the person's profile Engram allows ATOM (step 6 of Engram's plan). */
+    fun profile(id: Int): String = call(id, "memory.profile", buildJsonObject {})
+
+    /** A short fact about the person; Engram keeps when it was true and marks the fact it replaces as past. */
+    fun remember(id: Int, text: String, about: String?): String = call(id, "memory.remember", buildJsonObject {
+        put("text", text.take(FACT_CHARS))
+        about?.let { put("about", it.take(80)) }
+        put("validFrom", System.currentTimeMillis())
+    })
+
+    /** What a finished task asked, how it ended and what it left to do, kept by Engram as an AI session note. */
+    fun session(id: Int, s: Session): String = call(id, "memory.session", buildJsonObject {
+        put("caller", "atom")
+        put("task", s.task.take(SESSION_TASK_CHARS))
+        put("outcome", s.outcome.take(SESSION_OUTCOME_CHARS))
+        if (s.learned.isNotEmpty()) put("learned", buildJsonArray { s.learned.take(5).forEach { add(JsonPrimitive(it.take(200))) } })
+        if (s.todo.isNotEmpty()) put("todo", buildJsonArray { s.todo.take(5).forEach { add(JsonPrimitive(it.take(200))) } })
+        put("at", s.at)
+    })
+
+    data class Session(val task: String, val outcome: String, val learned: List<String>, val todo: List<String>, val at: Long)
+
+    /** The profile's lines, in order, each cut to size, the whole capped at [PROFILE_CHARS]. */
+    fun profileLines(result: JsonObject): List<String> {
+        val lines = (result["lines"] as? JsonArray).orEmpty().mapNotNull { e ->
+            (e as? JsonObject)?.str("text")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }?.take(PROFILE_LINE_CHARS)
+        }
+        val kept = ArrayList<String>()
+        var used = 0
+        for (l in lines) {
+            if (used + l.length > PROFILE_CHARS) break
+            kept += l
+            used += l.length + 1
+        }
+        return kept
+    }
+
+    const val FACT_CHARS = 300
+    const val PROFILE_CHARS = 1_200
+    const val PROFILE_LINE_CHARS = 200
+    const val SESSION_TASK_CHARS = 300
+    const val SESSION_OUTCOME_CHARS = 600
+
+    /** JSON-RPC "method not found": this Engram does not offer the call yet. */
+    const val NOT_OFFERED = -32601
+
     private fun call(id: Int, tool: String, args: JsonObject): String = request(id, "tools/call", buildJsonObject {
         put("v", 1)
         put("name", tool)
