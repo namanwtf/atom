@@ -72,8 +72,10 @@ internal object Recipients {
     }
 
     /** What the model is told, once, when it sends a message where the user asked only for a call. */
-    fun steerToCall(recipient: String): String =
-        "Nothing was sent. The user asked for a call, not a message: call phone_call with to=\"$recipient\" instead."
+    fun steerToCall(recipient: String): String = "$CALL_ONLY call phone_call with to=\"$recipient\" instead."
+
+    /** How [steerToCall] starts: the message was not sent, so it is not a step to confirm. */
+    const val CALL_ONLY = "Nothing was sent. The user asked for a call, not a message:"
 
     /**
      * A request that is only a call: "Call 5551234", "please ring mum", "Atom, dial +44 20 7946 0000 now". Courtesy
