@@ -90,7 +90,10 @@ object MadeUpData {
      */
     fun answerFor(request: String?, tool: String, result: String): String? {
         if (tool != "notifications_current" || request == null || !LAST_NOTIFICATION.containsMatchIn(request)) return null
-        val first = result.lineSequence().drop(1).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        // notifications_current lists the real ones first and the system's own, ongoing ones and ATOM's after a heading
+        // ("System and ongoing notices:"): the heading is skipped, so only those left make the answer.
+        val first = result.lineSequence().drop(1).map { it.trim() }
+            .firstOrNull { it.isNotEmpty() && !(it.endsWith(":") && ITEM.matchEntire(it) == null) } ?: return null
         val m = ITEM.matchEntire(first) ?: return "Your last notification: $first"
         return "Your last notification (${m.groupValues[1]}): ${m.groupValues[2]}"
     }

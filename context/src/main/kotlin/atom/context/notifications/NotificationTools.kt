@@ -41,6 +41,24 @@ internal fun isAllAppsFilter(raw: String?): Boolean {
     return q.isBlank() || q in allAppsFilters
 }
 
+/** Packages of the system itself: "Android System" notices (keyboard configured, USB, charging) and the shade. */
+private val systemPackages = setOf("android", "com.android.systemui", "com.android.shell", "com.android.providers.downloads")
+
+/** Categories of background notices: a running service, progress, media playback, system and status notices. */
+private val backgroundCategories = setOf("service", "progress", "transport", "sys", "status")
+
+/**
+ * A notice nobody means by "my last notification": the system's own (keyboard configured, USB debugging),
+ * ongoing or foreground ones (media, charging, a running service), ATOM's own and group summaries.
+ * notifications_current lists these after the others, so the newest real one comes first.
+ */
+internal fun isBackgroundNotice(pkg: String, ongoing: Boolean, foreground: Boolean, groupSummary: Boolean, category: String?): Boolean =
+    pkg in systemPackages || pkg.startsWith("io.github.namanwtf.atom") || ongoing || foreground || groupSummary ||
+        category in backgroundCategories
+
+/** The heading notifications_current puts before the background notices ([isBackgroundNotice]). */
+internal const val BACKGROUND_HEADING = "System and ongoing notices:"
+
 internal class NotificationTools(context: Context) {
     private val app = context.applicationContext
 
@@ -56,7 +74,8 @@ internal class NotificationTools(context: Context) {
 
     private fun current() = CtxTool(
         name = "notifications_current",
-        description = "Notifications showing in the shade right now (app, title, text), newest first. " +
+        description = "Notifications showing in the shade right now (app, title, text), newest first; the system's own, " +
+            "ongoing ones (media, charging, a running service) come last, under \"$BACKGROUND_HEADING\". " +
             "Omit \"app\" to see every notification; only name an app to narrow to it.",
         risk = Risk.Read,
         parameters = schema {
@@ -73,15 +92,27 @@ internal class NotificationTools(context: Context) {
             val active = runCatching { listener.activeNotifications }.getOrNull().orEmpty()
                 .filter { it.packageName != app.packageName && (pkg == null || it.packageName == pkg) }
                 .sortedByDescending { it.postTime }
-                .mapNotNull { AtomNotificationListener.toRecord(app, it) }
+                .mapNotNull { sbn ->
+                    val n = sbn.notification
+                    val background = isBackgroundNotice(
+                        sbn.packageName,
+                        sbn.isOngoing,
+                        n != null && (n.flags and android.app.Notification.FLAG_FOREGROUND_SERVICE) != 0,
+                        n != null && (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0,
+                        n?.category,
+                    )
+                    AtomNotificationListener.toRecord(app, sbn)?.let { it to background }
+                }
                 .take(limit)
             if (active.isEmpty()) return@guarded ToolResult.ok("No notifications are showing.")
-            ToolResult.sensitive(
-                "${active.size} notifications:\n" + active.joinToString("\n") {
-                    val (title, body) = Otp.maskAll(it.title, it.text)
-                    "${When.ago(it.postedAt)} ${it.appLabel}: ${one(title, 80)}${if (body.isNotBlank()) " — " + one(body, 220) else ""}"
-                },
-            )
+            fun line(r: NotificationRecord): String {
+                val (title, body) = Otp.maskAll(r.title, r.text)
+                return "${When.ago(r.postedAt)} ${r.appLabel}: ${one(title, 80)}${if (body.isNotBlank()) " — " + one(body, 220) else ""}"
+            }
+            // The newest real notification first; the system's own, ongoing ones and ATOM's come after, under a heading.
+            val (background, real) = active.partition { it.second }
+            val lines = real.map { line(it.first) } + if (background.isEmpty()) emptyList() else listOf(BACKGROUND_HEADING) + background.map { line(it.first) }
+            ToolResult.sensitive("${active.size} notifications:\n" + lines.joinToString("\n"))
         }
     }
 

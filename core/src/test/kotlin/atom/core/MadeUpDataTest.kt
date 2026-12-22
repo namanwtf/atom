@@ -126,6 +126,18 @@ class MadeUpDataTest {
     }
 
     @Test
+    fun theLastNotificationIsTheNewestRealOne() {
+        val ask = "What was my last notification about?"
+        // The system's keyboard notice is newer, but notifications_current lists it after the heading.
+        val result = "3 notifications:\njust now Shell: Dinner — Pizza at 8\nSystem and ongoing notices:\n" +
+            "just now Android System: AT Translated Set 2 keyboard configured — Keyboard layout set to English (US)."
+        assertEquals("Your last notification (just now): Shell: Dinner — Pizza at 8", MadeUpData.answerFor(ask, "notifications_current", result))
+        // Only background notices showing: the newest of them, rather than nothing.
+        val onlySystem = "1 notifications:\nSystem and ongoing notices:\n2 min ago Android System: USB debugging connected"
+        assertEquals("Your last notification (2 min ago): Android System: USB debugging connected", MadeUpData.answerFor(ask, "notifications_current", onlySystem))
+    }
+
+    @Test
     fun aPlainReadIsOnlyForWhatWasAskedAndOffered() {
         assertEquals("notifications_current", MadeUpData.readFor("What was my last notification about?", setOf("notifications_current")))
         assertEquals("device_status", MadeUpData.readFor("how much battery do I have?", setOf("device_status")))
