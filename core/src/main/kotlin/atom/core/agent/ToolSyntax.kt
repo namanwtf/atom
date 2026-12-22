@@ -27,6 +27,28 @@ object ToolSyntax {
         return if (ASKS.containsMatchIn(text)) text else "$text\n\n$ASK_LINE"
     }
 
+    /**
+     * The tools in [toolNames] that [answer] writes out as a command or as a call in JSON
+     * (`{"name": "set_timer", "arguments": …}`) instead of calling them. A small model sometimes ends with the call as
+     * text and says it is done, so nothing ran.
+     */
+    fun written(answer: String, toolNames: Collection<String>): Set<String> {
+        val names = toolNames.filter { it.contains('_') && answer.contains(it) }
+        if (names.isEmpty()) return emptySet()
+        val command = command(names)
+        val json = Regex("\"name\"\\s*:\\s*\"(" + names.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")\"")
+        val found = json.findAll(answer).map { it.groupValues[1] }.toMutableSet()
+        command.findAll(answer).forEach { m -> names.filter { Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(m.value) }.maxByOrNull { it.length }?.let(found::add) }
+        return found
+    }
+
+    /** Sends the model back when its answer wrote [tools] out instead of calling them. */
+    fun writtenNote(tools: Collection<String>): String {
+        val list = tools.sorted().joinToString(", ")
+        return "Your reply wrote $list as text, so it did not run and the request is not done yet. Call $list now as a " +
+            "real tool call. Then tell the user in plain words what was done, without tool names."
+    }
+
     private fun command(names: List<String>): Regex {
         val alt = names.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
         // `name …`, name key=value …, or name( …

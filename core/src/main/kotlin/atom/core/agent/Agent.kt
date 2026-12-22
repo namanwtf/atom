@@ -673,8 +673,15 @@ class Agent(
         /** Times the model was sent back for asking whether to go ahead ([PendingStep.askedToProceed]). */
         var proceedAsked = 0
 
+        /** Tools that ran without an error in this run. */
+        val ran = mutableSetOf<String>()
+
+        /** The model was already sent back once for writing a tool call out as text ([ToolSyntax.written]). */
+        var writtenNudged = false
+
         fun noteStep(name: String, tool: Tool?, result: ToolResult, arguments: String) {
             if (name != atom.core.tool.ToolLoadout.LOADER) looked = true
+            if (!result.isError) ran += name
             if (tool == null || tool.risk == Risk.Read) return
             if (name in UnsavedForm.TYPING) {
                 typed = if (result.isError) null else UnsavedForm.typed(arguments)
@@ -715,7 +722,18 @@ class Agent(
     ): Finish {
         // The app's own notes on the request (time, learned steps) never end up in what the user reads.
         // Nor do ATOM's own commands ("use `scheduled_task_manage id=…`"): the user is told to just ask instead.
-        val answer = ToolSyntax.plain(AppNotes.stripEchoes(raw), toolNames)
+        val stripped = AppNotes.stripEchoes(raw)
+        // A tool that changes something, written out as text ("`set_timer seconds=300`") but never run: nothing was
+        // done, though the answer says so. Sent back once to call it.
+        if (canRetry && specs.isNotEmpty() && !checks.writtenNudged) {
+            val offered = specs.map { it.name }.toSet()
+            val written = ToolSyntax.written(stripped, offered).filter { it !in checks.ran && tools[it]?.let { tool -> tool.risk != Risk.Read && !tool.usesPhoneUi } == true }
+            if (written.isNotEmpty()) {
+                checks.writtenNudged = true
+                return Finish.Continue(ToolSyntax.writtenNote(written))
+            }
+        }
+        val answer = ToolSyntax.plain(stripped, toolNames)
         // No tool ran, yet the answer has template fields or says it fetched the phone's data: sent back once to read it.
         if (canRetry && specs.isNotEmpty() && !checks.looked && !checks.madeUpNudged && MadeUpData.suspect(answer)) {
             checks.madeUpNudged = true
