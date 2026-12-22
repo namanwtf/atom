@@ -686,10 +686,16 @@ def s_notification(res):
     """d. Context: read the last notification."""
     post_notification("-S bigtext -t 'Dinner' tag1 'Pizza at 8'")
     time.sleep(3)
+    # What the shade holds, so a wrong answer can be told from a notification that never posted.
+    shade = sh("dumpsys notification --noredact | grep -E 'android\\.(title|text)=' | head -8")
+    log(f"  shade: {' | '.join(l.strip() for l in shade.splitlines())[:300]}")
     run = agent_task(res, "What was my last notification about?", 480)
     if run is None:
         return
     n = names(run)
+    for c in run.get("toolCalls", []):
+        if c.get("name") in ("notifications_current", "notification_history"):
+            log(f"  {c['name']} result: {(c.get('result') or '')[:200]!r}")
     res.check(any(x in n for x in ("notifications_current", "notification_history")), "notification tool called")
     res.check(re.search(r"pizza|dinner", answer(run), re.I) is not None, "answer mentions Pizza or Dinner")
 
