@@ -34,7 +34,12 @@ internal object ModelHttp {
                 }
             }
             onConnection(conn)
-            val code = conn.responseCode
+            val code = try {
+                conn.responseCode
+            } catch (e: IOException) {
+                conn.disconnect()
+                throw DownloadIo.certificateFailure(e, current.host) ?: e
+            }
             if (code !in REDIRECT_CODES) return conn
             val location = conn.getHeaderField("Location")
             conn.disconnect()

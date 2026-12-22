@@ -157,6 +157,27 @@ internal object DownloadIo {
         return sha256Hex(file) == want
     }
 
+    /**
+     * A plain reason for a secure connection whose certificate check failed (Android words it "Chain validation
+     * failed"), or null when [e] is some other failure. The usual cause on a phone is a wrong date or time: the
+     * certificate, or the proof that it is still good, then looks expired or not valid yet.
+     */
+    fun certificateFailure(e: Throwable, host: String): java.io.IOException? {
+        var cause: Throwable? = e
+        var depth = 0
+        while (cause != null && depth++ < 10) {
+            if (cause is java.security.cert.CertificateException || cause is java.security.cert.CertPathValidatorException) {
+                return java.io.IOException(
+                    "The secure connection to $host could not be checked. If the phone's date or time is wrong, " +
+                        "set it to automatic and try again.",
+                    e,
+                )
+            }
+            cause = cause.cause
+        }
+        return null
+    }
+
     /** Moves the finished `.part` into place, replacing any older copy. */
     fun promote(part: File, target: File) {
         // rename(2) within one directory is atomic and replaces an existing target.
