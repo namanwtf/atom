@@ -443,6 +443,15 @@ class Agent(
                         append(state, ChatMessage.user(f.note).copy(midTurn = true), MessageInfo(internal = true))
                         continue
                     }
+                    is Finish.Act -> {
+                        record(state, turn, internal = true)
+                        val result = readItself(state, f.tool, ctx, control, trust, checks, f.args)
+                        val text = ClaimedAction.answerFrom(f.tool, f.args, result.text, result.isError)
+                        record(state, turn.copy(text = text, calls = emptyList(), reasoning = null, reasoningMs = null, suggestions = null))
+                        if (deliverSteering(state, control, trust)) continue
+                        emit(AgentEvent.Done(text, StopReason.Completed, step, state.appended.toList(), null))
+                        return@flow
+                    }
                     is Finish.Final -> {
                         turn = turn.copy(text = f.text)
                         taskVerdict = f.verdict
@@ -618,8 +627,9 @@ class Agent(
     }
 
     /**
-     * Runs the read-only tool [name] with no arguments for the model, as a step of its own (shown, kept, checked): the
-     * model made the phone's data up instead of reading it ([MadeUpData]).
+     * Runs the tool [name] with [args] for the model, as a step of its own (shown, kept, checked): the model made the
+     * phone's data up instead of reading it ([MadeUpData], no arguments), or claimed twice a timer or alarm the user
+     * spelled out ([ClaimedAction.ownArgs]).
      */
     private suspend fun FlowCollector<AgentEvent>.readItself(
         state: RunState,
@@ -628,8 +638,9 @@ class Agent(
         control: RunControl,
         trust: RunTrust,
         checks: Checks,
+        args: String = "{}",
     ): ToolResult {
-        val call = ToolCall(atom.core.llm.ToolCallIds.fresh(state.convo.flatMap { m -> m.toolCalls.map { it.id } }.toSet()), name, "{}")
+        val call = ToolCall(atom.core.llm.ToolCallIds.fresh(state.convo.flatMap { m -> m.toolCalls.map { it.id } }.toSet()), name, args)
         control.checkpoint()
         append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
         emit(AgentEvent.ToolStarted(call))
@@ -739,6 +750,12 @@ class Agent(
          */
         data class Continue(val note: String, val read: String? = null) : Finish
 
+        /**
+         * ATOM calls [tool] with [args] itself, as a visible step, and answers from its result: the model claimed a
+         * timer or an alarm twice without setting it, and the user's own words say exactly what to set ([ClaimedAction.ownArgs]).
+         */
+        data class Act(val tool: String, val args: String) : Finish
+
         /** The answer to end with (a plain note added when it claims more than was checked) and the verdict. */
         data class Final(val text: String, val verdict: TaskVerdict?) : Finish
     }
@@ -784,6 +801,10 @@ class Agent(
                 if (canRetry && !checks.claimNudged) {
                     checks.claimNudged = true
                     return Finish.Continue(ClaimedAction.note(tool))
+                }
+                // Claimed twice, and the user said exactly what to set ("a timer for 5 minutes"): ATOM sets it itself.
+                if (mayCheck && checks.claimNudged && tools[tool] != null) {
+                    ClaimedAction.ownArgs(tool, checks.request)?.let { return Finish.Act(tool, it) }
                 }
                 return Finish.Final(ClaimedAction.honest(tool), null)
             }
