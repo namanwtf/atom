@@ -82,6 +82,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1334,6 +1335,7 @@ private fun HomeEmpty(
                                 }
                             }
                         }
+                        EngramNudge()
                         if (accessibilityOff) {
                             AccessibilityNudge(onOpenSetup)
                         } else if (home != null && !home.usageAccessGranted) {
@@ -1516,9 +1518,20 @@ private fun AccessibilityNudge(onOpenSetup: () -> Unit) {
     SetupNudge(AtomIcons.Eye, stringResource(R.string.empty_no_accessibility), stringResource(R.string.empty_open_setup), onOpenSetup)
 }
 
+/**
+ * "Connect Engram" on the home, while Engram is on the phone and not connected yet: one tap connects, and the card
+ * then shows the progress or one plain problem with its fix. Gone once connected.
+ */
+@Composable
+private fun EngramNudge() {
+    val ui = atom.app.ui.common.rememberEngramCard(setup = false) ?: return
+    // While connecting, the card stays without a button.
+    SetupNudge(AtomIcons.Link, stringResource(ui.text), ui.button?.let { stringResource(it) }, ui.onButton.takeIf { ui.button != null })
+}
+
 /** A quiet one-line card under the chips with an action: the shared look of the setup nudges. */
 @Composable
-private fun SetupNudge(icon: ImageVector, text: String, action: String, onClick: () -> Unit) {
+private fun SetupNudge(icon: ImageVector, text: String, action: String?, onClick: (() -> Unit)?) {
     val ink = homeInk()
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(15.dp)
@@ -1528,8 +1541,9 @@ private fun SetupNudge(icon: ImageVector, text: String, action: String, onClick:
             .clip(shape)
             .background(ink.cardFill)
             .border(0.5.dp, ink.cardBorder, shape)
-            .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+            .heightIn(min = 36.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(28.dp).background(ink.accent(0.16f, 0.10f), CircleShape), contentAlignment = Alignment.Center) {
@@ -1543,8 +1557,12 @@ private fun SetupNudge(icon: ImageVector, text: String, action: String, onClick:
             color = colors.onSurface.copy(alpha = 0.88f),
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onClick) {
-            Text(action, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
+        if (action != null && onClick != null) {
+            TextButton(onClick = onClick) {
+                Text(action, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
+            }
+        } else {
+            CircularProgressIndicator(Modifier.padding(end = 10.dp).size(16.dp), strokeWidth = 2.dp)
         }
     }
 }

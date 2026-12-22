@@ -18,6 +18,18 @@ Settings > Apps that use ATOM's AI.
 The worker calls (`agent.*`) are for the apps of the suite only, recognised by their pinned signing key (Engram today).
 Any other app gets `not_allowed` (-32002), even one the person allowed to use ATOM's AI.
 
+## Connecting in one tap
+
+With the real Engram on the phone (its pinned signing key) and not connected yet, ATOM's home and "Make ATOM do more"
+show one card, "Connect to Engram", with one button (`EngramConnect`). The tap is the person's decision that Engram may
+use ATOM's AI, so Engram's first call does not ask again in ATOM. ATOM then makes one read that changes nothing
+(`memory.search`, one result, never shown or kept). ATOM's release build is on Engram's allowlist, so that read works and
+Engram shows nothing. A build Engram does not know gets `approval_required`, and ATOM opens Engram's own approval
+screen: reading (`memory.read.personal`, which includes general), then saving (`memory.write`); ATOM never answers it.
+The card ends in "Connected" or one plain problem with the button that fixes it: Engram locked or ATOM turned off in
+Engram (Open Engram), Engram's approval not given or no answer (Connect again). The home card is gone once connected,
+and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keeps it. No new permission is used.
+
 ## AI calls
 
 - `ai.info`: the models ready now, where each runs, and the default. Never runs a model.
