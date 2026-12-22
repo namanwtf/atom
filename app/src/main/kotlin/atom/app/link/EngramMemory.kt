@@ -183,16 +183,8 @@ internal object EngramMemory {
     /** JSON-RPC "method not found": this Engram does not offer the call yet. */
     const val NOT_OFFERED = -32601
 
-    /**
-     * True when Engram does not offer the call: -32601, the contract's code for an unknown tool. An Engram from before
-     * step 6 answers an unknown tool with -32602 instead; that answer, recognised by its words, counts too, so ATOM does
-     * not ask again on every save.
-     */
-    fun notOffered(f: Reply.Failed): Boolean =
-        f.code == NOT_OFFERED || (f.code == -32602 && (f.name in UNKNOWN_TOOL_NAMES || UNKNOWN_TOOL.containsMatchIn(f.message)))
-
-    private val UNKNOWN_TOOL_NAMES = setOf("unknown_tool", "tool_not_found", "method_not_found")
-    private val UNKNOWN_TOOL = Regex("(?i)\\b(unknown|no such) tool\\b")
+    /** True when Engram does not offer the call: -32601, the contract's code for an unknown tool (Engram 0.7.0 on). */
+    fun notOffered(f: Reply.Failed): Boolean = f.code == NOT_OFFERED
 
     /** How long a call waits before its one retry after `busy`: what Engram asked, within reason; null to not retry. */
     fun retryWait(f: Reply.Failed, max: Long): Long? {

@@ -68,11 +68,11 @@ class EngramContextTest {
         assertNull(own["workId"])
     }
 
-    @Test fun notOfferedIsMinus32601AndTheOldUnknownToolAnswer() {
+    @Test fun notOfferedIsMinus32601Only() {
         fun failed(code: Int, name: String, message: String) = EngramMemory.Reply.Failed(code, name, message, null, null)
-        assertTrue(EngramMemory.notOffered(failed(-32601, "method_not_found", "Unknown tool.")))
-        // An Engram from before step 6 answers an unknown tool with -32602; that still counts, so ATOM backs off.
-        assertTrue(EngramMemory.notOffered(failed(-32602, "invalid_params", "Unknown tool.")))
+        assertTrue(EngramMemory.notOffered(failed(-32601, "unknown_tool", "Unknown tool.")))
+        // Since Engram 0.7.0 an unknown tool is -32601; a -32602 is a real argument problem, whatever its words.
+        assertFalse(EngramMemory.notOffered(failed(-32602, "invalid_params", "Unknown tool.")))
         assertFalse(EngramMemory.notOffered(failed(-32602, "invalid_params", "text is missing.")))
         assertFalse(EngramMemory.notOffered(failed(-32006, "busy", "Busy.")))
     }
