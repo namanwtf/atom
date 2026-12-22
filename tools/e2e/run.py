@@ -2761,6 +2761,10 @@ def s_queue_message(res):
     tap_bounds(q)
     time.sleep(2)
     shot(f"e2e_{res.key}_queued")
+    # The composer's keyboard is left up otherwise, over whatever the next scenario opens.
+    if keyboard_shown():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     shown = on_screen()
     res.check(any(s == text for s in shown), f"the queue shows the whole message ({[s for s in shown if 'QUEUED' in s or len(s) < 3][:4]})")
 
@@ -2918,12 +2922,22 @@ def s_character_chat(res):
         return
     tap_bounds(found)
     time.sleep(4)
+    # A keyboard left up by an earlier scenario covers Start chat, and a tap there lands on a key.
+    if keyboard_shown():
+        res.notes.append("a keyboard was up over the character's page")
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     for _ in range(3):
         if find("^Start chat$"):
             break
         sh("input swipe 540 1800 540 700 300")
         time.sleep(1)
     if not res.check(tap("^Start chat$", wait=5), "Start chat tapped"):
+        return
+    if find("^Character details$"):
+        # The tap did not open the chat (something covered the button): say so, rather than "no composer".
+        shot(f"e2e_{res.key}_still_details")
+        res.check(False, "Start chat opened the chat (still on Character details)")
         return
     shown = on_screen()
     shot(f"e2e_{res.key}_greeting")
