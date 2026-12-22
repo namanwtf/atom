@@ -188,7 +188,7 @@ class RepeatedCallsTest {
         assertEquals(1, saver.runs)
         val second = engine.requests[1].messages.filter { it.role == Role.Tool }.map { it.text }
         assertEquals(61, second.size)
-        assertTrue(second.drop(7).all { "You already called" in it }, second.drop(7).first { "You already called" !in it })
+        assertTrue(second.drop(7).all { "You already called" in it }, second.drop(7).firstOrNull { "You already called" !in it }.toString())
         assertTrue("The step you were told to take: Call scheduled_task_create now with these arguments" in second.last(), second.last())
     }
 
