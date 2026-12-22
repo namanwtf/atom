@@ -78,6 +78,23 @@ object MadeUpData {
     fun readFor(request: String?, offered: Set<String>): String? =
         READERS.firstOrNull { r -> r.itself && request != null && r.words.containsMatchIn(request) && r.tool in offered }?.tool
 
+    private val LAST_NOTIFICATION = Regex(
+        """\b(?:last|latest|newest|most recent)\b[^.?!\n]{0,30}\bnotification""", RegexOption.IGNORE_CASE,
+    )
+    private val ITEM = Regex("""^(just now|\d+ min ago|\d+ h ago|\d+ days ago) (.+)$""")
+
+    /**
+     * ATOM's own answer after it read the notifications itself for "what was my last notification?": the newest
+     * line of [result], so the model, which made it up once, is not asked again. Null for any other request or tool,
+     * or when there is no notification (the model then answers from the result).
+     */
+    fun answerFor(request: String?, tool: String, result: String): String? {
+        if (tool != "notifications_current" || request == null || !LAST_NOTIFICATION.containsMatchIn(request)) return null
+        val first = result.lineSequence().drop(1).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        val m = ITEM.matchEntire(first) ?: return "Your last notification: $first"
+        return "Your last notification (${m.groupValues[1]}): ${m.groupValues[2]}"
+    }
+
     /** The note after ATOM ran [tool] itself: its result is in the conversation, just before this note. */
     fun readNote(tool: String): String =
         "You called no tool, so your reply was not from the phone, and it was not shown to the user. ATOM ran $tool " +

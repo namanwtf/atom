@@ -430,7 +430,15 @@ class Agent(
                     }
                     is Finish.Continue -> {
                         record(state, turn, internal = true)
-                        f.read?.let { readItself(state, it, ctx, control, trust, checks) }
+                        val read = f.read?.let { name -> name to readItself(state, name, ctx, control, trust, checks) }
+                        // "What was my last notification?": the newest one is in hand, so ATOM says it, not the model.
+                        val direct = read?.takeIf { !it.second.isError }?.let { (name, result) -> MadeUpData.answerFor(checks.request, name, result.text) }
+                        if (direct != null) {
+                            record(state, turn.copy(text = direct, calls = emptyList(), reasoning = null, reasoningMs = null, suggestions = null))
+                            if (deliverSteering(state, control, trust)) continue
+                            emit(AgentEvent.Done(direct, StopReason.Completed, step, state.appended.toList(), null))
+                            return@flow
+                        }
                         append(state, ChatMessage.user(f.note).copy(midTurn = true), MessageInfo(internal = true))
                         continue
                     }
@@ -601,7 +609,7 @@ class Agent(
         control: RunControl,
         trust: RunTrust,
         checks: Checks,
-    ) {
+    ): ToolResult {
         val call = ToolCall(atom.core.llm.ToolCallIds.fresh(state.convo.flatMap { m -> m.toolCalls.map { it.id } }.toSet()), name, "{}")
         control.checkpoint()
         append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
@@ -614,6 +622,7 @@ class Agent(
         checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
         checks.noteStep(call.name, tools[call.name], result, call.argumentsJson)
         append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
+        return result
     }
 
     /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
@@ -676,6 +685,12 @@ class Agent(
         /** Tools that ran without an error in this run. */
         val ran = mutableSetOf<String>()
 
+        /** What the tools returned in this run, newest last: what quotes in the answer may come from. */
+        val results = mutableListOf<Pair<String, String>>()
+
+        /** The model was already sent back once for quoting text it did not read ([GroundedQuotes]). */
+        var quoteNudged = false
+
         /** The model was already sent back once for writing a tool call out as text ([ToolSyntax.written]). */
         var writtenNudged = false
 
@@ -685,6 +700,7 @@ class Agent(
         fun noteStep(name: String, tool: Tool?, result: ToolResult, arguments: String) {
             if (name != atom.core.tool.ToolLoadout.LOADER) looked = true
             if (!result.isError) ran += name
+            results += name to result.text
             if (tool == null || tool.risk == Risk.Read) return
             if (name in UnsavedForm.TYPING) {
                 typed = if (result.isError) null else UnsavedForm.typed(arguments)
@@ -741,6 +757,17 @@ class Agent(
             ClaimedAction.unrun(stripped, specs.map { it.name }.toSet(), checks.ran)?.let { tool ->
                 checks.claimNudged = true
                 return Finish.Continue(ClaimedAction.note(tool))
+            }
+        }
+        // Read the user's data this turn, yet quotes words that none of it holds: sent back once with the newest item.
+        if (canRetry && specs.isNotEmpty() && !checks.quoteNudged && checks.ran.any { it in GroundedQuotes.READS }) {
+            val sources = checks.results.map { it.second } + listOfNotNull(checks.request) +
+                state.convo.filter { it.role == atom.core.llm.Role.User || it.role == atom.core.llm.Role.Tool }.map { it.text }
+            val missing = GroundedQuotes.ungrounded(stripped, sources)
+            if (missing.isNotEmpty()) {
+                checks.quoteNudged = true
+                val newest = checks.results.lastOrNull { it.first in GroundedQuotes.READS }?.second?.let(GroundedQuotes::newest)
+                return Finish.Continue(GroundedQuotes.note(missing, newest))
             }
         }
         val answer = ToolSyntax.plain(stripped, toolNames)
