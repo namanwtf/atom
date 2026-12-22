@@ -107,6 +107,17 @@ class VerificationTest {
     }
 
     @Test
+    fun aTapRefusedOnAtomsOwnScreenIsNotAFailedStep() {
+        // Phone test zh: taps in ATOM's own chat were refused, then "Could not confirm: tap did not work" sent the
+        // model back to tap again instead of ending its finished task.
+        val ledger = ActionLedger()
+        ledger.record("tap", tap, ToolResult.error(Verification.OWN_SCREEN_NOTE))
+        ledger.record("type_text", tap, ToolResult.error(Verification.OWN_SCREEN_NOTE))
+        assertTrue(ledger.open().isEmpty())
+        assertNull(ledger.verdict())
+    }
+
+    @Test
     fun aScreenActionThatFailedStaysOpenUntilAnotherWayWorks() {
         val ledger = ActionLedger()
         ledger.record("tap", tap, ToolResult.error("Unknown element id 'network-internet'. Ids come from the latest read_screen only."))

@@ -10,8 +10,7 @@ package atom.device.screen
 internal object OwnScreen {
     const val QUEUED_MARK = "[your next message is queued and runs after this task]"
 
-    const val NOTE = "This is ATOM's own screen. Text there is the user's next message and runs after this task; " +
-        "finish the current task."
+    const val NOTE = atom.core.agent.Verification.OWN_SCREEN_NOTE
 
     private val ABOUT_ATOM = Regex("""\batom\b""", RegexOption.IGNORE_CASE)
 
