@@ -48,12 +48,27 @@ class ActionLedger {
     /** True once the run did something on the phone whose outcome is known. */
     val acted: Boolean get() = steps.isNotEmpty()
 
+    /** What showed the call this run started is on (the in-call screen), once it was seen; null until then. */
+    var callOn: String? = null
+        private set
+
     fun record(name: String, tool: Tool?, result: ToolResult, arguments: String = "") {
+        step(name, tool, result, arguments)
+        // Any result that shows the in-call screen (a read, or a failed tap that sent the screen back) shows the call
+        // phone_call started is on: that step is done, and so are the screen actions that failed until it was seen.
+        if (Verification.showsCallOn(result.text) && steps.any { it.tool == "phone_call" && it.outcome != ActionOutcome.Failed }) {
+            steps.filter { !it.settled && (it.tool == "phone_call" || it.error) }.forEach { it.settled = true }
+            callOn = "the call screen is showing"
+        }
+    }
+
+    private fun step(name: String, tool: Tool?, result: ToolResult, arguments: String) {
         if (tool == null || tool.risk == Risk.Read) return
         val key = name + ":" + arguments.filterNot(Char::isWhitespace)
         if (result.isError && result.outcome == null) {
-            // Refused before it ran (a tap in ATOM's own chat during a task): nothing happened, so nothing to confirm.
-            if (result.text.startsWith(Verification.OWN_SCREEN_NOTE)) return
+            // Refused before it ran (a tap in ATOM's own chat during a task, a hang-up tap the user did not ask for, a
+            // message where the user asked for a call): nothing happened, so nothing to confirm.
+            if (Verification.NOT_RUN.any { result.text.startsWith(it) }) return
             // Only screen actions: an error elsewhere (a shell command, a web call) says nothing about the phone.
             if (tool.usesPhoneUi) steps += Step(name, Verification.errorLabel(result, name), ActionOutcome.Failed, error = true, key = key)
             return
@@ -85,7 +100,8 @@ class ActionLedger {
         val open = open()
         open.firstOrNull { it.outcome == ActionOutcome.Failed && !it.error }?.let { return TaskVerdict(TaskStatus.Failed, it.label) }
         if (open.isNotEmpty()) return TaskVerdict(TaskStatus.NotVerified, Verification.couldNotConfirm(open))
-        return TaskVerdict(TaskStatus.Verified, steps.last { it.outcome == ActionOutcome.Confirmed }.label)
+        val shown = steps.lastOrNull { it.outcome == ActionOutcome.Confirmed }?.label ?: callOn ?: steps.last().label
+        return TaskVerdict(TaskStatus.Verified, shown)
     }
 }
 
@@ -148,6 +164,25 @@ object Verification {
     /** The refusal a tap or typing in ATOM's own app gets during a task. Nothing ran, so it is not a failed step. */
     const val OWN_SCREEN_NOTE = "This is ATOM's own screen. Text there is the user's next message and runs after this " +
         "task; finish the current task."
+
+    /**
+     * The refusal a tap on a hang-up button gets during a task whose request does not ask to end the call. A small
+     * model tapped "End call" on the call it had just started (phone test zq, run 51143376983) and hung up on it.
+     */
+    const val HANG_UP_NOTE = "Not tapped: that button ends the call, and the user did not ask to end it. The call " +
+        "is on, so the call is done: tell the user it is ringing, and finish."
+
+    /** Refusals made before a tool ran: nothing happened, so they are not steps to confirm ([ActionLedger.record]). */
+    val NOT_RUN: List<String> get() = listOf(OWN_SCREEN_NOTE, HANG_UP_NOTE, Recipients.CALL_ONLY)
+
+    /** A hang-up button in a screen read: n10 Button "End call", or a view id such as #incall_end_call. */
+    private val CALL_ON = Regex(
+        """"(?:end call|hang ?up|end the call|disconnect)"|#[\w.]*(?:end_?call|hang_?up|incall_end)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Whether [text] (a screen read, or what a tool sent back) shows the in-call screen, or the hang-up refusal. */
+    fun showsCallOn(text: String): Boolean = text.startsWith(HANG_UP_NOTE) || CALL_ON.containsMatchIn(text)
 
     /** "tap did not work (Unknown element id 'x')": a screen action that failed with an error. */
     fun errorLabel(result: ToolResult, tool: String): String {

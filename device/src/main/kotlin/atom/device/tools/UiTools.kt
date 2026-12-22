@@ -17,6 +17,7 @@ import atom.device.Accessibility
 import atom.device.AtomAccessibilityService
 import atom.device.apps.AppRules
 import atom.device.screen.Box
+import atom.device.screen.HangUp
 import atom.device.screen.OwnScreen
 import atom.device.screen.ScreenText
 import atom.device.screen.Screenshots
@@ -161,6 +162,7 @@ internal class UiTools(private val context: Context) {
         guard = if (long) null else ::sensitiveTap,
     ) { args, _ ->
         ownApp()?.let { return@SimpleTool it }
+        hangUp(args)?.let { return@SimpleTool it }
         val id = args.optString("id")
         val areaText = args.optString("area")?.takeIf { id == null && it.isNotBlank() }
         val area = areaText?.let { TapArea.parse(it) ?: throw ToolArgumentException("area must be \"left,top,right,bottom\" in pixels.") }
@@ -194,19 +196,33 @@ internal class UiTools(private val context: Context) {
         }
     }
 
-    /** The approval a tap on a paying, deleting or posting element needs, or null for an ordinary tap. */
-    private fun sensitiveTap(args: JsonObject): ApprovalRequest? {
+    /** The labels a tap's [args] point at: by id (either reader), by area (anything whose centre is in it), or by coordinates. */
+    private fun tapLabels(args: JsonObject): List<String> {
         val id = args.optString("id")?.takeIf { it.isNotBlank() }
         val area = args.optString("area")?.takeIf { id == null && it.isNotBlank() }?.let(TapArea::parse)
         val x = args.optInt("x")
         val y = args.optInt("y")
-        // By id (either reader), by area (anything whose centre is in it), or by coordinates (the element under them).
-        val labels = when {
+        return when {
             id != null -> listOfNotNull(UiController.labelOf(id) ?: TapTargets.labelOf(id))
             area != null -> TapTargets.labelsIn(area)
             x != null && y != null -> TapTargets.labelsAt(x, y)
             else -> emptyList()
         }
+    }
+
+    /**
+     * A tap on a hang-up button during a task whose request does not ask to end the call is refused ([HangUp]): the
+     * call the user asked for is on, and the task is done.
+     */
+    private suspend fun hangUp(args: JsonObject): ToolResult? {
+        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
+        val pkg = UiController.lastAppPackage().ifBlank { TapTargets.app }
+        return HangUp.refusal(tapLabels(args), pkg, words)?.let { ToolResult.error(it) }
+    }
+
+    /** The approval a tap on a paying, deleting or posting element needs, or null for an ordinary tap. */
+    private fun sensitiveTap(args: JsonObject): ApprovalRequest? {
+        val labels = tapLabels(args)
         val (label, kind) = labels.firstNotNullOfOrNull { l -> SensitiveTaps.kind(l)?.let { l to it } } ?: return null
         val pkg = UiController.lastAppPackage().ifBlank { TapTargets.app }
         val app = pkg.takeIf { it.isNotBlank() }?.let { " in $it" }.orEmpty()
