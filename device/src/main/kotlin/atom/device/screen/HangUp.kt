@@ -21,11 +21,21 @@ internal object HangUp {
         RegexOption.IGNORE_CASE,
     )
 
-    /** Whether [label] names a hang-up button, in the app [pkg] (may be blank). */
+    /** A quoted part of a screen label: "End call", desc="End call", hint="…". */
+    private val QUOTED = Regex(""""([^"]*)"""")
+
+    /**
+     * Whether [label] names a hang-up button, in the app [pkg] (may be blank). [label] is as the screen read wrote it
+     * (Button desc="End call", "Hang up") or plain text; each quoted part is read on its own.
+     */
     fun ends(label: String?, pkg: String?): Boolean {
-        val t = label?.trim()?.lowercase(Locale.ROOT)?.replace(Regex("[^\\p{L}\\p{N}]+"), " ")?.trim() ?: return false
-        if (t.isEmpty() || t.length > 24) return false
-        return t in WORDS || (t == "end" && pkg != null && PHONE_APP.containsMatchIn(pkg.lowercase(Locale.ROOT)))
+        if (label.isNullOrBlank()) return false
+        val parts = QUOTED.findAll(label).map { it.groupValues[1] }.toList().ifEmpty { listOf(label) }
+        val phone = pkg != null && PHONE_APP.containsMatchIn(pkg.lowercase(Locale.ROOT))
+        return parts.any { part ->
+            val t = part.trim().lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            t.isNotEmpty() && t.length <= 24 && (t in WORDS || (t == "end" && phone))
+        }
     }
 
     fun asksToEnd(userWords: String): Boolean = ASKS_TO_END.containsMatchIn(userWords)
