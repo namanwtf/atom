@@ -76,3 +76,28 @@ class WrittenCallTest {
         assertEquals(1, tool.runs)
     }
 }
+
+/** An answer that says a timer, an alarm, a message or a call is done, with no tool that does it run, goes back once. */
+class ClaimedActionTest {
+    private val clock = setOf("set_alarm", "set_timer", "alarms_and_timers", "change_alarm")
+
+    @Test
+    fun claimsWithNoToolAreSeen() {
+        val x = "I have set a 5-minute timer. It will start in 5 minutes. Here is how it looks:\n\n- Timer label: 5-Minute Timer"
+        assertEquals("set_timer", atom.core.agent.ClaimedAction.unrun(x, clock, setOf("alarms_and_timers")))
+        assertEquals("set_timer", atom.core.agent.ClaimedAction.unrun("A 5-minute timer has been set.", clock, emptySet()))
+        assertEquals("set_alarm", atom.core.agent.ClaimedAction.unrun("I've set an alarm for 7:30 AM.", clock, emptySet()))
+        assertEquals("send_message", atom.core.agent.ClaimedAction.unrun("I've sent the message to Mom.", setOf("send_message"), emptySet()))
+    }
+
+    @Test
+    fun doneByAToolQuestionsAndFailuresAreLeftAlone() {
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("I have set a 5-minute timer.", clock, setOf("set_timer")))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("Shall I set a timer for 5 minutes?", clock, emptySet()))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("I couldn't set the timer: the clock app is missing.", clock, emptySet()))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("Your next alarm is at 07:30.", clock, emptySet()))
+        // Not offered in this run: nothing to call.
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("I've sent the message.", clock, emptySet()))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("Paris is the capital of France.", clock, emptySet()))
+    }
+}

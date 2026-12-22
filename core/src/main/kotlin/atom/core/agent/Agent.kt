@@ -679,6 +679,9 @@ class Agent(
         /** The model was already sent back once for writing a tool call out as text ([ToolSyntax.written]). */
         var writtenNudged = false
 
+        /** The model was already sent back once for saying an action is done that no tool did ([ClaimedAction]). */
+        var claimNudged = false
+
         fun noteStep(name: String, tool: Tool?, result: ToolResult, arguments: String) {
             if (name != atom.core.tool.ToolLoadout.LOADER) looked = true
             if (!result.isError) ran += name
@@ -731,6 +734,13 @@ class Agent(
             if (written.isNotEmpty()) {
                 checks.writtenNudged = true
                 return Finish.Continue(ToolSyntax.writtenNote(written))
+            }
+        }
+        // Says a timer, an alarm, a message or a call is done, though no tool that does it ran: sent back once to call it.
+        if (canRetry && specs.isNotEmpty() && !checks.claimNudged) {
+            ClaimedAction.unrun(stripped, specs.map { it.name }.toSet(), checks.ran)?.let { tool ->
+                checks.claimNudged = true
+                return Finish.Continue(ClaimedAction.note(tool))
             }
         }
         val answer = ToolSyntax.plain(stripped, toolNames)
