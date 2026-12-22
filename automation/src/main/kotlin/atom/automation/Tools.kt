@@ -4,6 +4,8 @@ import atom.automation.rule.Action
 import atom.automation.rule.BatteryEstimator
 import atom.automation.rule.CompileResult
 import atom.automation.rule.ConflictDetector
+import atom.automation.rule.Rule
+import atom.automation.rule.Trigger
 import atom.automation.rule.Triggers
 import atom.automation.rule.describe
 import atom.automation.schedule.Planner
@@ -34,12 +36,25 @@ private class SimpleTool(
     parameters: JsonObject,
     override val risk: Risk,
     private val approval: (suspend (JsonObject) -> String?)? = null,
+    /** An error for the model instead of asking the user, when the call cannot work; see [Tool.refuseBeforeApproval]. */
+    private val refusal: (suspend (JsonObject) -> String?)? = null,
     /** Runs with the call's [ToolContext] as receiver (for the run's limits). */
     private val body: suspend ToolContext.(JsonObject) -> ToolResult,
 ) : Tool {
     override val spec = ToolSpec(name, description, parameters)
     override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult =
         runCatching { ctx.body(args) }.getOrElse { ToolResult.error(it.message ?: it::class.simpleName ?: "error") }
+
+    override suspend fun refuseBeforeApproval(args: JsonObject): String? {
+        val check = refusal ?: return null
+        return try {
+            check(args)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     override suspend fun approvalText(args: JsonObject): String? {
         val text = approval ?: return null
@@ -68,6 +83,9 @@ private class CompileCache {
     }
 
     @Synchronized
+    fun peek(sentence: String): CompileResult? = result.takeIf { this.sentence == sentence }
+
+    @Synchronized
     fun take(sentence: String): CompileResult? {
         val hit = result.takeIf { this.sentence == sentence }
         this.sentence = null
@@ -78,6 +96,16 @@ private class CompileCache {
 
 /** Chat tools for creating and managing scheduled tasks and automations. */
 internal object AutomationTools {
+    /**
+     * Added to what the model reads after saving, so its answer tells the user what they can do in plain words. Ids
+     * and tool names are for the model only; a small model otherwise lists commands like "scheduled_task_manage id=…"
+     * for the user to type.
+     */
+    const val MANAGE_HINT_TASK = "Tell the user in plain words: they can pause, change or delete it under Scheduled Tasks " +
+        "in the menu, or just ask you. Never show the id or a tool name to the user."
+    const val MANAGE_HINT_RULE = "Tell the user in plain words: they can turn it off, change or delete it under Automations, " +
+        "or just ask you. Never show the id or a tool name to the user."
+
     fun all(rt: AutomationRuntime): List<Tool> {
         val compiled = CompileCache()
         return tools(rt, compiled)
@@ -117,7 +145,10 @@ internal object AutomationTools {
             )
             rt.tasks.save(task)
             val saved = rt.state.task(task.id)!!
-            ToolResult.ok("Created \"${saved.name}\" (${ScheduleText.describe(saved.schedule)}), id ${saved.id}. Next run: ${next(saved)}.")
+            ToolResult.ok(
+                "Created \"${saved.name}\" (${ScheduleText.describe(saved.schedule)}), id ${saved.id}. Next run: ${next(saved)}.\n" +
+                    MANAGE_HINT_TASK,
+            )
         },
         SimpleTool("scheduled_task_list", "List scheduled tasks with id, schedule, status and next run.", schema(), Risk.Read) {
             val tasks = rt.state.value.tasks
@@ -169,28 +200,32 @@ internal object AutomationTools {
             "automation_create",
             "Create an event-driven automation from one plain sentence, e.g. 'When I plug in the charger after 11 PM, " +
                 "turn on Do Not Disturb'. It is compiled once into a trigger, conditions and steps; no model runs at event " +
-                "time unless a step asks for it. Returns the compiled rule.",
+                "time unless a step asks for it. Returns the compiled rule. For a reminder or a job at a time or on a repeat with " +
+                "no event (\"remind me at 9:00\", \"every morning summarise my mail\"), use scheduled_task_create instead.",
             schema {
                 string("sentence", "The automation in the user's words", required = true)
                 boolean("enabled", "Switch it on right away (default true)")
             },
             Risk.Sensitive,
-            approval = { a ->
+            // Compiled before the approval: a sentence that does not compile goes straight back to the model with
+            // what to do instead, so the user is never asked to approve something that cannot be saved.
+            refusal = { a ->
                 val sentence = a.string("sentence")
                 val result = Automations.compiler.compile(sentence)
                 compiled.put(sentence, result)
+                if (result.ok) result.rule?.let { scheduledTaskInstead(it, sentence) } else notCompiled(result)
+            },
+            approval = { a ->
+                val sentence = a.string("sentence")
+                val result = compiled.peek(sentence) ?: Automations.compiler.compile(sentence).also { compiled.put(sentence, it) }
                 approvalPreview(result)
             },
         ) { a ->
             val sentence = a.string("sentence")
             val result = compiled.take(sentence) ?: Automations.compiler.compile(sentence)
             val rule = result.rule
-            if (rule == null || !result.ok) {
-                return@SimpleTool ToolResult.error(
-                    "Could not build a valid automation: " + result.errors.joinToString("; ") +
-                        ". The user can create and fix it in Settings > Automations.",
-                )
-            }
+            if (rule == null || !result.ok) return@SimpleTool ToolResult.error(notCompiled(result))
+            scheduledTaskInstead(rule, sentence)?.let { return@SimpleTool ToolResult.error(it) }
             val saved = rt.rules.save(rule.copy(enabled = a.optBoolean("enabled") ?: true))
             val conflicts = ConflictDetector.conflictsFor(saved.id, rt.conflicts())
             ToolResult.ok(buildString {
@@ -202,6 +237,7 @@ internal object AutomationTools {
                 append("Battery: ${BatteryEstimator.estimate(saved).level.label}\n")
                 if (result.warnings.isNotEmpty()) append("Notes: ${result.warnings.joinToString("; ")}\n")
                 conflicts.forEach { c -> append("Conflict: ${c.message { id -> rt.state.rule(id)?.name ?: id }}\n") }
+                append(MANAGE_HINT_RULE)
             }.trim())
         },
         SimpleTool("automation_list", "List automations with id, trigger, steps and on/off state.", schema(), Risk.Read) {
@@ -237,6 +273,54 @@ internal object AutomationTools {
             ToolResult.ok("Deleted \"${rule.name}\".")
         },
     )
+
+    /**
+     * What the model gets when an automation sentence does not compile: the problem, then what to call instead. A
+     * plain reminder or repeating job at a time is a scheduled task; anything else needs an event to start it.
+     */
+    internal fun notCompiled(result: CompileResult): String =
+        "Could not build an automation from that sentence (${result.errors.joinToString("; ").ifBlank { "unknown error" }}). " +
+            "Nothing was saved and the user was not asked. " +
+            "For a reminder or a task at a time or on a repeat (\"at 9:00 remind me to drink water\", \"every morning at 8\"), " +
+            "call scheduled_task_create instead, with schedule set to the time (e.g. \"daily 09:00\", \"at 18:00\") and " +
+            "prompt set to what to do (e.g. \"Remind me to drink water\"). " +
+            "Otherwise call automation_create again with the sentence as \"When <event>, <action>\", e.g. " +
+            "\"When I plug in the charger, turn on Do Not Disturb\"."
+
+    /**
+     * A rule that is only a reminder at a time (a time trigger, no conditions, and only notify or "Ask ATOM" steps)
+     * is a scheduled task: it shows in the user's scheduled tasks, honours quiet hours and reports each run. Returns
+     * the error for the model, with the exact scheduled_task_create arguments to copy, or null for a real automation
+     * (timed rules with direct device steps still save: they run without the model).
+     */
+    internal fun scheduledTaskInstead(rule: Rule, sentence: String): String? {
+        val trigger = rule.trigger as? Trigger.Time ?: return null
+        if (rule.conditions.isNotEmpty()) return null
+        if (rule.actions.isEmpty() || !rule.actions.all { it is Action.Notify || it is Action.Agent }) return null
+        val schedule = if (rule.once) trigger.schedule.replace(Regex("^daily\\s+"), "at ") else trigger.schedule
+        val args = kotlinx.serialization.json.buildJsonObject {
+            put("name", kotlinx.serialization.json.JsonPrimitive(rule.name.ifBlank { "Reminder" }))
+            put("schedule", kotlinx.serialization.json.JsonPrimitive(schedule))
+            put("prompt", kotlinx.serialization.json.JsonPrimitive(reminderPrompt(rule, sentence)))
+        }
+        return "This is a reminder at a time, so it is a scheduled task, not an automation. Nothing was saved and the " +
+            "user was not asked. Call scheduled_task_create now with these arguments: $args"
+    }
+
+    /** What a scheduled reminder should do: the user's own "remind me ..." words when there are some, else the steps. */
+    internal fun reminderPrompt(rule: Rule, sentence: String): String {
+        Regex("\\bremind me\\b[^.!?\\n]*", RegexOption.IGNORE_CASE).find(sentence)?.value?.trim()?.trimEnd(',', ';')
+            ?.takeIf { it.length > "remind me".length + 2 }
+            ?.let { return it.replaceFirstChar { c -> c.uppercase() } }
+        val steps = rule.actions.mapNotNull {
+            when (it) {
+                is Action.Agent -> it.prompt.trim().takeIf(String::isNotEmpty)
+                is Action.Notify -> "Remind me: " + listOf(it.title, it.text).filter { s -> s.isNotBlank() && s != "ATOM" }.joinToString(" - ").ifBlank { rule.name }
+                else -> null
+            }
+        }
+        return steps.joinToString("; then ").ifBlank { sentence.trim().ifBlank { rule.name } }
+    }
 
     /**
      * What the approval for automation_create shows: the compiled trigger, conditions and steps, with the

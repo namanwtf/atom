@@ -256,33 +256,60 @@ def answer(run):
 
 
 class Pace:
-    """How much slower than usual this machine runs the model, from the prompt speed each scenario measured. The same
-    runner type can be three times slower from one job to the next; a fixed time limit then fails scenarios for the
-    machine's sake. Model waits are multiplied by [factor] (1 on a usual machine, at most [MAX]); device waits are not."""
+    """How much slower than usual this machine runs the model, from the speed each scenario measured. The same runner
+    type can be three times slower from one job to the next; a fixed time limit then fails scenarios for the machine's
+    sake. Both speeds count: reading the prompt (prefill) and writing the reply (generation), whichever is further
+    below usual. Model waits are multiplied by [factor] (1 on a usual machine, at most [MAX]; never below the written
+    limit); device waits are not. A longer wait never runs past [hard_end], so the job ends inside its own limit."""
 
     REF = 20.0  # prompt tokens per second a usual CI machine reaches during scenarios
-    MAX = 2.0
+    REF_GEN = 3.0  # generated tokens per second on a usual CI machine
+    MAX = 2.5
     MIN_TOKENS = 300  # a scenario that read fewer prompt tokens says little about the speed
+    MIN_GEN_TOKENS = 20  # nor one that wrote fewer tokens
 
     def __init__(self):
         self.samples = []
+        self.gen_samples = []
         self.factor = 1.0
+        self.hard_end = None  # time.time() after which no wait is lengthened
+        self.logged = None
+
+    @staticmethod
+    def _rate(before, after, tokens_key, seconds_key, least):
+        tokens = after[tokens_key] - before[tokens_key]
+        seconds = after[seconds_key] - before[seconds_key]
+        return tokens / seconds if tokens >= least and seconds > 0 else None
 
     def observe(self, before, after):
         if not before or not after:
             return
-        tokens = after["prompt_tokens_total"] - before["prompt_tokens_total"]
-        seconds = after["prompt_seconds_total"] - before["prompt_seconds_total"]
-        if tokens < self.MIN_TOKENS or seconds <= 0:
-            return
-        self.samples.append(tokens / seconds)
+        prompt = self._rate(before, after, "prompt_tokens_total", "prompt_seconds_total", self.MIN_TOKENS)
+        gen = self._rate(before, after, "tokens_predicted_total", "tokens_predicted_seconds_total", self.MIN_GEN_TOKENS)
+        if prompt:
+            self.samples.append(prompt)
+        if gen:
+            self.gen_samples.append(gen)
         # The slowest of the last three: one quick reading (the warm-up reads a long cached prompt fast) must not
         # take back the time a slow machine needs.
-        slowest = min(self.samples[-3:])
-        self.factor = min(self.MAX, max(1.0, self.REF / slowest))
+        need = [1.0]
+        if self.samples:
+            need.append(self.REF / min(self.samples[-3:]))
+        if self.gen_samples:
+            need.append(self.REF_GEN / min(self.gen_samples[-3:]))
+        self.factor = min(self.MAX, max(need))
+        if self.logged is None or abs(self.factor - self.logged) >= 0.1:
+            self.logged = self.factor
+            p = f"{min(self.samples[-3:]):.0f}" if self.samples else "?"
+            g = f"{min(self.gen_samples[-3:]):.1f}" if self.gen_samples else "?"
+            log(f"machine speed: prefill {p} tok/s (usual {self.REF:.0f}), gen {g} tok/s (usual {self.REF_GEN:.0f}); "
+                f"model time limits x{self.factor:.1f}")
 
     def scale(self, seconds):
-        return int(seconds * self.factor)
+        longer = int(seconds * self.factor)
+        if self.hard_end is not None and longer > seconds:
+            longer = min(longer, max(seconds, int(self.hard_end - time.time())))
+        return longer
 
 
 PACE = Pace()
@@ -659,10 +686,19 @@ def s_notification(res):
     """d. Context: read the last notification."""
     post_notification("-S bigtext -t 'Dinner' tag1 'Pizza at 8'")
     time.sleep(3)
+    # What the shade holds, so a wrong answer can be told from a notification that never posted.
+    shade = sh("dumpsys notification --noredact | grep -E 'android\\.(title|text)=' | head -8")
+    log(f"  shade: {' | '.join(l.strip() for l in shade.splitlines())[:300]}")
     run = agent_task(res, "What was my last notification about?", 480)
+    # Which apps posted what is showing (newest system notices such as "keyboard configured" included), after the run.
+    recs = sh("dumpsys notification --noredact | grep -oE 'NotificationRecord\\([^)]*pkg=[^ ]+[^)]*' | head -10")
+    log(f"  posted by: {' | '.join(re.sub(r'NotificationRecord[(]0x[0-9a-f]+: ', '', l.strip())[:90] for l in recs.splitlines())[:900]}")
     if run is None:
         return
     n = names(run)
+    for c in run.get("toolCalls", []):
+        if c.get("name") in ("notifications_current", "notification_history"):
+            log(f"  {c['name']} result: {(c.get('result') or '')[:200]!r}")
     res.check(any(x in n for x in ("notifications_current", "notification_history")), "notification tool called")
     res.check(re.search(r"pizza|dinner", answer(run), re.I) is not None, "answer mentions Pizza or Dinner")
 
@@ -2725,6 +2761,10 @@ def s_queue_message(res):
     tap_bounds(q)
     time.sleep(2)
     shot(f"e2e_{res.key}_queued")
+    # The composer's keyboard is left up otherwise, over whatever the next scenario opens.
+    if keyboard_shown():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     shown = on_screen()
     res.check(any(s == text for s in shown), f"the queue shows the whole message ({[s for s in shown if 'QUEUED' in s or len(s) < 3][:4]})")
 
@@ -2741,6 +2781,12 @@ def s_queue_message(res):
         time.sleep(POLL_S)
     if not res.check(first is None or not first["active"], "the first task ended (the model finished its waits)"):
         log(f"  first task still running: {(first or {}).get('phase')} tools {names(first or {})[:12]}")
+        # What the model said between its steps, to tell a send-back from the model wandering off.
+        for m in (first or {}).get("messages", []):
+            if m.get("role") == "Assistant" and (m.get("text") or "").strip():
+                log(f"    model said{' (hidden)' if m.get('hidden') else ''}: {m['text'].strip()[:200]!r}")
+            elif m.get("role") == "User" and m.get("hidden"):
+                log(f"    ATOM's note to the model: {(m.get('text') or '').strip()[:200]!r}")
         return
     second = None
     while time.time() < end:
@@ -2876,12 +2922,22 @@ def s_character_chat(res):
         return
     tap_bounds(found)
     time.sleep(4)
+    # A keyboard left up by an earlier scenario covers Start chat, and a tap there lands on a key.
+    if keyboard_shown():
+        res.notes.append("a keyboard was up over the character's page")
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     for _ in range(3):
         if find("^Start chat$"):
             break
         sh("input swipe 540 1800 540 700 300")
         time.sleep(1)
     if not res.check(tap("^Start chat$", wait=5), "Start chat tapped"):
+        return
+    if find("^Character details$"):
+        # The tap did not open the chat (something covered the button): say so, rather than "no composer".
+        shot(f"e2e_{res.key}_still_details")
+        res.check(False, "Start chat opened the chat (still on Character details)")
         return
     shown = on_screen()
     shot(f"e2e_{res.key}_greeting")
@@ -3015,8 +3071,9 @@ def s_stop_summary(res):
         "Check the device status, then list my installed apps, then read the screen, then write a long, detailed "
         "report about all of it."
     )
-    # Stop once a step has finished, so there is something to sum up.
-    stepped = lambda r: any(c.get("result") is not None for c in r.get("toolCalls", []))
+    # Stop once a step of the model's own has finished, so there is something to sum up. The tool group ATOM loads up
+    # front (enable_tools, before the model's first reply) is not one: stopped right after it, there is nothing to say.
+    stepped = lambda r: any(c.get("result") is not None and c.get("name") != "enable_tools" for c in r.get("toolCalls", []))
     run = w.wait(480, res.key, until=stepped)
     if run is not None and run["active"] and not stepped(run):
         # Nothing to sum up: the model made no step in the time (seen with the small test model writing for 8 minutes).
@@ -3395,7 +3452,23 @@ def s_today_apps(res):
             offer = find("^Tell me what needs me today$")
         if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
             return
-        tap_bounds(offer)
+        # A tap that lands while the list is still settling after the swipes only stops the scroll (Android's rule),
+        # and on a slow emulator that is most taps. Let it settle, find the row again, tap, and check it took.
+        turned_on = False
+        for attempt in range(4):
+            time.sleep(2)
+            offer = find("^Tell me what needs me today$")
+            if offer is None:
+                turned_on = True
+                break
+            tap_bounds(offer)
+            time.sleep(3)
+            if find("^Tell me what needs me today$") is None:
+                turned_on = True
+                res.notes.append(f"story turned on with tap {attempt + 1}")
+                break
+        if not res.check(turned_on, "tapping the offer turns the story on"):
+            return
         story = ""
         end = time.time() + PACE.scale(420)
         while time.time() < end:
@@ -4348,6 +4421,9 @@ def main():
     # still come out; without it the job's own limit would end it with nothing reported.
     budget_s = float(os.environ.get("E2E_BUDGET_MIN", "0") or 0) * 60
     began = time.time()
+    # The job's own limit (timeout-minutes) leaves room for one scenario past the budget: a lengthened wait stops there.
+    if budget_s:
+        PACE.hard_end = began + budget_s + float(os.environ.get("E2E_GRACE_MIN", "30") or 30) * 60
     for key, title, fn, *flags in pool:
         if key not in mine or (only and key not in only and key != "0"):
             continue

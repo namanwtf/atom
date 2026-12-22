@@ -1,3 +1,71 @@
+# ATOM 4.0.35 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.35 brings
+
+- **No made-up answers.** Asked about the phone (notifications, battery, alarms, recent apps), ATOM reads it itself
+  when the AI did not, and answers "what was my last notification" straight from what it read. An answer with
+  placeholder text ("[App Name]"), a quote that appears in nothing ATOM read, a tool call written out as text, or a
+  "done" for a timer, alarm, message, call or event that no tool did, is sent back once. Claimed again, it is
+  replaced by a plain "I didn't manage to …". A timer or alarm the user's own words give plainly ("5-minute timer",
+  "alarm at 7:30") is set by ATOM itself, as a visible step.
+- **The last notification is a real one.** Android's own, ongoing ones (keyboard, USB, charging), ATOM's own and group
+  summaries come after the real ones.
+- **Reminders at a time.** An automation sentence that is only a reminder at a time is turned back, before any
+  approval, with the exact scheduled-task arguments; a sentence that does not compile no longer asks for approval
+  first; a stated time is never delayed until charging.
+- **No loops.** The same call with the same result three times is not run a fourth time; made again after that note,
+  the run ends with what was tried. A looping answer is stopped after its first round, and "Would you like me to
+  proceed?" for something the user asked is sent back (paying, deleting and passwords still ask).
+- **The next message stays the user's.** While a task runs, ATOM's own chat field reads to the AI as "your next message
+  is queued", and taps or typing in ATOM itself are refused unless the request is about ATOM.
+- **Plain words after saving.** Saved tasks and automations say where to change them; raw commands are dropped from
+  answers.
+- **Phone tests.** The test AI answers greedily with a fixed seed, so a test takes the same path every run; time limits
+  follow how fast the test machine reads and writes (up to 2.5 times); zu and zn test faults fixed.
+- **The keyboard closes when you leave the chat** for another screen, so it never covers that screen's buttons.
+- **README** updated for 4.0.35.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | every commit; final code 1b6fab2 13:16 to 13:25 UTC | passed |
+| Full phone tests, before today's later fixes | 5c28ab1, 00:53 to 02:57 UTC | 61 of 66 passed, 1 skipped |
+| Full phone tests, two rounds of fixes | 5cfee52, 04:48 to 06:05 UTC; 1dba5b7, 09:29 to 11:24 UTC | 60 and 61 passed; every new failure fixed and passed on its own |
+| Full phone tests, final code | 1b6fab2, 3 test phones, 13:57 to 15:44 UTC | 62 of 66 passed, 1 skipped (a, the Linux terminal, as in every run); 3 failed, below |
+| Rerun of the 3 | 1b6fab2, 16:10 to 16:31 UTC | zh passed in 476 s, zq in 115 s; zk failed again, below |
+| zk fix and rerun | c1d66a9, CI 16:52 to 17:02 UTC; phone tests 16:52 to 17:42 UTC | passed: d 84 s, x 387 s, zh 933 s, zk 678 s, zn 109 s |
+
+The 3 failures were all on one test phone, the slowest of the day (the AI read 5 to 6 words a second, a quarter of the
+usual):
+
+- **zh** (a message typed while a task runs waits its turn): the slow phone dropped letters while the test typed
+  ("QUUED" for "QUEUED") three times, so the test never got its message in. Passed twice on this code earlier
+  (1097 s and 452 s).
+- **zk** (Lumen chat): a real fault, fixed. zh leaves the keyboard open, and ATOM kept it up on the character page,
+  where it covered "Start chat". The keyboard now closes when you leave the chat for another screen (2e24060), and the
+  tests close it too (c1d66a9). zk passed in 678 s afterwards.
+- **zq** (the call screen): ran out of time at 750 s on the slowest machine. Failed the same way in earlier releases on
+  slow phones.
+
+zo (text a number, optional) passed this time.
+
+## What was not tested, and what an emulator cannot tell
+
+- **ATOM with Engram installed.** Engram does not offer its memory calls yet; a phone test with both apps comes when
+  it does.
+- **Cloud models and Live**, **real phones** and **the pack updating itself** (release builds only), as before.
+
+## Verdict
+
+Every failure in the final runs is explained: zh and zq by the slowest test machine of the day (both passed on
+rerun), and zk by a real keyboard fault that is now fixed and passed. No known failure is left.
+
+Result: ready
+
 # ATOM 4.0.34 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

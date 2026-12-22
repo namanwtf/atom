@@ -17,6 +17,7 @@ import atom.device.Accessibility
 import atom.device.AtomAccessibilityService
 import atom.device.apps.AppRules
 import atom.device.screen.Box
+import atom.device.screen.OwnScreen
 import atom.device.screen.ScreenText
 import atom.device.screen.Screenshots
 import atom.device.screen.SensitiveTaps
@@ -159,6 +160,7 @@ internal class UiTools(private val context: Context) {
         // A plain tap that would pay, delete or post publicly asks the user first, in code (see SensitiveTaps).
         guard = if (long) null else ::sensitiveTap,
     ) { args, _ ->
+        ownApp()?.let { return@SimpleTool it }
         val id = args.optString("id")
         val areaText = args.optString("area")?.takeIf { id == null && it.isNotBlank() }
         val area = areaText?.let { TapArea.parse(it) ?: throw ToolArgumentException("area must be \"left,top,right,bottom\" in pixels.") }
@@ -226,6 +228,7 @@ internal class UiTools(private val context: Context) {
         },
         usesPhoneUi = true,
     ) { args, _ ->
+        ownApp()?.let { return@SimpleTool it }
         val raw = args.string("text")
         val text = OneTimeCodes.fill(raw)
         val passwordOk = mayTypePassword(raw)
@@ -240,6 +243,16 @@ internal class UiTools(private val context: Context) {
             )
             UiController.outcome(svc, OneTimeCodes.hide(typed.summary), verified = typed.verified)
         }
+    }
+
+    /**
+     * A tap or typing in ATOM's own app during a task is refused ([OwnScreen.refusal]): the text there is the user's
+     * next message, queued for after this task. Allowed when the user's request is about ATOM, and outside a task.
+     */
+    private suspend fun ownApp(): ToolResult? {
+        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
+        val front = Accessibility.foregroundPackage() ?: UiController.lastAppPackage()
+        return OwnScreen.refusal(front, context.packageName, words)?.let { ToolResult.error(it) }
     }
 
     /**
@@ -263,6 +276,7 @@ internal class UiTools(private val context: Context) {
         },
         usesPhoneUi = true,
     ) { args, _ ->
+        ownApp()?.let { return@SimpleTool it }
         // Text the model gives is checked. Without text the clipboard is checked too: the model can fill it itself
         // (set_clipboard), so it may go into a password field only when the user wrote it; unreadable means no.
         val given = args.optString("text")

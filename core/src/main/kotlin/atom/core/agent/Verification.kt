@@ -52,6 +52,8 @@ class ActionLedger {
         if (tool == null || tool.risk == Risk.Read) return
         val key = name + ":" + arguments.filterNot(Char::isWhitespace)
         if (result.isError && result.outcome == null) {
+            // Refused before it ran (a tap in ATOM's own chat during a task): nothing happened, so nothing to confirm.
+            if (result.text.startsWith(Verification.OWN_SCREEN_NOTE)) return
             // Only screen actions: an error elsewhere (a shell command, a web call) says nothing about the phone.
             if (tool.usesPhoneUi) steps += Step(name, Verification.errorLabel(result, name), ActionOutcome.Failed, error = true, key = key)
             return
@@ -142,6 +144,10 @@ object Verification {
         val clean = first.replace(ELEMENT_ID, "").replace(Regex("\\s+,"), ",").replace(Regex("\\s{2,}"), " ").trim()
         return (clean.ifBlank { tool }).let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1) + "…" else it }
     }
+
+    /** The refusal a tap or typing in ATOM's own app gets during a task. Nothing ran, so it is not a failed step. */
+    const val OWN_SCREEN_NOTE = "This is ATOM's own screen. Text there is the user's next message and runs after this " +
+        "task; finish the current task."
 
     /** "tap did not work (Unknown element id 'x')": a screen action that failed with an error. */
     fun errorLabel(result: ToolResult, tool: String): String {

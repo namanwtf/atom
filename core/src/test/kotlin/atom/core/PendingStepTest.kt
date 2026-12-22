@@ -52,6 +52,58 @@ class PendingStepTest {
         ).forEach { assertFalse(PendingStep.announced(it), it) }
     }
 
+    @Test
+    fun askingWhetherToGoAheadIsSeen() {
+        listOf(
+            // The phone test model, asked "Every day at 9am remind me to drink water."
+            "I will create an automation to remind you to drink water at 9:00 AM every day. \n\nI will use the " +
+                "`automation_create` function to set this up. \n\nWould you like me to proceed with creating the automation? " +
+                "If so, I will set it up now.",
+            "Shall I go ahead?",
+            "Do you want me to do it now?",
+            "I can turn on Wi-Fi for you. Should I proceed?",
+        ).forEach { assertTrue(PendingStep.askedToProceed(it), it) }
+        listOf(
+            "Should I call or text?",
+            "Would you like me to read it aloud?",
+            "Done. Want anything else?",
+            "Which Sam do you mean, Sam Lee or Sam Park?",
+            // ATOM asks before these itself.
+            "The order is in the cart. Shall I go ahead with the payment?",
+            "Should I proceed and delete all 40 photos?",
+            "",
+        ).forEach { assertFalse(PendingStep.askedToProceed(it), it) }
+    }
+
+    @Test
+    fun aRunThatAsksWhetherToGoAheadIsSentBackToDoIt() = runTest {
+        val taps = Taps()
+        val engine = ScriptedEngine(
+            listOf(
+                say("I can turn on Wi-Fi for you. Should I proceed?"),
+                listOf(LlmEvent.ToolCallReady(ToolCall("c1", "tap", """{"id":"Wi-Fi"}""")), LlmEvent.Finished(FinishReason.ToolCalls)),
+                say("Wi-Fi is on."),
+            ),
+        )
+        val events = Agent(engine, ToolRegistry(listOf(taps)), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("turn on wifi")), FixedContext()).toList()
+        assertEquals(1, taps.done.size)
+        assertTrue(PendingStep.PROCEED_NOTE in engine.requests[1].messages.last().text)
+        assertEquals("Wi-Fi is on.", events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
+    @Test
+    fun askingAgainAfterAFailedToolIsSentBackOnceMore() = runTest {
+        val taps = Taps()
+        val tap = listOf(LlmEvent.ToolCallReady(ToolCall("c1", "tap", """{"id":"Save"}""")), LlmEvent.Finished(FinishReason.ToolCalls))
+        val tap2 = listOf(LlmEvent.ToolCallReady(ToolCall("c2", "tap", """{"id":"Save"}""")), LlmEvent.Finished(FinishReason.ToolCalls))
+        val engine = ScriptedEngine(listOf(say("Shall I go ahead?"), tap, say("That did not work. Should I proceed?"), tap2, say("Saved.")))
+        val events = Agent(engine, ToolRegistry(listOf(taps)), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("save it")), FixedContext()).toList()
+        assertEquals(2, taps.done.size)
+        assertEquals("Saved.", events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
     private class Taps : Tool {
         val done = ArrayList<String>()
         override val spec = ToolSpec("tap", "Taps.", schema { string("id", "i") })

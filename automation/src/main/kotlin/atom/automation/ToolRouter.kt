@@ -134,6 +134,15 @@ object ToolRouter {
                 "make an? (?:phone )?call", "video call",
             ),
         )
+        // What the phone itself holds about calls and alerts ("what did I miss?", "my last call"): read by a tool, so
+        // the group is loaded up front instead of leaving a small model to guess (it made up a notification once).
+        addAll(
+            rules(
+                "messages", STRONG,
+                "(?:last|latest|recent|missed) (?:phone )?calls?", "what did i miss", "anything new on my phone",
+                "(?:any|new|unread) (?:alerts?|pings?)",
+            ),
+        )
         addAll(rules("messages", 1, "codes?"))
         addAll(
             rules(
@@ -180,6 +189,14 @@ object ToolRouter {
                 "steps", "storage", "speicherplatz",
             ),
         )
+        // Recently used apps (app_usage): "which apps did I use today?", "my recent apps".
+        addAll(
+            rules(
+                "personal", STRONG,
+                "recent(?:ly used)? apps?", "(?:which|what) apps? (?:did|have) i (?:use|used|open|opened)",
+                "apps? i (?:used|opened|was using)", "last (?:used )?app",
+            ),
+        )
         addAll(rules("personal", 2, "photos?", "pictures?", "gallery", "fotos?", "location"))
         addAll(
             rules(
@@ -189,6 +206,7 @@ object ToolRouter {
                 "next song", "skip (?:the )?song",
                 "play (?!(?:a |an |the |this |that )?(?:game|video|chess|quiz|role)(?![\\w'-]))(?:some )?[\\w'-]+", "put on (?:some )?[\\w'-]+",
                 "listen to", "(?:songs?|music|playlist|podcast) (?:by|from|of)",
+                "now playing", "what(?:'s| is) playing", "how much charge", "phone status", "device status",
             ),
         )
         addAll(rules("phone", 1, "copy", "paste", "pause"))

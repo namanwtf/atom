@@ -34,6 +34,27 @@ object PendingStep {
         RegexOption.IGNORE_CASE,
     )
 
+    /**
+     * Asking leave for what the user already asked: "Would you like me to proceed with creating the automation?",
+     * "Shall I go ahead?", "If so, I will set it up now."
+     */
+    private val PROCEED = Regex(
+        """\b(?:would you like me to|do you want me to|shall I|should I)\s+(?:now\s+)?""" +
+            """(?:proceed|go ahead|continue|do (?:it|that|this)|set (?:it|this|that) up|create (?:it|this|that))\b|""" +
+            """\bif (?:so|yes|you agree|you confirm),?\s+I(?:'ll| will)\s+(?:now\s+)?(?:proceed|go ahead|set (?:it|this|that) up|do (?:it|that|this)|create (?:it|this|that))\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * True when one of the last two sentences of [answer] asks whether to go ahead with the request. Steps that need
+     * the user (a payment, a deletion, a password...) are left alone: ATOM asks before those itself.
+     */
+    fun askedToProceed(answer: String): Boolean {
+        val sentences = answer.trim().takeLast(MAX_TAIL).split(SENTENCE_END).filter { it.isNotBlank() }
+        val tail = sentences.takeLast(2)
+        return tail.any { PROCEED.containsMatchIn(it) } && tail.none { USERS_OWN.containsMatchIn(it) }
+    }
+
     /** True when one of the last two sentences of [answer] announces a phone step still to be taken. */
     fun announced(answer: String): Boolean {
         val sentences = answer.trim().takeLast(MAX_TAIL).split(SENTENCE_END).filter { it.isNotBlank() }
@@ -53,6 +74,11 @@ object PendingStep {
         "Your reply asks the user to do a step on the phone that you can do yourself. If the request is not done yet, " +
             "do that step now with a tool call (read_screen gives the ids), then carry on until it is done. Leave a step " +
             "to the user only when it needs them: a password, a payment or a permission prompt."
+
+    const val PROCEED_NOTE =
+        "The user already asked for this, so do not ask whether to go ahead: do it now with the tool call. ATOM asks " +
+            "the user itself before anything risky. If something the request needs is missing (who, what or when), ask " +
+            "only for that."
 
     const val NOTE =
         "Your reply says what you will do next, but you stopped without doing it. If the request is not done yet, take " +

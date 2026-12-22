@@ -26,7 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import atom.app.data.AppSettings
@@ -114,6 +116,17 @@ fun AtomRoot(settings: AppSettings) {
     }
     fun pop() {
         if (stack.size > 1) stack = stack.dropLast(1)
+    }
+
+    // The keyboard open for the chat's composer does not stay up over the next screen, where it would cover its
+    // buttons (a character's Start chat, a settings switch). None of those screens opens a field on its own.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    LaunchedEffect(current) {
+        if (current != Routes.CHAT) {
+            focus.clearFocus(force = true)
+            keyboard?.hide()
+        }
     }
 
     val canPop = stack.size > 1

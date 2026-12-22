@@ -170,13 +170,27 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.34, the current release**
+**4.0.35, the current release**
+
+- **No made-up answers:** when you ask about your phone (notifications, battery, alarms, recent apps), ATOM reads it for real. If an answer shows placeholder text, quotes something that was never read, or says "done" when nothing was done, ATOM sends it back to really do it, and tells you plainly when it could not.
+- **Your last notification is a real one:** Android's own and ongoing notices (keyboard, USB, charging) no longer count as "your last notification".
+- **Timers and alarms always get set:** "a 5-minute timer" or "alarm at 7:30" is set even when the AI stalls; ATOM sets it itself from your words.
+- **Reminders at a time just work:** "Every day at 9am remind me to drink water" becomes a plain daily reminder, with no approval for an automation that cannot work and no "wait until charging" you never asked for.
+- **No loops:** the same step tried three times with the same result is not tried again; ATOM changes course or tells you what is blocking it.
+- **Your next message stays yours:** what you type while ATOM works waits its turn and is never read or typed into by the running task.
+- **Plain words after saving:** saved reminders and automations come with where to change them, never commands to type.
+- **The keyboard steps aside:** leaving the chat for another screen closes the keyboard, so it never covers that screen's buttons.
+
+<details>
+<summary><b>Earlier: 4.0.34</b></summary>
 
 - **Start in one tap:** a new chat asks first how ATOM should think. "On this phone" gets the offline pack and the right model for your phone, picks it, and shows the progress in the chat; no trip to Settings, and it asks before using more than 200 MB of mobile data. "Online AI" opens the sign-in or key screen.
 - **Plain words:** easy examples to try in an empty chat, plainer names for buttons and settings, and "Permissions & setup" is now "Make ATOM do more", an optional list. Expert options are still there, one step further in.
 - **Engram feeds ATOM:** with Engram installed, what Engram knows about you goes into ATOM's requests as information, facts you tell ATOM can be kept in Engram, and each finished task is written back so Engram learns what you did.
 - **Engram's nudges, done by ATOM:** Engram can ask ATOM to get something ready ahead of time (a draft wish, a short brief) and to do it when you tap. ATOM sends exactly the text you saw to exactly the person shown without asking again; anything else asks first, and paying always does.
 - **Skills stay in ATOM, with a copy in Engram:** your installed skills and the steps ATOM learned are copied to Engram, and a fresh install offers to restore them in one tap. ATOM's saved facts and reminders move to Engram once, and nothing is deleted from the phone.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.33</b></summary>

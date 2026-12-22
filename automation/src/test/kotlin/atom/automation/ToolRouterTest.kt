@@ -58,6 +58,35 @@ class ToolRouterTest {
     }
 
     @Test
+    fun thePhonesOwnStateLoadsTheToolThatReadsIt() {
+        // A small model left without the reading tool makes the answer up ("[App Name] - Notification Title"): each
+        // of these loads the group with that tool, with one strong match, so small models get it too.
+        val cases = mapOf(
+            "What was my last notification about?" to "messages",
+            "what did I miss?" to "messages",
+            "any unread alerts?" to "messages",
+            "who was my last call from?" to "messages",
+            "show my missed calls" to "messages",
+            "how much battery do I have?" to "phone",
+            "how much charge is left" to "phone",
+            "what's playing right now?" to "phone",
+            "when is my next alarm?" to "clock",
+            "which apps did I use today?" to "personal",
+            "show my recent apps" to "personal",
+            "what was the last app I opened?" to "personal",
+        )
+        for ((r, g) in cases) {
+            assertEquals(g, top(r, minScore = ToolRouter.STRONG), r)
+            assertTrue(g in groups(r, minScore = ToolRouter.STRONG - 1), r)
+        }
+        // The group has the tool that reads it.
+        assertEquals(setOf("messages"), ToolGroups.groupsOf("notifications_current"))
+        assertEquals(setOf("phone"), ToolGroups.groupsOf("device_status"))
+        assertEquals(setOf("clock"), ToolGroups.groupsOf("alarms_and_timers"))
+        assertEquals(setOf("personal"), ToolGroups.groupsOf("app_usage"))
+    }
+
+    @Test
     fun playingMusicLoadsPhone() {
         assertEquals(setOf("phone"), ToolGroups.groupsOf("play_music"))
         for (r in listOf("play Arijit Singh on Spotify", "play some lofi", "put on some jazz", "I want to listen to Coldplay")) {
