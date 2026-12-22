@@ -3422,7 +3422,23 @@ def s_today_apps(res):
             offer = find("^Tell me what needs me today$")
         if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
             return
-        tap_bounds(offer)
+        # A tap that lands while the list is still settling after the swipes only stops the scroll (Android's rule),
+        # and on a slow emulator that is most taps. Let it settle, find the row again, tap, and check it took.
+        turned_on = False
+        for attempt in range(4):
+            time.sleep(2)
+            offer = find("^Tell me what needs me today$")
+            if offer is None:
+                turned_on = True
+                break
+            tap_bounds(offer)
+            time.sleep(3)
+            if find("^Tell me what needs me today$") is None:
+                turned_on = True
+                res.notes.append(f"story turned on with tap {attempt + 1}")
+                break
+        if not res.check(turned_on, "tapping the offer turns the story on"):
+            return
         story = ""
         end = time.time() + PACE.scale(420)
         while time.time() < end:
