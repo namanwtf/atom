@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -689,6 +690,11 @@ class Agent(
             checks.announced = true
             return Finish.Continue(PendingStep.NOTE)
         }
+        // Asked whether to go ahead with what the user asked ("Would you like me to proceed?"): sent back once to do it.
+        if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.askedToProceed(answer)) {
+            checks.announced = true
+            return Finish.Continue(PendingStep.PROCEED_NOTE)
+        }
         // Only a run that was operating the phone: a "how do I…" answer that lists steps for the user is left alone.
         if (canRetry && specs.isNotEmpty() && !checks.announced && checks.ledger.acted && PendingStep.handedOff(answer)) {
             checks.announced = true
@@ -1028,7 +1034,10 @@ class Agent(
                 var finish = FinishReason.Stop
                 var usage: LlmEvent.Usage? = null
                 var suggestions: SearchSuggestions? = null
-                engine.stream(request).collect { event ->
+                // An answer writing the same lines again and again is stopped there and ends like a finished one.
+                val repeats = RepeatedLines()
+                var looping = false
+                engine.stream(request).takeWhile { !looping }.collect { event ->
                     when (event) {
                         is LlmEvent.TextDelta -> {
                             emittedAny = true
@@ -1037,6 +1046,7 @@ class Agent(
                             if (reasoningStart != null && reasoningEnd == null) reasoningEnd = now
                             text.append(event.text)
                             emit(AgentEvent.Text(event.text))
+                            if ('\n' in event.text && repeats.feed(text)) looping = true
                         }
                         is LlmEvent.ReasoningDelta -> {
                             emittedAny = true
@@ -1057,6 +1067,10 @@ class Agent(
                         is LlmEvent.Suggestions -> if (!event.suggestions.isEmpty) suggestions = event.suggestions
                         is LlmEvent.HostedTool -> emit(AgentEvent.HostedTool(event.kind, event.running, event.callId))
                     }
+                }
+                if (looping) {
+                    repeats.cutAt?.let { text.setLength(it) }
+                    finish = FinishReason.Stop
                 }
                 val end = System.nanoTime()
                 val reported = usage
