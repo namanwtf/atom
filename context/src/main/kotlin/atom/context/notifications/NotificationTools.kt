@@ -42,7 +42,7 @@ internal fun isAllAppsFilter(raw: String?): Boolean {
 }
 
 /** Packages of the system itself: "Android System" notices (keyboard configured, USB, charging) and the shade. */
-private val systemPackages = setOf("android", "com.android.systemui", "com.android.shell", "com.android.providers.downloads")
+private val systemPackages = setOf("android", "com.android.systemui", "com.android.providers.downloads")
 
 /** Categories of background notices: a running service, progress, media playback, system and status notices. */
 private val backgroundCategories = setOf("service", "progress", "transport", "sys", "status")

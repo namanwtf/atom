@@ -28,5 +28,8 @@ class BackgroundNoticeTest {
         assertFalse(bg("com.whatsapp", category = "msg"))
         assertFalse(bg("com.google.android.gm"))
         assertFalse(bg("com.example.shop", category = null))
+        // A notice the shell posts (the phone test's "Dinner — Pizza at 8") is a real one; its bug-report progress is not.
+        assertFalse(bg("com.android.shell"))
+        assertTrue(bg("com.android.shell", ongoing = true, category = "progress"))
     }
 }
