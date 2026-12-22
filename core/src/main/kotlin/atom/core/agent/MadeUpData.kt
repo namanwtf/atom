@@ -53,20 +53,36 @@ object MadeUpData {
         BRACKET.containsMatchIn(answer) || SAMPLE.containsMatchIn(answer) || FETCHING.containsMatchIn(answer) ||
             CLAIMS.containsMatchIn(answer)
 
-    /** A tool that reads one kind of phone data, the words that ask for it, and the group that has it. */
-    private class Reader(val words: Regex, val tool: String, val group: String, val what: String)
+    /**
+     * A tool that reads one kind of phone data, the words that ask for it, and the group that has it. [itself]: it
+     * reads everything with no arguments and changes nothing, so ATOM may run it itself for the model.
+     */
+    private class Reader(val words: Regex, val tool: String, val group: String, val what: String, val itself: Boolean = false)
 
     private val READERS = listOf(
-        Reader(Regex("notif|benachrichtigung|notificaci", RegexOption.IGNORE_CASE), "notifications_current", "messages", "notifications (notification_history for older ones)"),
-        Reader(Regex("battery|charg|akku|bater", RegexOption.IGNORE_CASE), "device_status", "phone", "battery and device status"),
-        Reader(Regex("alarm|timer|wecker|réveil", RegexOption.IGNORE_CASE), "alarms_and_timers", "clock", "alarms and timers"),
-        Reader(Regex("recent apps?|apps? (?:i|did i)|app usage|screen time|used apps?", RegexOption.IGNORE_CASE), "app_usage", "personal", "recently used apps"),
+        Reader(Regex("notif|benachrichtigung|notificaci", RegexOption.IGNORE_CASE), "notifications_current", "messages", "notifications (notification_history for older ones)", itself = true),
+        Reader(Regex("battery|charg|akku|bater", RegexOption.IGNORE_CASE), "device_status", "phone", "battery and device status", itself = true),
+        Reader(Regex("alarm|timer|wecker|réveil", RegexOption.IGNORE_CASE), "alarms_and_timers", "clock", "alarms and timers", itself = true),
+        Reader(Regex("recent apps?|apps? (?:i|did i)|app usage|screen time|used apps?", RegexOption.IGNORE_CASE), "app_usage", "personal", "recently used apps", itself = true),
         Reader(Regex("\\b(?:sms|texts?|messages?)\\b", RegexOption.IGNORE_CASE), "sms_search", "messages", "text messages"),
         Reader(Regex("\\bcall(?:s|ed| log)\\b|who called", RegexOption.IGNORE_CASE), "call_log_search", "messages", "calls"),
         Reader(Regex("calendar|meeting|event|appointment|agenda", RegexOption.IGNORE_CASE), "calendar_search", "calendar", "calendar events"),
         Reader(Regex("clipboard", RegexOption.IGNORE_CASE), "get_clipboard", "phone", "the clipboard"),
         Reader(Regex("where am i|location", RegexOption.IGNORE_CASE), "time_and_location", "personal", "the location"),
     )
+
+    /**
+     * The tool ATOM runs itself when the model made data up: the first reader that [request] asks for, reads
+     * everything without arguments and is among [offered]. Null when there is none (the model is only told).
+     */
+    fun readFor(request: String?, offered: Set<String>): String? =
+        READERS.firstOrNull { r -> r.itself && request != null && r.words.containsMatchIn(request) && r.tool in offered }?.tool
+
+    /** The note after ATOM ran [tool] itself: its result is in the conversation, just before this note. */
+    fun readNote(tool: String): String =
+        "You called no tool, so your reply was not from the phone, and it was not shown to the user. ATOM ran $tool " +
+            "for you; its result is just above. Answer the request from that result only, in a sentence or two. Never " +
+            "make data up."
 
     /**
      * The note that sends the model back. It names the tools that read what [request] asks about (all of them when

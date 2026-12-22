@@ -92,6 +92,18 @@ class PendingStepTest {
         assertEquals("Wi-Fi is on.", events.filterIsInstance<AgentEvent.Done>().single().finalText)
     }
 
+    @Test
+    fun askingAgainAfterAFailedToolIsSentBackOnceMore() = runTest {
+        val taps = Taps()
+        val tap = listOf(LlmEvent.ToolCallReady(ToolCall("c1", "tap", """{"id":"Save"}""")), LlmEvent.Finished(FinishReason.ToolCalls))
+        val tap2 = listOf(LlmEvent.ToolCallReady(ToolCall("c2", "tap", """{"id":"Save"}""")), LlmEvent.Finished(FinishReason.ToolCalls))
+        val engine = ScriptedEngine(listOf(say("Shall I go ahead?"), tap, say("That did not work. Should I proceed?"), tap2, say("Saved.")))
+        val events = Agent(engine, ToolRegistry(listOf(taps)), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("save it")), FixedContext()).toList()
+        assertEquals(2, taps.done.size)
+        assertEquals("Saved.", events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
     private class Taps : Tool {
         val done = ArrayList<String>()
         override val spec = ToolSpec("tap", "Taps.", schema { string("id", "i") })

@@ -429,6 +429,7 @@ class Agent(
                     }
                     is Finish.Continue -> {
                         record(state, turn, internal = true)
+                        f.read?.let { readItself(state, it, ctx, control, trust, checks) }
                         append(state, ChatMessage.user(f.note).copy(midTurn = true), MessageInfo(internal = true))
                         continue
                     }
@@ -588,6 +589,32 @@ class Agent(
         append(state, ChatMessage.user(replay.noteAfter(done)).copy(midTurn = true), MessageInfo(internal = true))
     }
 
+    /**
+     * Runs the read-only tool [name] with no arguments for the model, as a step of its own (shown, kept, checked): the
+     * model made the phone's data up instead of reading it ([MadeUpData]).
+     */
+    private suspend fun FlowCollector<AgentEvent>.readItself(
+        state: RunState,
+        name: String,
+        ctx: ToolContext,
+        control: RunControl,
+        trust: RunTrust,
+        checks: Checks,
+    ) {
+        val call = ToolCall(atom.core.llm.ToolCallIds.fresh(state.convo.flatMap { m -> m.toolCalls.map { it.id } }.toSet()), name, "{}")
+        control.checkpoint()
+        append(state, ChatMessage.assistant("", listOf(call)), MessageInfo())
+        emit(AgentEvent.ToolStarted(call))
+        val started = System.nanoTime()
+        val result = execute(call, ctx, control, trust)
+        trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
+        val duration = (System.nanoTime() - started) / 1_000_000
+        emit(AgentEvent.ToolFinished(call, result, duration))
+        checks.ledger.record(call.name, tools[call.name], result, call.argumentsJson)
+        checks.noteStep(call.name, tools[call.name], result, call.argumentsJson)
+        append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive))
+    }
+
     /** Whether step [step] ends with a check-in: every [AgentConfig.checkInEvery] steps, never on the last one. */
     private fun checkInDue(step: Int): Boolean =
         config.checkInEvery > 0 && step % config.checkInEvery == 0 && step < config.maxSteps
@@ -642,6 +669,9 @@ class Agent(
         /** The model was already sent back once for an answer with made-up data ([MadeUpData]). */
         var madeUpNudged = false
 
+        /** Times the model was sent back for asking whether to go ahead ([PendingStep.askedToProceed]). */
+        var proceedAsked = 0
+
         fun noteStep(name: String, tool: Tool?, result: ToolResult, arguments: String) {
             if (name != atom.core.tool.ToolLoadout.LOADER) looked = true
             if (tool == null || tool.risk == Risk.Read) return
@@ -657,8 +687,11 @@ class Agent(
         /** Send the model back to check and retry; [why] says what is unconfirmed. */
         data class Again(val why: String) : Finish
 
-        /** Send the model back with [note] as it stands: its answer only announced the next step. */
-        data class Continue(val note: String) : Finish
+        /**
+         * Send the model back with [note] as it stands: its answer only announced the next step. [read]: a tool that
+         * reads the phone, run first by ATOM itself (with no arguments) so its result is there for the model.
+         */
+        data class Continue(val note: String, val read: String? = null) : Finish
 
         /** The answer to end with (a plain note added when it claims more than was checked) and the verdict. */
         data class Final(val text: String, val verdict: TaskVerdict?) : Finish
@@ -684,15 +717,21 @@ class Agent(
         // No tool ran, yet the answer has template fields or says it fetched the phone's data: sent back once to read it.
         if (canRetry && specs.isNotEmpty() && !checks.looked && !checks.madeUpNudged && MadeUpData.suspect(answer)) {
             checks.madeUpNudged = true
-            return Finish.Continue(MadeUpData.note(checks.request, specs.map { it.name }.toSet()))
+            val offered = specs.map { it.name }.toSet()
+            // A plain read the request asks for ("what was my last notification?"): ATOM runs it, so the data is there.
+            MadeUpData.readFor(checks.request, offered)?.takeIf { tools[it] != null }?.let { tool ->
+                return Finish.Continue(MadeUpData.readNote(tool), read = tool)
+            }
+            return Finish.Continue(MadeUpData.note(checks.request, offered))
         }
         if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.announced(answer)) {
             checks.announced = true
             return Finish.Continue(PendingStep.NOTE)
         }
         // Asked whether to go ahead with what the user asked ("Would you like me to proceed?"): sent back once to do it.
-        if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.askedToProceed(answer)) {
-            checks.announced = true
+        // Twice at most: a tool that failed in between ("try scheduled_task_create instead") can bring the question back.
+        if (canRetry && specs.isNotEmpty() && checks.proceedAsked < MAX_PROCEED_NUDGES && PendingStep.askedToProceed(answer)) {
+            checks.proceedAsked++
             return Finish.Continue(PendingStep.PROCEED_NOTE)
         }
         // Only a run that was operating the phone: a "how do I…" answer that lists steps for the user is left alone.
@@ -1227,6 +1266,9 @@ class Agent(
 
         /** Steps in a row whose only tool call was cut off before the run ends at the output limit. */
         private const val MAX_CUT_CALLS = 2
+
+        /** Times a run is sent back at most for asking whether to go ahead with the request. */
+        private const val MAX_PROCEED_NUDGES = 2
 
         private const val KEEP_RECENT_SHARE = 0.3
 

@@ -97,16 +97,41 @@ class MadeUpDataTest {
     private val read = listOf(LlmEvent.ToolCallReady(ToolCall("c1", "notifications_current", "{}")), LlmEvent.Finished(FinishReason.ToolCalls))
 
     @Test
-    fun theModelIsSentBackOnceToReadThePhone() = runTest {
+    fun atomReadsThePhoneItselfWhenTheModelMadeItUp() = runTest {
         val tool = Notifications()
-        val engine = ScriptedEngine(listOf(say(madeUp), read, say("Your last notification: Dinner, Pizza at 8.")))
+        val engine = ScriptedEngine(listOf(say(madeUp), say("Your last notification: Dinner, Pizza at 8.")))
         val events = Agent(engine, ToolRegistry(listOf(tool)), AgentConfig("m", "system"))
             .run(listOf(ChatMessage.user("What was my last notification about?")), FixedContext()).toList()
         assertEquals(1, tool.runs)
-        val note = engine.requests[1].messages.last().text
-        assertTrue("notifications_current" in note && "Never make data up" in note, note)
+        val sent = engine.requests[1].messages
+        assertTrue(sent.any { m -> m.toolCalls.any { it.name == "notifications_current" } })
+        assertTrue(sent.any { "Pizza at 8" in it.text })
+        assertTrue(MadeUpData.readNote("notifications_current") in sent.last().text)
+        // The read is a step the user sees; the made-up answer is not.
+        assertEquals(1, events.filterIsInstance<AgentEvent.ToolFinished>().count { it.call.name == "notifications_current" })
         val done = events.filterIsInstance<AgentEvent.Done>().single()
         assertEquals("Your last notification: Dinner, Pizza at 8.", done.finalText)
+    }
+
+    @Test
+    fun withoutAPlainReadTheModelIsToldWhichTool() = runTest {
+        // Text messages need a search: the model is told to make it.
+        val tool = Notifications()
+        val engine = ScriptedEngine(listOf(say("Please wait while I gather your texts.\n\n*Fetching messages...*"), read, say("Nothing new.")))
+        Agent(engine, ToolRegistry(listOf(tool)), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("read my latest texts")), FixedContext()).toList()
+        val note = engine.requests[1].messages.last().text
+        assertTrue("sms_search" in note && "Never make data up" in note, note)
+        assertEquals(1, tool.runs)
+    }
+
+    @Test
+    fun aPlainReadIsOnlyForWhatWasAskedAndOffered() {
+        assertEquals("notifications_current", MadeUpData.readFor("What was my last notification about?", setOf("notifications_current")))
+        assertEquals("device_status", MadeUpData.readFor("how much battery do I have?", setOf("device_status")))
+        assertEquals(null, MadeUpData.readFor("What was my last notification about?", setOf("read_screen")))
+        assertEquals(null, MadeUpData.readFor("read my latest texts", setOf("sms_search")))
+        assertEquals(null, MadeUpData.readFor(null, setOf("notifications_current")))
     }
 
     @Test
