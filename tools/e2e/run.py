@@ -449,6 +449,15 @@ def freeze_clock():
         sh(f"date {FIXED_TIME} >/dev/null")
 
 
+def real_clock():
+    """Sets the device clock back to the real time (UTC, as the device runs) for a download from the internet. A
+    secure server staples a fresh proof that its certificate is still good; issued after 09:00 today, that proof is
+    from the future for a phone frozen at 09:00, and Android refuses the connection ("Chain validation failed").
+    Call freeze_clock() after the download."""
+    if FIXED_TIME:
+        sh(f"date {time.strftime('%m%d%H%M%Y.%S', time.gmtime())} >/dev/null")
+
+
 def post_notification(args):
     """`cmd notification post` as the shell user: adb may be root here, and a notification needs a package behind it."""
     post = f"cmd notification post {args}"
@@ -3609,14 +3618,19 @@ def s_app_rules_recents(res):
 def s_picture_text(res):
     """zx. Read text in pictures, no model: switching it on downloads the reading files, a picture with words drawn
     on it is read back on the phone with where the words are, and read_screen with read_text uses it."""
-    log("  " + call("picture_text_on"))
-    st = ""
-    started = time.time()
-    for _ in range(PACE.scale(60)):
-        st = call("picture_text_state")
-        if st in ("Ready", "NeedsPack") or st.startswith("Failed"):
-            break
-        time.sleep(5)
+    real_clock()  # the files come from the internet; see real_clock()
+    log(f"  device clock for the download: {sh('date').strip()}")
+    try:
+        log("  " + call("picture_text_on"))
+        st = ""
+        started = time.time()
+        for _ in range(PACE.scale(60)):
+            st = call("picture_text_state")
+            if st in ("Ready", "NeedsPack") or st.startswith("Failed"):
+                break
+            time.sleep(5)
+    finally:
+        freeze_clock()
     took = int(time.time() - started)
     res.notes.append(f"state after {took}s: {st}")
     if not res.check(st == "Ready", f"switched on: files downloaded and the pack loaded in {took}s ({st})"):
