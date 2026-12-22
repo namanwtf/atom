@@ -2768,6 +2768,12 @@ def s_queue_message(res):
         time.sleep(POLL_S)
     if not res.check(first is None or not first["active"], "the first task ended (the model finished its waits)"):
         log(f"  first task still running: {(first or {}).get('phase')} tools {names(first or {})[:12]}")
+        # What the model said between its steps, to tell a send-back from the model wandering off.
+        for m in (first or {}).get("messages", []):
+            if m.get("role") == "Assistant" and (m.get("text") or "").strip():
+                log(f"    model said{' (hidden)' if m.get('hidden') else ''}: {m['text'].strip()[:200]!r}")
+            elif m.get("role") == "User" and m.get("hidden"):
+                log(f"    ATOM's note to the model: {(m.get('text') or '').strip()[:200]!r}")
         return
     second = None
     while time.time() < end:
@@ -3042,8 +3048,9 @@ def s_stop_summary(res):
         "Check the device status, then list my installed apps, then read the screen, then write a long, detailed "
         "report about all of it."
     )
-    # Stop once a step has finished, so there is something to sum up.
-    stepped = lambda r: any(c.get("result") is not None for c in r.get("toolCalls", []))
+    # Stop once a step of the model's own has finished, so there is something to sum up. The tool group ATOM loads up
+    # front (enable_tools, before the model's first reply) is not one: stopped right after it, there is nothing to say.
+    stepped = lambda r: any(c.get("result") is not None and c.get("name") != "enable_tools" for c in r.get("toolCalls", []))
     run = w.wait(480, res.key, until=stepped)
     if run is not None and run["active"] and not stepped(run):
         # Nothing to sum up: the model made no step in the time (seen with the small test model writing for 8 minutes).
