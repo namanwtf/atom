@@ -262,8 +262,17 @@ internal object EngramBackup {
         val routine = runCatching { json.decodeFromString(LearnedSteps.Routine.serializer(), r.body) }.getOrNull() ?: return null
         if (routine.apps.isEmpty() || routine.steps.isEmpty() || routine.steps.size > MAX_ROUTINE_STEPS) return null
         if ((routine.steps + routine.filled).any { it.length > MAX_STEP_CHARS }) return null
-        return routine.copy(misses = 0)
+        // A copy Engram kept only in part never runs again on its own (LearnedSteps.replayable).
+        return routine.copy(misses = 0, partial = routine.partial || r.partial)
     }
+
+    /**
+     * The names of what came back without some files: skills restored without the files Engram left out for size,
+     * and partial routines. The person is told in plain words.
+     */
+    fun partlyRestored(list: List<Remote>, installed: List<String>, routines: List<Remote>): List<String> =
+        (list.filter { it.origin == "user" && it.partial && it.name in installed } + routines.filter { it.partial })
+            .map { it.name }.distinct()
 
     // --- On the phone ---
 
@@ -411,7 +420,8 @@ internal object EngramBackup {
         }.orEmpty()
         val copies = list.filter { it.origin == "user" }.map { SkillCopy(it.name, it.body, it.files) }
         val report = SkillCopies.install(Extend.skillStore(app), copies)
-        val routines = list.filter { it.origin == "learned" }.mapNotNull(::routine)
+        val learned = list.filter { it.origin == "learned" && routine(it) != null }
+        val routines = learned.mapNotNull(::routine)
         if (routines.isNotEmpty()) {
             synchronized(LearnedSteps.lock) {
                 val file = LearnedSteps.file(app)
@@ -420,7 +430,7 @@ internal object EngramBackup {
         }
         dismiss(app)
         offered = null
-        return RestoreDone(report.installed.size + routines.size, report.skipped)
+        return RestoreDone(report.installed.size + routines.size, report.skipped, partlyRestored(list, report.installed, learned))
     }
 
     fun dismiss(context: Context) {

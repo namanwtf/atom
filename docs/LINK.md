@@ -96,9 +96,10 @@ stopped, so Engram knows how the person's answer ended. A task the person asked 
 ATOM is also a client of Engram's memory. Every one of these calls is in the background, without an approval screen,
 and an Engram that does not offer a call yet (-32601) is asked again only six hours later; ATOM then works exactly as
 before, from its own stores. An Engram from before this contract answers an unknown tool with -32602 "Unknown tool";
-ATOM reads that as -32601 too. After -32006 (`busy`) a call is tried once more after `data.retryAfterMs` (600 ms when
-Engram does not say), if that is at most 3 s while the person waits or 15 s in the background; otherwise it waits for
-its next turn.
+ATOM reads that as -32601 too, and keeps doing so until every Engram in use has the fix. After -32006 (`busy`) a call
+is tried once more after `data.retryAfterMs` (600 ms when Engram does not say; Engram never asks for more than 900000
+ms, 15 minutes), if that is at most 3 s while the person waits or 15 s in the background; otherwise it waits for its
+next turn.
 
 - **Memory.** ATOM keeps its own sealed MEMORY.md and runs from it, so it works offline and without Engram. Once, on
   the first link, its entries (one per bullet or line: `fact` or `pref`) and Today's reminders (`todo` with `remindAt`)
@@ -107,7 +108,7 @@ its next turn.
   (`memory.remember`), and `memory_read` shows what Engram keeps about the person (`memory.profile`), framed as data.
   A small sealed copy of Engram's facts, preferences and to-dos (at most 200 entries) stands in when the profile cannot
   be had; Settings > Memory says the memory is kept in Engram and opens it. The copy follows `memory.changes`
-  (`types: fact, pref, todo`), at most every ten minutes:
+  (`types: fact, pref, todo`), at most every ten minutes. The first call, with no cursor yet, sends `since: 0`:
   - the reply is `{v, items, deleted, cursor, more, reset?}`. Each item replaces ATOM's copy of that id; each id in
     `deleted` is dropped, and one ATOM never held is ignored. An id that comes in both is dropped.
   - a ticked-off to-do is an item with `done: true`: it stays in the copy, and is not shown as a fact.
@@ -128,9 +129,14 @@ its next turn.
 - **Restore.** On a fresh install (no installed skills, no routines) with Engram linked, Settings > Skills offers to
   restore what Engram kept (`memory.skills`). ATOM reads every page (`nextCursor`, passed back as `cursor`, up to 50
   pages) from the full result (`structuredContent`; a big record comes alone, with only a summary in the text). A
-  cursor Engram no longer knows (-32602) starts the reading over once, without one. Each record has every field:
+  cursor Engram no longer knows (-32602) starts the reading over once, from page 1: a `nextCursor` lasts only as long as
+  Engram's process, so a restart of Engram in the middle of a restore makes it stale. Each record has every field:
   `deleted` tombstones, `files`, `filesLeftOut` with `partial`, `version`, `keptAt`, `lastUsedAt` and `uses`
-  (`loaded`, `done`, `failed`); a tombstone or an empty body is never restored. Skills go through the same checked install as a zip (a valid SKILL.md
+  (`loaded`, `done`, `failed`); a tombstone or an empty body is never restored. A `partial` record comes back with its
+  SKILL.md and the files that are there, and the person is told in plain words ("Restored without some large files:
+  ..."). A partial routine is kept as a guide only: its steps are never run again on their own, in the foreground or
+  in the background; the model checks each step on the screen, and the next run that works saves whole steps in its
+  place. Skills go through the same checked install as a zip (a valid SKILL.md
   whose name matches, safe paths, the same size limits) and never replace a skill already on the phone; routines are
   read back and checked before they are kept.
 

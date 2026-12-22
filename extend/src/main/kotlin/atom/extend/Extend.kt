@@ -118,7 +118,8 @@ interface MemoryLink {
 
 data class RestoreOffer(val count: Int)
 
-data class RestoreDone(val restored: Int, val skipped: List<String>)
+/** [partial]: what came back without some of its files, which Engram left out for their size. */
+data class RestoreDone(val restored: Int, val skipped: List<String>, val partial: List<String> = emptyList())
 
 /** Wiring the app provides once, from Application.onCreate. Everything has a working default except subagents. */
 object Extend {
