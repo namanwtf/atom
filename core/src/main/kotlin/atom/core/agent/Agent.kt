@@ -772,10 +772,15 @@ class Agent(
             }
         }
         // Says a timer, an alarm, a message or a call is done, though no tool that does it ran: sent back once to call it.
-        if (canRetry && specs.isNotEmpty() && !checks.claimNudged) {
+        // Said again after that (or with no step left to retry in), the answer says plainly it did not happen: the user is
+        // never told a timer runs that nothing started.
+        if (specs.isNotEmpty()) {
             ClaimedAction.unrun(stripped, specs.map { it.name }.toSet(), checks.ran)?.let { tool ->
-                checks.claimNudged = true
-                return Finish.Continue(ClaimedAction.note(tool))
+                if (canRetry && !checks.claimNudged) {
+                    checks.claimNudged = true
+                    return Finish.Continue(ClaimedAction.note(tool))
+                }
+                return Finish.Final(ClaimedAction.honest(tool), null)
             }
         }
         // Read the user's data this turn, yet quotes words that none of it holds: sent back once with the newest item.

@@ -3,8 +3,10 @@ package atom.core.agent
 /**
  * A small model sometimes answers "I have set a 5-minute timer" after only reading the alarms: nothing was set, yet
  * the user is told it was. When the answer says a timer, an alarm, a message, a call or a calendar event is done and
- * no tool that does it ran in the turn, the model is sent back once to make the call. Questions ("Shall I set a
- * timer?") and "couldn't" do not count. Pure, so it is unit-tested.
+ * no tool that does it ran in the turn, the model is sent back once to make the call; claimed again after that, the
+ * answer says plainly that it did not happen ([honest]). Only tools that do the thing count: reading the alarms
+ * (alarms_and_timers) never sets a timer. Questions ("Shall I set a timer?") and "couldn't" do not count. Pure, so it
+ * is unit-tested.
  */
 object ClaimedAction {
     private const val I = """\bI(?:'ve| have)?\s+(?:just\s+|now\s+|also\s+|successfully\s+)?"""
@@ -40,6 +42,31 @@ object ClaimedAction {
         }
         return null
     }
+
+    /** What [tool] does, in the user's words ("set the timer"), for [honest]. */
+    private val DOES = mapOf(
+        "set_timer" to "set the timer",
+        "set_alarm" to "set the alarm",
+        "change_alarm" to "change the alarm",
+        "send_message" to "send the message",
+        "reply_to_notification" to "send the reply",
+        "share_to_app" to "share it",
+        "phone_call" to "start the call",
+        "calendar_create" to "add the event",
+        "calendar_update" to "change the event",
+    )
+
+    /**
+     * The answer that replaces a claim the model made again after it was sent back once ([note]): the action did not
+     * happen, so the user is told so instead of being told it is done.
+     */
+    fun honest(tool: String): String {
+        val what = DOES[tool] ?: "do that"
+        val verb = if (tool in CLOCK) "set" else "do"
+        return "I didn't manage to $what. Please try again, or tell me exactly what to $verb."
+    }
+
+    private val CLOCK = setOf("set_timer", "set_alarm", "change_alarm")
 
     fun note(tool: String): String =
         "Your reply says this is done, but $tool did not run in this turn, so it has not happened. Call $tool now with " +
