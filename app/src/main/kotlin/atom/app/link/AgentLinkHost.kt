@@ -17,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -45,7 +47,10 @@ internal object AgentLinkHost {
     /** Tasks started for an app and still known in this process, by conversation id: the text the person approved, if any. */
     private val running = ConcurrentHashMap<String, Approved>()
 
-    private class Approved(val approval: AgentLink.Approval?, val signal: JsonObject?, val at: Long = System.currentTimeMillis())
+    private class Approved(val approval: AgentLink.Approval?, val signal: JsonObject?, val workId: String, val at: Long = System.currentTimeMillis())
+
+    /** One `agent.act` at a time, so two copies of the same request cannot both start a task. */
+    private val actLock = Mutex()
 
     @Volatile
     private var app: Context? = null
@@ -60,6 +65,9 @@ internal object AgentLinkHost {
     /** True for a conversation a task from another app of the suite runs in. */
     fun isLinkRun(conversationId: String): Boolean = running.containsKey(conversationId)
 
+    /** The `agent.act` id a conversation's task came from, for the session note written back to Engram; null otherwise. */
+    fun workIdOf(conversationId: String): String? = running[conversationId]?.workId
+
     fun worker(context: Context, caller: String, backend: CosmosAi.Backend): CosmosAi.Agent = Worker(context.applicationContext, caller, backend)
 
     private class Worker(private val app: Context, private val caller: String, private val backend: CosmosAi.Backend) : CosmosAi.Agent {
@@ -73,7 +81,7 @@ internal object AgentLinkHost {
                 s.prepared.lastOrNull { it.caller == caller && it.workId == p.work.id && now < it.expiresAt && it.status != AgentLink.FAILED }
                     ?.let { reused = it.id; return@update s }
                 val times = s.prepareTimes[caller].orEmpty()
-                if (!AgentLink.underLimit(times, now, AgentLink.PREPARE_PER_HOUR)) throw CosmosAi.rateLimited()
+                if (!AgentLink.underLimit(times, now, AgentLink.PREPARE_PER_HOUR)) throw CosmosAi.rateLimited(AgentLink.retryAfterMs(times, now))
                 val entry = AgentLink.Prepared(
                     id = "p-" + token(), caller = caller, workId = p.work.id, kind = p.work.kind, title = p.work.title,
                     status = AgentLink.PENDING, createdAt = now, expiresAt = now + AgentLink.PREPARED_TTL_MS,
@@ -129,11 +137,17 @@ internal object AgentLinkHost {
             return AgentLink.view(load(app).prepared.firstOrNull { it.id == id && it.caller == caller }, now)
         }
 
-        override suspend fun act(a: AgentLink.Act): Pair<String, String?> {
+        override suspend fun act(a: AgentLink.Act): Pair<String, String?> = actLock.withLock { start(a) }
+
+        private suspend fun start(a: AgentLink.Act): Pair<String, String?> {
             val now = System.currentTimeMillis()
             val state = load(app)
+            // The act's id is an idempotency key: the same id again gets the task already started, never a second one.
+            AgentLink.startedFor(state, caller, a.work.id)?.let { task ->
+                return AgentLink.actStatus(status(task.taskId).first) to task.taskId
+            }
             val times = state.actTimes[caller].orEmpty()
-            if (!AgentLink.underLimit(times, now, AgentLink.ACT_PER_HOUR)) throw CosmosAi.rateLimited()
+            if (!AgentLink.underLimit(times, now, AgentLink.ACT_PER_HOUR)) throw CosmosAi.rateLimited(AgentLink.retryAfterMs(times, now))
             val prepared = a.preparedId?.let { id -> state.prepared.firstOrNull { it.id == id } }
             val draft = AgentLink.draftFor(a, prepared, caller, now)
             val approval = AgentLink.approval(a, draft)
@@ -145,7 +159,7 @@ internal object AgentLinkHost {
             // Registered before the run starts, so its very first step already follows the rule.
             val conversationId = atom.app.data.Conversation.newId()
             forgetFinished(tasks)
-            running[conversationId] = Approved(approval, a.work.signal)
+            running[conversationId] = Approved(approval, a.work.signal, a.work.id)
             val started = tasks.start(prompt, conversationId, RunSource.Chat, emptyList(), capabilities = null, context = context)
             if (started == null) {
                 running.remove(conversationId)
@@ -191,7 +205,7 @@ internal object AgentLinkHost {
         if (end?.outcome?.name !in setOf("Completed", "StepLimit")) {
             EngramContext.recordSession(
                 app,
-                EngramMemory.Session("From Engram: ${task.title}", "$status: $message", emptyList(), emptyList(), System.currentTimeMillis()),
+                EngramMemory.Session("From Engram: ${task.title}", "$status: $message", emptyList(), emptyList(), System.currentTimeMillis(), task.workId),
             )
         }
     }

@@ -50,7 +50,7 @@ internal object EngramContext {
                 profileAt = System.currentTimeMillis()
             }
             is EngramMemory.Reply.Failed -> {
-                if (r.code == EngramMemory.NOT_OFFERED) profileUnavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
+                if (EngramMemory.notOffered(r)) profileUnavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
                 profileAt = System.currentTimeMillis()
             }
         }
@@ -72,7 +72,7 @@ internal object EngramContext {
             when (val r = EngramClient.askQuietly(app) { EngramMemory.session(it, session) }) {
                 is EngramMemory.Reply.Ok -> Unit
                 is EngramMemory.Reply.Failed -> {
-                    if (r.code == EngramMemory.NOT_OFFERED) sessionUnavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
+                    if (EngramMemory.notOffered(r)) sessionUnavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
                     Log.i(TAG, "session note not kept: ${r.code} ${r.name}")
                 }
             }
@@ -83,6 +83,7 @@ internal object EngramContext {
      * A finished task as Engram keeps it: what was asked, how it ended (checked or not, and the answer's start), and
      * whether ATOM learned its steps. Null for a run with nothing worth keeping (no tool used, nothing asked), unless
      * [always]: a task Engram handed over is always written back, so Engram knows how the person's answer ended.
+     * [workId] is that hand-over's `agent.act` id.
      */
     fun session(
         prompt: String?,
@@ -92,12 +93,13 @@ internal object EngramContext {
         learned: Boolean,
         at: Long,
         always: Boolean = false,
+        workId: String? = null,
     ): EngramMemory.Session? {
         val task = prompt?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (!usedTools && !always) return null
         val said = answer?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
         val end = listOfNotNull(outcome, said).joinToString(": ")
         val learnedLines = if (learned) listOf("ATOM learned the steps that worked for this request") else emptyList()
-        return EngramMemory.Session(task, end, learnedLines, emptyList(), at)
+        return EngramMemory.Session(task, end, learnedLines, emptyList(), at, workId)
     }
 }

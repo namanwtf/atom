@@ -116,6 +116,14 @@ class CosmosAiTest {
         assertEquals(-32602, code(CosmosAi.handle(noTask, Fake(), "v", allowed = {})))
         val busy = obj(CosmosAi.handle(generate(), Fake(fail = CosmosAi.busy()), "v", allowed = {}))
         assertEquals("busy", busy["error"]!!.jsonObject["data"]!!.jsonObject["name"]!!.jsonPrimitive.content)
+        // -32006 always says when to try again.
+        assertEquals(CosmosAi.BUSY_RETRY_MS, busy["error"]!!.jsonObject["data"]!!.jsonObject["retryAfterMs"]!!.jsonPrimitive.content.toLong())
+        val limited = obj(CosmosAi.handle(generate(), Fake(fail = CosmosAi.rateLimited(90_000L)), "v", allowed = {}))
+        assertEquals(-32006, code(limited.toString()))
+        assertEquals(90_000L, limited["error"]!!.jsonObject["data"]!!.jsonObject["retryAfterMs"]!!.jsonPrimitive.content.toLong())
+        // An unknown tool is "not offered" (-32601), not a bad argument, so the caller backs off.
+        val unknown = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"v":1,"name":"ai.nope","arguments":{"v":1}}}"""
+        assertEquals(-32601, code(CosmosAi.handle(unknown, Fake(), "v", allowed = {})))
     }
 
     @Test
