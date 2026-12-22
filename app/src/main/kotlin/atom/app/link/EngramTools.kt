@@ -103,7 +103,7 @@ internal object EngramTools {
         when (val r = EngramClient.ask(app) { EngramMemory.remember(it, fact, about) }) {
             is EngramMemory.Reply.Ok -> ToolResult("Kept in Engram.")
             is EngramMemory.Reply.Failed ->
-                if (r.code == EngramMemory.NOT_OFFERED) {
+                if (EngramMemory.notOffered(r)) {
                     ToolResult("This Engram cannot keep facts yet; keep it with memory_append instead.", isError = true)
                 } else {
                     ToolResult(EngramMemory.explain(r), isError = true)
