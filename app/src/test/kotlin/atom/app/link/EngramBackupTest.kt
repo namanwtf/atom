@@ -7,6 +7,7 @@ import atom.extend.skills.SkillCopy
 import atom.extend.skills.SkillInfo
 import atom.extend.skills.SkillManifest
 import atom.extend.skills.SkillOrigin
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -139,5 +141,140 @@ class EngramBackupTest {
         // No more than the cap is kept.
         val lots = EngramMemoryLink.Changes((1..300).map { EngramMemoryLink.Cached("$it", "fact", "f$it", it.toLong()) }, emptySet(), null)
         assertEquals(EngramMemoryLink.MAX_CACHED, EngramMemoryLink.merge(after, lots).items.size)
+    }
+
+    private fun json(s: String) = Json.parseToJsonElement(s).jsonObject
+
+    @Test fun aResetDropsTheWholeCopyBeforeMerging() {
+        val old = EngramMemoryLink.Cache(
+            "c1",
+            listOf(EngramMemoryLink.Cached("1", "fact", "Lives in Pune", 5), EngramMemoryLink.Cached("2", "pref", "Likes tea", 6)),
+        )
+        val reset = EngramMemoryLink.changes(
+            json("""{"v":1,"items":[{"id":"3","type":"fact","text":"Works at home","updatedAt":9}],"deleted":[],"cursor":"c9","more":false,"reset":true}"""),
+        )
+        assertTrue(reset.reset)
+        val after = EngramMemoryLink.merge(old, reset)
+        assertEquals(listOf("3"), after.items.map { it.id })
+        assertEquals("c9", after.cursor)
+        // Without reset the old copy stays and the new one joins it.
+        val plain = EngramMemoryLink.merge(old, reset.copy(reset = false))
+        assertEquals(setOf("1", "2", "3"), plain.items.map { it.id }.toSet())
+    }
+
+    @Test fun deletedWinsUnknownIdsAreIgnoredAndDoneTodosStay() {
+        val old = EngramMemoryLink.Cache("c1", listOf(EngramMemoryLink.Cached("1", "todo", "Buy milk", 5)))
+        val c = EngramMemoryLink.changes(
+            json(
+                """{"v":1,"items":[{"id":"1","type":"todo","text":"Buy milk","done":true,"updatedAt":7},""" +
+                    """{"id":"4","type":"fact","text":"Both lists","updatedAt":8}],"deleted":["4","never-seen"],"cursor":"c2","more":true}""",
+            ),
+        )
+        assertTrue(c.more)
+        assertFalse(c.reset)
+        // An id listed in both is dropped; an id ATOM never held is ignored.
+        assertEquals(listOf("1"), c.items.map { it.id })
+        val after = EngramMemoryLink.merge(old, c)
+        val todo = after.items.single()
+        assertTrue(todo.done, "a ticked-off to-do is an item with done:true, not a deletion")
+        assertEquals("c2", after.cursor)
+        // Done to-dos and other kinds are not shown as facts.
+        assertNull(EngramMemoryLink.cachedNote(after))
+        // The cursor is kept with the copy, so it survives a restart.
+        val back = Json.decodeFromString(EngramMemoryLink.Cache.serializer(), Json.encodeToString(EngramMemoryLink.Cache.serializer(), after))
+        assertEquals(after, back)
+        // A copy saved before done existed still reads.
+        val older = Json.decodeFromString(EngramMemoryLink.Cache.serializer(), """{"cursor":"c0","items":[{"id":"9","type":"fact","text":"x","updatedAt":1}]}""")
+        assertFalse(older.items.single().done)
+    }
+
+    @Test fun skillsPagesAreFollowedAndAStaleCursorStartsOver() = runTest {
+        fun page(ids: List<String>, next: String?) = EngramBackup.PageRead.Page(EngramBackup.SkillsPage(ids.map { remote(it) }, next, 3))
+        val asked = ArrayList<String?>()
+        val all = EngramBackup.readPages { cursor ->
+            asked += cursor
+            when (cursor) {
+                null -> page(listOf("a", "b"), "p2")
+                "p2" -> page(listOf("c"), null)
+                else -> EngramBackup.PageRead.Failed
+            }
+        }
+        assertEquals(listOf("a", "b", "c"), all?.map { it.id })
+        assertEquals(listOf(null, "p2"), asked)
+        // Engram restarted: the cursor is stale (-32602), so the reading starts again without one, once.
+        var calls = 0
+        val again = EngramBackup.readPages { cursor ->
+            calls++
+            when (calls) {
+                1 -> page(listOf("a"), "old")
+                2 -> EngramBackup.PageRead.StaleCursor.also { assertEquals("old", cursor) }
+                else -> page(listOf("a", "b"), null).also { assertNull(cursor) }
+            }
+        }
+        assertEquals(listOf("a", "b"), again?.map { it.id })
+        assertEquals(3, calls)
+        // Stale twice: give up rather than loop.
+        assertNull(EngramBackup.readPages { c -> if (c == null) page(listOf("a"), "x") else EngramBackup.PageRead.StaleCursor })
+        // A page cap stops a provider that never ends.
+        var n = 0
+        assertEquals(1, EngramBackup.readPages(maxPages = 5) { n++; page(listOf("same"), "more") }?.size)
+        assertEquals(5, n)
+    }
+
+    private fun remote(id: String) = EngramBackup.Remote(id, id, "user", true, false, md(id), emptyMap())
+
+    @Test fun skillRecordsCarryEveryFieldOfTheSpec() {
+        val result = json(
+            """{"v":1,"total":2,"nextCursor":"n1","skills":[""" +
+                """{"id":"user:forms","name":"forms","description":"Fills forms.","origin":"user","enabled":true,"body":"b","version":null,""" +
+                """"updatedAt":7,"deleted":false,"files":[],"filesLeftOut":["big.bin"],"partial":true,"keptAt":8,"lastUsedAt":null,""" +
+                """"uses":{"loaded":3,"done":2,"failed":1}},""" +
+                """{"id":"user:old","name":"old","description":"","origin":"user","enabled":false,"body":"","version":"1","updatedAt":9,""" +
+                """"deleted":true,"files":[],"filesLeftOut":[],"partial":false,"keptAt":9,"lastUsedAt":4,"uses":{"loaded":0,"done":0,"failed":0}}]}""",
+        )
+        val page = EngramBackup.skillsPage(result)
+        assertEquals("n1", page.nextCursor)
+        assertEquals(2, page.total)
+        val forms = page.skills.first { it.id == "user:forms" }
+        assertEquals(listOf("big.bin"), forms.filesLeftOut)
+        assertTrue(forms.partial)
+        assertNull(forms.version)
+        assertNull(forms.lastUsedAt)
+        assertEquals(EngramBackup.Uses(3, 2, 1), forms.uses)
+        assertEquals(8L, forms.keptAt)
+        val old = page.skills.first { it.id == "user:old" }
+        assertTrue(old.deleted)
+        assertEquals(4L, old.lastUsedAt)
+        assertNull(EngramBackup.skillsPage(json("""{"skills":[],"total":0}""")).nextCursor)
+    }
+
+    @Test fun aStalePutIsNotAKeepOfThisCopy() {
+        assertEquals(EngramBackup.PutResult.Kept, EngramBackup.putResult(json("""{"status":"stored","ok":true,"id":"x","keptAt":5,"stale":false}""")))
+        assertEquals(EngramBackup.PutResult.Stale, EngramBackup.putResult(json("""{"status":"stored","ok":true,"id":"x","keptAt":5,"stale":true}""")))
+        assertEquals(EngramBackup.PutResult.NotKept, EngramBackup.putResult(json("""{"status":"stored","ok":false,"id":"x","keptAt":5,"stale":false}""")))
+        // An Engram from before the spec answers with nothing of this; not an error, so a keep.
+        assertEquals(EngramBackup.PutResult.Kept, EngramBackup.putResult(json("""{}""")))
+    }
+
+    @Test fun aPartialCopyComesBackButNeverReplaysOnItsOwn() {
+        val body = Json.encodeToString(LearnedSteps.Routine.serializer(), routine)
+        val whole = EngramBackup.Remote("learned:1", "note", "learned", true, false, body, emptyMap())
+        val part = whole.copy(id = "learned:2", name = "milk", partial = true)
+        // Whole steps may run again; a partial copy only guides the model, which checks each step.
+        assertTrue(LearnedSteps.replayable(assertNotNull(EngramBackup.routine(whole))))
+        val partRoutine = assertNotNull(EngramBackup.routine(part))
+        assertTrue(partRoutine.partial)
+        assertFalse(LearnedSteps.replayable(partRoutine))
+        // A routine saved before the flag existed reads as whole.
+        val old = """{"words":["a"],"apps":["Keep"],"steps":["x"],"savedAt":1}"""
+        assertFalse(Json.decodeFromString(LearnedSteps.Routine.serializer(), old).partial)
+        // A skill restored without its large files is named, so the person is told in plain words.
+        val forms = EngramBackup.Remote("user:forms", "forms", "user", true, false, md("forms"), emptyMap(), filesLeftOut = listOf("big.bin"), partial = true)
+        val notes = forms.copy(id = "user:notes", name = "notes", partial = false, filesLeftOut = emptyList())
+        val skipped = forms.copy(id = "user:gone", name = "gone")
+        assertEquals(
+            listOf("forms", "milk"),
+            EngramBackup.partlyRestored(listOf(forms, notes, skipped, whole, part), installed = listOf("forms", "notes"), routines = listOf(whole, part)),
+        )
     }
 }

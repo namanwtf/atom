@@ -73,7 +73,8 @@ internal object CosmosAi {
         mapOf("approveAction" to JsonPrimitive(APPROVE_ACTION)),
     )
     fun tooLarge() = Refused(-32004, "too_large", "The request is more than ATOM takes.")
-    fun busy() = Refused(-32006, "busy", "ATOM is answering another request; try again later.")
+    fun busy(retryAfterMs: Long = BUSY_RETRY_MS) =
+        Refused(-32006, "busy", "ATOM is answering another request; try again later.", retryAfter(retryAfterMs))
     fun notAvailable() = Refused(-32010, "not_available", "No model is set up in ATOM.")
     fun cloudRefused() = Refused(-32011, "cloud_refused", "No on-device model is ready in ATOM, and this request may not leave the phone.")
     fun timeout() = Refused(-32012, "timeout", "The model did not finish in time.")
@@ -88,7 +89,15 @@ internal object CosmosAi {
         suspend fun status(taskId: String): Pair<String, String>
     }
 
-    fun rateLimited() = Refused(-32006, "busy", "Too many requests from this app this hour; try again later.")
+    /** Past an hourly limit; [retryAfterMs] is when the oldest counted request leaves the hour. */
+    fun rateLimited(retryAfterMs: Long) =
+        Refused(-32006, "busy", "Too many requests from this app this hour; try again later.", retryAfter(retryAfterMs))
+
+    /** How long a caller is asked to wait after `busy` when ATOM is answering another request. */
+    const val BUSY_RETRY_MS = 5_000L
+
+    /** -32006 always says when to try again (Engram's step-6 spec, section 9): `data.retryAfterMs`. */
+    private fun retryAfter(ms: Long): Map<String, JsonElement> = mapOf("retryAfterMs" to JsonPrimitive(ms.coerceAtLeast(1_000L)))
 
     /** What the model behind the role does; the Android side implements it. */
     interface Backend {
@@ -215,7 +224,8 @@ internal object CosmosAi {
                     log(Served(task, 0, 0, null, null, "ok"))
                     toolResult(id, content)
                 }
-                else -> error(id, -32602, "invalid_params", "Unknown tool.")
+                // An unknown tool is "not offered" (-32601), so a caller backs off instead of asking again at once.
+                else -> error(id, -32601, "method_not_found", "Unknown tool.")
             }
         } catch (r: Refused) {
             log(Served(task, items, chars, null, null, r.name))

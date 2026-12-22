@@ -204,4 +204,5 @@
         <item quantity="other">Restored %1$d skills.</item>
     </plurals>
     <string name="sk_restore_none">Nothing could be restored: %1$s</string>
+    <string name="sk_restored_partial">Restored without some large files: %1$s</string>
 </resources>

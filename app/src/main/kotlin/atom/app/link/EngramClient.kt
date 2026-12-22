@@ -29,6 +29,10 @@ internal object EngramClient {
     private const val IDLE_MS = 60_000L
     private const val APPROVAL_MS = 120_000L
 
+    /** The longest wait for one retry after Engram said `busy`: short while the person waits, longer in the background. */
+    private const val ASK_RETRY_MAX_MS = 3_000L
+    private const val QUIET_RETRY_MAX_MS = 15_000L
+
     private val main = Handler(Looper.getMainLooper())
     private val lock = Mutex()
     @Volatile private var provider: ICosmosProvider? = null
@@ -53,8 +57,9 @@ internal object EngramClient {
      */
     suspend fun ask(context: Context, build: (Int) -> String): EngramMemory.Reply {
         var reply = send(context, build)
-        if (reply is EngramMemory.Reply.Failed && reply.code == -32006) {
-            delay(600)
+        val wait = (reply as? EngramMemory.Reply.Failed)?.let { EngramMemory.retryWait(it, ASK_RETRY_MAX_MS) }
+        if (wait != null) {
+            delay(wait)
             reply = send(context, build)
         }
         if (reply is EngramMemory.Reply.Failed && reply.code == -32003 && reply.approveAction != null) {
@@ -70,8 +75,9 @@ internal object EngramClient {
      */
     suspend fun askQuietly(context: Context, build: (Int) -> String): EngramMemory.Reply {
         var reply = send(context, build)
-        if (reply is EngramMemory.Reply.Failed && reply.code == -32006) {
-            delay(600)
+        val wait = (reply as? EngramMemory.Reply.Failed)?.let { EngramMemory.retryWait(it, QUIET_RETRY_MAX_MS) }
+        if (wait != null) {
+            delay(wait)
             reply = send(context, build)
         }
         return reply

@@ -161,6 +161,28 @@ internal object AgentLink {
     /** Whether one more call fits in the last hour of [times]. */
     fun underLimit(times: List<Long>, now: Long, perHour: Int): Boolean = times.count { now - it in 0 until HOUR_MS } < perHour
 
+    /** How long until a request counted in [times] leaves the hour, so one more fits under the limit. */
+    fun retryAfterMs(times: List<Long>, now: Long): Long {
+        val inHour = times.filter { now - it in 0 until HOUR_MS }
+        val oldest = inHour.minOrNull() ?: return 1_000L
+        return (oldest + HOUR_MS - now).coerceAtLeast(1_000L)
+    }
+
+    /**
+     * The task `agent.act` already started for this caller's [workId], if any: the act's id is an idempotency key, so
+     * asking again returns that task instead of starting a second one (Engram's step-6 spec, section 9).
+     */
+    fun startedFor(state: State, caller: String, workId: String): Task? = state.tasks.lastOrNull { it.caller == caller && it.workId == workId }
+
+    /**
+     * What a repeated `agent.act` answers for a task already started: still going reads as `started`, as the first
+     * answer did; otherwise the state `agent.status` would give (waiting_for_approval, done, failed, cancelled).
+     */
+    fun actStatus(status: String): String = when (status) {
+        RUNNING, STARTED, UNKNOWN -> STARTED
+        else -> status
+    }
+
     /** [times] with [now] added and anything older than an hour dropped. */
     fun counted(times: List<Long>, now: Long): List<Long> = times.filter { now - it in 0 until HOUR_MS } + now
 

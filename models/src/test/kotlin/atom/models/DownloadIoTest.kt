@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -196,5 +197,26 @@ class DownloadIoTest {
         // Corrupt manifest -> empty, never a crash.
         File(dir, "manifest.json").writeText("{not json")
         assertTrue(InstalledManifest(dir).read().isEmpty())
+    }
+
+    @Test fun aFailedCertificateCheckGetsAPlainReasonAboutTheDateAndTime() {
+        // Android's words for it, as phone test zx saw them when the phone's clock was behind the server's proof.
+        val android = javax.net.ssl.SSLHandshakeException("Chain validation failed").apply {
+            initCause(java.security.cert.CertificateException("Chain validation failed",
+                java.security.cert.CertPathValidatorException("Response is unreliable: its validity interval is out-of-date")))
+        }
+        val plain = assertNotNull(DownloadIo.certificateFailure(android, "huggingface.co"))
+        assertTrue("huggingface.co" in plain.message!!)
+        assertTrue("date or time" in plain.message!!)
+        assertTrue("Chain validation" !in plain.message!!)
+        assertEquals(android, plain.cause)
+        // The checker's own exception, met directly, counts too.
+        assertNotNull(DownloadIo.certificateFailure(IOException("x", java.security.cert.CertPathValidatorException("expired")), "hf.co"))
+    }
+
+    @Test fun otherConnectionFailuresKeepTheirOwnReason() {
+        assertNull(DownloadIo.certificateFailure(java.net.SocketTimeoutException("connect timed out"), "huggingface.co"))
+        assertNull(DownloadIo.certificateFailure(java.net.UnknownHostException("huggingface.co"), "huggingface.co"))
+        assertNull(DownloadIo.certificateFailure(javax.net.ssl.SSLException("Connection reset"), "huggingface.co"))
     }
 }

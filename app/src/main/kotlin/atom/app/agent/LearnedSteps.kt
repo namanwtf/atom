@@ -45,7 +45,16 @@ internal object LearnedSteps {
         val template: String = "",
         /** [steps] with those blanks ("type {2}", "tap {1}"), run again when a new request fits [template]. */
         val filled: List<String> = emptyList(),
+        /**
+         * Restored from Engram's copy with part of it left out for size. Its steps guide the model, which checks each
+         * one on the screen, but they are never run again on their own, in the foreground or in the background. A run
+         * that works saves fresh, whole steps in its place ([add]).
+         */
+        val partial: Boolean = false,
     )
+
+    /** Whether [r]'s steps may run again without the model checking each one first: not for a partial copy. */
+    fun replayable(r: Routine): Boolean = !r.partial
 
     /** The routine a run that did [request] with [calls] teaches, or null when it did nothing on the phone worth keeping. */
     fun learn(request: String, calls: List<Call>, now: Long): Routine? {

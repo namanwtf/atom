@@ -170,7 +170,15 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.35, the current release**
+**4.0.36, the current release**
+
+- **Connect Engram in one tap:** with Engram on your phone, ATOM shows one "Connect" button on its home screen and in "Make ATOM do more". One tap links the two apps; you then see "Connected", or one plain problem with one button to fix it.
+- **Reminders save faster:** "Every day at 9am remind me to drink water" is recognised straight away and saved as a daily reminder, without a slow extra step (on the slowest test phone, 171 seconds instead of 475).
+- **Clearer download problems:** if a download's secure connection cannot be checked, ATOM says to check that the phone's date and time are set to automatic, instead of a technical error.
+- **Ready for Engram's memory:** ATOM follows Engram's new memory plan: it picks up only what changed, restores your skills safely even when only part of the copy arrives (a partial routine is never replayed by itself), never runs the same nudge twice, and waits as long as Engram asks when it is busy.
+
+<details>
+<summary><b>Earlier: 4.0.35</b></summary>
 
 - **No made-up answers:** when you ask about your phone (notifications, battery, alarms, recent apps), ATOM reads it for real. If an answer shows placeholder text, quotes something that was never read, or says "done" when nothing was done, ATOM sends it back to really do it, and tells you plainly when it could not.
 - **Your last notification is a real one:** Android's own and ongoing notices (keyboard, USB, charging) no longer count as "your last notification".
@@ -180,6 +188,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Your next message stays yours:** what you type while ATOM works waits its turn and is never read or typed into by the running task.
 - **Plain words after saving:** saved reminders and automations come with where to change them, never commands to type.
 - **The keyboard steps aside:** leaving the chat for another screen closes the keyboard, so it never covers that screen's buttons.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.34</b></summary>

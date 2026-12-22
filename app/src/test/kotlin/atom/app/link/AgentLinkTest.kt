@@ -170,4 +170,29 @@ class AgentLinkTest {
         assertEquals(AgentLink.CANCELLED, AgentLink.statusOf(false, false, "Cancelled", null, null).first)
         assertEquals("No network", AgentLink.statusOf(false, false, "Failed", null, "No network").second)
     }
+
+    @Test fun aRepeatedActIdFindsTheTaskAlreadyStarted() {
+        val task = AgentLink.Task("t-9", "engram", "c-1", "b-sam", "Sam's birthday", AgentLink.RUNNING, "ATOM is working on it.", startedAt = 5L)
+        val other = task.copy(taskId = "t-8", caller = "other")
+        val state = AgentLink.State(tasks = listOf(other, task))
+        assertEquals("t-9", AgentLink.startedFor(state, "engram", "b-sam")?.taskId)
+        // Another app's task with the same id is not this app's, and a new id has no task yet.
+        assertEquals("t-8", AgentLink.startedFor(state, "other", "b-sam")?.taskId)
+        assertNull(AgentLink.startedFor(state, "engram", "b-new"))
+        assertEquals(AgentLink.STARTED, AgentLink.actStatus(AgentLink.RUNNING))
+        assertEquals(AgentLink.STARTED, AgentLink.actStatus(AgentLink.UNKNOWN))
+        assertEquals(AgentLink.WAITING, AgentLink.actStatus(AgentLink.WAITING))
+        assertEquals(AgentLink.DONE, AgentLink.actStatus(AgentLink.DONE))
+    }
+
+    @Test fun pastTheHourlyLimitSaysWhenToTryAgain() {
+        val hour = AgentLink.HOUR_MS
+        val now = 10 * hour
+        // The oldest counted act was 40 minutes ago, so it leaves the hour in 20 minutes.
+        val times = listOf(now - 40 * 60_000L, now - 10 * 60_000L)
+        assertEquals(20 * 60_000L, AgentLink.retryAfterMs(times, now))
+        // Old entries outside the hour do not count; the wait is never under a second.
+        assertEquals(1_000L, AgentLink.retryAfterMs(listOf(now - 2 * hour), now))
+        assertEquals(1_000L, AgentLink.retryAfterMs(listOf(now - hour + 10), now))
+    }
 }

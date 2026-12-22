@@ -26,6 +26,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
 import java.util.Base64
@@ -152,7 +154,13 @@ internal object EngramBackup {
 
     // --- Restore ---
 
-    /** A skill or routine as Engram gives it back. */
+    /** How often Engram heard a kept skill or routine was loaded, finished its task, or failed. */
+    data class Uses(val loaded: Int = 0, val done: Int = 0, val failed: Int = 0)
+
+    /**
+     * A skill or routine as Engram gives it back (Engram's step-6 spec, memory.skills). A [deleted] one is a tombstone:
+     * kept 30 days with nothing in it. [partial] says files were left out for their size ([filesLeftOut] names them).
+     */
     data class Remote(
         val id: String,
         val name: String,
@@ -161,7 +169,44 @@ internal object EngramBackup {
         val deleted: Boolean,
         val body: String,
         val files: Map<String, ByteArray>,
+        val description: String = "",
+        val version: String? = null,
+        val updatedAt: Long = 0,
+        val filesLeftOut: List<String> = emptyList(),
+        val partial: Boolean = false,
+        val keptAt: Long = 0,
+        val lastUsedAt: Long? = null,
+        val uses: Uses = Uses(),
     )
+
+    /** One `memory.skills` page: whole records sorted by id, the cursor for the next page (null on the last), the total. */
+    data class SkillsPage(val skills: List<Remote>, val nextCursor: String?, val total: Int?)
+
+    fun skillsPage(result: JsonObject): SkillsPage = SkillsPage(
+        skills = remotes(result),
+        nextCursor = (result["nextCursor"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
+        total = (result["total"] as? JsonPrimitive)?.intOrNull,
+    )
+
+    /** At most this many pages are read for one restore offer. */
+    const val MAX_SKILL_PAGES = 50
+
+    /** Whether Engram kept a copy ATOM sent: `stale` means Engram already holds a newer one and kept that instead. */
+    enum class PutResult { Kept, Stale, NotKept }
+
+    fun putResult(result: JsonObject): PutResult {
+        val stale = (result["stale"] as? JsonPrimitive)?.booleanOrNull == true
+        val ok = (result["ok"] as? JsonPrimitive)?.booleanOrNull
+        val status = (result["status"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return when {
+            stale -> PutResult.Stale
+            ok == false -> PutResult.NotKept
+            ok == true || status == "stored" -> PutResult.Kept
+            // An Engram from before the spec answers without these fields; an answer that is not an error is a keep.
+            ok == null && status == null -> PutResult.Kept
+            else -> PutResult.NotKept
+        }
+    }
 
     fun remotes(result: JsonObject): List<Remote> = (result["skills"] as? JsonArray).orEmpty().mapNotNull { el ->
         val o = el as? JsonObject ?: return@mapNotNull null
@@ -180,6 +225,20 @@ internal object EngramBackup {
             deleted = (o["deleted"] as? JsonPrimitive)?.booleanOrNull ?: false,
             body = o.str("body").orEmpty(),
             files = files,
+            description = o.str("description").orEmpty(),
+            version = o.str("version"),
+            updatedAt = (o["updatedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
+            filesLeftOut = (o["filesLeftOut"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content },
+            partial = (o["partial"] as? JsonPrimitive)?.booleanOrNull == true,
+            keptAt = (o["keptAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
+            lastUsedAt = (o["lastUsedAt"] as? JsonPrimitive)?.longOrNull,
+            uses = (o["uses"] as? JsonObject)?.let { u ->
+                Uses(
+                    loaded = (u["loaded"] as? JsonPrimitive)?.intOrNull ?: 0,
+                    done = (u["done"] as? JsonPrimitive)?.intOrNull ?: 0,
+                    failed = (u["failed"] as? JsonPrimitive)?.intOrNull ?: 0,
+                )
+            } ?: Uses(),
         )
     }
 
@@ -203,8 +262,17 @@ internal object EngramBackup {
         val routine = runCatching { json.decodeFromString(LearnedSteps.Routine.serializer(), r.body) }.getOrNull() ?: return null
         if (routine.apps.isEmpty() || routine.steps.isEmpty() || routine.steps.size > MAX_ROUTINE_STEPS) return null
         if ((routine.steps + routine.filled).any { it.length > MAX_STEP_CHARS }) return null
-        return routine.copy(misses = 0)
+        // A copy Engram kept only in part never runs again on its own (LearnedSteps.replayable).
+        return routine.copy(misses = 0, partial = routine.partial || r.partial)
     }
+
+    /**
+     * The names of what came back without some files: skills restored without the files Engram left out for size,
+     * and partial routines. The person is told in plain words.
+     */
+    fun partlyRestored(list: List<Remote>, installed: List<String>, routines: List<Remote>): List<String> =
+        (list.filter { it.origin == "user" && it.partial && it.name in installed } + routines.filter { it.partial })
+            .map { it.name }.distinct()
 
     // --- On the phone ---
 
@@ -251,11 +319,14 @@ internal object EngramBackup {
         val plan = plan(skills + routines, sent)
         for (e in plan.put + plan.gone.map { gone(it, now) }) {
             when (val r = EngramClient.askQuietly(app) { EngramMemory.skillPut(it, toJson(e)) }) {
-                is EngramMemory.Reply.Ok -> {
-                    if (e.deleted) sent.remove(e.id) else sent[e.id] = hash(e)
+                is EngramMemory.Reply.Ok -> when (putResult(r.result)) {
+                    // Stale: Engram holds a newer copy (from another phone) and kept that; sending ours again would not
+                    // change it, so it counts as sent until this phone's copy changes again.
+                    PutResult.Kept, PutResult.Stale -> if (e.deleted) sent.remove(e.id) else sent[e.id] = hash(e)
+                    PutResult.NotKept -> Log.i(TAG, "skill copy not kept: ${e.id.substringBefore(':')}")
                 }
                 is EngramMemory.Reply.Failed -> {
-                    if (r.code == EngramMemory.NOT_OFFERED) unavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
+                    if (EngramMemory.notOffered(r)) unavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
                     Log.i(TAG, "skill copy not kept: ${r.code} ${r.name}")
                     break
                 }
@@ -280,7 +351,7 @@ internal object EngramBackup {
         if (EngramClient.find(app) == null) return
         scope.launch {
             val r = EngramClient.askQuietly(app) { EngramMemory.skillUsed(it, id, outcome) }
-            if (r is EngramMemory.Reply.Failed && r.code == EngramMemory.NOT_OFFERED) unavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
+            if (r is EngramMemory.Reply.Failed && EngramMemory.notOffered(r)) unavailableUntil = System.currentTimeMillis() + NOT_OFFERED_WAIT_MS
         }
     }
 
@@ -292,10 +363,52 @@ internal object EngramBackup {
         val installed = Extend.skillStore(app).skills.value.filter { it.origin == SkillOrigin.User }.map { it.name }.toSet()
         val routines = LearnedSteps.count(app)
         if (installed.isNotEmpty() || routines > 0) return null
-        val reply = EngramClient.askQuietly(app) { EngramMemory.skills(it) } as? EngramMemory.Reply.Ok ?: return null
-        val list = restorable(remotes(reply.result), installed, routines)
+        val remote = readAll(app) ?: return null
+        val list = restorable(remote, installed, routines)
         offered = list
         return list.takeIf { it.isNotEmpty() }?.let { RestoreOffer(it.size) }
+    }
+
+    /**
+     * Every record Engram keeps for ATOM, page by page. A cursor Engram no longer knows (-32602) starts the reading over
+     * once, without one. Null when Engram does not answer.
+     */
+    private suspend fun readAll(app: Context): List<Remote>? = readPages { cursor ->
+        when (val r = EngramClient.askQuietly(app) { EngramMemory.skills(it, cursor) }) {
+            is EngramMemory.Reply.Ok -> PageRead.Page(skillsPage(r.result))
+            is EngramMemory.Reply.Failed -> if (r.code == -32602 && cursor != null) PageRead.StaleCursor else PageRead.Failed
+        }
+    }
+
+    sealed interface PageRead {
+        data class Page(val page: SkillsPage) : PageRead
+        data object StaleCursor : PageRead
+        data object Failed : PageRead
+    }
+
+    /** Follows `nextCursor` across pages with [read]; a stale cursor restarts once. Pure, so it is unit-tested. */
+    suspend fun readPages(maxPages: Int = MAX_SKILL_PAGES, read: suspend (String?) -> PageRead): List<Remote>? {
+        val out = LinkedHashMap<String, Remote>()
+        var cursor: String? = null
+        var restarted = false
+        var pages = 0
+        while (pages < maxPages) {
+            pages++
+            when (val r = read(cursor)) {
+                is PageRead.Page -> {
+                    r.page.skills.forEach { out[it.id] = it }
+                    cursor = r.page.nextCursor ?: return out.values.toList()
+                }
+                PageRead.StaleCursor -> {
+                    if (restarted) return null
+                    restarted = true
+                    out.clear()
+                    cursor = null
+                }
+                PageRead.Failed -> return null
+            }
+        }
+        return out.values.toList()
     }
 
     /** Brings back what [offer] found: skills through the store's checked install, routines into the routine file. */
@@ -307,7 +420,8 @@ internal object EngramBackup {
         }.orEmpty()
         val copies = list.filter { it.origin == "user" }.map { SkillCopy(it.name, it.body, it.files) }
         val report = SkillCopies.install(Extend.skillStore(app), copies)
-        val routines = list.filter { it.origin == "learned" }.mapNotNull(::routine)
+        val learned = list.filter { it.origin == "learned" && routine(it) != null }
+        val routines = learned.mapNotNull(::routine)
         if (routines.isNotEmpty()) {
             synchronized(LearnedSteps.lock) {
                 val file = LearnedSteps.file(app)
@@ -316,7 +430,7 @@ internal object EngramBackup {
         }
         dismiss(app)
         offered = null
-        return RestoreDone(report.installed.size + routines.size, report.skipped)
+        return RestoreDone(report.installed.size + routines.size, report.skipped, partlyRestored(list, report.installed, learned))
     }
 
     fun dismiss(context: Context) {

@@ -71,7 +71,15 @@ internal object EngramMemory {
     /** Engram's answer to one call: the tool's JSON, or a refusal by its contract code. */
     sealed interface Reply {
         data class Ok(val result: JsonObject) : Reply
-        data class Failed(val code: Int, val name: String, val message: String, val dataClass: String?, val approveAction: String?) : Reply
+        data class Failed(
+            val code: Int,
+            val name: String,
+            val message: String,
+            val dataClass: String?,
+            val approveAction: String?,
+            /** With -32006 (`busy`): how long Engram asks callers to wait before trying again, when it says. */
+            val retryAfterMs: Long? = null,
+        ) : Reply
     }
 
     fun search(id: Int, query: String, limit: Int, cursor: String?, kinds: List<String>, since: Long?): String =
@@ -112,15 +120,26 @@ internal object EngramMemory {
         if (s.learned.isNotEmpty()) put("learned", buildJsonArray { s.learned.take(5).forEach { add(JsonPrimitive(it.take(200))) } })
         if (s.todo.isNotEmpty()) put("todo", buildJsonArray { s.todo.take(5).forEach { add(JsonPrimitive(it.take(200))) } })
         put("at", s.at)
+        s.workId?.let { put("workId", it.take(200)) }
     })
 
-    data class Session(val task: String, val outcome: String, val learned: List<String>, val todo: List<String>, val at: Long)
+    /** [workId] is the `agent.act` id when the task came from Engram's nudge, so Engram can tie the note to it. */
+    data class Session(
+        val task: String,
+        val outcome: String,
+        val learned: List<String>,
+        val todo: List<String>,
+        val at: Long,
+        val workId: String? = null,
+    )
 
     /** One skill or learned routine kept by Engram as a backup, so another phone can get it back (Engram only keeps it). */
     fun skillPut(id: Int, entry: JsonObject): String = call(id, "memory.skill.put", entry)
 
-    /** Every skill and routine Engram keeps for ATOM. */
-    fun skills(id: Int): String = call(id, "memory.skills", buildJsonObject {})
+    /** One page of the skills and routines Engram keeps for ATOM; [cursor] is the previous page's `nextCursor`. */
+    fun skills(id: Int, cursor: String? = null): String = call(id, "memory.skills", buildJsonObject {
+        cursor?.let { put("cursor", it) }
+    })
 
     /** A kept skill or routine was used, and how that went. */
     fun skillUsed(id: Int, skillId: String, outcome: String): String = call(id, "memory.skill.used", buildJsonObject {
@@ -164,6 +183,26 @@ internal object EngramMemory {
     /** JSON-RPC "method not found": this Engram does not offer the call yet. */
     const val NOT_OFFERED = -32601
 
+    /**
+     * True when Engram does not offer the call: -32601, the contract's code for an unknown tool. An Engram from before
+     * step 6 answers an unknown tool with -32602 instead; that answer, recognised by its words, counts too, so ATOM does
+     * not ask again on every save.
+     */
+    fun notOffered(f: Reply.Failed): Boolean =
+        f.code == NOT_OFFERED || (f.code == -32602 && (f.name in UNKNOWN_TOOL_NAMES || UNKNOWN_TOOL.containsMatchIn(f.message)))
+
+    private val UNKNOWN_TOOL_NAMES = setOf("unknown_tool", "tool_not_found", "method_not_found")
+    private val UNKNOWN_TOOL = Regex("(?i)\\b(unknown|no such) tool\\b")
+
+    /** How long a call waits before its one retry after `busy`: what Engram asked, within reason; null to not retry. */
+    fun retryWait(f: Reply.Failed, max: Long): Long? {
+        if (f.code != -32006) return null
+        val asked = f.retryAfterMs ?: return BUSY_RETRY_MS
+        return if (asked > max) null else asked.coerceAtLeast(BUSY_RETRY_MS)
+    }
+
+    const val BUSY_RETRY_MS = 600L
+
     private fun call(id: Int, tool: String, args: JsonObject): String = request(id, "tools/call", buildJsonObject {
         put("v", 1)
         put("name", tool)
@@ -189,6 +228,7 @@ internal object EngramMemory {
                 message = e.str("message") ?: "",
                 dataClass = data?.str("dataClass"),
                 approveAction = data?.str("approveAction")?.takeIf { ACTION.matches(it) },
+                retryAfterMs = (data?.get("retryAfterMs") as? JsonPrimitive)?.longOrNull?.takeIf { it >= 0 },
             )
         }
         val result = o["result"] as? JsonObject ?: return Reply.Failed(-32603, "internal", "Engram's answer had no result.", null, null)

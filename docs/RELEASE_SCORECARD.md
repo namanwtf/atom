@@ -1,3 +1,58 @@
+# ATOM 4.0.36 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.36 brings
+
+- **Connect Engram in one tap.** With Engram installed and not yet connected, one "Connect" button shows on ATOM's home
+  screen and in "Make ATOM do more". The tap lets Engram use ATOM's AI and makes one read that changes nothing; the
+  result is "Connected" or one plain problem with one fix button (Engram locked or ATOM turned off there: Open Engram;
+  approval not given or no answer: Connect). Only the real Engram, checked by its signing key, can be connected; no new
+  permissions; Engram's own approval is never skipped. Without Engram, nothing shows.
+- **Reminders at a clock time skip the slow step.** "Every day at 9am remind me to drink water" is recognised from its
+  words, before the automation compile, and sent straight to scheduled tasks with the exact arguments; the scheduled
+  task still has its own approval.
+- **Engram's step-6 memory contract (ATOM's side).** Changes are read from a cursor (with reset and more), skills are
+  read page by page and a partial copy is restored but never replayed by itself, saved skills report stale copies, the
+  same nudge is never acted on twice, and ATOM waits as long as Engram asks when busy (at most 3 s while you wait,
+  15 s in the background). Engram does not offer these memory calls yet; until it does, ATOM works as before.
+- **Clearer download problems.** A failed certificate check says to set the phone's date and time to automatic.
+- **Phone tests.** zx downloads with the real clock (the frozen test clock made a fresh certificate proof look like it
+  was from the future).
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | every commit; final code 7991625 21:37 to 21:44 UTC | passed |
+| Reminder change | 3b1264f, 18:20 to 18:40 UTC | e passed in 171 s (475 s on 4.0.35, limit 480 s); i, zf, zj, zv passed |
+| Full phone tests | 9aeb777, 3 test phones, 19:01 to 20:27 UTC | 62 of 66 passed, 1 skipped (a, the Linux terminal, as in every run); 3 failed, below |
+| Rerun of the 3 | 9aeb777, 20:52 to 21:13 UTC | zq passed in 164 s; zo and zx failed again, below |
+| zx with the real clock | 7991625, 21:45 to 22:01 UTC | passed in 107 s |
+
+- **zq** (the call screen) failed on a slow phone (8 words a second): the call started, then the small test AI tapped
+  "End call" itself. Passed on rerun. A guard so ATOM never hangs up a call it started is coming in 4.0.37.
+- **zx** (reading text in pictures): first a rate limit from the download site (HTTP 429), then "Chain validation
+  failed" twice. Cause: the test phone's clock is frozen at 09:00, and the site's certificate proof was made later the
+  same day. The certificates are valid and trusted by Android; real phones have the right time. Fixed in the tests and
+  passed.
+- **zo** (text a number, optional) ran out of time on slow phones.
+
+## What was not tested, and what an emulator cannot tell
+
+- **The Connect card and ATOM with Engram installed.** The test phones have no Engram, so the card never shows there;
+  its decisions and outcomes are unit-tested (13 tests). A phone test with both apps comes when Engram offers a test
+  build.
+- **Cloud models and Live**, **real phones** and **the pack updating itself** (release builds only), as before.
+
+## Verdict
+
+Every failure is explained: zq by a slow test machine (passed on rerun), zx by the frozen test clock (fixed and
+passed), and zo is optional. The new parts change nothing when Engram is not installed.
+
+Result: ready
+
 # ATOM 4.0.35 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

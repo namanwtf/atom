@@ -337,7 +337,7 @@
     <string name="link_ai_allow">Allow</string>
     <string name="link_ai_refuse">Don\'t allow</string>
     <string name="link_ai_manage_title">Apps that use ATOM\'s AI</string>
-    <string name="link_ai_manage_empty">No app has asked yet. Engram asks the first time it needs ATOM\'s AI.</string>
+    <string name="link_ai_manage_empty">No app has asked yet. To connect Engram, tap Connect under Make ATOM do more.</string>
     <string name="link_ai_log">Activity</string>
     <string name="link_ai_log_empty">No requests yet.</string>
     <string name="link_ai_log_size">%1$d items, %2$d characters</string>
@@ -346,4 +346,17 @@
     <string name="link_ai_done">Done</string>
     <string name="link_ai_settings">Apps that use ATOM\'s AI</string>
     <string name="link_ai_settings_summary">Engram and other apps you allow</string>
+    <string name="engram_connect_title">Connect to Engram</string>
+    <string name="engram_connect_text">ATOM can use what Engram remembers about you, and Engram can ask ATOM to get things ready and do them when you say yes. ATOM answers Engram with the AI you picked in ATOM.</string>
+    <string name="engram_connect_button">Connect</string>
+    <string name="engram_connect_home">Connect Engram so ATOM can use what it remembers</string>
+    <string name="engram_connect_working">Connecting to Engram…</string>
+    <string name="engram_connected">Connected</string>
+    <string name="engram_not_connected">Not connected</string>
+    <string name="engram_connected_text">ATOM uses what Engram remembers, and Engram can ask ATOM for help. You can turn this off under Settings > Apps that use ATOM\'s AI.</string>
+    <string name="engram_problem_locked">Engram is locked. Open it, unlock it, then tap Connect again.</string>
+    <string name="engram_problem_off">ATOM is turned off in Engram. Open Engram and turn ATOM on in its Privacy screen, then tap Connect again.</string>
+    <string name="engram_problem_not_allowed">Engram was not allowed yet. Tap Connect to ask again.</string>
+    <string name="engram_problem_no_answer">Engram did not answer. Try again in a moment.</string>
+    <string name="engram_open">Open Engram</string>
 </resources>

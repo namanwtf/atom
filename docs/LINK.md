@@ -18,6 +18,18 @@ Settings > Apps that use ATOM's AI.
 The worker calls (`agent.*`) are for the apps of the suite only, recognised by their pinned signing key (Engram today).
 Any other app gets `not_allowed` (-32002), even one the person allowed to use ATOM's AI.
 
+## Connecting in one tap
+
+With the real Engram on the phone (its pinned signing key) and not connected yet, ATOM's home and "Make ATOM do more"
+show one card, "Connect to Engram", with one button (`EngramConnect`). The tap is the person's decision that Engram may
+use ATOM's AI, so Engram's first call does not ask again in ATOM. ATOM then makes one read that changes nothing
+(`memory.search`, one result, never shown or kept). ATOM's release build is on Engram's allowlist, so that read works and
+Engram shows nothing. A build Engram does not know gets `approval_required`, and ATOM opens Engram's own approval
+screen: reading (`memory.read.personal`, which includes general), then saving (`memory.write`); ATOM never answers it.
+The card ends in "Connected" or one plain problem with the button that fixes it: Engram locked or ATOM turned off in
+Engram (Open Engram), Engram's approval not given or no answer (Connect again). The home card is gone once connected,
+and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keeps it. No new permission is used.
+
 ## AI calls
 
 - `ai.info`: the models ready now, where each runs, and the default. Never runs a model.
@@ -69,6 +81,11 @@ exactly that text to exactly that person (by name or number) does not ask again.
 
 Each app may start 20 tasks an hour.
 
+`id` is an idempotency key: the same `id` from the same app again (a retry after a lost answer, a second tap) starts
+nothing and answers the task already started, with its `taskId` and its state now (`started` while it runs, otherwise
+as `agent.status` gives it). This holds for as long as the task is kept (a week). A task that could not start is not
+kept, so asking again tries again.
+
 ### `agent.status`
 
 Arguments: `taskId`. Answer: `{status, message}` with status `running`, `waiting_for_approval`, `done`, `failed`,
@@ -83,36 +100,61 @@ a real task and may read Engram like any other.
 ## What goes back to Engram
 
 Each task Engram handed over is written back to Engram when it ends (`memory.session`: what was asked, how it ended,
-the start of ATOM's answer), including tasks that failed or were stopped, so Engram knows how the person's answer
-ended.
+the start of ATOM's answer, and `workId`, the `agent.act` id it came from), including tasks that failed or were
+stopped, so Engram knows how the person's answer ended. A task the person asked for themselves has no `workId`.
 
 ## What ATOM asks of Engram
 
 ATOM is also a client of Engram's memory. Every one of these calls is in the background, without an approval screen,
-and an Engram that does not offer a call yet (-32601) is asked again only hours later; ATOM then works exactly as
-before, from its own stores.
+and an Engram that does not offer a call yet (-32601) is asked again only six hours later; ATOM then works exactly as
+before, from its own stores. An Engram from before this contract answers an unknown tool with -32602 "Unknown tool";
+ATOM reads that as -32601 too, and keeps doing so until every Engram in use has the fix. After -32006 (`busy`) a call
+is tried once more after `data.retryAfterMs` (600 ms when Engram does not say; Engram never asks for more than 900000
+ms, 15 minutes), if that is at most 3 s while the person waits or 15 s in the background; otherwise it waits for its
+next turn.
 
 - **Memory.** ATOM keeps its own sealed MEMORY.md and runs from it, so it works offline and without Engram. Once, on
   the first link, its entries (one per bullet or line: `fact` or `pref`) and Today's reminders (`todo` with `remindAt`)
   go to Engram (`memory.import`, in batches of at most 50). This counts as done only when Engram took every batch;
   nothing on the phone is deleted, now or later. After that, each fact the agent saves goes to Engram too
   (`memory.remember`), and `memory_read` shows what Engram keeps about the person (`memory.profile`), framed as data.
-  A small sealed copy of Engram's facts (`memory.changes`, whose deletions are honoured, at most 200 entries) stands
-  in when the profile cannot be had. Settings > Memory says the memory is kept in Engram and opens it.
+  A small sealed copy of Engram's facts, preferences and to-dos (at most 200 entries) stands in when the profile cannot
+  be had; Settings > Memory says the memory is kept in Engram and opens it. The copy follows `memory.changes`
+  (`types: fact, pref, todo`), at most every ten minutes. The first call, with no cursor yet, sends `since: 0`:
+  - the reply is `{v, items, deleted, cursor, more, reset?}`. Each item replaces ATOM's copy of that id; each id in
+    `deleted` is dropped, and one ATOM never held is ignored. An id that comes in both is dropped.
+  - a ticked-off to-do is an item with `done: true`: it stays in the copy, and is not shown as a fact.
+  - `reset: true` means the cursor could not be used: the whole copy is dropped before the reply is merged.
+  - `more: true` asks for the next page at once, with the new cursor, up to ten pages a refresh; the rest waits for the
+    next refresh.
+  - the cursor is kept sealed with the copy after every page, so it survives restarts.
 - **Skills and learned routines stay in ATOM**, which runs them and where the person manages them. Engram keeps a copy
-  so a new phone can get them back (`memory.skill.put`): built-in skills by name and app version, installed skills with
+  so a new phone can get them back (`memory.skill.put`, answered `{status, ok, id, keptAt, stale}`): built-in skills by
+  name and app version, installed skills with
   SKILL.md and their files (each file at most 64 KB, a skill at most 512 KB, one copy at most 240 KB once encoded;
   files left out are named in `filesLeftOut`), routines with their steps (`origin: learned`). Only what changed since
   Engram's last copy is sent, a few seconds after the change; a skill or routine removed from the phone is sent as
-  `deleted: true`, switched off and empty. Each use is reported (`memory.skill.used`: "loaded" for a skill, "done" or
+  `deleted: true`, switched off and empty. `stale: true` means Engram already holds a newer copy (from another phone)
+  and kept that one; ATOM does not send the same copy again until it changes on the phone. `ok: false` is not a keep
+  and is sent again later. Each use is reported (`memory.skill.used`: "loaded" for a skill, "done" or
   "failed" for a routine).
 - **Restore.** On a fresh install (no installed skills, no routines) with Engram linked, Settings > Skills offers to
-  restore what Engram kept (`memory.skills`). Skills go through the same checked install as a zip (a valid SKILL.md
+  restore what Engram kept (`memory.skills`). ATOM reads every page (`nextCursor`, passed back as `cursor`, up to 50
+  pages) from the full result (`structuredContent`; a big record comes alone, with only a summary in the text). A
+  cursor Engram no longer knows (-32602) starts the reading over once, from page 1: a `nextCursor` lasts only as long as
+  Engram's process, so a restart of Engram in the middle of a restore makes it stale. Each record has every field:
+  `deleted` tombstones, `files`, `filesLeftOut` with `partial`, `version`, `keptAt`, `lastUsedAt` and `uses`
+  (`loaded`, `done`, `failed`); a tombstone or an empty body is never restored. A `partial` record comes back with its
+  SKILL.md and the files that are there, and the person is told in plain words ("Restored without some large files:
+  ..."). A partial routine is kept as a guide only: its steps are never run again on their own, in the foreground or
+  in the background; the model checks each step on the screen, and the next run that works saves whole steps in its
+  place. Skills go through the same checked install as a zip (a valid SKILL.md
   whose name matches, safe paths, the same size limits) and never replace a skill already on the phone; routines are
   read back and checked before they are kept.
 
 ## Errors
 
 The contract's codes: -32002 `not_allowed`, -32003 `approval_required` (with `approveAction`), -32004 `too_large`,
--32006 `busy` (also past an hourly limit), -32010 `not_available`, -32011 `cloud_refused`, -32012 `timeout`,
--32013 `user_disabled`, -32602 `invalid_params` (a missing or malformed argument), -32601 for an unknown method.
+-32006 `busy` (also past an hourly limit; `data.retryAfterMs` says when to try again: 5 s when ATOM is answering
+another request, the time until the oldest counted request leaves the hour past a limit), -32010 `not_available`, -32011 `cloud_refused`, -32012 `timeout`,
+-32013 `user_disabled`, -32602 `invalid_params` (a missing or malformed argument), -32601 `method_not_found` for an unknown method or tool.

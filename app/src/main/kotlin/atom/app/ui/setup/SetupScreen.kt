@@ -209,6 +209,8 @@ fun SetupScreen(
             }
         }
 
+        item(key = "engram") { EngramGroup() }
+
         item(key = "voice") { VoiceGroup() }
 
         item(key = "offline-ai") { OfflineAiGroup() }
@@ -276,6 +278,32 @@ fun SetupScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Connecting Engram, when Engram is on the phone: one Connect button, then "Connected" or one plain problem with the
+ * button that fixes it. Nothing at all without Engram.
+ */
+@Composable
+private fun EngramGroup() {
+    val ui = atom.app.ui.common.rememberEngramCard(setup = true) ?: return
+    val ok = MaterialTheme.extras.success
+    val colors = MaterialTheme.colorScheme
+    val card = ui.card
+    CapabilityGroup(
+        icon = AtomIcons.Link,
+        title = stringResource(R.string.engram_connect_title),
+        dot = when (card) {
+            atom.app.link.EngramConnect.Card.Done -> ok
+            is atom.app.link.EngramConnect.Card.Trouble -> MaterialTheme.extras.warning
+            else -> colors.outline
+        },
+        status = stringResource(if (card == atom.app.link.EngramConnect.Card.Done) R.string.engram_connected else R.string.engram_not_connected),
+        busy = card == atom.app.link.EngramConnect.Card.Working,
+    ) {
+        Body(stringResource(ui.text))
+        ui.button?.let { label -> Actions { CompactButton(stringResource(label), onClick = ui.onButton) } }
     }
 }
 
