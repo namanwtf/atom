@@ -211,6 +211,8 @@ internal object AutomationTools {
             // what to do instead, so the user is never asked to approve something that cannot be saved.
             refusal = { a ->
                 val sentence = a.string("sentence")
+                // A reminder at a time is told apart from its words, before the compile's model round.
+                TimedReminder.instead(sentence)?.let { return@SimpleTool it }
                 val result = Automations.compiler.compile(sentence)
                 compiled.put(sentence, result)
                 if (result.ok) result.rule?.let { scheduledTaskInstead(it, sentence) } else notCompiled(result)
@@ -222,6 +224,7 @@ internal object AutomationTools {
             },
         ) { a ->
             val sentence = a.string("sentence")
+            TimedReminder.instead(sentence)?.let { return@SimpleTool ToolResult.error(it) }
             val result = compiled.take(sentence) ?: Automations.compiler.compile(sentence)
             val rule = result.rule
             if (rule == null || !result.ok) return@SimpleTool ToolResult.error(notCompiled(result))
