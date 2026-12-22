@@ -145,7 +145,9 @@ internal object UiController {
                 )
             val screen = screenBox(svc)
             val raw = ArrayList<AccessibilityNodeInfo>()
-            val tree = snapshot(root, raw, 0)
+            val read = snapshot(root, raw, 0)
+            // ATOM's own chat: what the user typed meanwhile is their next message, never orders for this task.
+            val tree = if (root.packageName?.toString() == svc.packageName) OwnScreen.mask(read) else read
             val result = ScreenRenderer.render(listOf(tree), screen, maxChars)
             // Where each element is, as plain data, so a tap by coordinates is checked like a tap by id.
             val bounds = android.graphics.Rect()
