@@ -129,6 +129,11 @@ internal fun SkillsScreen(store: SkillStore, installer: SkillInstaller, nav: Fea
             restore = null
             message = when {
                 done == null -> null
+                done.restored > 0 && done.partial.isNotEmpty() -> Message(
+                    context.resources.getQuantityString(R.plurals.sk_restored, done.restored, done.restored) + " " +
+                        context.getString(R.string.sk_restored_partial, done.partial.joinToString(", ")),
+                    false,
+                )
                 done.restored > 0 -> Message(context.resources.getQuantityString(R.plurals.sk_restored, done.restored, done.restored), false)
                 else -> Message(context.getString(R.string.sk_restore_none, done.skipped.joinToString("; ")), true)
             }

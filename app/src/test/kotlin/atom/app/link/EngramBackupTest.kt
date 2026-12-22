@@ -255,4 +255,26 @@ class EngramBackupTest {
         // An Engram from before the spec answers with nothing of this; not an error, so a keep.
         assertEquals(EngramBackup.PutResult.Kept, EngramBackup.putResult(json("""{}""")))
     }
+
+    @Test fun aPartialCopyComesBackButNeverReplaysOnItsOwn() {
+        val body = Json.encodeToString(LearnedSteps.Routine.serializer(), routine)
+        val whole = EngramBackup.Remote("learned:1", "note", "learned", true, false, body, emptyMap())
+        val part = whole.copy(id = "learned:2", name = "milk", partial = true)
+        // Whole steps may run again; a partial copy only guides the model, which checks each step.
+        assertTrue(LearnedSteps.replayable(assertNotNull(EngramBackup.routine(whole))))
+        val partRoutine = assertNotNull(EngramBackup.routine(part))
+        assertTrue(partRoutine.partial)
+        assertFalse(LearnedSteps.replayable(partRoutine))
+        // A routine saved before the flag existed reads as whole.
+        val old = """{"words":["a"],"apps":["Keep"],"steps":["x"],"savedAt":1}"""
+        assertFalse(Json.decodeFromString(LearnedSteps.Routine.serializer(), old).partial)
+        // A skill restored without its large files is named, so the person is told in plain words.
+        val forms = EngramBackup.Remote("user:forms", "forms", "user", true, false, md("forms"), emptyMap(), filesLeftOut = listOf("big.bin"), partial = true)
+        val notes = forms.copy(id = "user:notes", name = "notes", partial = false, filesLeftOut = emptyList())
+        val skipped = forms.copy(id = "user:gone", name = "gone")
+        assertEquals(
+            listOf("forms", "milk"),
+            EngramBackup.partlyRestored(listOf(forms, notes, skipped, whole, part), installed = listOf("forms", "notes"), routines = listOf(whole, part)),
+        )
+    }
 }

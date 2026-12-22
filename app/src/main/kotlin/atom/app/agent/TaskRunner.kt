@@ -1096,6 +1096,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // Groceries") runs the steps with those filled in.
                 val learnedValues = learned?.let { LearnedReplay.values(request.prompt.orEmpty(), it) }
                 val learnedReplay = learned
+                    ?.takeIf { LearnedSteps.replayable(it) }
                     ?.takeIf { Accessibility.connected.value && (learnedValues != null || LearnedReplay.closeEnough(request.prompt.orEmpty(), it)) }
                     ?.let { r ->
                         if (learnedValues != null) {
