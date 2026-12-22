@@ -132,9 +132,28 @@ object RuleJson {
             }
             return ParseResult(null, issues)
         }
-        val fixed = fixTools(rule, tools, issues)
+        val fixed = dropUnaskedWaits(fixTools(rule, tools, issues), sentence, issues)
         issues += validate(fixed, tools)
         return ParseResult(fixed, issues.distinct())
+    }
+
+    /** Words with which a sentence asks a step to wait for charging or an idle phone. */
+    private val ASKS_TO_WAIT = Regex(
+        "charg|plug|power|idle|overnight|at night|not using|background|not urgent|no rush|whenever|later",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * A compiled rule at a time the user stated runs at that time: a model that adds "wait until charging" to it
+     * (small models copy it from the prompt's example) would make a 9:00 reminder arrive whenever the phone is next
+     * plugged in. Dropped unless the sentence asks for it. Only for compiled rules ([sentence] given); JSON the user
+     * edited keeps what they chose.
+     */
+    private fun dropUnaskedWaits(rule: Rule, sentence: String, issues: MutableList<Issue>): Rule {
+        if (sentence.isBlank() || rule.trigger !is Trigger.Time || ASKS_TO_WAIT.containsMatchIn(sentence)) return rule
+        if (rule.actions.none { it is Action.Agent && it.waitFor != WaitFor.None }) return rule
+        issues += Issue("Runs at the stated time; removed a wait for charging or idle the sentence did not ask for", false)
+        return rule.copy(actions = rule.actions.map { if (it is Action.Agent) it.copy(waitFor = WaitFor.None) else it })
     }
 
     // ------------------------------------------------------------------ repair

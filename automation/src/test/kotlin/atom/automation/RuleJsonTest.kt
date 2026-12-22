@@ -128,6 +128,25 @@ class RuleJsonTest {
         assertEquals((0 until names.elementsCount).map { names.getElementName(it) }.toSet(), RuleJson.TRIGGER_TYPES)
     }
 
+    @Test fun aRuleAtAStatedTimeDoesNotWaitForChargingUnlessAsked() {
+        fun agent(trigger: String, sentence: String) = RuleJson.parse(
+            """{"name":"t","trigger":$trigger,"actions":[{"type":"agent","prompt":"Remind me to drink water","wait_for":"charging"}]}""",
+            null,
+            sentence,
+        )
+        val r = agent("""{"type":"schedule","schedule":"daily 09:00"}""", "Every day at 9am remind me to drink water.")
+        assertTrue(r.ok, r.errors.toString())
+        assertEquals(WaitFor.None, (r.rule!!.actions.single() as Action.Agent).waitFor)
+        assertTrue(r.warnings.any { "did not ask" in it }, r.warnings.toString())
+        // Asked for in the sentence, an event trigger (the model's judgment), or JSON the user edited: kept.
+        val asked = agent("""{"type":"schedule","schedule":"daily 01:00"}""", "Every night at 1am, while charging, summarise my notes")
+        assertEquals(WaitFor.Charging, (asked.rule!!.actions.single() as Action.Agent).waitFor)
+        val event = agent(""""unlocked"""", "When I unlock my phone summarise my notes")
+        assertEquals(WaitFor.Charging, (event.rule!!.actions.single() as Action.Agent).waitFor)
+        val edited = agent("""{"type":"schedule","schedule":"daily 09:00"}""", "")
+        assertEquals(WaitFor.Charging, (edited.rule!!.actions.single() as Action.Agent).waitFor)
+    }
+
     @Test fun aTriggerWithoutATypeOrATimeIsRejectedPlainly() {
         for (json in listOf("""{"type":""}""", """{}""", """{"type":"weather_change","city":"Delhi"}""")) {
             val r = RuleJson.parse("""{"name":"t","trigger":$json,"actions":[{"type":"notify","title":"x"}]}""", null)

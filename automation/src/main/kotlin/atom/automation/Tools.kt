@@ -4,6 +4,8 @@ import atom.automation.rule.Action
 import atom.automation.rule.BatteryEstimator
 import atom.automation.rule.CompileResult
 import atom.automation.rule.ConflictDetector
+import atom.automation.rule.Rule
+import atom.automation.rule.Trigger
 import atom.automation.rule.Triggers
 import atom.automation.rule.describe
 import atom.automation.schedule.Planner
@@ -198,7 +200,7 @@ internal object AutomationTools {
                 val sentence = a.string("sentence")
                 val result = Automations.compiler.compile(sentence)
                 compiled.put(sentence, result)
-                if (result.ok) null else notCompiled(result)
+                if (result.ok) result.rule?.let { scheduledTaskInstead(it, sentence) } else notCompiled(result)
             },
             approval = { a ->
                 val sentence = a.string("sentence")
@@ -210,6 +212,7 @@ internal object AutomationTools {
             val result = compiled.take(sentence) ?: Automations.compiler.compile(sentence)
             val rule = result.rule
             if (rule == null || !result.ok) return@SimpleTool ToolResult.error(notCompiled(result))
+            scheduledTaskInstead(rule, sentence)?.let { return@SimpleTool ToolResult.error(it) }
             val saved = rt.rules.save(rule.copy(enabled = a.optBoolean("enabled") ?: true))
             val conflicts = ConflictDetector.conflictsFor(saved.id, rt.conflicts())
             ToolResult.ok(buildString {
@@ -269,6 +272,41 @@ internal object AutomationTools {
             "prompt set to what to do (e.g. \"Remind me to drink water\"). " +
             "Otherwise call automation_create again with the sentence as \"When <event>, <action>\", e.g. " +
             "\"When I plug in the charger, turn on Do Not Disturb\"."
+
+    /**
+     * A rule that is only a reminder at a time (a time trigger, no conditions, and only notify or "Ask ATOM" steps)
+     * is a scheduled task: it shows in the user's scheduled tasks, honours quiet hours and reports each run. Returns
+     * the error for the model, with the exact scheduled_task_create arguments to copy, or null for a real automation
+     * (timed rules with direct device steps still save: they run without the model).
+     */
+    internal fun scheduledTaskInstead(rule: Rule, sentence: String): String? {
+        val trigger = rule.trigger as? Trigger.Time ?: return null
+        if (rule.conditions.isNotEmpty()) return null
+        if (rule.actions.isEmpty() || !rule.actions.all { it is Action.Notify || it is Action.Agent }) return null
+        val schedule = if (rule.once) trigger.schedule.replace(Regex("^daily\\s+"), "at ") else trigger.schedule
+        val args = kotlinx.serialization.json.buildJsonObject {
+            put("name", kotlinx.serialization.json.JsonPrimitive(rule.name.ifBlank { "Reminder" }))
+            put("schedule", kotlinx.serialization.json.JsonPrimitive(schedule))
+            put("prompt", kotlinx.serialization.json.JsonPrimitive(reminderPrompt(rule, sentence)))
+        }
+        return "This is a reminder at a time, so it is a scheduled task, not an automation. Nothing was saved and the " +
+            "user was not asked. Call scheduled_task_create now with these arguments: $args"
+    }
+
+    /** What a scheduled reminder should do: the user's own "remind me ..." words when there are some, else the steps. */
+    internal fun reminderPrompt(rule: Rule, sentence: String): String {
+        Regex("\\bremind me\\b[^.!?\\n]*", RegexOption.IGNORE_CASE).find(sentence)?.value?.trim()?.trimEnd(',', ';')
+            ?.takeIf { it.length > "remind me".length + 2 }
+            ?.let { return it.replaceFirstChar { c -> c.uppercase() } }
+        val steps = rule.actions.mapNotNull {
+            when (it) {
+                is Action.Agent -> it.prompt.trim().takeIf(String::isNotEmpty)
+                is Action.Notify -> "Remind me: " + listOf(it.title, it.text).filter { s -> s.isNotBlank() && s != "ATOM" }.joinToString(" - ").ifBlank { rule.name }
+                else -> null
+            }
+        }
+        return steps.joinToString("; then ").ifBlank { sentence.trim().ifBlank { rule.name } }
+    }
 
     /**
      * What the approval for automation_create shows: the compiled trigger, conditions and steps, with the
