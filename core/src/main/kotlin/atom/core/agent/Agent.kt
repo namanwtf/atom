@@ -635,7 +635,14 @@ class Agent(
         /** The model was already sent back once to save a form it typed into. */
         var formNudged = false
 
+        /** A tool other than enable_tools ran in this run (the model's own call or a replayed step). */
+        var looked = false
+
+        /** The model was already sent back once for an answer with made-up data ([MadeUpData]). */
+        var madeUpNudged = false
+
         fun noteStep(name: String, tool: Tool?, result: ToolResult, arguments: String) {
+            if (name != atom.core.tool.ToolLoadout.LOADER) looked = true
             if (tool == null || tool.risk == Risk.Read) return
             if (name in UnsavedForm.TYPING) {
                 typed = if (result.isError) null else UnsavedForm.typed(arguments)
@@ -673,6 +680,11 @@ class Agent(
     ): Finish {
         // The app's own notes on the request (time, learned steps) never end up in what the user reads.
         val answer = AppNotes.stripEchoes(raw)
+        // No tool ran, yet the answer has template fields or says it fetched the phone's data: sent back once to read it.
+        if (canRetry && specs.isNotEmpty() && !checks.looked && !checks.madeUpNudged && MadeUpData.suspect(answer)) {
+            checks.madeUpNudged = true
+            return Finish.Continue(MadeUpData.note(checks.request, specs.map { it.name }.toSet()))
+        }
         if (canRetry && specs.isNotEmpty() && !checks.announced && PendingStep.announced(answer)) {
             checks.announced = true
             return Finish.Continue(PendingStep.NOTE)
