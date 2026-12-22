@@ -12,6 +12,9 @@ class HangUpTest {
 
     @Test fun theZqTapOnEndCallIsRefused() {
         assertEquals(HangUp.NOTE, HangUp.refusal(listOf("End call"), dialer, "Call 5551234"))
+        // As the screen read keeps it (run 51170112267: n10 Button desc="End call"), with the user's words so far.
+        assertEquals(HangUp.NOTE, HangUp.refusal(listOf("desc=\"End call\""), dialer, "Call 5551234"))
+        assertEquals(HangUp.NOTE, HangUp.refusal(listOf("\"Hang up\" desc=\"End the call\""), "", "Set an alarm for 7:30 am.\nCall 5551234"))
     }
 
     @Test fun hangUpLabels() {
@@ -25,6 +28,8 @@ class HangUpTest {
         assertFalse(HangUp.ends("Call", dialer))
         assertFalse(HangUp.ends("Weekend call notes", dialer))
         assertFalse(HangUp.ends(null, dialer))
+        assertFalse(HangUp.ends("desc=\"Keypad\"", dialer))
+        assertTrue(HangUp.ends("desc=\"End\"", dialer))
     }
 
     @Test fun theUsersOwnWordsMayAskToEndIt() {
