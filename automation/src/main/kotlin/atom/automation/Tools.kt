@@ -96,6 +96,16 @@ private class CompileCache {
 
 /** Chat tools for creating and managing scheduled tasks and automations. */
 internal object AutomationTools {
+    /**
+     * Added to what the model reads after saving, so its answer tells the user what they can do in plain words. Ids
+     * and tool names are for the model only; a small model otherwise lists commands like "scheduled_task_manage id=…"
+     * for the user to type.
+     */
+    const val MANAGE_HINT_TASK = "Tell the user in plain words: they can pause, change or delete it under Scheduled Tasks " +
+        "in the menu, or just ask you. Never show the id or a tool name to the user."
+    const val MANAGE_HINT_RULE = "Tell the user in plain words: they can turn it off, change or delete it under Automations, " +
+        "or just ask you. Never show the id or a tool name to the user."
+
     fun all(rt: AutomationRuntime): List<Tool> {
         val compiled = CompileCache()
         return tools(rt, compiled)
@@ -135,7 +145,10 @@ internal object AutomationTools {
             )
             rt.tasks.save(task)
             val saved = rt.state.task(task.id)!!
-            ToolResult.ok("Created \"${saved.name}\" (${ScheduleText.describe(saved.schedule)}), id ${saved.id}. Next run: ${next(saved)}.")
+            ToolResult.ok(
+                "Created \"${saved.name}\" (${ScheduleText.describe(saved.schedule)}), id ${saved.id}. Next run: ${next(saved)}.\n" +
+                    MANAGE_HINT_TASK,
+            )
         },
         SimpleTool("scheduled_task_list", "List scheduled tasks with id, schedule, status and next run.", schema(), Risk.Read) {
             val tasks = rt.state.value.tasks
@@ -224,6 +237,7 @@ internal object AutomationTools {
                 append("Battery: ${BatteryEstimator.estimate(saved).level.label}\n")
                 if (result.warnings.isNotEmpty()) append("Notes: ${result.warnings.joinToString("; ")}\n")
                 conflicts.forEach { c -> append("Conflict: ${c.message { id -> rt.state.rule(id)?.name ?: id }}\n") }
+                append(MANAGE_HINT_RULE)
             }.trim())
         },
         SimpleTool("automation_list", "List automations with id, trigger, steps and on/off state.", schema(), Risk.Read) {

@@ -278,6 +278,7 @@ class Agent(
     private val exposure: ToolExposure = ToolExposure.All(tools),
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val toolNames: List<String> by lazy { tools.all.map { it.spec.name } }
 
     /**
      * Runs until the model answers without tool calls, the step budget runs out, or the flow is cancelled. At the step
@@ -713,7 +714,8 @@ class Agent(
         mayCheck: Boolean,
     ): Finish {
         // The app's own notes on the request (time, learned steps) never end up in what the user reads.
-        val answer = AppNotes.stripEchoes(raw)
+        // Nor do ATOM's own commands ("use `scheduled_task_manage id=…`"): the user is told to just ask instead.
+        val answer = ToolSyntax.plain(AppNotes.stripEchoes(raw), toolNames)
         // No tool ran, yet the answer has template fields or says it fetched the phone's data: sent back once to read it.
         if (canRetry && specs.isNotEmpty() && !checks.looked && !checks.madeUpNudged && MadeUpData.suspect(answer)) {
             checks.madeUpNudged = true
