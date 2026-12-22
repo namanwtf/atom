@@ -256,33 +256,60 @@ def answer(run):
 
 
 class Pace:
-    """How much slower than usual this machine runs the model, from the prompt speed each scenario measured. The same
-    runner type can be three times slower from one job to the next; a fixed time limit then fails scenarios for the
-    machine's sake. Model waits are multiplied by [factor] (1 on a usual machine, at most [MAX]); device waits are not."""
+    """How much slower than usual this machine runs the model, from the speed each scenario measured. The same runner
+    type can be three times slower from one job to the next; a fixed time limit then fails scenarios for the machine's
+    sake. Both speeds count: reading the prompt (prefill) and writing the reply (generation), whichever is further
+    below usual. Model waits are multiplied by [factor] (1 on a usual machine, at most [MAX]; never below the written
+    limit); device waits are not. A longer wait never runs past [hard_end], so the job ends inside its own limit."""
 
     REF = 20.0  # prompt tokens per second a usual CI machine reaches during scenarios
-    MAX = 2.0
+    REF_GEN = 3.0  # generated tokens per second on a usual CI machine
+    MAX = 2.5
     MIN_TOKENS = 300  # a scenario that read fewer prompt tokens says little about the speed
+    MIN_GEN_TOKENS = 20  # nor one that wrote fewer tokens
 
     def __init__(self):
         self.samples = []
+        self.gen_samples = []
         self.factor = 1.0
+        self.hard_end = None  # time.time() after which no wait is lengthened
+        self.logged = None
+
+    @staticmethod
+    def _rate(before, after, tokens_key, seconds_key, least):
+        tokens = after[tokens_key] - before[tokens_key]
+        seconds = after[seconds_key] - before[seconds_key]
+        return tokens / seconds if tokens >= least and seconds > 0 else None
 
     def observe(self, before, after):
         if not before or not after:
             return
-        tokens = after["prompt_tokens_total"] - before["prompt_tokens_total"]
-        seconds = after["prompt_seconds_total"] - before["prompt_seconds_total"]
-        if tokens < self.MIN_TOKENS or seconds <= 0:
-            return
-        self.samples.append(tokens / seconds)
+        prompt = self._rate(before, after, "prompt_tokens_total", "prompt_seconds_total", self.MIN_TOKENS)
+        gen = self._rate(before, after, "tokens_predicted_total", "tokens_predicted_seconds_total", self.MIN_GEN_TOKENS)
+        if prompt:
+            self.samples.append(prompt)
+        if gen:
+            self.gen_samples.append(gen)
         # The slowest of the last three: one quick reading (the warm-up reads a long cached prompt fast) must not
         # take back the time a slow machine needs.
-        slowest = min(self.samples[-3:])
-        self.factor = min(self.MAX, max(1.0, self.REF / slowest))
+        need = [1.0]
+        if self.samples:
+            need.append(self.REF / min(self.samples[-3:]))
+        if self.gen_samples:
+            need.append(self.REF_GEN / min(self.gen_samples[-3:]))
+        self.factor = min(self.MAX, max(need))
+        if self.logged is None or abs(self.factor - self.logged) >= 0.1:
+            self.logged = self.factor
+            p = f"{min(self.samples[-3:]):.0f}" if self.samples else "?"
+            g = f"{min(self.gen_samples[-3:]):.1f}" if self.gen_samples else "?"
+            log(f"machine speed: prefill {p} tok/s (usual {self.REF:.0f}), gen {g} tok/s (usual {self.REF_GEN:.0f}); "
+                f"model time limits x{self.factor:.1f}")
 
     def scale(self, seconds):
-        return int(seconds * self.factor)
+        longer = int(seconds * self.factor)
+        if self.hard_end is not None and longer > seconds:
+            longer = min(longer, max(seconds, int(self.hard_end - time.time())))
+        return longer
 
 
 PACE = Pace()
@@ -4348,6 +4375,9 @@ def main():
     # still come out; without it the job's own limit would end it with nothing reported.
     budget_s = float(os.environ.get("E2E_BUDGET_MIN", "0") or 0) * 60
     began = time.time()
+    # The job's own limit (timeout-minutes) leaves room for one scenario past the budget: a lengthened wait stops there.
+    if budget_s:
+        PACE.hard_end = began + budget_s + float(os.environ.get("E2E_GRACE_MIN", "30") or 30) * 60
     for key, title, fn, *flags in pool:
         if key not in mine or (only and key not in only and key != "0"):
             continue
