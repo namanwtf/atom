@@ -770,6 +770,11 @@ class Agent(
                 checks.writtenNudged = true
                 return Finish.Continue(ToolSyntax.writtenNote(written))
             }
+            // The whole answer is a call in JSON, a screen one included ("global_action"): the user would see only that.
+            ToolSyntax.onlyCall(stripped, offered)?.let { tool ->
+                checks.writtenNudged = true
+                return Finish.Continue(ToolSyntax.onlyCallNote(tool))
+            }
         }
         // Says a timer, an alarm, a message or a call is done, though no tool that does it ran: sent back once to call it.
         // Said again after that (or with no step left to retry in), the answer says plainly it did not happen: the user is

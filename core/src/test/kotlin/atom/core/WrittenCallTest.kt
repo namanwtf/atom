@@ -41,6 +41,37 @@ class WrittenCallTest {
         assertEquals(emptySet(), ToolSyntax.written("", names))
     }
 
+    @Test
+    fun anAnswerThatIsOnlyAJsonCallIsSeenForAnyTool() {
+        // The phone test zh: asked to reply with one word, the model answered with this.
+        val zh = "{\n  \"name\": \"global_action\",\n  \"arguments\": {\n    \"action\": \"notifications_current\"\n  }\n}"
+        val all = names + "global_action"
+        assertEquals("global_action", ToolSyntax.onlyCall(zh, all))
+        assertEquals("global_action", ToolSyntax.onlyCall("```json\n$zh\n```", all))
+        // Words around it, an unknown name, or plain text: not this check.
+        assertEquals(null, ToolSyntax.onlyCall("QUEUED", all))
+        assertEquals(null, ToolSyntax.onlyCall("Here is the result: $zh", all))
+        assertEquals(null, ToolSyntax.onlyCall("{\"name\": \"Priya\", \"age\": 30}", all))
+    }
+
+    @Test
+    fun anOnlyJsonAnswerGoesBackOnceThenThePlainAnswerStands() = runTest {
+        // A screen tool, which the written-command check leaves alone: only the whole-answer check sees it.
+        val screen = object : Tool {
+            override val spec = ToolSpec("global_action", "Back, home, the shade.", schema { string("action", "a") })
+            override val risk = Risk.Act
+            override val usesPhoneUi = true
+            override suspend fun run(args: JsonObject, ctx: ToolContext) = ToolResult.ok("done")
+        }
+        val json = "{\"name\": \"global_action\", \"arguments\": {\"action\": \"notifications_current\"}}"
+        val engine = ScriptedEngine(listOf(say(json), say("QUEUED")))
+        val events = Agent(engine, ToolRegistry(listOf(screen)), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("Now reply with just the word QUEUED.")), FixedContext()).toList()
+        assertEquals(2, engine.requests.size)
+        assertTrue(engine.requests[1].messages.last().text.startsWith("Your reply was a call to global_action written as text"))
+        assertEquals("QUEUED", events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
     private class Timer : Tool {
         var runs = 0
         override val spec = ToolSpec("set_timer", "Start a timer.", schema { integer("seconds", "s") })

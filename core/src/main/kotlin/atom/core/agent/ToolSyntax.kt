@@ -49,6 +49,25 @@ object ToolSyntax {
             "real tool call. Then tell the user in plain words what was done, without tool names."
     }
 
+    /**
+     * The tool in [toolNames] when the whole of [answer] is one call written in JSON (`{"name": "global_action",
+     * "arguments": …}`, fenced or not), null otherwise. Any tool counts, screen ones too: the user would see nothing
+     * but the JSON. A small model answered "Now reply with just the word QUEUED." that way.
+     */
+    fun onlyCall(answer: String, toolNames: Collection<String>): String? {
+        val body = answer.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        if (!body.startsWith("{") || !body.endsWith("}")) return null
+        val name = ONLY_NAME.find(body)?.groupValues?.get(1) ?: return null
+        return name.takeIf { it in toolNames }
+    }
+
+    /** Sends the model back when its whole answer was a call written as JSON ([onlyCall]). */
+    fun onlyCallNote(tool: String): String =
+        "Your reply was a call to $tool written as text, so nothing ran and the user would see only that text. If the " +
+            "request needs a tool, make a real tool call. If it does not, answer the user in plain words."
+
+    private val ONLY_NAME = Regex("\"name\"\\s*:\\s*\"([A-Za-z0-9_]+)\"")
+
     private fun command(names: List<String>): Regex {
         val alt = names.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
         // `name …`, name key=value …, or name( …
