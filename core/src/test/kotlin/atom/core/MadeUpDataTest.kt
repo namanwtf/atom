@@ -139,7 +139,8 @@ class MadeUpDataTest {
         val engine = ScriptedEngine(listOf(say(madeUp)))
         val events = Agent(engine, ToolRegistry(listOf(Notifications())), AgentConfig("m", "system"))
             .run(listOf(ChatMessage.user("What was my last notification about?")), FixedContext()).toList()
-        assertEquals(1, engine.requests.count { r -> r.messages.any { "Never make data up" in it.text } })
+        // Sent back for made-up data once (a later send-back for quotes not in the read is GroundedQuotes, once too).
+        assertEquals(1, engine.requests.count { r -> "Never make data up" in r.messages.last().text })
         assertEquals(1, events.filterIsInstance<AgentEvent.Done>().size)
     }
 
