@@ -49,7 +49,8 @@ class ScriptedEngine(private val turns: List<List<LlmEvent>>) : LlmEngine {
     }
 }
 
-class EchoTool(override val risk: Risk = Risk.Read) : Tool {
+/** [usesPhoneUi]: a screen read, which [atom.core.agent.RepeatedCalls] leaves to the loop guard. */
+class EchoTool(override val risk: Risk = Risk.Read, override val usesPhoneUi: Boolean = false) : Tool {
     var runs = 0
     override val spec = ToolSpec("echo", "Echo text back", schema { string("text", "what to echo", required = true) })
     override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
@@ -255,7 +256,7 @@ class AgentTest {
     @Test
     fun stopsAtStepLimitAndNudgesRepeats() = runTest {
         val engine = ScriptedEngine(listOf(listOf(call("same"), LlmEvent.Finished(FinishReason.ToolCalls))))
-        val events = Agent(engine, ToolRegistry(listOf(EchoTool())), config()).run(listOf(ChatMessage.user("go")), FixedContext()).toList()
+        val events = Agent(engine, ToolRegistry(listOf(EchoTool(usesPhoneUi = true))), config()).run(listOf(ChatMessage.user("go")), FixedContext()).toList()
 
         assertEquals(StopReason.StepLimit, assertIs<AgentEvent.Done>(events.last()).reason)
         assertTrue(engine.requests.last().messages.any { it.text.contains("identical action") })
@@ -428,7 +429,7 @@ class AgentTest {
     @Test
     fun aRunThatKeepsRepeatingItselfIsStoppedWithAWrapUp() = runTest {
         val engine = PatternEngine(listOf("same"))
-        val tool = EchoTool()
+        val tool = EchoTool(usesPhoneUi = true)
         val events = Agent(engine, ToolRegistry(listOf(tool)), config().copy(maxSteps = 400)).run(listOf(ChatMessage.user("go")), FixedContext()).toList()
 
         val done = assertIs<AgentEvent.Done>(events.last())
@@ -444,7 +445,7 @@ class AgentTest {
     @Test
     fun circlingBetweenTwoActionsIsStuckToo() = runTest {
         val engine = PatternEngine(listOf("scroll down", "scroll up"))
-        val events = Agent(engine, ToolRegistry(listOf(EchoTool())), config().copy(maxSteps = 400)).run(listOf(ChatMessage.user("go")), FixedContext()).toList()
+        val events = Agent(engine, ToolRegistry(listOf(EchoTool(usesPhoneUi = true))), config().copy(maxSteps = 400)).run(listOf(ChatMessage.user("go")), FixedContext()).toList()
         val done = assertIs<AgentEvent.Done>(events.last())
         assertEquals(StopReason.Stuck, done.reason)
         assertEquals(10, done.steps)

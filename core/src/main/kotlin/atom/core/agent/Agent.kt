@@ -310,6 +310,7 @@ class Agent(
         // A subagent's task text was written by the model, not the user: it gives no addresses.
         trust.taint.seed(history, userGave = inherited == null) { name -> tools[name]?.let(Egress::isMcp) == true }
         val guard = LoopGuard()
+        val repeats = RepeatedCalls()
         val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.ownText)
         var stuckAt: Int? = null
         // Steps in a row whose tool call the output limit cut off.
@@ -484,11 +485,23 @@ class Agent(
             // Set once a tap, scroll or other move on the screen ran in this turn: the screen actions after it were
             // written for the screen before it, so they wait for the model to see where that move led.
             var moved = false
+            // Set when the model made a call again after it was told that call keeps coming back the same
+            // ([RepeatedCalls]): the run ends with this answer, and the calls left in the turn are not run.
+            var repeatedEnd: String? = null
+            repeats.nextReply()
             for (call in turn.calls) {
                 control.checkpoint()
                 emit(AgentEvent.ToolStarted(call))
                 val started = System.nanoTime()
-                val result = if (idsOutOfDate && namesElement(call)) {
+                val repeat = if (repeatedEnd != null) null else repeats.before(call, tools[call.name]).let { d ->
+                    if (d is RepeatedCalls.Decision.Stop && !config.stopWhenStuck) RepeatedCalls.Decision.Skip(repeats.note(call.name)) else d
+                }
+                if (repeat is RepeatedCalls.Decision.Stop) repeatedEnd = repeat.answer
+                val result = if (repeatedEnd != null) {
+                    ToolResult.error(NOT_RUN_REPEATED)
+                } else if (repeat is RepeatedCalls.Decision.Skip) {
+                    ToolResult.error(repeat.note)
+                } else if (idsOutOfDate && namesElement(call)) {
                     ToolResult.error(NOT_RUN_OLD_IDS)
                 } else if (moved && actsOnScreen(tools[call.name])) {
                     ToolResult.error(NOT_RUN_AFTER_MOVE)
@@ -496,7 +509,7 @@ class Agent(
                     execute(
                         call, ctx, control, trust,
                         firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
-                    )
+                    ).also { repeats.after(call, tools[call.name], it) }
                 }
                 if (Replay.idsOutOfDate(result)) idsOutOfDate = true
                 if (!result.isError && actsOnScreen(tools[call.name]) && call.name !in UnsavedForm.TYPING) moved = true
@@ -511,6 +524,12 @@ class Agent(
                     MessageInfo(durationMs = duration, isError = result.isError, sensitive = result.sensitive),
                 )
                 results += result
+            }
+            repeatedEnd?.let { answer ->
+                record(state, turn.copy(text = answer, calls = emptyList(), reasoning = null, reasoningMs = null, reportedInput = 0, suggestions = null))
+                if (deliverSteering(state, control, trust)) continue
+                emit(AgentEvent.Done(answer, StopReason.Stuck, step, state.appended.toList(), null))
+                return@flow
             }
             if (cut.isNotEmpty()) append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
 
@@ -1264,6 +1283,10 @@ class Agent(
         const val WRAP_UP =
             "Reply to the user now: what you did, what you found, what's left, and how they can continue " +
                 "(for example by asking you to carry on)."
+
+        /** The result of each call left in a reply after the run ended for repeating itself ([RepeatedCalls]). */
+        const val NOT_RUN_REPEATED =
+            "Not run: this run ended because the same call kept coming back with the same result."
 
         /**
          * The result of a screen action not run because an earlier one in the same turn already moved the screen: a
