@@ -154,7 +154,7 @@ internal object EngramConnect {
         LinkCallers.decided(context).any { (key, allowed) -> !allowed && key.startsWith(EngramMemory.PACKAGE + ":") }
 
     /** Connecting outlives the screen that started it: Engram's approval screen can take a while. */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
 
     /** The one button: starts connecting, unless it is already under way. */
     fun start(context: Context) {
