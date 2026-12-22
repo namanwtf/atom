@@ -313,6 +313,36 @@ class OutsideDataTest {
     }
 
     @Test
+    fun aCallThatCannotWorkIsTurnedBackWithoutAsking() = runTest {
+        // An automation sentence that does not compile: the model gets the reason, the user is never asked.
+        val tool = object : Tool {
+            override val risk = Risk.Sensitive
+            override val spec = ToolSpec("automation_create", "x", schema { string("sentence", "s") })
+            override suspend fun run(args: JsonObject, ctx: ToolContext) = ToolResult.ok("saved")
+            override suspend fun refuseBeforeApproval(args: JsonObject) = "Could not build it; use scheduled_task_create"
+        }
+        val ctx = FixedContext(approve = true)
+        val result = ToolGate.admit("automation_create", tool, JsonObject(emptyMap()), ctx, RunTrust({ "" }, Taint())) { "" }
+        assertNotNull(result)
+        assertTrue(result.isError)
+        assertTrue("scheduled_task_create" in result.text, result.text)
+        assertEquals(0, ctx.asked)
+    }
+
+    @Test
+    fun aCallWithNoRefusalStillAsks() = runTest {
+        val tool = object : Tool {
+            override val risk = Risk.Sensitive
+            override val spec = ToolSpec("automation_create", "x", schema { string("sentence", "s") })
+            override suspend fun run(args: JsonObject, ctx: ToolContext) = ToolResult.ok("saved")
+            override suspend fun refuseBeforeApproval(args: JsonObject): String? = null
+        }
+        val ctx = FixedContext(approve = true)
+        assertNull(ToolGate.admit("automation_create", tool, JsonObject(emptyMap()), ctx, RunTrust({ "" }, Taint())) { "" })
+        assertEquals(1, ctx.asked)
+    }
+
+    @Test
     fun theGateLetsAMessageTheRuleNamedGoOut() = runTest {
         val ctx = FixedContext(approve = false)
         val args = kotlinx.serialization.json.buildJsonObject {

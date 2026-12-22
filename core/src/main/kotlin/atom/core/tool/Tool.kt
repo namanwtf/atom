@@ -132,6 +132,13 @@ interface Tool {
      * Null (the default) shows the tool name and its arguments. Must not throw; wrappers forward it.
      */
     suspend fun approvalText(args: JsonObject): String? = null
+
+    /**
+     * An error for the model in place of asking the user, when a [Risk.Sensitive] call with [args] cannot work
+     * whatever the user answers (an automation sentence that does not compile). Null (the default) asks as usual.
+     * Checked just before the approval; wrappers forward it.
+     */
+    suspend fun refuseBeforeApproval(args: JsonObject): String? = null
 }
 
 /**

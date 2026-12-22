@@ -107,6 +107,36 @@ class RuleJsonTest {
         assertFalse(RuleJson.parse("""{"name":"t","trigger":{"type":"schedule","schedule":"whenever"},"actions":[{"type":"notify","title":"x"}]}""", null).ok)
     }
 
+    @Test fun aTriggerWithoutATypeButWithATimeIsATimeTrigger() {
+        fun parse(json: String) = RuleJson.parse("""{"name":"t","trigger":$json,"actions":[{"type":"notify","title":"Drink water"}]}""", null)
+        fun trig(json: String) = parse(json).also { assertTrue(it.ok, it.errors.toString()) }.rule!!.trigger
+        assertEquals(Trigger.Time("daily 09:00"), trig("""{"time":"09:00"}"""))
+        assertEquals(Trigger.Time("daily 09:00"), trig("""{"type":"","schedule":"daily 09:00"}"""))
+        assertEquals(Trigger.Time("daily 09:00"), trig("""{"at":"9am"}"""))
+        assertEquals(Trigger.Time("daily 09:00"), trig("\"09:00\""))
+        assertEquals(Trigger.Time("daily 09:00"), trig("""{"type":"09:00"}"""))
+        // A type that is no trigger, but a time is given: read as a time trigger, with a note.
+        val r = parse("""{"type":"reminder","time":"09:00"}""")
+        assertTrue(r.ok, r.errors.toString())
+        assertEquals(Trigger.Time("daily 09:00"), r.rule!!.trigger)
+        assertTrue(r.warnings.any { "reminder" in it }, r.warnings.toString())
+    }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @Test fun theKnownTriggerTypesAreEveryTrigger() {
+        val names = Trigger.serializer().descriptor.getElementDescriptor(1)
+        assertEquals((0 until names.elementsCount).map { names.getElementName(it) }.toSet(), RuleJson.TRIGGER_TYPES)
+    }
+
+    @Test fun aTriggerWithoutATypeOrATimeIsRejectedPlainly() {
+        for (json in listOf("""{"type":""}""", """{}""", """{"type":"weather_change","city":"Delhi"}""")) {
+            val r = RuleJson.parse("""{"name":"t","trigger":$json,"actions":[{"type":"notify","title":"x"}]}""", null)
+            assertFalse(r.ok, json)
+            assertTrue(r.errors.any { it.startsWith(RuleJson.UNTYPED_TRIGGER) && "schedule" in it }, r.errors.toString())
+            assertTrue(r.errors.none { "Serializer" in it || "polymorphic" in it }, r.errors.toString())
+        }
+    }
+
     @Test fun stopUnlessWrapsCondition() {
         val r = RuleJson.parse("""{"name":"t","trigger":"unlocked","actions":[{"type":"only_if","type2":"x","condition":{"type":"battery","above":50}},{"type":"notify","title":"ok"}]}""", null)
         assertTrue(r.ok, r.errors.toString())

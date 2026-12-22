@@ -52,6 +52,14 @@ class StepCapabilitiesTest {
         assertTrue("Direct steps may use: ${Capability.DeviceControl.label}" in text, text)
     }
 
+    @Test fun aFailedCompileTellsTheModelWhatToCallInstead() {
+        val text = AutomationTools.notCompiled(CompileResult(null, errors = listOf("The trigger has no type")))
+        assertTrue("The trigger has no type" in text, text)
+        assertTrue("scheduled_task_create" in text && "schedule" in text && "prompt" in text, text)
+        assertTrue("When <event>, <action>" in text, text)
+        assertTrue("not asked" in text, text)
+    }
+
     @Test fun approvalForAFailedCompileSaysSo() {
         val text = AutomationTools.approvalPreview(CompileResult(null, errors = listOf("no trigger")))
         assertTrue("could not be compiled" in text && "no trigger" in text, text)

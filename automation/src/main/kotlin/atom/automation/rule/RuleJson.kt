@@ -72,6 +72,22 @@ object RuleJson {
         "boot" to "boot_completed", "startup" to "boot_completed", "device_boot" to "boot_completed",
     )
 
+    /** Every trigger type a rule can hold, by its JSON name. */
+    val TRIGGER_TYPES = setOf(
+        "schedule", "charger_connected", "charger_disconnected", "battery_level", "screen_on", "screen_off", "unlocked",
+        "wifi_connected", "wifi_disconnected", "bluetooth_connected", "bluetooth_disconnected", "headset_plugged",
+        "headset_unplugged", "airplane_mode", "dnd_changed", "location", "notification", "app_opened", "boot_completed",
+    )
+
+    /** Fields that only a time trigger has, so a trigger without a type that carries one of them is a time trigger. */
+    private val TIME_FIELDS = listOf("schedule", "spec", "cron", "interval_minutes", "minutes", "interval", "time", "at")
+
+    const val UNTYPED_TRIGGER = "The trigger has no type"
+
+    private fun untypedTrigger(t: String) =
+        if (t.isEmpty()) "$UNTYPED_TRIGGER: give it one of ${TRIGGER_TYPES.joinToString(", ")}"
+        else "$UNTYPED_TRIGGER ATOM knows ('$t'): give it one of ${TRIGGER_TYPES.joinToString(", ")}"
+
     private val CONDITION_ALIASES = mapOf(
         "time" to "time_window", "time_range" to "time_window", "between" to "time_window", "after" to "time_window", "before" to "time_window",
         "day_of_week" to "days", "weekday" to "days", "weekdays" to "days", "day" to "days",
@@ -110,7 +126,10 @@ object RuleJson {
             ?: return ParseResult(null, listOf(Issue("Expected a JSON object", true)))
         val repaired = repairRule(root, sentence, issues)
         val rule = runCatching { json.decodeFromJsonElement(Rule.serializer(), repaired) }.getOrElse {
-            issues += Issue("Rule shape is wrong: ${it.message?.lineSequence()?.firstOrNull()}", true)
+            // A trigger without a usable type is already reported in plain words; the decoder's message adds nothing.
+            if (issues.none { i -> i.message.startsWith(UNTYPED_TRIGGER) }) {
+                issues += Issue("Rule shape is wrong: ${it.message?.lineSequence()?.firstOrNull()}", true)
+            }
             return ParseResult(null, issues)
         }
         val fixed = fixTools(rule, tools, issues)
@@ -195,8 +214,24 @@ object RuleJson {
 
     private fun repairTrigger(src: JsonObject, issues: MutableList<Issue>): JsonObject {
         val o = src.toMutableMap()
-        val rawType = key(str(o["type"]) ?: str(o["kind"]) ?: "")
-        when (type(o, TRIGGER_ALIASES)) {
+        val typeText = str(o["type"]) ?: str(o["kind"])
+        val rawType = key(typeText ?: "")
+        var t = type(o, TRIGGER_ALIASES)
+        if (t !in TRIGGER_TYPES) {
+            // No type, or one that is not a trigger: a time in the object (or a time given as the type, "09:00") is a
+            // time trigger; anything else is reported plainly rather than as a serializer error.
+            val timeAsType = typeText?.takeIf { it.isNotBlank() }?.let { normaliseSchedule(it) }
+            if (timeAsType != null && TIME_FIELDS.none { o[it] != null && o[it] != JsonNull }) o["schedule"] = JsonPrimitive(timeAsType)
+            val inferred = if (TIME_FIELDS.any { o[it] != null && o[it] != JsonNull }) "schedule" else null
+            if (inferred == null) {
+                issues += Issue(untypedTrigger(t), true)
+                return JsonObject(o)
+            }
+            if (t.isNotEmpty() && timeAsType == null) issues += Issue("Trigger type '$t' read as a time trigger", false)
+            t = inferred
+            o["type"] = JsonPrimitive(t)
+        }
+        when (t) {
             "schedule" -> {
                 val schedule = str(o["schedule"]) ?: str(o["spec"])
                     ?: str(o["cron"])?.let { "cron $it" }

@@ -34,12 +34,25 @@ private class SimpleTool(
     parameters: JsonObject,
     override val risk: Risk,
     private val approval: (suspend (JsonObject) -> String?)? = null,
+    /** An error for the model instead of asking the user, when the call cannot work; see [Tool.refuseBeforeApproval]. */
+    private val refusal: (suspend (JsonObject) -> String?)? = null,
     /** Runs with the call's [ToolContext] as receiver (for the run's limits). */
     private val body: suspend ToolContext.(JsonObject) -> ToolResult,
 ) : Tool {
     override val spec = ToolSpec(name, description, parameters)
     override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult =
         runCatching { ctx.body(args) }.getOrElse { ToolResult.error(it.message ?: it::class.simpleName ?: "error") }
+
+    override suspend fun refuseBeforeApproval(args: JsonObject): String? {
+        val check = refusal ?: return null
+        return try {
+            check(args)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     override suspend fun approvalText(args: JsonObject): String? {
         val text = approval ?: return null
@@ -66,6 +79,9 @@ private class CompileCache {
         this.sentence = sentence
         this.result = result
     }
+
+    @Synchronized
+    fun peek(sentence: String): CompileResult? = result.takeIf { this.sentence == sentence }
 
     @Synchronized
     fun take(sentence: String): CompileResult? {
@@ -169,28 +185,31 @@ internal object AutomationTools {
             "automation_create",
             "Create an event-driven automation from one plain sentence, e.g. 'When I plug in the charger after 11 PM, " +
                 "turn on Do Not Disturb'. It is compiled once into a trigger, conditions and steps; no model runs at event " +
-                "time unless a step asks for it. Returns the compiled rule.",
+                "time unless a step asks for it. Returns the compiled rule. For a reminder or a job at a time or on a repeat with " +
+                "no event (\"remind me at 9:00\", \"every morning summarise my mail\"), use scheduled_task_create instead.",
             schema {
                 string("sentence", "The automation in the user's words", required = true)
                 boolean("enabled", "Switch it on right away (default true)")
             },
             Risk.Sensitive,
-            approval = { a ->
+            // Compiled before the approval: a sentence that does not compile goes straight back to the model with
+            // what to do instead, so the user is never asked to approve something that cannot be saved.
+            refusal = { a ->
                 val sentence = a.string("sentence")
                 val result = Automations.compiler.compile(sentence)
                 compiled.put(sentence, result)
+                if (result.ok) null else notCompiled(result)
+            },
+            approval = { a ->
+                val sentence = a.string("sentence")
+                val result = compiled.peek(sentence) ?: Automations.compiler.compile(sentence).also { compiled.put(sentence, it) }
                 approvalPreview(result)
             },
         ) { a ->
             val sentence = a.string("sentence")
             val result = compiled.take(sentence) ?: Automations.compiler.compile(sentence)
             val rule = result.rule
-            if (rule == null || !result.ok) {
-                return@SimpleTool ToolResult.error(
-                    "Could not build a valid automation: " + result.errors.joinToString("; ") +
-                        ". The user can create and fix it in Settings > Automations.",
-                )
-            }
+            if (rule == null || !result.ok) return@SimpleTool ToolResult.error(notCompiled(result))
             val saved = rt.rules.save(rule.copy(enabled = a.optBoolean("enabled") ?: true))
             val conflicts = ConflictDetector.conflictsFor(saved.id, rt.conflicts())
             ToolResult.ok(buildString {
@@ -237,6 +256,19 @@ internal object AutomationTools {
             ToolResult.ok("Deleted \"${rule.name}\".")
         },
     )
+
+    /**
+     * What the model gets when an automation sentence does not compile: the problem, then what to call instead. A
+     * plain reminder or repeating job at a time is a scheduled task; anything else needs an event to start it.
+     */
+    internal fun notCompiled(result: CompileResult): String =
+        "Could not build an automation from that sentence (${result.errors.joinToString("; ").ifBlank { "unknown error" }}). " +
+            "Nothing was saved and the user was not asked. " +
+            "For a reminder or a task at a time or on a repeat (\"at 9:00 remind me to drink water\", \"every morning at 8\"), " +
+            "call scheduled_task_create instead, with schedule set to the time (e.g. \"daily 09:00\", \"at 18:00\") and " +
+            "prompt set to what to do (e.g. \"Remind me to drink water\"). " +
+            "Otherwise call automation_create again with the sentence as \"When <event>, <action>\", e.g. " +
+            "\"When I plug in the charger, turn on Do Not Disturb\"."
 
     /**
      * What the approval for automation_create shows: the compiled trigger, conditions and steps, with the

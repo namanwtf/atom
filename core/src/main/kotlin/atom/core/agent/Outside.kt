@@ -359,6 +359,14 @@ object ToolGate {
 
         val risk = if (question != null) Risk.Act else runCatching { tool.riskFor(args) }.getOrDefault(Risk.Sensitive)
         if (risk == Risk.Sensitive) {
+            val refusal = try {
+                tool.refuseBeforeApproval(args)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (refusal != null) return ToolResult.error(refusal)
             val request = runCatching { tool.approvalRequest(args) }.getOrNull()
                 ?: ApprovalRequest(tool.approvalText(args) ?: describe())
             if (!ctx.approve(request)) return ToolResult.error(DECLINED)
