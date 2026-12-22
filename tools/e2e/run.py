@@ -690,6 +690,9 @@ def s_notification(res):
     shade = sh("dumpsys notification --noredact | grep -E 'android\\.(title|text)=' | head -8")
     log(f"  shade: {' | '.join(l.strip() for l in shade.splitlines())[:300]}")
     run = agent_task(res, "What was my last notification about?", 480)
+    # Which apps posted what is showing (newest system notices such as "keyboard configured" included), after the run.
+    recs = sh("dumpsys notification --noredact | grep -oE 'NotificationRecord\\([^)]*pkg=[^ ]+[^)]*' | head -10")
+    log(f"  posted by: {' | '.join(re.sub(r'NotificationRecord[(]0x[0-9a-f]+: ', '', l.strip())[:90] for l in recs.splitlines())[:900]}")
     if run is None:
         return
     n = names(run)
