@@ -79,7 +79,7 @@ Say **"Hey ATOM"** over any app and ask: it answers in a panel on top, knows whi
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/plate-today-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/plate-today-light.png">
-  <img src="docs/assets/plate-today-dark.png" width="100%" alt="The Today screen with the day's calendar and messages, From your apps with a work app and mail, and Your day so far written by the model. The data is a clearly marked sample from the test run.">
+  <img src="docs/assets/plate-today-dark.png" width="100%" alt="The Today screen: Your day so far written by the model, a clash between two events with a tap to sort it out, and a booking to add to the calendar with what a friend asked of you. The data is a clearly marked sample from the test runs.">
 </picture>
 
 ### 05 &nbsp;A real workbench in your pocket
