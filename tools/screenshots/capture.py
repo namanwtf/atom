@@ -789,6 +789,8 @@ def main():
     crash_log()
 
     routes = [
+        # "Make ATOM do more": the setup page reached from the drawer, with the Engram card when Engram is installed.
+        ("09_setup", "setup"),
         ("10_settings", "settings"),
         # Settings > Advanced: the power-user limits, all on Auto in a fresh install.
         ("10b_advanced", "settings-advanced"),
