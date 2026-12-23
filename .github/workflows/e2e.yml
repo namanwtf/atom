@@ -182,11 +182,15 @@ jobs:
         run: gh release download --repo RikkaApps/Shizuku --pattern '*.apk' --output "$RUNNER_TEMP/shizuku.apk"
 
       # Engram's published app (the memory app of the same suite), for the ATOM-Engram link check (eg); skipped without it.
+      # Since 0.7.1 a release holds one APK per processor type plus a universal one: the x86_64 one when there is one
+      # (the test phone's type), otherwise the universal one (engram-<version>.apk).
       - name: Engram
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo namanwtf/engram --pattern '*.apk' --output "$RUNNER_TEMP/engram.apk"
+        run: |
+          gh release download --repo namanwtf/engram --pattern 'engram-*-x86_64.apk' --output "$RUNNER_TEMP/engram.apk" ||
+            gh release download --repo namanwtf/engram --pattern 'engram-[0-9]*[0-9].apk' --output "$RUNNER_TEMP/engram.apk"
 
       # Open-source apps for the real-app suite (E2E_SUITE=apps, or its scenarios by key): each project's latest
       # published APK, the F-Droid-style build when there are several. Without them those scenarios are skipped.
