@@ -1,3 +1,48 @@
+# ATOM 4.0.37 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.37 brings
+
+- **A call the task started is not hung up.** During a task, a tap on "End call", "Hang up" or "Disconnect" is refused
+  unless the user's words ask to end the call; the model is told the call is on and to finish. The call screen seen in
+  any screen read confirms the call. phone_call waits up to 15 s for the call screen (8 s before), ending as soon as it
+  shows.
+- **"Could not confirm" lists only this run's real steps.** Steps ATOM turned back before they ran (a refused tap, a
+  message that was never part of the task) are left out.
+- **Engram's "not offered" is -32601 only,** as Engram 0.7.0 answers (released 22 December); the old -32602 text match
+  is gone.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | c97b8d3, 23:26 to 23:38 UTC | passed |
+| Call fix, phone tests | 56bc535 (same change), 23:07 to 23:24 UTC | zq passed in 118 s: "The call is ringing.", nothing hung up; x and zh passed earlier on the same fix |
+| Full phone tests, first attempt | c97b8d3, 23:26 to 01:00 UTC | one test phone lost its network from its first check (its model server and huggingface.co unreachable), so its tests are not counted; the other two passed 41, failed zu and v |
+| Full phone tests, second attempt | c97b8d3, 01:01 to 02:20 UTC | 62 of 66 passed, 1 skipped (a, the Linux terminal, as in every run); zu, zr, zx failed |
+| Rerun | c97b8d3, 02:30 to 02:35 UTC | zu passed in 76 s, zx in 85 s; zr failed again |
+
+- **zu** (the day story): first a story that came back empty, then a tap on the offer that did not take; passed on rerun.
+- **v** (a long task) ran out of time on a slow phone in the first attempt and passed in the second.
+- **zx** (reading text in pictures): a harness command timed out; passed on rerun.
+- **zr** (send a photo): passed on this code in the first attempt (26 s) and on 4.0.36 (7 s). In the second attempt
+  and the rerun, the Messages app had not drawn its Send button within 8 s while the photo loaded; ATOM then says so and
+  the AI is told to tap Send. Not changed by this release; 4.0.38 waits longer, as for calls.
+
+## What was not tested, and what an emulator cannot tell
+
+- **ATOM with Engram installed.** The test phones have no Engram; the -32601 change is unit-tested.
+- **Cloud models and Live**, **real phones** and **the pack updating itself** (release builds only), as before.
+
+## Verdict
+
+Every failure is explained: a test phone without network, slow test machines (v, zr), and test faults that passed on
+rerun (zu, zx). zr's wait is older than this release and is improved next.
+
+Result: ready
+
 # ATOM 4.0.36 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

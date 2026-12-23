@@ -107,8 +107,8 @@ stopped, so Engram knows how the person's answer ended. A task the person asked 
 
 ATOM is also a client of Engram's memory. Every one of these calls is in the background, without an approval screen,
 and an Engram that does not offer a call yet (-32601) is asked again only six hours later; ATOM then works exactly as
-before, from its own stores. An Engram from before this contract answers an unknown tool with -32602 "Unknown tool";
-ATOM reads that as -32601 too, and keeps doing so until every Engram in use has the fix. After -32006 (`busy`) a call
+before, from its own stores. Engram answers an unknown tool with -32601 from 0.7.0 on; older versions are not
+supported for these calls. After -32006 (`busy`) a call
 is tried once more after `data.retryAfterMs` (600 ms when Engram does not say; Engram never asks for more than 900000
 ms, 15 minutes), if that is at most 3 s while the person waits or 15 s in the background; otherwise it waits for its
 next turn.

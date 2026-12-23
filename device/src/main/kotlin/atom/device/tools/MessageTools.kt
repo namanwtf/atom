@@ -614,8 +614,12 @@ internal class MessageTools(context: Context) {
         const val CHECK_MS = 8_000L
         const val POLL_MS = 400L
 
-        /** How long the call screen may take to show after the call starts (or Call is tapped). */
-        const val CALL_WAIT_MS = 8_000L
+        /**
+         * How long the call screen may take to show after the call starts (or Call is tapped). A slow phone took
+         * longer than 8 s (phone test zq, run 51183227397: the call was on, the screen came after the wait); the wait
+         * ends as soon as the screen shows, so a quick phone does not wait longer.
+         */
+        const val CALL_WAIT_MS = 15_000L
 
         /** WhatsApp may open the chat first, then ask "Start call?": more time and at most two taps, a second apart. */
         const val WHATSAPP_WAIT_MS = 12_000L
