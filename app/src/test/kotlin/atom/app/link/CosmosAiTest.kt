@@ -191,7 +191,7 @@ class CosmosAiTest {
             override suspend fun act(a: AgentLink.Act) = AgentLink.Acted(AgentLink.FAILED, null, "Check-in for IndiGo 6E-512 opens at 14:30. Tap again then.", 1_766_500_200_000L)
             override suspend fun status(taskId: String) = AgentLink.Stated(AgentLink.FAILED, "**Stopped** short, see [the airline](https://goindigo.in).", 1_766_500_200_000L)
         }
-        fun call(name: String, args: String) =
+        suspend fun call(name: String, args: String) =
             obj(CosmosAi.handle(tool(name, args), Fake(), "v", allowed = {}, agent = worker, suite = {}))["result"]!!.jsonObject["structuredContent"]!!.jsonObject
         assertEquals("read", call("agent.prepared", """{"preparedId":"p-1"}""")["action"]!!.jsonPrimitive.content)
         val acted = call("agent.act", work)

@@ -149,8 +149,9 @@ internal class AgentDesk(
         // Blocked until a window opens (check-in): nothing starts, and `retryAt` says when to ask again.
         AgentLink.notNow(a.work, t)?.let { return AgentLink.Acted(AgentLink.FAILED, null, it.message, it.retryAt) }
         val prepared = a.preparedId?.let { id -> state.prepared.firstOrNull { it.id == id && it.caller == caller } }
-        // A confirmed send goes to exactly one person: never the first of several, never all of them.
-        if (a.confirmed && AgentLink.sends(a, prepared) && AgentLink.onePerson(a.work.signal) == null) {
+        // A confirmed act goes to exactly one person: never the first of several, never all of them (spec 5.3). Like an
+        // early check-in, this does not use up the nudge id.
+        if (a.confirmed && AgentLink.onePerson(a.work.signal) == null) {
             return AgentLink.Acted(AgentLink.FAILED, null, AgentLink.NO_SINGLE_PERSON)
         }
         val times = state.actTimes[caller].orEmpty()

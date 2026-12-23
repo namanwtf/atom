@@ -46,10 +46,12 @@ Arguments: `id`, `kind`, `title`, `instruction` (plain language), `signal` (any 
 
 ATOM prepares ahead of a nudge, in the background: a message ready to send, or a short brief. In this version that is
 one model call, the same one `ai.generate` makes, with no tools at all, so nothing is sent, opened or changed while it
-prepares. What it writes follows the kind (the families under `agent.act`): a wish is one or two warm sentences under
-40 words, in the person's voice, to the first person in `signal.people`, in the language the details use for them; a
-reply is under 60 words; a free slot or a to-do with people named is a short message to them. Every other kind (a trip,
-a meeting, a call, a renewal, an order) is a brief of at most 4 short lines, never a message. A placeholder the model
+prepares. What it writes follows the kind (the families under `agent.act`) and `signal.people`: a message only when
+`signal.people` holds exactly one person, the one it goes to. A wish is one or two warm sentences under 40 words, in
+the person's voice, in the language the details use for them; a reply is under 60 words; a free slot, a to-do or a
+follow-up for that one person is a short message to them. Every other kind (a trip,
+a meeting, a call, a renewal, an order), and any work naming no one or several people, is a brief of at most 4 short
+lines, never a message. A placeholder the model
 leaves ("[Your name]") and a sign-off left without a name are taken out, so the draft can be sent as it is. The
 summary and the draft are plain text, as Engram shows them word for word: no markdown (bold, headings, list marks,
 code marks), no HTML and no links (a link keeps its words and loses its address). The result is kept on the phone,
@@ -62,10 +64,12 @@ is `busy` (-32006).
 Arguments: `preparedId`. Answer: `{status, summary?, draft?, action?}` with status `pending`, `ready`, `failed` or
 `expired`. An unknown id reads as `expired`.
 
-`action` is `send` or `read`, set when ATOM prepares: `send` only for a message (a wish, a reply, and a free slot, a
-to-do or a follow-up with people named), `read` for a brief. Engram shows a Send button only for `send`. ATOM never
-sends a `read`, even with `confirmed: true`. A preparation kept from before the field has none, and the kind decides
-as above. A preparation still pending after five minutes was cut short (ATOM was closed
+`action` is there when `ready`: `send` or `read`, set from what ATOM prepared, never inferred from the kind on
+Engram's side. `send` means the draft is a message to the one person in `signal.people` (a wish, a reply, and a free
+slot, a to-do or a follow-up for one person); `read` means it is a brief. Engram shows a Send button only for `send`
+with exactly one person. ATOM never sends a `read`, nor an `action` value it does not know, even with `confirmed:
+true`. A preparation ATOM kept from before the field has none, and the kind decides as above. Ids (`id`, `preparedId`,
+`taskId`) are opaque: neither side reads anything into them. A preparation still pending after five minutes was cut short (ATOM was closed
 meanwhile) and reads as `failed`.
 
 ### `agent.act`
@@ -95,25 +99,28 @@ web address asks too, unless it is the booking's own site: the site's name carri
 app the signal names (IndiGo and goindigo.in). A payment link always asks.
 
 The one exception: with `confirmed: true`, a draft (sent with the call, or a ready preparation from the same app), work
-that sends (a message by its kind, and a preparation, when named, not marked `read`), and exactly one person in
+that sends (a message by its kind, and a preparation, when named, marked `send`), and exactly one person in
 `signal.people`, the person already read that exact text in Engram's notification and tapped Send. Sending exactly that
-text to exactly that person (by name or number), in their `app` when the signal names one, does not ask again. The
-approval is bound to that person and that app: another app asks again.
+text to exactly that person (by name or number), in the app `people[0].app` names, does not ask again. The approval is
+bound to that person and that app: another person, another app or other words ask again. When `people[0].app` is
+absent, the text and the person are approved but the app is not: ATOM does not pick one, and the send asks the person,
+naming the app ("Send to Sam by SMS: ..."), so they choose. When the app is named, ATOM makes that send itself, as the
+task's first step before the model's first call (to the number when the signal has one, in that app), so a model
+cannot change the text, the person or the app on the way; if it does not go out, `agent.status` says so instead of
+`done`. A draft the person changed in Engram is the one sent with the call, so that is the text approved. A
+preparation that expired or was not ready approves nothing: ATOM writes the message again and shows it first. A brief
+is never sent to anyone, even with `confirmed: true`.
 
-A confirmed send goes to exactly one person. When `signal.people` names none, or more than one (Engram makes one nudge
-per person), ATOM sends to no one, neither the first nor all of them: the answer is `failed` with "ATOM didn't send
-this: the nudge doesn't name one single person to send it to. Nothing was sent." The same person listed twice counts
-as one. ATOM makes that send itself, as the task's
-first step before the model's first call (to the number when the signal has one), so a model cannot change the text,
-the person or the app on the way; if it does not go out, `agent.status` says so instead of `done`. Any other text,
-anyone else or another app asks. A draft the person changed in Engram is the one sent with the call, so that is the text approved. A preparation
-that expired or was not ready approves nothing: ATOM writes the message again and shows it first. A brief is never
-sent to anyone, even with `confirmed: true`.
+A confirmed act goes to exactly one person. When `signal.people` holds none, or more than one entry (Engram makes one
+nudge per person), ATOM does not guess and sends to no one, neither the first nor all of them: the answer is `failed`
+with "No single recipient, so ATOM sent nothing." Nothing starts, so the nudge's `id` is not used up.
 
 A check-in is not started before it opens (`details.checkinOpensAt`) or once a flight, train or bus has left (`at`):
 the answer is `failed` with a message such as "Check-in for IndiGo 6E-512 opens at 14:30. Tap again then.", and a
-later tap of the same nudge starts it. Before it opens, the answer also carries `retryAt`, the time check-in opens, so
-Engram can nudge again then; a flight that has left has no `retryAt`, as there is nothing to try again.
+later tap of the same nudge starts it. Before it opens, the answer also carries `retryAt`, the time check-in opens
+(absolute epoch ms, not the `-32006` `retryAfterMs` backoff), so Engram can nudge again then; a flight that has left has
+no `retryAt`, as there is nothing to try again. An early `failed` does not use up the nudge's `id`: the act sent at
+`retryAt` with the same `id` is a fresh start, not a repeat.
 
 The answer's `message` says in plain words what happens now, for Engram to show: "ATOM is sending your message to Sam
 on Whatsapp. It asks you before anything else.", "ATOM is putting your brief together. Nothing is sent or changed.",

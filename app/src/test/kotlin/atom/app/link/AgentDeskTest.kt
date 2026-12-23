@@ -383,8 +383,11 @@ class AgentDeskTest {
         // Nobody named: the same.
         assertEquals(AgentLink.FAILED, w.desk.act(AgentLink.act(wish(""))).status)
         assertTrue(w.runs.jobs.isEmpty() && w.phone.sent.isEmpty() && w.person.asked.isEmpty())
-        // The same person twice is one person.
-        val once = w.desk.act(AgentLink.act(wish("$sam,$sam")))
+        // The same person listed twice is two entries, not one recipient: the same answer.
+        assertEquals(AgentLink.FAILED, w.desk.act(AgentLink.act(wish("$sam,$sam"))).status)
+        assertTrue(w.runs.jobs.isEmpty() && w.phone.sent.isEmpty() && w.person.asked.isEmpty())
+        // None of these used up the nudge id: the same nudge with its one person starts.
+        val once = w.desk.act(AgentLink.act(wish(sam)))
         assertEquals(AgentLink.STARTED, once.status)
         assertEquals(listOf("+91 98765 43210"), w.phone.sent.map { it.first })
         // Not confirmed: nothing is sent on its own, so the work may start, and it asks first.
@@ -408,6 +411,8 @@ class AgentDeskTest {
         val todo = """{"id":"n_todo_%s","kind":"todo","title":"Send the deck","instruction":"Help with the to-do.","signal":{"kind":"todo"%s}}"""
         assertEquals(AgentLink.READ, actionOf(obj(todo.format("a", ""))), "a to-do with nobody named is read")
         assertEquals(AgentLink.SEND, actionOf(obj(todo.format("b", ""","people":[{"name":"Asha"}]"""))), "a to-do for someone is a message")
+        assertEquals(AgentLink.READ, actionOf(obj(todo.format("c", ""","people":[{"name":"Asha"},{"name":"Ravi"}]"""))), "a send needs exactly one person")
+        assertEquals(AgentLink.READ, actionOf(obj("""{"id":"n_b0","kind":"birthday","title":"A birthday","instruction":"Wish.","signal":{"people":[]}}""")))
         val event = """{"id":"n_ev","kind":"event","title":"Standup","instruction":"Brief.","signal":{"people":[{"name":"Asha"}]}}"""
         assertEquals(AgentLink.READ, actionOf(obj(event)), "a brief is read, even with people in it")
     }
@@ -431,6 +436,37 @@ class AgentDeskTest {
         w2.runs.script = listOf(say("Sent."))
         w2.desk.act(AgentLink.act(birthday(""","preparedId":"p-old","draft":"Happy birthday, Sam!","confirmed":true""")))
         assertEquals(listOf("Happy birthday, Sam!"), w2.phone.sent.map { it.second })
+    }
+
+    @Test fun withoutAnAppNamedTheTapApprovesTheTextAndThePersonAndThePersonPicksTheApp() = runTest {
+        val w = world()
+        val noApp = """{"name":"Sam","phone":"+91 98765 43210"}"""
+        w.runs.script = listOf(call("send_message", """{"to":"+91 98765 43210","text":"Happy birthday!","app":"sms"}"""), say("Sent by SMS."))
+        val acted = w.desk.act(AgentLink.act(wish(noApp)))
+        assertEquals("ATOM asks you which app to send your message to Sam in, then sends it.", acted.message)
+        val gate = w.runs.jobs.single().gate
+        assertNull(assertNotNull(gate.approval).app)
+        assertTrue("never pick one yourself" in w.runs.jobs.single().prompt)
+        // ATOM did not send it on its own; the send asked, naming the app, and went once the person said yes.
+        assertEquals(listOf("Send to +91 98765 43210 by SMS: \"Happy birthday!\""), w.person.asked)
+        assertEquals(listOf(Triple("+91 98765 43210", "Happy birthday!", "sms")), w.phone.sent)
+        assertEquals(AgentLink.DONE to "Sent by SMS.", w.desk.status(acted.taskId!!).pair(), "the approved message went out")
+    }
+
+    @Test fun anActionValueAtomDoesNotKnowIsRead() = runTest {
+        val w = world(person = Person { false })
+        w.store.state = w.store.state.copy(
+            prepared = listOf(
+                AgentLink.Prepared(
+                    id = "p-x", caller = "engram", workId = "n_bday_sam", kind = "birthday", title = "Sam's birthday", status = AgentLink.READY,
+                    draft = "Happy birthday, Sam!", createdAt = clock, expiresAt = clock + AgentLink.PREPARED_TTL_MS, action = "share",
+                ),
+            ),
+        )
+        w.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday, Sam!","app":"whatsapp"}"""), say("Not sent."))
+        w.desk.act(AgentLink.act(birthday(""","preparedId":"p-x","draft":"Happy birthday, Sam!","confirmed":true""")))
+        assertNull(w.runs.jobs.single().gate.approval)
+        assertTrue(w.phone.sent.isEmpty())
     }
 
     @Test fun whatEngramShowsIsPlainText() = runTest {

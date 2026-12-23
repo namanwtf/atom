@@ -199,10 +199,10 @@ internal object AgentLink {
     /** What `agent.prepared` answers for [p] at [now]. An unknown id reads as expired: ids are random and kept 48 h. */
     fun view(p: Prepared?, now: Long): View = when {
         p == null || now >= p.expiresAt -> View(EXPIRED)
-        p.status == PENDING && now - p.createdAt > PENDING_STALE_MS -> View(FAILED, summary = "The preparation was cut short; ask again.", action = p.action)
+        p.status == PENDING && now - p.createdAt > PENDING_STALE_MS -> View(FAILED, summary = "The preparation was cut short; ask again.")
         p.status == READY -> View(READY, p.summary?.let(::plain), p.draft?.let(::plain), p.action)
-        p.status == FAILED -> View(FAILED, summary = p.reason?.let(::plain), action = p.action)
-        else -> View(PENDING, action = p.action)
+        p.status == FAILED -> View(FAILED, summary = p.reason?.let(::plain))
+        else -> View(PENDING)
     }
 
     /** The draft a task uses: the one sent with it, else a ready preparation of the same app. */
@@ -240,18 +240,31 @@ internal object AgentLink {
         else -> false
     }
 
-    /** The `action` ATOM sets when it prepares [w]: [SEND] for a message ([writesMessage]), else [READ] (a brief). */
-    fun actionOf(w: Work): String = if (writesMessage(family(w.kind), w.signal)) SEND else READ
+    /**
+     * Whether ATOM prepares [w] as a message: the kind writes one ([writesMessage]) and the signal names exactly one
+     * person, the one it goes to. Anything else is prepared as a brief.
+     */
+    fun preparesMessage(w: Work): Boolean = writesMessage(family(w.kind), w.signal) && onePerson(w.signal) != null
 
     /**
-     * Whether a confirmed act may send: the work writes a message by its kind and people ([writesMessage], the
-     * fallback), and the preparation it names, when there is one with the field, says [SEND]. A [READ] is never sent.
+     * The `action` ATOM sets from what it prepared ([preparesMessage]): [SEND] for a message to the one person in
+     * `signal.people`, [READ] for a brief.
+     */
+    fun actionOf(w: Work): String = if (preparesMessage(w)) SEND else READ
+
+    /**
+     * Whether a confirmed act may send: the work writes a message by its kind ([writesMessage], the fallback for a
+     * preparation kept before the field), and the preparation it names, when it has the field, says [SEND]. A [READ],
+     * or a value ATOM does not know, is never sent.
      */
     fun sends(a: Act, prepared: Prepared?): Boolean =
-        writesMessage(family(a.work.kind), a.work.signal) && prepared?.action != READ
+        writesMessage(family(a.work.kind), a.work.signal) && (prepared?.action == null || prepared.action == SEND)
 
-    /** A confirmed send goes to exactly one person; Engram makes one nudge per person, so anything else is refused. */
-    const val NO_SINGLE_PERSON = "ATOM didn't send this: the nudge doesn't name one single person to send it to. Nothing was sent."
+    /**
+     * The answer to a confirmed act whose `signal.people` does not hold exactly one person (Engram's spec, 5.3: "no
+     * single recipient"). ATOM never guesses: not the first, not all of them.
+     */
+    const val NO_SINGLE_PERSON = "No single recipient, so ATOM sent nothing."
 
     // ------------------------------------------------------------------ Preparing
 
@@ -259,7 +272,7 @@ internal object AgentLink {
     fun prepareInstructions(w: Work): String {
         val f = family(w.kind)
         val first = persons(w.signal).firstOrNull()?.name?.substringBefore(' ')
-        val shape = if (writesMessage(f, w.signal)) {
+        val shape = if (preparesMessage(w)) {
             val what = when (f) {
                 Family.Wish -> "one or two warm sentences, under 40 words, using their first name"
                 Family.Reply -> "a short reply, under 60 words, that answers what they wrote"
@@ -413,6 +426,7 @@ internal object AgentLink {
             append(" with send_message")
             approved.app?.let { append(" (app: ").append(it).append(")") }
             append(", word for word, nothing added or changed:\n").append(draft)
+            if (approved.app == null) append("\n\nI did not say which app: ask me which app to send it in; never pick one yourself.")
             append("\n\nAsk me before anything else is sent, booked, called, paid or deleted.")
         } else {
             append("\n\nAsk me before anything is sent, booked, called, paid or deleted; prepare the step and let me decide.")
@@ -434,13 +448,17 @@ internal object AgentLink {
         }
     }.trimEnd()
 
-    /** What the person approved in Engram: the exact text, to exactly this person (name and number), in [app] when named. */
+    /**
+     * What the person approved in Engram: the exact text, to exactly this person (name and number), in [app]. A null
+     * [app] means the nudge named none: the text and the person are approved, the app is the person's to pick.
+     */
     data class Approval(val text: String, val people: List<String>, val app: String? = null)
 
     /**
      * The approval a confirmed task carries, or null. It needs the draft, work that sends ([sends]: a message by its
      * kind, and never a preparation marked [READ]), and exactly one person in the signal ([onePerson]): never the
-     * first of several, never all of them. Their app, when the signal names one, is part of what was approved.
+     * first of several, never all of them. Their app (`people[0].app`) is part of what was approved; when the signal
+     * names none, [Approval.app] is null and every send asks, naming the app, so the person picks it.
      */
     fun approval(a: Act, draft: String?, prepared: Prepared? = null): Approval? {
         if (!a.confirmed || draft == null) return null
@@ -449,21 +467,29 @@ internal object AgentLink {
         return Approval(draft, listOfNotNull(one.name, one.phone).distinct(), messageApp(one.app))
     }
 
-    /** The one person the signal names, or null when it names none or more than one (the same person twice is one). */
-    fun onePerson(signal: JsonObject?): Person? = persons(signal).distinct().singleOrNull()
+    /**
+     * The one person the signal names, or null when `signal.people` holds none or more than one entry (Engram's spec,
+     * 5.2 and 5.3: exactly one, counted as sent; the same name twice is two entries, and not one person).
+     */
+    fun onePerson(signal: JsonObject?): Person? {
+        if ((signal?.get("people") as? kotlinx.serialization.json.JsonArray)?.size != 1) return null
+        return persons(signal).singleOrNull()
+    }
 
     /**
      * The send ATOM makes itself, before the model's first call, for a task whose message the person approved: exactly
-     * that text, to that person's number when the signal has it (else their name), in their app when it is one
-     * send_message knows. Null without an approval.
+     * that text, to that person's number when the signal has it (else their name), in their app. Null without an
+     * approval, and when the app is unknown or not one send_message knows (the model's send then asks).
      */
     fun approvedSend(approved: Approval?, taken: Set<String> = emptySet()): atom.core.agent.Replay? {
         val a = approved ?: return null
+        // ATOM never picks the app itself: without one, or with one send_message cannot use, the send asks instead.
+        val app = a.app?.takeIf { it in SEND_APPS } ?: return null
         val to = a.people.firstOrNull { p -> p.none(Char::isLetter) && p.count(Char::isDigit) >= 5 } ?: a.people.firstOrNull() ?: return null
         val args = buildMap<String, JsonPrimitive> {
             put("to", JsonPrimitive(to))
             put("text", JsonPrimitive(a.text))
-            a.app?.takeIf { it in SEND_APPS }?.let { put("app", JsonPrimitive(it)) }
+            put("app", JsonPrimitive(app))
         }
         val who = a.people.first()
         return atom.core.agent.Replay.sending("send_message", JsonObject(args), "the message to $who", taken)
@@ -493,9 +519,14 @@ internal object AgentLink {
             val text = (args[textArg] as? JsonPrimitive)?.contentOrNull.orEmpty()
             val to = (args[toArg] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
             val app = if (tool == "send_message") messageApp((args["app"] as? JsonPrimitive)?.contentOrNull) ?: "sms" else null
-            val sameApp = approved?.app == null || app == null || app == approved.app
-            if (approved != null && sameText(text, approved.text) && approved.people.any { samePerson(it, to) } && sameApp) return null
-            val where = if (app != null && app != "sms") " on ${app.replaceFirstChar(Char::uppercase)}" else ""
+            // Bound to the app shown: an app the nudge did not name, or a tool that cannot say its app, asks.
+            val sameApp = approved?.app != null && app == approved.app
+            if (approved != null && carries(tool, args, approved) && sameApp) return null
+            val where = when {
+                app == null -> ""
+                app == "sms" -> if (approved != null && approved.app == null) " by SMS" else ""
+                else -> " on ${app.replaceFirstChar(Char::uppercase)}"
+            }
             return "Send to ${to.ifEmpty { "someone" }}$where: \"${text.take(600)}\""
         }
         if (tool in REACHING) {
@@ -510,6 +541,15 @@ internal object AgentLink {
             return "Delete (${tool.replace('_', ' ')})${if (what.isNotEmpty()) ": $what" else ""}"
         }
         return null
+    }
+
+    /** Whether [tool] sends exactly the approved text to the approved person (in any app). */
+    fun carries(tool: String, args: JsonObject, approved: Approval?): Boolean {
+        val (textArg, toArg) = TEXTING[tool] ?: return false
+        val a = approved ?: return false
+        val text = (args[textArg] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val to = (args[toArg] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        return sameText(text, a.text) && a.people.any { samePerson(it, to) }
     }
 
     /**
@@ -629,6 +669,9 @@ internal object AgentLink {
      * preparation the act named reads now, when the act carried no draft of its own.
      */
     fun startedMessage(a: Act, approved: Approval?, draftView: String?, prepared: Prepared? = null): String {
+        if (approved != null && approved.app == null) {
+            return plain("ATOM asks you which app to send your message to ${approved.people.first()} in, then sends it.")
+        }
         if (approved != null) {
             val app = approved.app?.takeIf { it != "sms" }?.let { " on ${it.replaceFirstChar(Char::uppercase)}" }.orEmpty()
             return "ATOM is sending your message to ${approved.people.first()}$app. It asks you before anything else."
@@ -764,6 +807,8 @@ internal class LinkGate(
             }
         }
         if (question == null && approval != null && AgentLink.reaches(name)) approvedSent = true
+        // The approved text to the approved person, in the app the person picked when asked: it went out.
+        if (AgentLink.carries(name, args, approval)) approvedSent = true
         if (question != null || AgentLink.reaches(name) || screenSend || tool.risk != atom.core.tool.Risk.Read) changed++
         return null
     }
