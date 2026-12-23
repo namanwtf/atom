@@ -57,6 +57,9 @@ class AgentLinkTest {
         assertEquals(AgentLink.EXPIRED, AgentLink.view(null, 0).status, "an unknown id")
         assertEquals(AgentLink.PENDING, AgentLink.view(prepared(AgentLink.PENDING), 60_000).status)
         assertEquals(AgentLink.FAILED, AgentLink.view(prepared(AgentLink.PENDING), AgentLink.PENDING_STALE_MS + 1).status, "cut short")
+        // `action` is there with a ready draft only (spec 5.2).
+        assertEquals(AgentLink.SEND, AgentLink.view(prepared(AgentLink.READY).copy(action = AgentLink.SEND), 60_000).action)
+        assertNull(AgentLink.view(prepared(AgentLink.PENDING).copy(action = AgentLink.SEND), 60_000).action)
         val state = AgentLink.State(prepared = listOf(prepared(AgentLink.READY)))
         assertEquals(1, AgentLink.prune(state, 60 * AgentLink.HOUR_MS).prepared.size)
         assertTrue(AgentLink.prune(state, 73 * AgentLink.HOUR_MS).prepared.isEmpty())
@@ -125,11 +128,24 @@ class AgentLinkTest {
     }
 
     @Test fun sendsAskFirstExceptTheExactApprovedTextToTheNamedPerson() {
-        val confirmed = act(""","draft":"Happy birthday, Sam!","confirmed":true}""")
+        val confirmed = AgentLink.act(
+            obj(
+                """{"id":"b-sam","kind":"birthday","title":"Sam's birthday","instruction":"i","draft":"Happy birthday, Sam!","confirmed":true,""" +
+                    """"signal":{"people":[{"name":"Sam","phone":"+91 98765 43210","app":"WhatsApp"}]}}""",
+            ),
+        )
         val approval = assertNotNull(AgentLink.approval(confirmed, confirmed.draft))
         val same = obj("""{"to":"Sam","text":"Happy  birthday,\nSam! ","app":"whatsapp"}""")
         assertNull(AgentLink.mustAsk("send_message", same, approval))
-        assertNull(AgentLink.mustAsk("send_message", obj("""{"to":"+91 98765 43210","text":"Happy birthday, Sam!"}"""), approval), "by number")
+        assertNull(AgentLink.mustAsk("send_message", obj("""{"to":"+91 98765 43210","text":"Happy birthday, Sam!","app":"whatsapp"}"""), approval), "by number")
+        assertNotNull(AgentLink.mustAsk("send_message", obj("""{"to":"Sam","text":"Happy birthday, Sam!"}"""), approval), "a text message, not WhatsApp")
+        // The nudge named no app: the text and the person are approved, the app is the person's to pick, so it asks.
+        val noApp = act(""","draft":"Happy birthday, Sam!","confirmed":true}""")
+        val open = assertNotNull(AgentLink.approval(noApp, noApp.draft))
+        assertNull(open.app)
+        assertNull(AgentLink.approvedSend(open), "ATOM never picks the app itself")
+        assertEquals("Send to Sam by SMS: \"Happy birthday, Sam!\"", AgentLink.mustAsk("send_message", obj("""{"to":"Sam","text":"Happy birthday, Sam!"}"""), open))
+        assertNotNull(AgentLink.mustAsk("send_message", same, open))
         assertNotNull(AgentLink.mustAsk("send_message", obj("""{"to":"Sam's mum","text":"Happy birthday, Sam!"}"""), approval), "someone else")
         val changed = obj("""{"to":"Sam","text":"Happy birthday, Sam! Call me.","app":"whatsapp"}""")
         assertNotNull(AgentLink.mustAsk("send_message", changed, approval))
@@ -239,10 +255,12 @@ class AgentLinkTest {
         assertNull(AgentLink.approval(one, one.draft, kept), "a preparation marked read is never sent")
         assertNotNull(AgentLink.approval(one, one.draft, kept.copy(action = null)), "without the field, the kind decides")
         assertNotNull(AgentLink.approval(one, one.draft, kept.copy(action = AgentLink.SEND)))
+        assertNull(AgentLink.approval(one, one.draft, kept.copy(action = "share")), "a value ATOM does not know is read")
         assertEquals(AgentLink.SEND, AgentLink.actionOf(one.work))
         assertEquals(AgentLink.READ, AgentLink.actionOf(one.work.copy(kind = "event")))
         assertEquals(AgentLink.READ, AgentLink.actionOf(one.work.copy(kind = "free", signal = null)))
         assertEquals(AgentLink.SEND, AgentLink.actionOf(one.work.copy(kind = "free")))
+        assertEquals(AgentLink.READ, AgentLink.actionOf(two.work), "a send is for exactly one person")
     }
 
     @Test fun aCheckInNotOpenYetSaysWhenAndOneThatLeftDoesNot() {
