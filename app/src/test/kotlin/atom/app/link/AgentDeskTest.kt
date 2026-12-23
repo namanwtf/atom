@@ -139,7 +139,7 @@ class AgentDeskTest {
             ToolGate.policies += policy
             try {
                 val events = Agent(Script(script), ToolRegistry(phone.tools()), AgentConfig("m", "sys", maxSteps = 8, contextWindow = 32_000))
-                    .run(listOf(ChatMessage.user(job.prompt)), person).toList()
+                    .run(listOf(ChatMessage.user(job.prompt)), person, replay = job.gate.firstSend(emptySet())).toList()
                 val done = events.filterIsInstance<AgentEvent.Done>().lastOrNull()
                 val outcome = when (done?.reason) {
                     null -> "Failed"
@@ -147,7 +147,8 @@ class AgentDeskTest {
                     StopReason.OutputLimit -> "OutputLimit"
                     else -> "StepLimit"
                 }
-                lives[id] = AgentDesk.Live(false, null, outcome, done?.finalText, null, job.gate.declined, job.gate.changed)
+                val unsent = job.gate.approval != null && !job.gate.approvedSent
+                lives[id] = AgentDesk.Live(false, null, outcome, done?.finalText, null, job.gate.declined, job.gate.changed, unsent)
             } finally {
                 ToolGate.policies -= policy
             }
@@ -203,16 +204,14 @@ class AgentDeskTest {
         advanceUntilIdle()
         assertEquals(1, w.drafter.asks.size)
 
-        // The person reads the draft in Engram and taps Send.
-        w.runs.script = listOf(
-            call("send_message", """{"to":"Sam","text":"Happy birthday, Sam! Have a lovely year ahead.","app":"whatsapp"}"""),
-            say("Sent your wish to Sam on WhatsApp."),
-        )
+        // The person reads the draft in Engram and taps Send: ATOM sends it itself, before the model's first call.
+        w.runs.script = listOf(say("Sent your wish to Sam on WhatsApp."))
         val act = AgentLink.act(birthday(""","preparedId":"$preparedId","draft":"Happy birthday, Sam! Have a lovely year ahead.","confirmed":true"""))
         val acted = w.desk.act(act)
         assertEquals(AgentLink.STARTED, acted.status)
         assertEquals("ATOM is sending your message to Sam on Whatsapp. It asks you before anything else.", acted.message)
-        assertEquals(listOf(Triple("Sam", "Happy birthday, Sam! Have a lovely year ahead.", "whatsapp")), w.phone.sent)
+        assertEquals(listOf(Triple("+91 98765 43210", "Happy birthday, Sam! Have a lovely year ahead.", "whatsapp")), w.phone.sent)
+        assertTrue(w.runs.jobs.single().gate.approvedSent)
         assertTrue(w.person.asked.isEmpty(), "the tap in Engram was the approval: ${w.person.asked}")
         val prompt = w.runs.jobs.single().prompt
         assertTrue("send_message (app: whatsapp)" in prompt && "number +91 98765 43210" in prompt, prompt)
@@ -226,45 +225,61 @@ class AgentDeskTest {
         assertEquals(1, w.phone.sent.size)
     }
 
-    @Test fun aChangedDraftIsTheTextSentAndTheOldOneAsks() = runTest {
+    @Test fun aChangedDraftIsTheTextSent() = runTest {
         val w = world(person = Person { false }, draft = "Summary: A wish.\nDraft:\nHappy birthday, Sam! Have a lovely year.")
         val preparedId = w.desk.prepare(AgentLink.prepare(birthday()))
         advanceUntilIdle()
-        // The person changed the text in Engram before tapping Send; the model first reaches for the old one.
-        w.runs.script = listOf(
-            call("send_message", """{"to":"Sam","text":"Happy birthday, Sam! Have a lovely year.","app":"whatsapp"}"""),
-            call("send_message", """{"to":"Sam","text":"Happy birthday Sam, see you Sunday!","app":"whatsapp"}"""),
-            say("Sent your wish to Sam."),
-        )
-        val person = w.person
+        // The person changed the text in Engram before tapping Send.
+        w.runs.script = listOf(say("Sent your wish to Sam."))
         val acted = w.desk.act(AgentLink.act(birthday(""","preparedId":"$preparedId","draft":"Happy birthday Sam, see you Sunday!","confirmed":true""")))
         assertEquals(AgentLink.STARTED, acted.status)
         assertEquals(listOf("Happy birthday Sam, see you Sunday!"), w.phone.sent.map { it.second }, "only the text the person saw went out")
-        assertEquals(1, person.asked.size, "the old draft was not approved, so it asked: ${person.asked}")
-        assertTrue(person.asked.single().startsWith("Send to Sam on Whatsapp: \"Happy birthday, Sam! Have a lovely year.\""))
+        assertTrue(w.person.asked.isEmpty())
         assertFalse("Have a lovely year" in w.runs.jobs.single().prompt, "the old draft is not the person's words")
+        // The old draft was never approved: sending it asks.
+        val approval = assertNotNull(w.runs.jobs.single().gate.approval)
+        assertNotNull(AgentLink.mustAsk("send_message", obj("""{"to":"Sam","text":"Happy birthday, Sam! Have a lovely year.","app":"whatsapp"}"""), approval))
+        assertEquals(AgentLink.DONE, w.desk.status(acted.taskId!!).first)
     }
 
     @Test fun aRefusedContactGetsNothingAndTheStatusSaysSo() = runTest {
         val w = world(person = Person { false })
+        // After the approved wish went to Sam, the model also reaches for someone else; the person says no.
         w.runs.script = listOf(
             call("send_message", """{"to":"Sam's mum","text":"Happy birthday, Sam!","app":"whatsapp"}"""),
-            say("I did not send the message."),
+            say("Sent the wish to Sam; I did not message anyone else."),
         )
         val acted = w.desk.act(AgentLink.act(birthday(""","draft":"Happy birthday, Sam!","confirmed":true""")))
-        assertTrue(w.phone.sent.isEmpty(), "someone the person did not approve gets nothing")
+        assertEquals(listOf("+91 98765 43210"), w.phone.sent.map { it.first }, "someone the person did not approve gets nothing")
         assertEquals(listOf("Send to Sam's mum on Whatsapp: \"Happy birthday, Sam!\""), w.person.asked)
         val (status, message) = w.desk.status(acted.taskId!!)
-        assertEquals(AgentLink.CANCELLED, status)
-        assertEquals("You said no to \"Send to Sam's mum on Whatsapp: \"Happy birthday, Sam!\"\", so ATOM did not do it.", message)
+        assertEquals(AgentLink.DONE, status)
+        assertTrue(message.startsWith("You said no to \"Send to Sam's mum on Whatsapp: \"Happy birthday, Sam!\"\", so ATOM did not do it."), message)
     }
 
     @Test fun anotherAppThanTheOneShownAsks() = runTest {
         val w = world(person = Person { false })
-        w.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday, Sam!","app":"sms"}"""), say("Not sent."))
+        w.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday, Sam!","app":"sms"}"""), say("Sent on WhatsApp."))
         w.desk.act(AgentLink.act(birthday(""","draft":"Happy birthday, Sam!","confirmed":true""")))
-        assertTrue(w.phone.sent.isEmpty(), "the person approved WhatsApp, not a text message")
+        assertEquals(listOf("whatsapp"), w.phone.sent.map { it.third }, "the person approved WhatsApp, not a text message")
         assertEquals(1, w.person.asked.size)
+    }
+
+    @Test fun theApprovedMessageIsSentOnceAndAStatusNeverClaimsAnUnsentOne() {
+        val a = AgentLink.act(birthday(""","draft":"Happy birthday, Sam!","confirmed":true"""))
+        val gate = LinkGate(AgentLink.approval(a, a.draft), a.work.signal, a.work.id)
+        val step = assertNotNull(gate.firstSend(emptySet()))
+        assertEquals("send_message", step.steps.single().first.name)
+        assertNull(gate.firstSend(emptySet()), "a follow-up turn in the same chat does not send it again")
+        assertEquals(
+            AgentLink.FAILED to "ATOM did not send the message. Open the chat in ATOM to send it.",
+            AgentDesk.Live(false, null, "Completed", "Sent!", null, unsent = true).status(),
+        )
+        // Tool syntax a small model wrote out as text never reaches the person.
+        assertEquals(
+            AgentLink.DONE to "Here it is: \"Happy birthday, Sam!\"",
+            AgentDesk.Live(false, null, "Completed", "Here it is: \"Happy birthday, Sam!\" <tool_response> Verified ...", null).status(),
+        )
     }
 
     @Test fun anExpiredPreparationIsNeverSentWithoutAsking() = runTest {

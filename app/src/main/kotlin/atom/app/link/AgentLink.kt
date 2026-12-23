@@ -397,6 +397,25 @@ internal object AgentLink {
         return Approval(draft, listOfNotNull(first.name, first.phone).distinct(), messageApp(first.app))
     }
 
+    /**
+     * The send ATOM makes itself, before the model's first call, for a task whose message the person approved: exactly
+     * that text, to that person's number when the signal has it (else their name), in their app when it is one
+     * send_message knows. Null without an approval.
+     */
+    fun approvedSend(approved: Approval?, taken: Set<String> = emptySet()): atom.core.agent.Replay? {
+        val a = approved ?: return null
+        val to = a.people.firstOrNull { p -> p.none(Char::isLetter) && p.count(Char::isDigit) >= 5 } ?: a.people.firstOrNull() ?: return null
+        val args = buildMap<String, JsonPrimitive> {
+            put("to", JsonPrimitive(to))
+            put("text", JsonPrimitive(a.text))
+            a.app?.takeIf { it in SEND_APPS }?.let { put("app", JsonPrimitive(it)) }
+        }
+        val who = a.people.first()
+        return atom.core.agent.Replay.sending("send_message", JsonObject(args), "the message to $who", taken)
+    }
+
+    private val SEND_APPS = setOf("sms", "whatsapp", "telegram")
+
     /** Tools that send words in the person's name: the argument with the words and the one with who gets them. */
     private val TEXTING = mapOf("send_message" to ("text" to "to"), "reply_to_notification" to ("text" to "from"))
 
@@ -583,6 +602,7 @@ internal object AgentLink {
         question: String? = null,
         declined: String? = null,
         changed: Int = 0,
+        unsent: Boolean = false,
     ): Pair<String, String> = when {
         waiting -> WAITING to (question?.replace(SPACES, " ")?.trim()?.take(200)?.let { "Waiting for your OK in ATOM: $it" } ?: "Waiting for your OK in ATOM.")
         active -> RUNNING to "ATOM is working on it."
@@ -590,6 +610,7 @@ internal object AgentLink {
             val no = "You said no to \"${declined.replace(SPACES, " ").trim().take(160)}\", so ATOM did not do it."
             if (changed == 0) CANCELLED to no else DONE to (no + (oneLine(finalText)?.let { " $it" } ?: "")).take(600)
         }
+        outcome == "Completed" && unsent -> FAILED to "ATOM did not send the message. Open the chat in ATOM to send it."
         outcome == "Completed" -> DONE to (oneLine(finalText) ?: "Done.")
         outcome == "StepLimit" -> FAILED to "ATOM stopped before it finished. Open the chat in ATOM to carry on."
         outcome == "OutputLimit" -> FAILED to "ATOM's answer was cut short. Open the chat in ATOM to carry on."
@@ -598,7 +619,12 @@ internal object AgentLink {
         else -> RUNNING to "ATOM is working on it."
     }
 
-    private fun oneLine(text: String?): String? = text?.replace(SPACES, " ")?.trim()?.take(600)?.ifEmpty { null }
+    /** The run's last answer on one line, without tool syntax a small model wrote out as text, cut short. */
+    private fun oneLine(text: String?): String? = text
+        ?.let { t -> TOOL_TEXT.find(t)?.let { t.substring(0, it.range.first) } ?: t }
+        ?.replace(SPACES, " ")?.trim()?.let { if (it.length > 300) it.take(299).trimEnd() + "…" else it }?.ifEmpty { null }
+
+    private val TOOL_TEXT = Regex("""<\s*/?\s*tool_(?:response|call|result)|```|\{\s*"name"\s*:""")
 
     const val LOST = "ATOM lost track of this task. Open ATOM's chat list to see how it ended."
     const val NO_TASK = "ATOM has no task with this id from this app. Tasks are kept for a week."
@@ -637,10 +663,24 @@ internal class LinkGate(
     var declined: String? = null
         private set
 
+    /** Whether the approved message went to the send tool (the person's tap in Engram asked for exactly that). */
+    @Volatile
+    var approvedSent: Boolean = false
+        private set
+
     /** How many steps that change something (or reach someone) went ahead. */
     @Volatile
     var changed: Int = 0
         private set
+
+    private val firstSendTaken = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * The approved message as the run's first step ([AgentLink.approvedSend]), once: the task's first turn gets it,
+     * a later turn in the same chat (the person typing a follow-up) never sends it again.
+     */
+    fun firstSend(taken: Set<String>): atom.core.agent.Replay? =
+        AgentLink.approvedSend(approval, taken)?.takeIf { firstSendTaken.compareAndSet(false, true) }
 
     /** Null when [tool] may run with [args]; otherwise the person was asked and said no, and this is what the model gets. */
     suspend fun check(tool: atom.core.tool.Tool, args: JsonObject, ctx: atom.core.tool.ToolContext, screenSend: Boolean): atom.core.tool.ToolResult? {
@@ -652,6 +692,7 @@ internal class LinkGate(
                 return atom.core.tool.ToolResult.error(atom.core.agent.ToolGate.DECLINED)
             }
         }
+        if (question == null && approval != null && AgentLink.reaches(name)) approvedSent = true
         if (question != null || AgentLink.reaches(name) || screenSend || tool.risk != atom.core.tool.Risk.Read) changed++
         return null
     }
