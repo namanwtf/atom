@@ -1,3 +1,42 @@
+# ATOM 4.0.38 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.38 brings
+
+- **Sending a photo waits for the Send button.** With a file attached, ATOM now waits up to 15 s for the app's Send
+  button (8 s before), ending as soon as it shows. On a slow phone, Messages drew Send only once the photo had loaded,
+  which took longer than 8 s in two runs of 4.0.37's tests.
+- **Phone tests follow Engram's new release files.** Since Engram 0.7.1 a release holds one APK per processor type; the
+  tests pick the x86_64 one when there is one, else the universal one. The first picture read in zx gets up to 240 s,
+  as it loads the reading models.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | d479354, 02:53 to 03:06 UTC; b3ab8ac, 05:49 to 05:56 UTC | passed |
+| Photo fix, phone tests | d479354, 03:00 to 03:12 UTC | zr passed in 29 s (failed twice before the fix); zo passed in 276 s, zt in 50 s |
+| Full phone tests | 0f16291, 04:06 to 06:06 UTC | 63 passed, 1 skipped (a, the Linux terminal, as in every run); v and zx failed |
+| Rerun | b3ab8ac, 05:49 to 06:08 UTC | v passed in 236 s, zx in 106 s |
+
+- **v** (a long task) ran out of time on a slow phone (1296 s); passed on rerun.
+- **zx** (reading text in pictures): the harness gave the first read 90 s, and loading the reading models took longer on
+  a slow machine. The harness now allows 240 s; passed on rerun. No app change.
+
+## What was not tested, and what an emulator cannot tell
+
+- **ATOM with Engram installed.** Engram 0.7.1 ships no x86_64 build, so it cannot run on the test phones; Engram adds
+  one with 0.7.2, and the two-app test runs then.
+- **Cloud models and Live**, **real phones** and **the pack updating itself** (release builds only), as before.
+
+## Verdict
+
+Every failure is explained: a slow test machine (v) and a harness time limit (zx), both passed on rerun.
+
+Result: ready
+
 # ATOM 4.0.37 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

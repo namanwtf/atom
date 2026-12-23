@@ -170,11 +170,18 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.37, the current release**
+**4.0.38, the current release**
+
+- **Photos send on slow phones:** when ATOM sends a photo, it waits up to 15 seconds for the app's Send button to appear while the photo loads, instead of giving up after 8. On a quick phone it sends as soon as Send shows.
+
+<details>
+<summary><b>Earlier: 4.0.37</b></summary>
 
 - **Your call stays on:** when you ask ATOM to call someone, it never hangs up that call by itself; only "hang up" or "end the call" from you ends it. On a slow phone, ATOM waits up to 15 seconds for the call screen before checking.
 - **Cleaner answers:** the "could not confirm" note at the end of an answer lists only the steps of this task that really ran, never ones that were stopped or belong to another task.
 - **Engram 0.7.0:** ATOM now relies on how Engram 0.7.0 and later say "not offered yet", so it asks less often and saves battery.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.36</b></summary>
