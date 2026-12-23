@@ -1,0 +1,437 @@
+package atom.app.link
+
+import atom.core.agent.Agent
+import atom.core.agent.AgentConfig
+import atom.core.agent.AgentEvent
+import atom.core.agent.StopReason
+import atom.core.agent.ToolGate
+import atom.core.llm.ChatMessage
+import atom.core.llm.EngineCapabilities
+import atom.core.llm.FinishReason
+import atom.core.llm.LlmEngine
+import atom.core.llm.LlmEvent
+import atom.core.llm.LlmRequest
+import atom.core.llm.ToolCall
+import atom.core.llm.ToolSpec
+import atom.core.tool.ApprovalRequest
+import atom.core.tool.Risk
+import atom.core.tool.Tool
+import atom.core.tool.ToolContext
+import atom.core.tool.ToolRegistry
+import atom.core.tool.ToolResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Each kind of nudge end to end, the way Engram hands it to ATOM: `agent.prepare`, `agent.prepared`, `agent.act` and
+ * `agent.status` on [AgentDesk] (the same code the phone runs), with ATOM's real agent loop and gate, a scripted model
+ * and fake phone tools. What is checked is what the person sees: the draft, who gets what, what asks first, and the
+ * plain answer Engram shows.
+ */
+class AgentDeskTest {
+    private fun obj(s: String): JsonObject = Json.parseToJsonElement(s).jsonObject
+
+    // ------------------------------------------------------------------ The phone, the person, the model
+
+    /** The tools a nudge's task uses, recording what they did. */
+    private class Phone {
+        val sent = ArrayList<Triple<String, String, String>>()
+        val created = ArrayList<String>()
+        val deleted = ArrayList<String>()
+        val called = ArrayList<String>()
+        val opened = ArrayList<String>()
+
+        private fun tool(name: String, level: Risk, body: (JsonObject) -> String): Tool = object : Tool {
+            override val spec = ToolSpec(name, "Test $name.", JsonObject(emptyMap()))
+            override val risk = level
+            override suspend fun run(args: JsonObject, ctx: ToolContext) = ToolResult.ok(body(args))
+        }
+
+        private fun JsonObject.s(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+        fun tools(): List<Tool> = listOf(
+            tool("send_message", Risk.Act) { a -> sent += Triple(a.s("to"), a.s("text"), a.s("app").ifEmpty { "sms" }); "Outcome: done. The message left the box." },
+            tool("calendar_search", Risk.Read) { "Free: tomorrow 15:00-16:00. Busy: tomorrow 10:00-11:00 Standup." },
+            tool("calendar_create", Risk.Act) { a -> created += a.s("title"); "Outcome: done. Added \"${a.s("title")}\" (verified)." },
+            tool("calendar_delete", Risk.Act) { a -> deleted += a.s("event_id"); "Deleted (verified)." },
+            tool("phone_call", Risk.Act) { a -> called += a.s("to"); "Outcome: done. Calling." },
+            tool("open_url", Risk.Act) { a -> opened += a.s("url"); "Opened." },
+        )
+    }
+
+    /** Answers ATOM's approval prompts the way the person would, and keeps every question. */
+    private class Person(private val yes: (String) -> Boolean = { true }) : ToolContext {
+        val asked = ArrayList<String>()
+        override val taskId = "run-1"
+        override suspend fun confirm(action: String) = approve(ApprovalRequest(action))
+        override suspend fun approve(request: ApprovalRequest): Boolean {
+            asked += request.action
+            return yes(request.action)
+        }
+    }
+
+    /** A model that answers with the next scripted turn; the last one repeats. */
+    private class Script(private val turns: List<List<LlmEvent>>) : LlmEngine {
+        val requests = ArrayList<LlmRequest>()
+        override val id = "scripted"
+        override val capabilities = EngineCapabilities(nativeToolCalls = true, vision = false, contextWindow = 32_000, onDevice = false)
+        override fun stream(request: LlmRequest): Flow<LlmEvent> = flow {
+            requests += request
+            turns[minOf(requests.size - 1, turns.lastIndex)].forEach { emit(it) }
+        }
+    }
+
+    private var callNo = 0
+
+    private fun call(name: String, args: String) =
+        listOf(LlmEvent.ToolCallReady(ToolCall("c${++callNo}", name, args)), LlmEvent.Finished(FinishReason.ToolCalls))
+
+    private fun say(text: String) = listOf(LlmEvent.TextDelta(text), LlmEvent.Finished(FinishReason.Stop))
+
+    /** The model behind `agent.prepare`. */
+    private class Drafter(var reply: String) : CosmosAi.Backend {
+        val asks = ArrayList<CosmosAi.Ask>()
+        override suspend fun models() = listOf(CosmosAi.Model("local:m", "M", onDevice = true))
+        override suspend fun generate(ask: CosmosAi.Ask, system: String, user: String): CosmosAi.Answer {
+            asks += ask
+            return CosmosAi.Answer(reply, "local:m", onDevice = true)
+        }
+    }
+
+    private class Memory(private val clock: () -> Long) : AgentDesk.Store {
+        var state = AgentLink.State()
+        override fun load() = state
+        override fun update(change: (AgentLink.State) -> AgentLink.State) {
+            state = change(AgentLink.prune(state, clock()))
+        }
+    }
+
+    /** ATOM's task runner, here: the real agent loop with the task's gate in place, run to its end. */
+    private inner class Runs(private val phone: Phone, private val person: Person) : AgentDesk.Runs {
+        val jobs = ArrayList<AgentDesk.Job>()
+        val lives = HashMap<String, AgentDesk.Live>()
+        val followed = ArrayList<AgentLink.Task>()
+        var script: List<List<LlmEvent>> = listOf(say("Done."))
+        var startFails = false
+
+        override suspend fun start(job: AgentDesk.Job): String? {
+            if (startFails) return null
+            jobs += job
+            val id = "c-${jobs.size}"
+            val policy: suspend (Tool, JsonObject, ToolContext) -> ToolResult? = { tool, args, ctx -> job.gate.check(tool, args, ctx, screenSend = false) }
+            ToolGate.policies += policy
+            try {
+                val events = Agent(Script(script), ToolRegistry(phone.tools()), AgentConfig("m", "sys", maxSteps = 8, contextWindow = 32_000))
+                    .run(listOf(ChatMessage.user(job.prompt)), person).toList()
+                val done = events.filterIsInstance<AgentEvent.Done>().lastOrNull()
+                val outcome = when (done?.reason) {
+                    null -> "Failed"
+                    StopReason.Completed -> "Completed"
+                    StopReason.OutputLimit -> "OutputLimit"
+                    else -> "StepLimit"
+                }
+                lives[id] = AgentDesk.Live(false, null, outcome, done?.finalText, null, job.gate.declined, job.gate.changed)
+            } finally {
+                ToolGate.policies -= policy
+            }
+            return id
+        }
+
+        override fun live(conversationId: String) = lives[conversationId]
+
+        override fun follow(task: AgentLink.Task) {
+            followed += task
+        }
+    }
+
+    private class World(val desk: AgentDesk, val runs: AgentDeskTest.Runs, val phone: Phone, val person: Person, val drafter: Drafter, val store: Memory)
+
+    private var clock = 1_000_000_000_000L
+
+    private fun TestScope.world(person: Person = Person(), draft: String = "Summary: A wish.\nDraft:\nHappy birthday!"): World {
+        val phone = Phone()
+        val runs = Runs(phone, person)
+        val drafter = Drafter(draft)
+        val store = Memory { clock }
+        var n = 0
+        val desk = AgentDesk("engram", store, runs, drafter, this, Mutex(), token = { "%04d".format(++n) }, now = { clock })
+        return World(desk, runs, phone, person, drafter, store)
+    }
+
+    @AfterTest fun noRuleLeftBehind() {
+        assertTrue(ToolGate.policies.isEmpty(), "every test removes the rule it added")
+    }
+
+    private val sam = """{"name":"Sam","phone":"+91 98765 43210","app":"WhatsApp"}"""
+
+    private fun birthday(extra: String = "") = obj(
+        """{"id":"n_bday_sam","kind":"birthday","title":"Sam's birthday","instruction":"Write a short birthday wish for the person.",""" +
+            """"signal":{"kind":"birthday","title":"Sam's birthday","people":[$sam]}$extra}""",
+    )
+
+    // ------------------------------------------------------------------ Birthday: the wish, sent on one tap
+
+    @Test fun aBirthdayWishIsDraftedShortAndSentExactlyAsShownOnOneTap() = runTest {
+        val w = world(draft = "Summary: A short wish for Sam.\nDraft:\nHappy birthday, Sam! Have a lovely year ahead.\nBest,\n[Your Name]")
+        val preparedId = w.desk.prepare(AgentLink.prepare(birthday()))
+        assertEquals(AgentLink.PENDING, w.desk.prepared(preparedId).status, "the model has not answered yet")
+        advanceUntilIdle()
+        val ready = w.desk.prepared(preparedId)
+        assertEquals(AgentLink.READY, ready.status)
+        assertEquals("Happy birthday, Sam! Have a lovely year ahead.", ready.draft, "no placeholder or empty sign-off is left to send")
+        val asked = w.drafter.asks.single().instructions
+        assertTrue("under 40 words" in asked && "to Sam" in asked && "no signature" in asked, asked)
+        // The same nudge asked again while kept: the same preparation, no second model call.
+        assertEquals(preparedId, w.desk.prepare(AgentLink.prepare(birthday())))
+        advanceUntilIdle()
+        assertEquals(1, w.drafter.asks.size)
+
+        // The person reads the draft in Engram and taps Send.
+        w.runs.script = listOf(
+            call("send_message", """{"to":"Sam","text":"Happy birthday, Sam! Have a lovely year ahead.","app":"whatsapp"}"""),
+            say("Sent your wish to Sam on WhatsApp."),
+        )
+        val act = AgentLink.act(birthday(""","preparedId":"$preparedId","draft":"Happy birthday, Sam! Have a lovely year ahead.","confirmed":true"""))
+        val acted = w.desk.act(act)
+        assertEquals(AgentLink.STARTED, acted.status)
+        assertEquals("ATOM is sending your message to Sam on Whatsapp. It asks you before anything else.", acted.message)
+        assertEquals(listOf(Triple("Sam", "Happy birthday, Sam! Have a lovely year ahead.", "whatsapp")), w.phone.sent)
+        assertTrue(w.person.asked.isEmpty(), "the tap in Engram was the approval: ${w.person.asked}")
+        val prompt = w.runs.jobs.single().prompt
+        assertTrue("send_message (app: whatsapp)" in prompt && "number +91 98765 43210" in prompt, prompt)
+        assertEquals(AgentLink.DONE to "Sent your wish to Sam on WhatsApp.", w.desk.status(acted.taskId!!))
+
+        // A second tap, another device or a retry: the same task, nothing sent twice.
+        val again = w.desk.act(act)
+        assertEquals(AgentLink.STARTED to acted.taskId, again.status to again.taskId)
+        assertEquals("ATOM already started this. Sent your wish to Sam on WhatsApp.", again.message)
+        assertEquals(1, w.runs.jobs.size)
+        assertEquals(1, w.phone.sent.size)
+    }
+
+    @Test fun aChangedDraftIsTheTextSentAndTheOldOneAsks() = runTest {
+        val w = world(person = Person { false }, draft = "Summary: A wish.\nDraft:\nHappy birthday, Sam! Have a lovely year.")
+        val preparedId = w.desk.prepare(AgentLink.prepare(birthday()))
+        advanceUntilIdle()
+        // The person changed the text in Engram before tapping Send; the model first reaches for the old one.
+        w.runs.script = listOf(
+            call("send_message", """{"to":"Sam","text":"Happy birthday, Sam! Have a lovely year.","app":"whatsapp"}"""),
+            call("send_message", """{"to":"Sam","text":"Happy birthday Sam, see you Sunday!","app":"whatsapp"}"""),
+            say("Sent your wish to Sam."),
+        )
+        val person = w.person
+        val acted = w.desk.act(AgentLink.act(birthday(""","preparedId":"$preparedId","draft":"Happy birthday Sam, see you Sunday!","confirmed":true""")))
+        assertEquals(AgentLink.STARTED, acted.status)
+        assertEquals(listOf("Happy birthday Sam, see you Sunday!"), w.phone.sent.map { it.second }, "only the text the person saw went out")
+        assertEquals(1, person.asked.size, "the old draft was not approved, so it asked: ${person.asked}")
+        assertTrue(person.asked.single().startsWith("Send to Sam on Whatsapp: \"Happy birthday, Sam! Have a lovely year.\""))
+        assertFalse("Have a lovely year" in w.runs.jobs.single().prompt, "the old draft is not the person's words")
+    }
+
+    @Test fun aRefusedContactGetsNothingAndTheStatusSaysSo() = runTest {
+        val w = world(person = Person { false })
+        w.runs.script = listOf(
+            call("send_message", """{"to":"Sam's mum","text":"Happy birthday, Sam!","app":"whatsapp"}"""),
+            say("I did not send the message."),
+        )
+        val acted = w.desk.act(AgentLink.act(birthday(""","draft":"Happy birthday, Sam!","confirmed":true""")))
+        assertTrue(w.phone.sent.isEmpty(), "someone the person did not approve gets nothing")
+        assertEquals(listOf("Send to Sam's mum on Whatsapp: \"Happy birthday, Sam!\""), w.person.asked)
+        val (status, message) = w.desk.status(acted.taskId!!)
+        assertEquals(AgentLink.CANCELLED, status)
+        assertEquals("You said no to \"Send to Sam's mum on Whatsapp: \"Happy birthday, Sam!\"\", so ATOM did not do it.", message)
+    }
+
+    @Test fun anotherAppThanTheOneShownAsks() = runTest {
+        val w = world(person = Person { false })
+        w.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday, Sam!","app":"sms"}"""), say("Not sent."))
+        w.desk.act(AgentLink.act(birthday(""","draft":"Happy birthday, Sam!","confirmed":true""")))
+        assertTrue(w.phone.sent.isEmpty(), "the person approved WhatsApp, not a text message")
+        assertEquals(1, w.person.asked.size)
+    }
+
+    @Test fun anExpiredPreparationIsNeverSentWithoutAsking() = runTest {
+        val w = world(draft = "Summary: A wish.\nDraft:\nHappy birthday, Sam!")
+        val preparedId = w.desk.prepare(AgentLink.prepare(birthday()))
+        advanceUntilIdle()
+        clock += 49 * AgentLink.HOUR_MS
+        assertEquals(AgentLink.EXPIRED, w.desk.prepared(preparedId).status)
+        w.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday Sam!","app":"whatsapp"}"""), say("Sent."))
+        // Engram still had the nudge and the person tapped Send without a draft of its own.
+        val acted = w.desk.act(AgentLink.act(birthday(""","preparedId":"$preparedId","confirmed":true""")))
+        assertEquals(AgentLink.STARTED, acted.status)
+        assertTrue("had expired" in acted.message && "shows it to you first" in acted.message, acted.message)
+        assertNull(w.runs.jobs.single().gate.approval, "nothing counts as approved")
+        assertEquals(1, w.person.asked.size, "the new text was shown before sending")
+        assertEquals(1, w.phone.sent.size)
+        // A new preparation for the same nudge is made, not the expired one handed back.
+        val fresh = w.desk.prepare(AgentLink.prepare(birthday()))
+        assertTrue(fresh != preparedId)
+    }
+
+    // ------------------------------------------------------------------ Travel: check-in at the right time
+
+    private fun trip(opensIn: Long, leavesIn: Long) = obj(
+        """{"id":"n_trip_pnq","kind":"trip","title":"Flight to Pune","instruction":"Check the person in for the flight.",""" +
+            """"signal":{"kind":"trip","title":"Flight to Pune","at":${clock + leavesIn},"place":"Pune",""" +
+            """"details":{"mode":"flight","number":"6E-512","pnr":"X7K2LM","carrier":"IndiGo","from":"BLR","to":"PNQ","checkinOpensAt":${clock + opensIn}}}}""",
+    )
+
+    @Test fun travelCheckInWaitsForItsTimeUsesTheAirlinesOwnSiteAndAsksBeforePaying() = runTest {
+        val w = world(person = Person { !it.startsWith("Open a payment link") }, draft = "Summary: Your flight.\nDraft:\nIndiGo 6E-512, BLR to PNQ.")
+        // Prepared as a brief, never as a message to anyone.
+        w.desk.prepare(AgentLink.prepare(trip(2 * AgentLink.HOUR_MS, 26 * AgentLink.HOUR_MS)))
+        advanceUntilIdle()
+        val asked = w.drafter.asks.single().instructions
+        assertTrue("a brief of at most 4 short lines" in asked && "when check-in opens" in asked && "ready to send" !in asked, asked)
+
+        val early = w.desk.act(AgentLink.act(trip(2 * AgentLink.HOUR_MS, 26 * AgentLink.HOUR_MS)))
+        assertEquals(AgentLink.FAILED, early.status)
+        assertTrue(early.message.startsWith("Check-in for IndiGo 6E-512 opens ") && early.message.endsWith("Tap again then."), early.message)
+        assertTrue(w.runs.jobs.isEmpty(), "nothing starts before check-in opens")
+
+        clock += 2 * AgentLink.HOUR_MS
+        w.runs.script = listOf(
+            call("open_url", """{"url":"https://www.goindigo.in/web-check-in.html"}"""),
+            call("open_url", """{"url":"https://www.goindigo.in/payment/seat-selection"}"""),
+            say("Checked in for 6E-512. I stopped before the paid seat."),
+        )
+        val acted = w.desk.act(AgentLink.act(trip(0, 24 * AgentLink.HOUR_MS)))
+        assertEquals(AgentLink.STARTED, acted.status, "the same nudge, tapped again once check-in is open")
+        assertEquals("ATOM is starting your check-in. It asks you before any payment or paid extra.", acted.message)
+        assertEquals(listOf("https://www.goindigo.in/web-check-in.html"), w.phone.opened)
+        assertEquals(listOf("Open a payment link: https://www.goindigo.in/payment/seat-selection"), w.person.asked)
+        val (status, message) = w.desk.status(acted.taskId!!)
+        assertEquals(AgentLink.DONE, status)
+        assertTrue(message.startsWith("You said no to \"Open a payment link") && message.endsWith("I stopped before the paid seat."), message)
+    }
+
+    @Test fun aFlightThatLeftHasNothingToCheckIn() = runTest {
+        val w = world()
+        val late = w.desk.act(AgentLink.act(trip(-30 * AgentLink.HOUR_MS, -AgentLink.HOUR_MS)))
+        assertEquals(AgentLink.FAILED to "IndiGo 6E-512 has already left, so there is nothing to check in.", late.status to late.message)
+        assertTrue(w.runs.jobs.isEmpty())
+    }
+
+    // ------------------------------------------------------------------ Free time: a slot, and a meeting with others
+
+    @Test fun freeTimeBooksTheSlotAndInvitesOnlyAfterAsking() = runTest {
+        val w = world()
+        w.runs.script = listOf(
+            call("calendar_search", """{"query":"tomorrow"}"""),
+            call("calendar_create", """{"title":"Coffee with Asha","start":"2026-12-24T15:00","duration_min":60}"""),
+            call("send_message", """{"to":"Asha","text":"Free for coffee tomorrow at 3?"}"""),
+            say("Added coffee with Asha tomorrow at 15:00 and asked her."),
+        )
+        val free = obj(
+            """{"id":"n_free_thu","kind":"free","title":"Free tomorrow afternoon","instruction":"Suggest a use for the free time.",""" +
+                """"signal":{"kind":"free","title":"Free tomorrow afternoon","people":[{"name":"Asha"}]}}""",
+        )
+        val acted = w.desk.act(AgentLink.act(free))
+        assertEquals("ATOM is finding a time in your calendar. It asks you before inviting anyone.", acted.message)
+        val prompt = w.runs.jobs.single().prompt
+        assertTrue("calendar_search" in prompt && "calendar_create" in prompt, "the right tools are named: $prompt")
+        assertEquals(listOf("Coffee with Asha"), w.phone.created, "the slot itself is the person's own calendar")
+        assertEquals(listOf("Send to Asha: \"Free for coffee tomorrow at 3?\""), w.person.asked, "inviting someone asks")
+        assertEquals(1, w.phone.sent.size)
+        assertEquals(AgentLink.DONE to "Added coffee with Asha tomorrow at 15:00 and asked her.", w.desk.status(acted.taskId!!))
+    }
+
+    // ------------------------------------------------------------------ A brief before something
+
+    @Test fun aBriefIsReadNeverSent() = runTest {
+        val w = world(person = Person { false }, draft = "Summary: Your 10:00.\nDraft:\nStandup at 10:00 in Room 4 with Asha.\nBring the slides.")
+        val event = obj(
+            """{"id":"n_ev_standup","kind":"event","title":"Standup","instruction":"Brief the person before the meeting.",""" +
+                """"signal":{"kind":"event","title":"Standup","place":"Room 4","people":[{"name":"Asha","phone":"+91 90000 11111"}]}}""",
+        )
+        val preparedId = w.desk.prepare(AgentLink.prepare(event))
+        advanceUntilIdle()
+        val asked = w.drafter.asks.single().instructions
+        assertTrue("a brief of at most 4 short lines" in asked && "who is there" in asked && "ready to send" !in asked, asked)
+        val brief = assertNotNull(w.desk.prepared(preparedId).draft)
+        // Even "confirmed" with the brief as the draft, a brief is never sent to the people in it.
+        w.runs.script = listOf(call("send_message", """{"to":"Asha","text":"${brief.replace("\n", "\\n")}"}"""), say(brief))
+        val acted = w.desk.act(AgentLink.act(obj(event.toString().dropLast(1) + ""","preparedId":"$preparedId","confirmed":true}""")))
+        assertEquals("ATOM is putting your brief together. Nothing is sent or changed.", acted.message)
+        assertNull(w.runs.jobs.single().gate.approval)
+        assertTrue(w.phone.sent.isEmpty())
+        assertEquals(1, w.person.asked.size)
+    }
+
+    // ------------------------------------------------------------------ Money and deletion
+
+    @Test fun moneyAndDeletionAlwaysAskFirst() = runTest {
+        val w = world(person = Person { false })
+        w.runs.script = listOf(
+            call("calendar_delete", """{"event_id":"42"}"""),
+            call("open_url", """{"url":"upi://pay?pa=shop@bank&am=499"}"""),
+            call("phone_call", """{"to":"Sam"}"""),
+            say("I stopped: nothing was deleted, paid or called."),
+        )
+        val todo = obj(
+            """{"id":"n_todo_1","kind":"todo","title":"Clear old reminders","instruction":"Help with the to-do.",""" +
+                """"signal":{"kind":"todo","title":"Clear old reminders"}}""",
+        )
+        val acted = w.desk.act(AgentLink.act(todo))
+        assertEquals("ATOM is on it. It asks you before anything is sent, booked, paid or deleted.", acted.message)
+        assertTrue(w.phone.deleted.isEmpty() && w.phone.opened.isEmpty() && w.phone.called.isEmpty())
+        assertEquals(3, w.person.asked.size, w.person.asked.toString())
+        assertEquals("Delete (calendar delete): event_id: 42", w.person.asked[0])
+        assertTrue(w.person.asked[1].startsWith("Open a payment link: upi://pay"))
+        assertEquals("Call Sam", w.person.asked[2])
+        assertEquals(AgentLink.CANCELLED, w.desk.status(acted.taskId!!).first, "nothing at all was done")
+    }
+
+    // ------------------------------------------------------------------ Failures in plain words
+
+    @Test fun failuresComeBackInPlainWordsWithWhatToDo() = runTest {
+        val w = world()
+        w.runs.startFails = true
+        val acted = w.desk.act(AgentLink.act(birthday()))
+        assertEquals(AgentLink.Acted(AgentLink.FAILED, null, AgentLink.COULD_NOT_START), acted)
+        // A task that could not start is not kept: the next tap tries again.
+        w.runs.startFails = false
+        assertEquals(AgentLink.STARTED, w.desk.act(AgentLink.act(birthday())).status)
+        assertEquals(AgentLink.UNKNOWN to AgentLink.NO_TASK, w.desk.status("t-none"))
+        assertEquals(
+            "There was no internet connection. Try again when the phone is online.",
+            AgentDesk.Live(false, null, "Failed", null, "java.net.UnknownHostException: Unable to resolve host \"api.x\"").status().second,
+        )
+        assertEquals(
+            "The AI model's key was not accepted. Check the model in ATOM's settings, then try again.",
+            AgentLink.plainError("HTTP 401: {\"error\":\"invalid api key\"}"),
+        )
+        assertEquals("Something went wrong. Open ATOM to see what happened and try again.", AgentLink.plainError("java.lang.IllegalStateException at a.b.C"))
+        assertEquals("The phone is locked. Open ATOM to see what happened and try again.", AgentLink.plainError("The phone is locked"))
+        assertEquals(
+            "Waiting for your OK in ATOM: Send to Sam: \"Hi\"",
+            AgentDesk.Live(true, "Send to Sam: \"Hi\"", null, null, null).status().second,
+        )
+    }
+
+    @Test fun eachAppHasItsOwnDrafts() = runTest {
+        val w = world()
+        val preparedId = w.desk.prepare(AgentLink.prepare(birthday()))
+        advanceUntilIdle()
+        val other = AgentDesk("other.app", w.store, w.runs, w.drafter, this, Mutex(), token = { "x" }, now = { clock })
+        assertEquals(AgentLink.EXPIRED, other.prepared(preparedId).status, "another app cannot read Engram's draft")
+    }
+}

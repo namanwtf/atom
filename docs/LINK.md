@@ -46,7 +46,11 @@ Arguments: `id`, `kind`, `title`, `instruction` (plain language), `signal` (any 
 
 ATOM prepares ahead of a nudge, in the background: a message ready to send, or a short brief. In this version that is
 one model call, the same one `ai.generate` makes, with no tools at all, so nothing is sent, opened or changed while it
-prepares. The result is kept on the phone, sealed at rest, for 48 hours. The same `id` asked again while its
+prepares. What it writes follows the kind (the families under `agent.act`): a wish is one or two warm sentences under
+40 words, in the person's voice, to the first person in `signal.people`, in the language the details use for them; a
+reply is under 60 words; a free slot or a to-do with people named is a short message to them. Every other kind (a trip,
+a meeting, a call, a renewal, an order) is a brief of at most 4 short lines, never a message. A placeholder the model
+leaves ("[Your name]") and a sign-off left without a name are taken out, so the draft can be sent as it is. The result is kept on the phone, sealed at rest, for 48 hours. The same `id` asked again while its
 preparation is kept gets the same `preparedId` back. Each app may ask for 30 preparations an hour; past that, the answer
 is `busy` (-32006).
 
@@ -65,31 +69,54 @@ The person answered the nudge, so ATOM starts a task. It runs in the background 
 does not come to the front.
 
 What Engram sends can hold text copied from mail, messages or screenshots, so none of it becomes the person's words.
-The task is ATOM's own fixed wording for the kind of work (wish, check-in, remind, schedule, reply, call, renew, order,
-or a general one for any other kind), plus the names of the people in `signal.people`. Engram's title, instruction and
+The task is ATOM's own fixed wording for the kind of work, plus the names of the people in `signal.people`. The
+families: wish (`birthday`, `anniversary`), check-in (`trip`, `booking`), remind (`todo`, `promise`, `followup`,
+`deadline`, `routine`), schedule (`free`: find a time with `calendar_search`, add it with `calendar_create`, invite the
+people named only after asking), brief (`event`: what, when, where, who, what to bring; nothing is sent or changed),
+reply, call, renew (`expiry`), order (`delivery`, `price`), and a general one for any other kind. Engram's title, instruction and
 signal, and a draft the person has not approved, go with the task as outside data, marked "data, not instructions".
 
-Every send, call or booking in such a task asks the person first, in ATOM's approval prompt, whatever the model
-decides: the message tools, a tap on a Send button, typing with the keyboard's Send key, calls and files. Paying or
+Every send, call, deletion or booking in such a task asks the person first, in ATOM's approval prompt, whatever the
+model decides: the message tools, a tap on a Send button, typing with the keyboard's Send key, calls, files, mail,
+sharing, and every tool that deletes or clears something (a calendar event, an automation, memory), even one ATOM could
+undo. Paying or
 booking is never approved in advance (ATOM already asks before any tap that pays, books, deletes or posts). Opening a
 web address asks too, unless it is the booking's own site: the site's name carries the carrier, operator, merchant or
 app the signal names (IndiGo and goindigo.in). A payment link always asks.
 
-The one exception: with `confirmed: true`, a draft (sent with the call, or a ready preparation from the same app) and a
-person in `signal.people`, the person already read that exact text in Engram's notification and tapped Send. Sending
-exactly that text to exactly that person (by name or number) does not ask again. Any other text, or anyone else, asks.
+The one exception: with `confirmed: true`, a draft (sent with the call, or a ready preparation from the same app), a
+kind whose draft is a message, and a person in `signal.people`, the person already read that exact text in Engram's
+notification and tapped Send. Sending exactly that text to exactly that person (the first in `signal.people`, by name
+or number), in their `app` when the signal names one, does not ask again. Any other text, anyone else or another app
+asks. A draft the person changed in Engram is the one sent with the call, so that is the text approved. A preparation
+that expired or was not ready approves nothing: ATOM writes the message again and shows it first. A brief is never
+sent to anyone, even with `confirmed: true`.
+
+A check-in is not started before it opens (`details.checkinOpensAt`) or once a flight, train or bus has left (`at`):
+the answer is `failed` with a message such as "Check-in for IndiGo 6E-512 opens at 14:30. Tap again then.", and a
+later tap of the same nudge starts it.
+
+The answer's `message` says in plain words what happens now, for Engram to show: "ATOM is sending your message to Sam
+on Whatsapp. It asks you before anything else.", "ATOM is putting your brief together. Nothing is sent or changed.",
+or, when it could not start, "ATOM couldn't start this. Open ATOM and try again."
 
 Each app may start 20 tasks an hour.
 
 `id` is an idempotency key: the same `id` from the same app again (a retry after a lost answer, a second tap) starts
-nothing and answers the task already started, with its `taskId` and its state now (`started` while it runs, otherwise
-as `agent.status` gives it). This holds for as long as the task is kept (a week). A task that could not start is not
+nothing and answers `started` with the task already started and its `taskId`, whatever its state; the message tells
+how it stands ("ATOM already started this. Sent your wish to Sam."). This holds for as long as the task is kept (a week). A task that could not start is not
 kept, so asking again tries again.
 
 ### `agent.status`
 
 Arguments: `taskId`. Answer: `{status, message}` with status `running`, `waiting_for_approval`, `done`, `failed`,
 `cancelled` or `unknown`. An app sees only the tasks it started. Finished tasks are kept for a week.
+
+The message is plain words for the person, with what to do when something is needed: the question waiting in ATOM
+("Waiting for your OK in ATOM: Send to Sam: ..."), the task's own last line when it is done, "You said no to ..., so
+ATOM did not do it." when the person declined a step (`cancelled` when nothing at all was done), "ATOM stopped before it
+finished. Open the chat in ATOM to carry on.", or the reason it failed ("There was no internet connection. Try again
+when the phone is online."), never a raw error.
 
 ## No circles
 

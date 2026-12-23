@@ -113,6 +113,10 @@ class AgentLinkTest {
         assertEquals(AgentLink.Family.Checkin, AgentLink.family("trip"))
         assertEquals(AgentLink.Family.Remind, AgentLink.family("promise"))
         assertEquals(AgentLink.Family.Schedule, AgentLink.family("free"))
+        assertEquals(AgentLink.Family.Brief, AgentLink.family("event"))
+        assertEquals(AgentLink.Family.Remind, AgentLink.family("deadline"))
+        assertEquals(AgentLink.Family.Order, AgentLink.family("price"))
+        assertEquals(AgentLink.Family.Renew, AgentLink.family("expiry"))
         assertEquals(AgentLink.Family.Reply, AgentLink.family("message"))
         assertEquals(AgentLink.Family.Call, AgentLink.family("call"))
         assertEquals(AgentLink.Family.Renew, AgentLink.family("renewal"))
@@ -168,7 +172,12 @@ class AgentLinkTest {
         assertEquals(AgentLink.DONE to "Sent the wish.", AgentLink.statusOf(false, false, "Completed", " Sent the  wish. ", null))
         assertEquals(AgentLink.FAILED, AgentLink.statusOf(false, false, "StepLimit", null, null).first)
         assertEquals(AgentLink.CANCELLED, AgentLink.statusOf(false, false, "Cancelled", null, null).first)
-        assertEquals("No network", AgentLink.statusOf(false, false, "Failed", null, "No network").second)
+        assertEquals(
+            "There was no internet connection. Try again when the phone is online.",
+            AgentLink.statusOf(false, false, "Failed", null, "No network").second,
+        )
+        assertEquals("Waiting for your OK in ATOM: Send to Sam: \"Hi\"", AgentLink.statusOf(true, true, null, null, null, "Send to Sam: \"Hi\"").second)
+        assertTrue("Open the chat in ATOM" in AgentLink.statusOf(false, false, "StepLimit", null, null).second, "says what to do")
     }
 
     @Test fun aRepeatedActIdFindsTheTaskAlreadyStarted() {
@@ -179,10 +188,8 @@ class AgentLinkTest {
         // Another app's task with the same id is not this app's, and a new id has no task yet.
         assertEquals("t-8", AgentLink.startedFor(state, "other", "b-sam")?.taskId)
         assertNull(AgentLink.startedFor(state, "engram", "b-new"))
-        assertEquals(AgentLink.STARTED, AgentLink.actStatus(AgentLink.RUNNING))
-        assertEquals(AgentLink.STARTED, AgentLink.actStatus(AgentLink.UNKNOWN))
-        assertEquals(AgentLink.WAITING, AgentLink.actStatus(AgentLink.WAITING))
-        assertEquals(AgentLink.DONE, AgentLink.actStatus(AgentLink.DONE))
+        assertEquals("ATOM is already on it.", AgentLink.againMessage(AgentLink.RUNNING, "ATOM is working on it."))
+        assertEquals("ATOM already started this. Sent.", AgentLink.againMessage(AgentLink.DONE, "Sent."))
     }
 
     @Test fun pastTheHourlyLimitSaysWhenToTryAgain() {
