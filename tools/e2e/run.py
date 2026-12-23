@@ -97,7 +97,7 @@ def speed(before, after):
 # ------------------------------------------------------------------ app hook
 
 
-def call(method, arg=None, **extras):
+def call(method, arg=None, _timeout=90, **extras):
     cmd = f"content call --uri {AUTHORITY} --method {shlex.quote(method)}"
     if arg is not None:
         cmd += f" --arg {shlex.quote(str(arg))}"
@@ -105,7 +105,7 @@ def call(method, arg=None, **extras):
         t = "b" if isinstance(v, bool) else "i" if isinstance(v, int) else "s"
         val = str(v).lower() if isinstance(v, bool) else str(v)
         cmd += f" --extra {shlex.quote(f'{k}:{t}:{val}')}"
-    out = sh(cmd, timeout=90).strip()
+    out = sh(cmd, timeout=_timeout).strip()
     m = re.search(r"result=([^,}]*)", out)
     return m.group(1) if m else out
 
@@ -3635,7 +3635,9 @@ def s_picture_text(res):
     res.notes.append(f"state after {took}s: {st}")
     if not res.check(st == "Ready", f"switched on: files downloaded and the pack loaded in {took}s ({st})"):
         return
-    out = call("picture_text", "ATOM READS 2468")
+    # The first read loads the reading models, which took longer than 90 s on a slow machine (runs 51197400570,
+    # 51243795412: the harness command timed out); later reads are quick.
+    out = call("picture_text", "ATOM READS 2468", _timeout=PACE.scale(240))
     res.notes.append("read: " + out[:300])
     res.check(out.startswith("read in"), f"the picture is read on the phone ({out[:120]})")
     up = out.upper()

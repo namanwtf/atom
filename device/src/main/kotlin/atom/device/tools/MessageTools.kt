@@ -176,10 +176,10 @@ internal class MessageTools(context: Context) {
             delay(POLL_MS)
             val fg = UiController.foreground(svc)
             if (fg == pkg && SendButton.pick(UiController.visibleNodes(svc), screen) != null) break
-            if (now() - start > WAIT_MS) {
+            if (now() - start > FILE_WAIT_MS) {
                 return result(
                     ActionOutcome.Unconfirmed,
-                    "Opened $label for $who with $what, but no Send button showed after ${WAIT_MS / 1000} s " +
+                    "Opened $label for $who with $what, but no Send button showed after ${FILE_WAIT_MS / 1000} s " +
                         (if (fg != pkg) "($label is not in front; foreground: $fg)" else "(it may be asking which chat)") +
                         ", so nothing was sent yet. Call read_screen, then pick the chat or tap Send.",
                     sensitive,
@@ -620,6 +620,13 @@ internal class MessageTools(context: Context) {
          * ends as soon as the screen shows, so a quick phone does not wait longer.
          */
         const val CALL_WAIT_MS = 15_000L
+
+        /**
+         * How long the Send button may take to show with a file attached. Messages draws it only once the photo is
+         * loaded, which took longer than 8 s on a slow phone (phone test zr, run 51227214324); the wait ends as soon as
+         * Send shows, so a quick phone does not wait longer.
+         */
+        const val FILE_WAIT_MS = 15_000L
 
         /** WhatsApp may open the chat first, then ask "Start call?": more time and at most two taps, a second apart. */
         const val WHATSAPP_WAIT_MS = 12_000L
