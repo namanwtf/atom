@@ -150,7 +150,7 @@ class CosmosAiTest {
         val acted = ArrayList<AgentLink.Act>()
         override suspend fun prepare(p: AgentLink.Prepare): String { prepared += p; return "p-1" }
         override suspend fun prepared(id: String) = AgentLink.View(AgentLink.READY, "A wish for Sam.", "Happy birthday, Sam!")
-        override suspend fun act(a: AgentLink.Act): Pair<String, String?> { acted += a; return AgentLink.STARTED to "t-1" }
+        override suspend fun act(a: AgentLink.Act): AgentLink.Acted { acted += a; return AgentLink.Acted(AgentLink.STARTED, "t-1", "ATOM is sending your message to Sam.") }
         override suspend fun status(taskId: String) = AgentLink.DONE to "Sent."
     }
 
@@ -174,6 +174,7 @@ class CosmosAiTest {
         val content = started["result"]!!.jsonObject["structuredContent"]!!.jsonObject
         assertEquals("started", content["status"]!!.jsonPrimitive.content)
         assertEquals("t-1", content["taskId"]!!.jsonPrimitive.content)
+        assertEquals("ATOM is sending your message to Sam.", content["message"]!!.jsonPrimitive.content)
         assertTrue(worker.acted.single().confirmed)
         val status = obj(CosmosAi.handle(tool("agent.status", """{"taskId":"t-1"}"""), Fake(), "v", allowed = {}, agent = worker, suite = {}))
         assertEquals("done", status["result"]!!.jsonObject["structuredContent"]!!.jsonObject["status"]!!.jsonPrimitive.content)

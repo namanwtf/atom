@@ -85,7 +85,7 @@ internal object CosmosAi {
     interface Agent {
         suspend fun prepare(p: AgentLink.Prepare): String
         suspend fun prepared(id: String): AgentLink.View
-        suspend fun act(a: AgentLink.Act): Pair<String, String?>
+        suspend fun act(a: AgentLink.Act): AgentLink.Acted
         suspend fun status(taskId: String): Pair<String, String>
     }
 
@@ -248,16 +248,12 @@ internal object CosmosAi {
             }
         }
         "agent.act" -> {
-            val (status, taskId) = worker.act(AgentLink.act(args))
+            val acted = worker.act(AgentLink.act(args))
             buildJsonObject {
                 put("v", 1)
-                put("status", status)
-                taskId?.let { put("taskId", it) }
-                put(
-                    "message",
-                    if (taskId != null) "ATOM started the task; it asks the person before anything is sent, booked or paid."
-                    else "ATOM could not start the task now.",
-                )
+                put("status", acted.status)
+                acted.taskId?.let { put("taskId", it) }
+                put("message", acted.message)
             }
         }
         else -> {
