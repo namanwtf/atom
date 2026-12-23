@@ -4106,6 +4106,8 @@ def s_engram_birthday(res):
         return
     res.check(len(draft.split()) <= 60, f"the wish is short ({len(draft.split())} words)")
     res.check("[" not in draft and "]" not in draft, "no placeholder is left in the wish")
+    res.check(view.get("action") == "send", f"the wish is marked as a message to send (action {view.get('action')!r})")
+    res.check("http" not in draft and "**" not in draft, "the wish is plain text, without links or markup")
     again = engram_agent("agent.prepare", dict(work, privacy="allow_cloud"))
     res.check(again.get("preparedId") == pid, "the same nudge asked again gets the same preparation")
 

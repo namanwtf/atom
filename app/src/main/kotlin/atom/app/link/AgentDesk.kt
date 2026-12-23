@@ -83,6 +83,7 @@ internal class AgentDesk(
                 val entry = AgentLink.Prepared(
                     id = "p-" + token(), caller = caller, workId = p.work.id, kind = p.work.kind, title = p.work.title,
                     status = AgentLink.PENDING, createdAt = t, expiresAt = t + AgentLink.PREPARED_TTL_MS,
+                    action = AgentLink.actionOf(p.work),
                 )
                 made = entry
                 s.copy(prepared = s.prepared + entry, prepareTimes = s.prepareTimes + (caller to AgentLink.counted(times, t)))
@@ -142,18 +143,23 @@ internal class AgentDesk(
         // The act's id is an idempotency key: the same id again gets the task already started, never a second one,
         // and always answers `started` with that task (Engram's step-6 spec, 5.3); its state is in the message.
         AgentLink.startedFor(state, caller, a.work.id)?.let { task ->
-            val (status, message) = status(task.taskId)
-            return AgentLink.Acted(AgentLink.STARTED, task.taskId, AgentLink.againMessage(status, message))
+            val now = status(task.taskId)
+            return AgentLink.Acted(AgentLink.STARTED, task.taskId, AgentLink.againMessage(now.status, now.message), now.retryAt)
         }
-        AgentLink.notNow(a.work, t)?.let { return AgentLink.Acted(AgentLink.FAILED, null, it) }
+        // Blocked until a window opens (check-in): nothing starts, and `retryAt` says when to ask again.
+        AgentLink.notNow(a.work, t)?.let { return AgentLink.Acted(AgentLink.FAILED, null, it.message, it.retryAt) }
+        val prepared = a.preparedId?.let { id -> state.prepared.firstOrNull { it.id == id && it.caller == caller } }
+        // A confirmed send goes to exactly one person: never the first of several, never all of them.
+        if (a.confirmed && AgentLink.sends(a, prepared) && AgentLink.onePerson(a.work.signal) == null) {
+            return AgentLink.Acted(AgentLink.FAILED, null, AgentLink.NO_SINGLE_PERSON)
+        }
         val times = state.actTimes[caller].orEmpty()
         if (!AgentLink.underLimit(times, t, AgentLink.ACT_PER_HOUR)) throw CosmosAi.rateLimited(AgentLink.retryAfterMs(times, t))
-        val prepared = a.preparedId?.let { id -> state.prepared.firstOrNull { it.id == id && it.caller == caller } }
         val draft = AgentLink.draftFor(a, prepared, caller, t)
-        val approval = AgentLink.approval(a, draft)
+        val approval = AgentLink.approval(a, draft, prepared)
         val job = Job(
-            prompt = AgentLink.actPrompt(a, draft),
-            context = AgentLink.actContext(a, draft),
+            prompt = AgentLink.actPrompt(a, draft, prepared),
+            context = AgentLink.actContext(a, draft, prepared),
             note = "From Engram: ${a.work.title.take(80)}",
             gate = LinkGate(approval, a.work.signal, a.work.id, t),
         )
@@ -161,17 +167,21 @@ internal class AgentDesk(
         val task = AgentLink.Task(
             taskId = "t-" + token(), caller = caller, conversationId = conversationId, workId = a.work.id, title = a.work.title,
             status = AgentLink.RUNNING, message = "ATOM is working on it.", draft = approval?.text, startedAt = t,
+            retryAt = AgentLink.opensAt(a.work)?.takeIf { it > t },
         )
         store.update { s -> s.copy(tasks = s.tasks + task, actTimes = s.actTimes + (caller to AgentLink.counted(times, t))) }
         runs.follow(task)
         val draftView = if (a.draft == null && a.preparedId != null) AgentLink.view(prepared, t).status else null
-        return AgentLink.Acted(AgentLink.STARTED, task.taskId, AgentLink.startedMessage(a, approval, draftView))
+        return AgentLink.Acted(AgentLink.STARTED, task.taskId, AgentLink.startedMessage(a, approval, draftView, prepared))
     }
 
-    override suspend fun status(taskId: String): Pair<String, String> {
+    override suspend fun status(taskId: String): AgentLink.Stated {
         val task = store.load().tasks.firstOrNull { it.taskId == taskId && it.caller == caller }
-            ?: return AgentLink.UNKNOWN to AgentLink.NO_TASK
-        return runs.live(task.conversationId)?.status() ?: (task.status to task.message)
+            ?: return AgentLink.Stated(AgentLink.UNKNOWN, AgentLink.NO_TASK)
+        val (status, message) = runs.live(task.conversationId)?.status() ?: (task.status to task.message)
+        // A check-in started just before its window opened and stopped short: `retryAt` says when it opens.
+        val retryAt = task.retryAt?.takeIf { status == AgentLink.FAILED && it > now() }
+        return AgentLink.Stated(status, message, retryAt)
     }
 
     companion object {

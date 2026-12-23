@@ -202,4 +202,62 @@ class AgentLinkTest {
         assertEquals(1_000L, AgentLink.retryAfterMs(listOf(now - 2 * hour), now))
         assertEquals(1_000L, AgentLink.retryAfterMs(listOf(now - hour + 10), now))
     }
+
+    @Test fun whatThePersonReadsIsPlainTextWithoutMarkupOrLinks() {
+        assertEquals("Happy birthday, Sam!", AgentLink.plain("**Happy birthday, Sam!**"))
+        assertEquals("See the card.", AgentLink.plain("See [the card](https://example.com/c)."))
+        assertEquals("Open a payment link", AgentLink.plain("Open a payment link: upi://pay?pa=shop@bank&am=499"))
+        assertEquals("Visit.", AgentLink.plain("Visit https://www.goindigo.in/web-check-in.html."))
+        assertEquals("Call Sam", AgentLink.plain("Call `Sam` <b></b>"))
+        assertEquals(
+            "Standup at 10:00\nRoom 4, with Asha\nBring the slides",
+            AgentLink.plain("## Standup at 10:00\n- Room 4, with *Asha*\n* Bring the slides"),
+            "a brief keeps its lines",
+        )
+        // Ordinary text is left as it is.
+        val ordinary = "Sam's flight is 6E-512 at 9:40 (gate 4); 2 * 3 = 6, sam_k@mail.com."
+        assertEquals(ordinary, AgentLink.plain(ordinary))
+        assertEquals(AgentLink.plain(AgentLink.plain("**a** [b](http://c)")), AgentLink.plain("**a** [b](http://c)"), "plain twice is plain once")
+        // The model's reply when preparing: summary and draft are both plain.
+        val (summary, draft) = AgentLink.parsePrepared("**Summary:** A wish.\n**Draft:** **Happy birthday, Sam!** www.cards.example/sam")
+        assertEquals("A wish.", summary)
+        assertEquals("Happy birthday, Sam!", draft)
+    }
+
+    @Test fun aConfirmedSendNeedsExactlyOnePersonAndASendAction() {
+        val two = AgentLink.act(
+            obj(
+                """{"id":"x","kind":"birthday","title":"t","instruction":"i","draft":"Hi","confirmed":true,""" +
+                    """"signal":{"people":[{"name":"Sam"},{"name":"Asha"}]}}""",
+            ),
+        )
+        assertNull(AgentLink.approval(two, two.draft), "never the first of several")
+        assertNull(AgentLink.onePerson(two.work.signal))
+        assertFalse("word for word" in AgentLink.actPrompt(two, two.draft))
+        val one = act(""","draft":"Happy birthday, Sam!","confirmed":true}""")
+        val kept = AgentLink.Prepared("p", "engram", "w", "birthday", "t", AgentLink.READY, createdAt = 0, expiresAt = 1, action = AgentLink.READ)
+        assertNull(AgentLink.approval(one, one.draft, kept), "a preparation marked read is never sent")
+        assertNotNull(AgentLink.approval(one, one.draft, kept.copy(action = null)), "without the field, the kind decides")
+        assertNotNull(AgentLink.approval(one, one.draft, kept.copy(action = AgentLink.SEND)))
+        assertEquals(AgentLink.SEND, AgentLink.actionOf(one.work))
+        assertEquals(AgentLink.READ, AgentLink.actionOf(one.work.copy(kind = "event")))
+        assertEquals(AgentLink.READ, AgentLink.actionOf(one.work.copy(kind = "free", signal = null)))
+        assertEquals(AgentLink.SEND, AgentLink.actionOf(one.work.copy(kind = "free")))
+    }
+
+    @Test fun aCheckInNotOpenYetSaysWhenAndOneThatLeftDoesNot() {
+        val opens = 1_766_500_200_000L
+        fun trip(at: Long) = AgentLink.act(
+            obj(
+                """{"id":"t","kind":"flight","title":"Flight","instruction":"i","signal":{"at":$at,""" +
+                    """"details":{"mode":"flight","carrier":"IndiGo","number":"6E-512","checkinOpensAt":$opens}}}""",
+            ),
+        ).work
+        val early = assertNotNull(AgentLink.notNow(trip(opens + 86_400_000L), opens - 3_600_000L, java.time.ZoneOffset.UTC))
+        assertEquals(opens, early.retryAt)
+        assertTrue(early.message.startsWith("Check-in for IndiGo 6E-512 opens at "), early.message)
+        val left = assertNotNull(AgentLink.notNow(trip(opens + 1_000L), opens + 2_000L, java.time.ZoneOffset.UTC))
+        assertNull(left.retryAt)
+        assertNull(AgentLink.notNow(trip(opens + 86_400_000L), opens, java.time.ZoneOffset.UTC), "open now")
+    }
 }

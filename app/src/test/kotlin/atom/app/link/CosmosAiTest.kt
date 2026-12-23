@@ -10,6 +10,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** ATOM answers other apps of the suite over Cosmos Link: text in, text out, only for apps the person allowed. */
@@ -151,7 +152,7 @@ class CosmosAiTest {
         override suspend fun prepare(p: AgentLink.Prepare): String { prepared += p; return "p-1" }
         override suspend fun prepared(id: String) = AgentLink.View(AgentLink.READY, "A wish for Sam.", "Happy birthday, Sam!")
         override suspend fun act(a: AgentLink.Act): AgentLink.Acted { acted += a; return AgentLink.Acted(AgentLink.STARTED, "t-1", "ATOM is sending your message to Sam.") }
-        override suspend fun status(taskId: String) = AgentLink.DONE to "Sent."
+        override suspend fun status(taskId: String) = AgentLink.Stated(AgentLink.DONE, "Sent.")
     }
 
     private fun tool(name: String, args: String) =
@@ -178,6 +179,29 @@ class CosmosAiTest {
         assertTrue(worker.acted.single().confirmed)
         val status = obj(CosmosAi.handle(tool("agent.status", """{"taskId":"t-1"}"""), Fake(), "v", allowed = {}, agent = worker, suite = {}))
         assertEquals("done", status["result"]!!.jsonObject["structuredContent"]!!.jsonObject["status"]!!.jsonPrimitive.content)
+        assertNull(status["result"]!!.jsonObject["structuredContent"]!!.jsonObject["retryAt"], "only work waiting on a window carries it")
+        assertNull(content["retryAt"])
+    }
+
+    @Test
+    fun theWireCarriesSendOrReadAndWhenToTryAgain() = runTest {
+        val worker = object : CosmosAi.Agent {
+            override suspend fun prepare(p: AgentLink.Prepare) = "p-1"
+            override suspend fun prepared(id: String) = AgentLink.View(AgentLink.READY, "Your flight.", "IndiGo 6E-512, BLR to PNQ.", AgentLink.READ)
+            override suspend fun act(a: AgentLink.Act) = AgentLink.Acted(AgentLink.FAILED, null, "Check-in for IndiGo 6E-512 opens at 14:30. Tap again then.", 1_766_500_200_000L)
+            override suspend fun status(taskId: String) = AgentLink.Stated(AgentLink.FAILED, "**Stopped** short, see [the airline](https://goindigo.in).", 1_766_500_200_000L)
+        }
+        fun call(name: String, args: String) =
+            obj(CosmosAi.handle(tool(name, args), Fake(), "v", allowed = {}, agent = worker, suite = {}))["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        assertEquals("read", call("agent.prepared", """{"preparedId":"p-1"}""")["action"]!!.jsonPrimitive.content)
+        val acted = call("agent.act", work)
+        assertEquals("failed", acted["status"]!!.jsonPrimitive.content)
+        assertEquals(1_766_500_200_000L, acted["retryAt"]!!.jsonPrimitive.content.toLong())
+        assertEquals("Check-in for IndiGo 6E-512 opens at 14:30. Tap again then.", acted["message"]!!.jsonPrimitive.content, "the plain words stay")
+        assertNull(acted["taskId"])
+        val status = call("agent.status", """{"taskId":"t-1"}""")
+        assertEquals(1_766_500_200_000L, status["retryAt"]!!.jsonPrimitive.content.toLong())
+        assertEquals("Stopped short, see the airline.", status["message"]!!.jsonPrimitive.content, "no markup or links reach the person")
     }
 
     @Test

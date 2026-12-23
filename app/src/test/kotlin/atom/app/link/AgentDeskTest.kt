@@ -48,6 +48,8 @@ import kotlin.test.assertTrue
 class AgentDeskTest {
     private fun obj(s: String): JsonObject = Json.parseToJsonElement(s).jsonObject
 
+    private fun AgentLink.Stated.pair() = status to message
+
     // ------------------------------------------------------------------ The phone, the person, the model
 
     /** The tools a nudge's task uses, recording what they did. */
@@ -215,7 +217,7 @@ class AgentDeskTest {
         assertTrue(w.person.asked.isEmpty(), "the tap in Engram was the approval: ${w.person.asked}")
         val prompt = w.runs.jobs.single().prompt
         assertTrue("send_message (app: whatsapp)" in prompt && "number +91 98765 43210" in prompt, prompt)
-        assertEquals(AgentLink.DONE to "Sent your wish to Sam on WhatsApp.", w.desk.status(acted.taskId!!))
+        assertEquals(AgentLink.DONE to "Sent your wish to Sam on WhatsApp.", w.desk.status(acted.taskId!!).pair())
 
         // A second tap, another device or a retry: the same task, nothing sent twice.
         val again = w.desk.act(act)
@@ -239,7 +241,7 @@ class AgentDeskTest {
         // The old draft was never approved: sending it asks.
         val approval = assertNotNull(w.runs.jobs.single().gate.approval)
         assertNotNull(AgentLink.mustAsk("send_message", obj("""{"to":"Sam","text":"Happy birthday, Sam! Have a lovely year.","app":"whatsapp"}"""), approval))
-        assertEquals(AgentLink.DONE, w.desk.status(acted.taskId!!).first)
+        assertEquals(AgentLink.DONE, w.desk.status(acted.taskId!!).status)
     }
 
     @Test fun aRefusedContactGetsNothingAndTheStatusSaysSo() = runTest {
@@ -320,6 +322,7 @@ class AgentDeskTest {
         val early = w.desk.act(AgentLink.act(trip(2 * AgentLink.HOUR_MS, 26 * AgentLink.HOUR_MS)))
         assertEquals(AgentLink.FAILED, early.status)
         assertTrue(early.message.startsWith("Check-in for IndiGo 6E-512 opens ") && early.message.endsWith("Tap again then."), early.message)
+        assertEquals(clock + 2 * AgentLink.HOUR_MS, early.retryAt, "Engram is told when to ask again")
         assertTrue(w.runs.jobs.isEmpty(), "nothing starts before check-in opens")
 
         clock += 2 * AgentLink.HOUR_MS
@@ -335,14 +338,112 @@ class AgentDeskTest {
         assertEquals(listOf("Open a payment link: https://www.goindigo.in/payment/seat-selection"), w.person.asked)
         val (status, message) = w.desk.status(acted.taskId!!)
         assertEquals(AgentLink.DONE, status)
-        assertTrue(message.startsWith("You said no to \"Open a payment link") && message.endsWith("I stopped before the paid seat."), message)
+        assertTrue(message.startsWith("You said no to \"Open a payment link\", so ATOM did not do it.") && message.endsWith("I stopped before the paid seat."), message)
+        assertFalse("https" in message || "goindigo.in" in message, "the status is plain text, without links: $message")
+        assertNull(w.desk.status(acted.taskId!!).retryAt, "a check-in that was open has nothing to wait for")
     }
 
     @Test fun aFlightThatLeftHasNothingToCheckIn() = runTest {
         val w = world()
         val late = w.desk.act(AgentLink.act(trip(-30 * AgentLink.HOUR_MS, -AgentLink.HOUR_MS)))
         assertEquals(AgentLink.FAILED to "IndiGo 6E-512 has already left, so there is nothing to check in.", late.status to late.message)
+        assertNull(late.retryAt, "there is no window to wait for")
         assertTrue(w.runs.jobs.isEmpty())
+    }
+
+    @Test fun aCheckInStartedJustBeforeItOpensSaysWhenToTryAgainIfItStopsShort() = runTest {
+        val w = world()
+        // Inside the last minute before check-in opens the task starts; the airline's site is not open yet and the run
+        // stops short, so the status carries when it opens.
+        w.runs.script = listOf(call("calendar_search", "{}"))
+        val acted = w.desk.act(AgentLink.act(trip(30_000L, 24 * AgentLink.HOUR_MS)))
+        assertEquals(AgentLink.STARTED, acted.status)
+        assertNull(acted.retryAt)
+        val stated = w.desk.status(acted.taskId!!)
+        assertEquals(AgentLink.FAILED, stated.status)
+        assertEquals(clock + 30_000L, stated.retryAt)
+        clock += 60_000L
+        assertNull(w.desk.status(acted.taskId!!).retryAt, "once the window is open there is nothing to wait for")
+    }
+
+    // ------------------------------------------------------------------ Exactly one person, and send or read
+
+    private fun wish(people: String, confirmed: Boolean = true) = obj(
+        """{"id":"n_bday_x","kind":"birthday","title":"A birthday","instruction":"Write a short birthday wish.",""" +
+            """"signal":{"kind":"birthday","people":[$people]},"draft":"Happy birthday!","confirmed":$confirmed}""",
+    )
+
+    @Test fun aConfirmedSendGoesToExactlyOnePersonOrNobody() = runTest {
+        val w = world()
+        w.runs.script = listOf(say("Sent."))
+        val asha = """{"name":"Asha","phone":"+91 90000 11111"}"""
+        // Two people: not the first, not both. Nothing starts and Engram is told why in plain words.
+        val two = w.desk.act(AgentLink.act(wish("$sam,$asha")))
+        assertEquals(AgentLink.Acted(AgentLink.FAILED, null, AgentLink.NO_SINGLE_PERSON), two)
+        // Nobody named: the same.
+        assertEquals(AgentLink.FAILED, w.desk.act(AgentLink.act(wish(""))).status)
+        assertTrue(w.runs.jobs.isEmpty() && w.phone.sent.isEmpty() && w.person.asked.isEmpty())
+        // The same person twice is one person.
+        val once = w.desk.act(AgentLink.act(wish("$sam,$sam")))
+        assertEquals(AgentLink.STARTED, once.status)
+        assertEquals(listOf("+91 98765 43210"), w.phone.sent.map { it.first })
+        // Not confirmed: nothing is sent on its own, so the work may start, and it asks first.
+        val w2 = world(person = Person { false })
+        w2.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday!"}"""), say("I did not send it."))
+        val open = w2.desk.act(AgentLink.act(wish("$sam,$asha", confirmed = false)))
+        assertEquals(AgentLink.STARTED, open.status)
+        assertTrue(w2.phone.sent.isEmpty())
+        assertEquals(1, w2.person.asked.size)
+    }
+
+    @Test fun thePreparationSaysWhetherItIsSentOrRead() = runTest {
+        val w = world()
+        suspend fun actionOf(work: JsonObject): String? {
+            val id = w.desk.prepare(AgentLink.prepare(work))
+            advanceUntilIdle()
+            return w.desk.prepared(id).action
+        }
+        assertEquals(AgentLink.SEND, actionOf(birthday()))
+        assertEquals(AgentLink.READ, actionOf(trip(2 * AgentLink.HOUR_MS, 26 * AgentLink.HOUR_MS)))
+        val todo = """{"id":"n_todo_%s","kind":"todo","title":"Send the deck","instruction":"Help with the to-do.","signal":{"kind":"todo"%s}}"""
+        assertEquals(AgentLink.READ, actionOf(obj(todo.format("a", ""))), "a to-do with nobody named is read")
+        assertEquals(AgentLink.SEND, actionOf(obj(todo.format("b", ""","people":[{"name":"Asha"}]"""))), "a to-do for someone is a message")
+        val event = """{"id":"n_ev","kind":"event","title":"Standup","instruction":"Brief.","signal":{"people":[{"name":"Asha"}]}}"""
+        assertEquals(AgentLink.READ, actionOf(obj(event)), "a brief is read, even with people in it")
+    }
+
+    @Test fun aPreparationMarkedReadIsNeverSentAndOldOnesFallBackToTheKind() = runTest {
+        fun kept(id: String, action: String?) = AgentLink.Prepared(
+            id = id, caller = "engram", workId = "n_bday_sam", kind = "birthday", title = "Sam's birthday", status = AgentLink.READY,
+            summary = "A wish.", draft = "Happy birthday, Sam!", createdAt = clock, expiresAt = clock + AgentLink.PREPARED_TTL_MS, action = action,
+        )
+        val w = world(person = Person { false })
+        w.store.state = w.store.state.copy(prepared = listOf(kept("p-read", AgentLink.READ)))
+        w.runs.script = listOf(call("send_message", """{"to":"Sam","text":"Happy birthday, Sam!","app":"whatsapp"}"""), say("Not sent."))
+        val read = w.desk.act(AgentLink.act(birthday(""","preparedId":"p-read","draft":"Happy birthday, Sam!","confirmed":true""")))
+        assertEquals(AgentLink.STARTED, read.status)
+        assertNull(w.runs.jobs.single().gate.approval, "a read is never sent on a tap")
+        assertTrue(w.phone.sent.isEmpty())
+        assertEquals(1, w.person.asked.size)
+        // A preparation kept before the field: the kind decides, and a birthday wish is a message.
+        val w2 = world()
+        w2.store.state = w2.store.state.copy(prepared = listOf(kept("p-old", null)))
+        w2.runs.script = listOf(say("Sent."))
+        w2.desk.act(AgentLink.act(birthday(""","preparedId":"p-old","draft":"Happy birthday, Sam!","confirmed":true""")))
+        assertEquals(listOf("Happy birthday, Sam!"), w2.phone.sent.map { it.second })
+    }
+
+    @Test fun whatEngramShowsIsPlainText() = runTest {
+        val w = world(draft = "**Summary:** A wish for [Sam](https://wa.me/919876543210).\n**Draft:**\n**Happy birthday, Sam!** See https://example.com/card.")
+        val id = w.desk.prepare(AgentLink.prepare(birthday()))
+        advanceUntilIdle()
+        val view = w.desk.prepared(id)
+        assertEquals("A wish for Sam.", view.summary)
+        assertEquals("Happy birthday, Sam! See.", view.draft)
+        w.runs.script = listOf(say("## Done\n- **Sent** your wish to Sam: https://wa.me/919876543210"))
+        val acted = w.desk.act(AgentLink.act(birthday(""","preparedId":"$id","confirmed":true""")))
+        assertEquals(listOf("Happy birthday, Sam! See."), w.phone.sent.map { it.second }, "what was shown is what went")
+        assertEquals(AgentLink.DONE to "Done. Sent your wish to Sam", w.desk.status(acted.taskId!!).pair())
     }
 
     // ------------------------------------------------------------------ Free time: a slot, and a meeting with others
@@ -366,7 +467,7 @@ class AgentDeskTest {
         assertEquals(listOf("Coffee with Asha"), w.phone.created, "the slot itself is the person's own calendar")
         assertEquals(listOf("Send to Asha: \"Free for coffee tomorrow at 3?\""), w.person.asked, "inviting someone asks")
         assertEquals(1, w.phone.sent.size)
-        assertEquals(AgentLink.DONE to "Added coffee with Asha tomorrow at 15:00 and asked her.", w.desk.status(acted.taskId!!))
+        assertEquals(AgentLink.DONE to "Added coffee with Asha tomorrow at 15:00 and asked her.", w.desk.status(acted.taskId!!).pair())
     }
 
     // ------------------------------------------------------------------ A brief before something
@@ -412,7 +513,7 @@ class AgentDeskTest {
         assertEquals("Delete (calendar delete): event_id: 42", w.person.asked[0])
         assertTrue(w.person.asked[1].startsWith("Open a payment link: upi://pay"))
         assertEquals("Call Sam", w.person.asked[2])
-        assertEquals(AgentLink.CANCELLED, w.desk.status(acted.taskId!!).first, "nothing at all was done")
+        assertEquals(AgentLink.CANCELLED, w.desk.status(acted.taskId!!).status, "nothing at all was done")
     }
 
     // ------------------------------------------------------------------ Failures in plain words
@@ -425,7 +526,7 @@ class AgentDeskTest {
         // A task that could not start is not kept: the next tap tries again.
         w.runs.startFails = false
         assertEquals(AgentLink.STARTED, w.desk.act(AgentLink.act(birthday())).status)
-        assertEquals(AgentLink.UNKNOWN to AgentLink.NO_TASK, w.desk.status("t-none"))
+        assertEquals(AgentLink.UNKNOWN to AgentLink.NO_TASK, w.desk.status("t-none").pair())
         assertEquals(
             "There was no internet connection. Try again when the phone is online.",
             AgentDesk.Live(false, null, "Failed", null, "java.net.UnknownHostException: Unable to resolve host \"api.x\"").status().second,
