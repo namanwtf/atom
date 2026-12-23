@@ -57,9 +57,11 @@ internal class AgentDesk(
         val error: String?,
         val declined: String? = null,
         val changed: Int = 0,
+        /** The person approved a message in Engram and it never went to the send tool. */
+        val unsent: Boolean = false,
     ) {
         fun status(): Pair<String, String> =
-            AgentLink.statusOf(active, question != null, outcome, finalText, error, question, declined, changed)
+            AgentLink.statusOf(active, question != null, outcome, finalText, error, question, declined, changed, unsent)
     }
 
     override suspend fun prepare(p: AgentLink.Prepare): String {

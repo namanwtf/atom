@@ -93,7 +93,7 @@ internal object AgentLinkHost {
         override fun live(conversationId: String): AgentDesk.Live? {
             val run = app.graph.tasks.liveRuns.value[conversationId] ?: return null
             val gate = running[conversationId]
-            return AgentDesk.Live(run.active, run.pending?.action, run.outcome?.name, run.finalText, run.error, gate?.declined, gate?.changed ?: 0)
+            return AgentDesk.Live(run.active, run.pending?.action, run.outcome?.name, run.finalText, run.error, gate?.declined, gate?.changed ?: 0, unsent(gate))
         }
 
         override fun follow(task: AgentLink.Task) {
@@ -111,7 +111,7 @@ internal object AgentLinkHost {
         val (status, message) = if (end == null) {
             AgentLink.UNKNOWN to AgentLink.LOST
         } else {
-            AgentDesk.Live(false, null, end.outcome?.name, end.finalText, end.error, gate?.declined, gate?.changed ?: 0).status()
+            AgentDesk.Live(false, null, end.outcome?.name, end.finalText, end.error, gate?.declined, gate?.changed ?: 0, unsent(gate)).status()
         }
         update(app) { s ->
             s.copy(tasks = s.tasks.map { if (it.taskId == task.taskId) it.copy(status = status, message = message, endedAt = System.currentTimeMillis()) else it })
@@ -124,6 +124,14 @@ internal object AgentLinkHost {
             )
         }
     }
+
+    private fun unsent(gate: LinkGate?): Boolean = gate != null && gate.approval != null && !gate.approvedSent
+
+    /**
+     * The first step of a task's run, made by ATOM itself before the model's first call: the message the person
+     * approved in Engram, sent word for word to that person ([LinkGate.firstSend]). Null for every other run.
+     */
+    fun firstStep(conversationId: String, taken: Set<String>): atom.core.agent.Replay? = running[conversationId]?.firstSend(taken)
 
     /** Keeps the list of these tasks short: tasks that ended are dropped once there are more than a few. */
     private fun forgetFinished(tasks: atom.app.agent.TaskRunner) {

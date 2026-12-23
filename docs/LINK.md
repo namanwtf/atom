@@ -87,8 +87,10 @@ app the signal names (IndiGo and goindigo.in). A payment link always asks.
 The one exception: with `confirmed: true`, a draft (sent with the call, or a ready preparation from the same app), a
 kind whose draft is a message, and a person in `signal.people`, the person already read that exact text in Engram's
 notification and tapped Send. Sending exactly that text to exactly that person (the first in `signal.people`, by name
-or number), in their `app` when the signal names one, does not ask again. Any other text, anyone else or another app
-asks. A draft the person changed in Engram is the one sent with the call, so that is the text approved. A preparation
+or number), in their `app` when the signal names one, does not ask again. ATOM makes that send itself, as the task's
+first step before the model's first call (to the number when the signal has one), so a model cannot change the text,
+the person or the app on the way; if it does not go out, `agent.status` says so instead of `done`. Any other text,
+anyone else or another app asks. A draft the person changed in Engram is the one sent with the call, so that is the text approved. A preparation
 that expired or was not ready approves nothing: ATOM writes the message again and shows it first. A brief is never
 sent to anyone, even with `confirmed: true`.
 

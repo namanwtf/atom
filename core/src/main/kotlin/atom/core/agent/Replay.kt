@@ -22,11 +22,15 @@ class Replay(
     val opening: Boolean = false,
     /** Not steps learned before: the one web address the request gives, opened before the model's first call. */
     val page: Boolean = false,
+    /** Not steps learned before: the message the user already approved word for word, sent before the model's first call. */
+    val sent: Boolean = false,
 ) {
     /** What the model is told after the steps ran ([done]: each step's wording, marked when it did not work). */
     fun noteAfter(done: List<String>): String =
         if (page) {
             pageNote(done.firstOrNull().orEmpty())
+        } else if (sent) {
+            sendNote(done.firstOrNull().orEmpty())
         } else if (opening) {
             // A step that did not work is tried again by the model, so it comes first in what is left.
             val failed = done.lastOrNull()?.endsWith(" (this one did not work)") == true
@@ -167,6 +171,31 @@ class Replay(
             }
         }
 
+        /**
+         * The user already read and approved [args]' message word for word, for exactly that person (a nudge answered
+         * in the user's journal app): ATOM sends it itself with [tool], through the same gate as a step the model
+         * chose, so a small model cannot change the text, the person or the app on the way.
+         */
+        fun sending(tool: String, args: JsonObject, wording: String, taken: Set<String> = emptySet()): Replay? {
+            if (tool.isBlank() || args.isEmpty()) return null
+            val call = ToolCall(ToolCallIds.fresh(taken), tool, args.toString())
+            return Replay(listOf(call to "$SEND$wording"), sent = true)
+        }
+
+        /** What the model is told after ATOM sent the approved message ([step]: its wording, as in [note]). */
+        fun sendNote(step: String): String {
+            val what = step.removePrefix(SEND).removeSuffix(FAILED)
+            return if (step.endsWith(FAILED)) {
+                "[ATOM tried to send $what for this request, the exact text you approved, and it did not work; the result " +
+                    "above says why. Try once more with the same tool, exactly the same text and the same person, then " +
+                    "answer in one sentence how it went.]"
+            } else {
+                "[ATOM sent $what for this request, the exact text you approved; the result above shows it went out. " +
+                    "The request is done: answer now in one sentence that it was sent, and do nothing more.]"
+            }
+        }
+
+        private const val SEND = "send "
         private const val PAGE = "open the page "
         private const val FAILED = " (this one did not work)"
         private val TAP_WORDING = Regex("""^tap "(.+)"(?: \(this one did not work\))?$""")
