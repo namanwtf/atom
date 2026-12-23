@@ -224,6 +224,23 @@ class E2eProvider : ContentProvider() {
                     else -> error("op is clear, call or log")
                 }
             }
+            // Engram's worker calls (agent.prepare, agent.prepared, agent.act, agent.status), sent the way Engram sends
+            // them: as the app of the suite, after the person's decision. The phone test has no Engram to send them, so
+            // this hook hands --arg '<JSON-RPC request>' to the same handler and worker the service uses for Engram.
+            // The answer comes back in base64 of its JSON.
+            "engram_agent" -> runBlocking(Dispatchers.IO + atom.app.link.LinkServing(atom.app.link.EngramMemory.PACKAGE)) {
+                val backend = atom.app.link.AtomAi(ctx)
+                b64(
+                    atom.app.link.CosmosAi.handle(
+                        raw = arg.orEmpty(),
+                        backend = backend,
+                        version = "e2e",
+                        allowed = {},
+                        agent = atom.app.link.AgentLinkHost.worker(ctx, atom.app.link.EngramMemory.PACKAGE, backend),
+                        suite = {},
+                    ),
+                )
+            }
             // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening stays off,
             // listening while charging stays on: the defaults).
             "hey_atom" -> {
