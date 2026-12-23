@@ -4063,6 +4063,90 @@ def engram_tool(name, args):
     return call("run_tool", json.dumps({"name": name, "args": args}))
 
 
+def engram_agent(name, arguments):
+    """One worker call to ATOM sent the way Engram sends it (as the app of the suite), through the debug hook; the
+    tool's answer (structuredContent), or the whole reply when it is an error."""
+    import base64
+
+    request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"v": 1, "name": name, "arguments": arguments}}
+    out = call("engram_agent", json.dumps(request))
+    try:
+        reply = json.loads(base64.b64decode(out).decode())
+    except Exception:  # an "error: ..." line from the hook, or a crash
+        return {"raw": out}
+    return (reply.get("result") or {}).get("structuredContent") or reply
+
+
+def s_engram_birthday(res):
+    """en. A birthday nudge from Engram, end to end on the phone: agent.prepare writes a short wish for Sam, agent.prepared
+    gives it, the person taps Send in Engram (agent.act with that draft, confirmed), and ATOM sends exactly that text to
+    Sam's number without asking again; a second tap gets the same task, and agent.status ends in done."""
+    if not sms_app():
+        res.skip("no app on this emulator opens smsto: links")
+        return
+    nid = f"n_e2e_bday_{int(time.time())}"
+    work = {"id": nid, "kind": "birthday", "title": "Sam's birthday", "instruction": "Write a short birthday wish for the person.",
+            "signal": {"kind": "birthday", "title": "Sam's birthday", "allDay": True,
+                       "people": [{"name": "Sam", "phone": SMS_TO, "app": "SMS"}]}}
+    t0 = time.time()
+    prep = engram_agent("agent.prepare", dict(work, privacy="allow_cloud"))
+    pid = prep.get("preparedId")
+    if not res.check(bool(pid), f"agent.prepare gave a preparation ({json.dumps(prep)[:200]})"):
+        return
+    view = {}
+    end = time.time() + PACE.scale(240)
+    while time.time() < end:
+        view = engram_agent("agent.prepared", {"preparedId": pid})
+        if view.get("status") != "pending":
+            break
+        time.sleep(3)
+    draft = view.get("draft") or ""
+    took = time.time() - t0
+    log(f"  prepared in {took:.0f}s: {view.get('status')} {draft[:240]!r}")
+    res.notes.append(f"prepared in {took:.0f}s ({view.get('status')}): {draft[:160]}")
+    if not res.check(view.get("status") == "ready" and bool(draft), f"the wish was prepared ({json.dumps(view)[:200]})"):
+        return
+    res.check(len(draft.split()) <= 60, f"the wish is short ({len(draft.split())} words)")
+    res.check("[" not in draft and "]" not in draft, "no placeholder is left in the wish")
+    again = engram_agent("agent.prepare", dict(work, privacy="allow_cloud"))
+    res.check(again.get("preparedId") == pid, "the same nudge asked again gets the same preparation")
+
+    sh("input keyevent KEYCODE_HOME")
+    needle = " ".join(draft.split())[:40]
+    before = len(sent_sms(needle))
+    act = dict(work, preparedId=pid, draft=draft, confirmed=True)
+    t1 = time.time()
+    acted = engram_agent("agent.act", act)
+    tid = acted.get("taskId")
+    log(f"  agent.act: {json.dumps(acted)[:300]}")
+    if not res.check(acted.get("status") == "started" and bool(tid), "agent.act started the task"):
+        return
+    res.check("sending your message to Sam" in (acted.get("message") or ""), f"the answer says what happens now: {acted.get('message')}")
+    twice = engram_agent("agent.act", act)
+    res.check(twice.get("status") == "started" and twice.get("taskId") == tid, f"a second tap gets the same task ({json.dumps(twice)[:200]})")
+    status = {}
+    end = time.time() + PACE.scale(480)
+    while time.time() < end:
+        status = engram_agent("agent.status", {"taskId": tid})
+        if status.get("status") in ("done", "failed", "cancelled", "unknown", "waiting_for_approval"):
+            break
+        time.sleep(5)
+    took = time.time() - t1
+    log(f"  task in {took:.0f}s: {json.dumps(status)[:300]}")
+    res.notes.append(f"task in {took:.0f}s: {status.get('status')}: {(status.get('message') or '')[:160]}")
+    if status.get("status") == "waiting_for_approval":
+        call("deny")
+    res.check(status.get("status") != "waiting_for_approval", "no approval was asked: the tap in Engram was the approval")
+    res.check(status.get("status") == "done", "agent.status ends in done")
+    time.sleep(2)
+    shot(f"e2e_{res.key}_sent")
+    sent = sent_sms(needle)
+    log(f"  sent SMS with the wish: {sent[:2]}")
+    res.check(len(sent) > before, "the wish is in the phone's sent SMS")
+    whole = " ".join(draft.split())
+    res.check(any(whole in " ".join(r.split()) and SMS_TO in r for r in sent), "exactly the text shown, to Sam's number")
+
+
 def s_engram_link(res):
     """eg. ATOM and Engram on one phone, with Engram's published app: without Engram ATOM offers no Engram tools; with
     it installed (not set up yet) ATOM finds it, checks its signing key, binds it and asks, and Engram's answer that it
@@ -4208,6 +4292,7 @@ SCENARIOS = [
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
+    ("en", "Engram's birthday nudge: a short wish prepared, sent exactly as shown on one tap, the same task on a second tap", s_engram_birthday, True),
     ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
 ]
