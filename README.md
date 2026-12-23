@@ -170,12 +170,21 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.36, the current release**
+**4.0.37, the current release**
+
+- **Your call stays on:** when you ask ATOM to call someone, it never hangs up that call by itself; only "hang up" or "end the call" from you ends it. On a slow phone, ATOM waits up to 15 seconds for the call screen before checking.
+- **Cleaner answers:** the "could not confirm" note at the end of an answer lists only the steps of this task that really ran, never ones that were stopped or belong to another task.
+- **Engram 0.7.0:** ATOM now relies on how Engram 0.7.0 and later say "not offered yet", so it asks less often and saves battery.
+
+<details>
+<summary><b>Earlier: 4.0.36</b></summary>
 
 - **Connect Engram in one tap:** with Engram on your phone, ATOM shows one "Connect" button on its home screen and in "Make ATOM do more". One tap links the two apps; you then see "Connected", or one plain problem with one button to fix it.
 - **Reminders save faster:** "Every day at 9am remind me to drink water" is recognised straight away and saved as a daily reminder, without a slow extra step (on the slowest test phone, 171 seconds instead of 475).
 - **Clearer download problems:** if a download's secure connection cannot be checked, ATOM says to check that the phone's date and time are set to automatic, instead of a technical error.
 - **Ready for Engram's memory:** ATOM follows Engram's new memory plan: it picks up only what changed, restores your skills safely even when only part of the copy arrives (a partial routine is never replayed by itself), never runs the same nudge twice, and waits as long as Engram asks when it is busy.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.35</b></summary>
