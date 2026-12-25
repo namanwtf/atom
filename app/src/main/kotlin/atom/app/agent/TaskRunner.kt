@@ -1107,7 +1107,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     }
                 // Without learned steps, a request that starts by opening an installed app by its name ("Open the
                 // Settings app and ...") gets that app opened before the model's first call.
-                val replay = learnedReplay ?: openingFor(request, character == null, taken)
+                // A task another app of the suite handed over with a message the person already approved there: ATOM
+                // sends exactly that first, so the model cannot change it on the way.
+                val replay = atom.app.link.AgentLinkHost.firstStep(request.conversationId, taken)
+                    ?: learnedReplay ?: openingFor(request, character == null, taken)
                     // Or a request that gives one web address ("summarize the top story on https://...") gets the page
                     // opened first, so the model reads it instead of searching the web for it.
                     ?: pageFor(request, character == null && !tiny, taken, routedGroups, registry)
