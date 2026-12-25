@@ -132,7 +132,7 @@ object RuleJson {
             }
             return ParseResult(null, issues)
         }
-        val fixed = dropUnaskedWaits(fixTools(rule, tools, issues), sentence, issues)
+        val fixed = dropUnaskedWaits(echoToNotify(fixTools(rule, tools, issues), issues), sentence, issues)
         issues += validate(fixed, tools)
         return ParseResult(fixed, issues.distinct())
     }
@@ -154,6 +154,50 @@ object RuleJson {
         if (rule.actions.none { it is Action.Agent && it.waitFor != WaitFor.None }) return rule
         issues += Issue("Runs at the stated time; removed a wait for charging or idle the sentence did not ask for", false)
         return rule.copy(actions = rule.actions.map { if (it is Action.Agent) it.copy(waitFor = WaitFor.None) else it })
+    }
+
+    /** Tools that run a command line: a step on one of these that only prints text is a message for the user. */
+    private val COMMAND_TOOLS = setOf("terminal_run", "terminal_job_start", "terminal_session", "shell")
+
+    /** Shell characters that make a command line more than a plain echo (chaining, pipes, redirects, expansions). */
+    private val SHELL_SPECIAL = Regex("[;&|<>`$(){}*?%\\[\\]\\\\]")
+
+    /**
+     * The text of a command line that does nothing but print it (`echo 'Drink water'`, `printf "Stand up\\n"`), or
+     * null for anything else. Escapes and quoting beyond one plain pair are left alone: such a command is not "just
+     * printing a message".
+     */
+    fun echoedText(command: String): String? {
+        val m = Regex("^\\s*(echo|printf)((?:\\s+-[neE]+)*)\\s+(.+?)\\s*$", RegexOption.DOT_MATCHES_ALL).find(command) ?: return null
+        var rest = m.groupValues[3]
+        val q = rest.first()
+        if ((q == '\'' || q == '"') && rest.length >= 2 && rest.last() == q) {
+            rest = rest.substring(1, rest.length - 1)
+            if (q in rest) return null
+        } else if ('\'' in rest || '"' in rest) {
+            return null
+        }
+        if (m.groupValues[1] == "printf") rest = rest.removeSuffix("\\n")
+        if (SHELL_SPECIAL.containsMatchIn(rest)) return null
+        return rest.trim().takeIf { it.isNotEmpty() && '\n' !in it }
+    }
+
+    /**
+     * A step that runs a terminal command only to print a line (small models write a reminder as `echo 'Drink water'`)
+     * shows nobody anything: the output lands in a background job. It becomes the notification it was meant to be,
+     * so the user sees it, it needs no terminal, and a timed one is then recognised as a reminder.
+     */
+    private fun echoToNotify(rule: Rule, issues: MutableList<Issue>): Rule {
+        var changed = false
+        val actions = rule.actions.map { a ->
+            val command = (a as? Action.Tool)?.takeIf { it.tool in COMMAND_TOOLS }?.let { str(it.args["command"]) }
+            val text = command?.let(::echoedText) ?: return@map a
+            changed = true
+            Action.Notify("ATOM", text)
+        }
+        if (!changed) return rule
+        issues += Issue("A message for the user is a notification, not a terminal command; changed the echo step to a notification", false)
+        return rule.copy(actions = actions)
     }
 
     // ------------------------------------------------------------------ repair

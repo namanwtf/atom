@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -179,5 +180,38 @@ class RuleJsonTest {
         val back = RuleJson.json.decodeFromString(Rule.serializer(), RuleJson.encode(rule))
         assertEquals(rule, back)
         assertTrue(RuleJson.parse(RuleJson.encode(rule), null).ok)
+    }
+
+    // Phone test e, run 51817632868: the small model compiled "When I wake up at 9:00 AM, drink water." into a daily
+    // terminal job running `echo 'Wake up and drink water'`, which shows nobody anything.
+    @Test fun anEchoStepBecomesANotificationAndATimedOneIsAReminder() {
+        val sentence = "When I wake up at 9:00 AM, drink water."
+        val reply = """{"name":"Wake up and drink water","trigger":{"type":"schedule","schedule":"daily 09:00"},""" +
+            """"actions":[{"type":"tool","tool":"terminal_job_start","args":{"command":"echo 'Wake up and drink water'","kind":"attach","name":"wake_up"}}]}"""
+        val r = RuleJson.parse(reply, null, sentence)
+        assertTrue(r.ok, r.errors.toString())
+        val rule = r.rule!!
+        assertEquals(listOf<Action>(Action.Notify("ATOM", "Wake up and drink water")), rule.actions)
+        assertTrue(r.warnings.any { "notification" in it })
+        val instead = assertNotNull(AutomationTools.scheduledTaskInstead(rule, sentence))
+        assertTrue("scheduled_task_create" in instead && "daily 09:00" in instead, instead)
+    }
+
+    @Test fun onlyAPlainEchoIsAMessage() {
+        assertEquals("Drink water", RuleJson.echoedText("echo 'Drink water'"))
+        assertEquals("Don't forget the keys", RuleJson.echoedText("echo \"Don't forget the keys\""))
+        assertEquals("Stand up", RuleJson.echoedText("printf 'Stand up\\n'"))
+        assertEquals("Stretch now", RuleJson.echoedText("echo -n Stretch now"))
+        assertNull(RuleJson.echoedText("echo hi && rm -rf /sdcard/x"))
+        assertNull(RuleJson.echoedText("echo hi > /sdcard/log.txt"))
+        assertNull(RuleJson.echoedText("echo \"\$HOME\""))
+        assertNull(RuleJson.echoedText("echo \$(date)"))
+        assertNull(RuleJson.echoedText("cat notes.txt"))
+        // A real command keeps its terminal step.
+        val r = RuleJson.parse(
+            """{"name":"b","trigger":"charger_connected","actions":[{"type":"tool","tool":"terminal_run","args":{"command":"echo ok | tee /sdcard/a"}}]}""",
+            null,
+        )
+        assertIs<Action.Tool>(r.rule!!.actions.single())
     }
 }
