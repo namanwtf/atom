@@ -57,4 +57,17 @@ class TimedReminderTest {
             "When I arrive at work at 9am remind me to check in",
         ).forEach { assertNull(TimedReminder.instead(it), it) }
     }
+
+    // Phone test e, runs 51817632868 and 51825848935: the model's sentence lost "remind me" and compiled into a
+    // terminal job, then into volume, screen timeout and music steps.
+    @Test fun theUsersOwnReminderWinsOverTheModelsSentence() {
+        val words = "[Current time: Friday 09:00]\nEvery day at 9am remind me to drink water."
+        val text = assertNotNull(TimedReminder.insteadForRequest(words, "When I wake up at 9:00 AM, drink water."))
+        assertTrue("scheduled_task_create" in text && "daily 09:00" in text && "Remind me to drink water" in text, text)
+        // Another time, or a request that is no reminder, compiles as before.
+        assertNull(TimedReminder.insteadForRequest(words, "When I plug in the charger after 11 PM, turn on Do Not Disturb"))
+        assertNull(TimedReminder.insteadForRequest("When I plug in the charger at 9am, turn on Do Not Disturb", "When I plug in the charger at 9:00, turn on Do Not Disturb"))
+        // Only the latest request counts.
+        assertNull(TimedReminder.insteadForRequest("Every day at 9am remind me to drink water.\nAt 9am turn on Wi-Fi", "At 9:00 AM, turn on Wi-Fi"))
+    }
 }

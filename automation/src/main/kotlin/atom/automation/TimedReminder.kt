@@ -146,8 +146,30 @@ internal object TimedReminder {
     }
 
     /** The error for the model, sent before any compile or approval, or null to compile the sentence as before. */
-    fun instead(sentence: String): String? {
-        val f = find(sentence) ?: return null
+    fun instead(sentence: String): String? = find(sentence)?.let(::message)
+
+    /**
+     * The same error when the model's [sentence] lost the reminder but the user's own latest request, the last line
+     * of [userWords], is a reminder at a time, and the sentence is at that same time. Asked "Every day at 9am remind
+     * me to drink water.", a small model wrote "When I wake up at 9:00 AM, drink water.", which compiled once into a
+     * terminal job and once into volume, screen timeout and music steps (phone test e, runs 51817632868 and
+     * 51825848935). A sentence at another time, or a request that is not a reminder, compiles as before.
+     */
+    fun insteadForRequest(userWords: String, sentence: String): String? {
+        val request = userWords.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() && !it.startsWith("[") } ?: return null
+        val f = find(request) ?: return null
+        if (f.clock !in clocks(sentence)) return null
+        return message(f)
+    }
+
+    /** Every clock time [text] states, as "HH:mm". */
+    internal fun clocks(text: String): Set<String> = TIMES.flatMap { re ->
+        re.findAll(text).mapNotNull { m ->
+            runCatching { ScheduleText.clock(ScheduleText.timeOfDay(m.groupValues[1].replace(" ", ""))) }.getOrNull()
+        }.toList()
+    }.toSet()
+
+    private fun message(f: Found): String {
         return buildString {
             append("This is a reminder at a time, so it is a scheduled task, not an automation. Nothing was saved and ")
             append("the user was not asked. Call scheduled_task_create now with these arguments: ${f.args}")

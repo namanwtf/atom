@@ -211,8 +211,9 @@ internal object AutomationTools {
             // what to do instead, so the user is never asked to approve something that cannot be saved.
             refusal = { a ->
                 val sentence = a.string("sentence")
-                // A reminder at a time is told apart from its words, before the compile's model round.
-                TimedReminder.instead(sentence)?.let { return@SimpleTool it }
+                // A reminder at a time is told apart from its words, or from the user's own request, before the
+                // compile's model round.
+                reminderInstead(sentence)?.let { return@SimpleTool it }
                 val result = Automations.compiler.compile(sentence)
                 compiled.put(sentence, result)
                 if (result.ok) result.rule?.let { scheduledTaskInstead(it, sentence) } else notCompiled(result)
@@ -224,7 +225,7 @@ internal object AutomationTools {
             },
         ) { a ->
             val sentence = a.string("sentence")
-            TimedReminder.instead(sentence)?.let { return@SimpleTool ToolResult.error(it) }
+            reminderInstead(sentence)?.let { return@SimpleTool ToolResult.error(it) }
             val result = compiled.take(sentence) ?: Automations.compiler.compile(sentence)
             val rule = result.rule
             if (rule == null || !result.ok) return@SimpleTool ToolResult.error(notCompiled(result))
@@ -276,6 +277,16 @@ internal object AutomationTools {
             ToolResult.ok("Deleted \"${rule.name}\".")
         },
     )
+
+    /**
+     * Why [sentence] is a scheduled task and not an automation, from its own words or from the user's latest request
+     * in this run ([RunTrust] carries what the user wrote), or null to compile it.
+     */
+    private suspend fun reminderInstead(sentence: String): String? {
+        TimedReminder.instead(sentence)?.let { return it }
+        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
+        return TimedReminder.insteadForRequest(words, sentence)
+    }
 
     /**
      * What the model gets when an automation sentence does not compile: the problem, then what to call instead. A
