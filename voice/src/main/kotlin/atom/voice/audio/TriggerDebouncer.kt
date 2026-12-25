@@ -6,7 +6,10 @@ package atom.voice.audio
  *
  * Strict (another app plays sound out of the phone's own speaker, which the microphone hears as well as the user):
  * the bar is at least [strictThreshold] and [strictConsecutive] frames in a row must clear it. Videos, music and
- * games woke "Hey ATOM" with single frames that only just cleared the normal bar.
+ * games woke "Hey ATOM" with frames that only just cleared the normal bar. Measured with the shipped models on
+ * synthetic voices (other speech and look-alike phrases, 670 clips): a 0.7 bar on one frame fired on 13 of them
+ * against 34 at 0.5, and still woke for 65-80% of clear "Hey ATOM"s; two frames at 0.8 fired on 6 but woke for
+ * only 0-45%, so the user could hardly call ATOM over a video.
  */
 class TriggerDebouncer(
     @Volatile var threshold: Float = 0.5f,
@@ -16,8 +19,8 @@ class TriggerDebouncer(
     private val strictConsecutive: Int = STRICT_CONSECUTIVE,
 ) {
     companion object {
-        const val STRICT_THRESHOLD = 0.8f
-        const val STRICT_CONSECUTIVE = 2
+        const val STRICT_THRESHOLD = 0.7f
+        const val STRICT_CONSECUTIVE = 1
     }
 
     private var streak = 0
