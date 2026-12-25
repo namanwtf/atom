@@ -1284,6 +1284,18 @@ def hey_windows():
     return sorted(set(re.findall(r"AtomHeyAtom(?:Glow)?\b", out)))
 
 
+def window_frame(title):
+    """The frame [left, top, right, bottom] of the window whose title is [title] (dumpsys window), or None."""
+    out = sh("dumpsys window windows")
+    for block in out.split("Window #"):
+        head = block.splitlines()[0] if block.splitlines() else ""
+        if re.search(r"\b" + re.escape(title) + r"\}", head):
+            m = re.search(r"(?:mFrame|\bframe)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
+            if m:
+                return [int(x) for x in m.groups()]
+    return None
+
+
 def resumed_activity():
     out = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -2")
     return out.strip()
@@ -1435,7 +1447,14 @@ def s_hey_atom_type(res):
     res.check(hs.get("draft") == "What is 3", f"the words heard so far fill the field ({hs.get('draft')!r})")
     res.check(hs.get("panelMode") == "Typing", f"the panel takes the keyboard only now ({hs.get('panelMode')})")
     time.sleep(2)
-    res.notes.append(f"keyboard shown: {keyboard_shown()}")
+    shown = keyboard_shown()
+    res.notes.append(f"keyboard shown: {shown}")
+    if shown:
+        # The keyboard used to cover the whole card, so the user could not see what they typed.
+        card, ime = window_frame("AtomHeyAtom"), window_frame("InputMethod")
+        res.notes.append(f"card {card}, keyboard {ime}")
+        if card and ime and 0 < ime[3] - ime[1] < 0.7 * ime[3]:  # a keyboard-sized frame, not a full-screen IME window
+            res.check(card[3] <= ime[1] + 2, f"the card sits above the keyboard (card bottom {card[3]}, keyboard top {ime[1]})")
     sh("input text '%splus%s3'")
     time.sleep(2)
     hs = hey_state()
