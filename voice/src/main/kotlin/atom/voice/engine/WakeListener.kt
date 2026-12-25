@@ -6,11 +6,13 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.os.Debug
 import android.os.Handler
 import android.os.Process
 import android.os.SystemClock
 import atom.core.ondevice.WakeModelsLoad
+import atom.voice.audio.PlaybackWatch
 import atom.voice.audio.ShortRingBuffer
 import atom.voice.audio.SpeechGate
 import atom.voice.audio.TriggerDebouncer
@@ -52,6 +54,13 @@ internal class WakeListener(
 
     private val lock = Any()
     private var record: AudioRecord? = null
+
+    /**
+     * The phone's echo canceller on our capture, where it has one: on while another app plays sound out loud, so
+     * what the phone plays is taken out of what the models hear. Off otherwise (it would only cost).
+     */
+    private var echo: AcousticEchoCanceler? = null
+    private val playback = PlaybackWatch(context)
     private var thread: Thread? = null
 
     @Volatile
@@ -109,6 +118,8 @@ internal class WakeListener(
                 record?.let { runCatching { it.stop() }; it.release() }
                 record = null
             }
+            echo?.let { runCatching { it.release() } }
+            echo = null
             audioSessionId = 0
             if (acquired) models.release(discard = failed)
             val result = outcome
@@ -141,6 +152,11 @@ internal class WakeListener(
             record = rec
             audioSessionId = rec.audioSessionId // set before recording starts, so our own config is recognised
             rec.startRecording()
+        }
+        echo = if (AcousticEchoCanceler.isAvailable()) {
+            runCatching { AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = false } }.getOrNull()
+        } else {
+            null
         }
         return if (rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) rec else null
     }
@@ -177,6 +193,7 @@ internal class WakeListener(
         onFrame: () -> Unit,
     ): () -> Unit {
         var wasOpen = false
+        var strict = false
         while (running) {
             var filled = 0
             while (filled < FRAME_SAMPLES && running) {
@@ -191,6 +208,11 @@ internal class WakeListener(
             ring.write(frame)
             val open = gate.process(frame)
             var triggered = false
+            if (open) {
+                // Another app playing out loud: the echo canceller on, and a stricter bar (see TriggerDebouncer).
+                strict = playback.loud(SystemClock.elapsedRealtime())
+                echo?.let { e -> runCatching { if (e.enabled != strict) e.enabled = strict } }
+            }
             if (open && !wasOpen) {
                 // Gate just opened: rebuild model context from the pre-roll (includes this frame), and pick up a
                 // changed "More sensitive" setting.
@@ -200,11 +222,11 @@ internal class WakeListener(
                 val count = ring.copyTo(replay)
                 var off = 0
                 while (off + FRAME_SAMPLES <= count && !triggered) {
-                    triggered = debouncer.onScore(pipeline.process(replay, off), SystemClock.elapsedRealtime())
+                    triggered = debouncer.onScore(pipeline.process(replay, off), SystemClock.elapsedRealtime(), strict)
                     off += FRAME_SAMPLES
                 }
             } else if (open) {
-                triggered = debouncer.onScore(pipeline.process(frame), SystemClock.elapsedRealtime())
+                triggered = debouncer.onScore(pipeline.process(frame), SystemClock.elapsedRealtime(), strict)
             } else if (wasOpen) {
                 debouncer.reset()
             }
