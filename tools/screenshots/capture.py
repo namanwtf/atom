@@ -433,6 +433,10 @@ def today_pass(p):
         sh("input swipe 540 1800 540 500 300")
         time.sleep(1)
         shot(p + "30_today_scrolled")
+        # Further down: From your apps, the work app's and mail's news under their app.
+        sh("input swipe 540 1800 540 500 300")
+        time.sleep(1)
+        shot(p + "30_today_apps")
         back()
         # Back on the empty home: the compact Today card sits above the suggestions.
         launch(wait=3)
