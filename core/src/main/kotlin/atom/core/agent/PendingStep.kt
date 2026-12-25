@@ -3,14 +3,16 @@ package atom.core.agent
 /**
  * An answer that only says what comes next ("I will tap Network & internet now.") and stops there: a small model
  * sometimes ends its turn with the plan for the next step instead of the tool call. ATOM sends it back once to take
- * that step or to answer. Only phone verbs count, so "let me know" or "I'll remind you at 9" are left alone. Pure,
- * so it is unit-tested.
+ * that step or to answer. Only phone verbs count, and creating, setting up, saving or adding something ("I will now
+ * create the scheduled task.", phone test e, run 51821533135, which then ended without the call), so "let me know"
+ * or "I'll remind you at 9" are left alone. Pure, so it is unit-tested.
  */
 object PendingStep {
     private val SAYS = Regex(
         """\b(?:I will|I'll|I am going to|I'm going to|we will|we'll|let me|let's|next,? I(?:'ll| will)?|now I(?:'ll| will)?|I need to|I should)\s+""" +
             """(?:now\s+|then\s+|next\s+|first\s+|go ahead and\s+)?""" +
-            """(?:tap|click|press|open|type|enter|scroll|swipe|navigate|go to|go back|select|search|choose|turn|switch|toggle|find|read the screen|look at the screen|check the screen)\b""",
+            """(?:tap|click|press|open|type|enter|scroll|swipe|navigate|go to|go back|select|search|choose|turn|switch|toggle|find|read the screen|look at the screen|check the screen|""" +
+            """create (?:the|a|an|this|that|it|your)|set (?:it|this|that|the|a|an) up|set up (?:the|a|an|this|that|your)|save (?:the|a|an|this|that|it|your)|add (?:the|a|an|this|that|it))\b""",
         RegexOption.IGNORE_CASE,
     )
     /** A sentence that narrates a step as under way: "Tapping on Network & internet in Settings." */

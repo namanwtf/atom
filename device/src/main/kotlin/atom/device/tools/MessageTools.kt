@@ -604,8 +604,12 @@ internal class MessageTools(context: Context) {
     private fun now(): Long = System.nanoTime() / 1_000_000
 
     private companion object {
-        /** How long the chat may take to open with a Send button. */
-        const val WAIT_MS = 8_000L
+        /**
+         * How long the chat may take to open with a Send button. On a slow phone Messages took longer than 8 s to come
+         * to the front and to show its message box (phone test zo, runs 51801627098 and 51821533135); the wait ends as
+         * soon as Send shows, so a quick phone does not wait longer.
+         */
+        const val WAIT_MS = 15_000L
 
         /** After this, a chat whose box is still empty gets the text typed. */
         const val TYPE_AFTER_MS = 2_500L

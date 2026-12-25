@@ -1,3 +1,45 @@
+# ATOM 4.0.41 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.41 brings
+
+- **Hey ATOM learns your voice.** Settings > Speech > "Teach ATOM your voice": say "Hey ATOM" 4 times. ATOM keeps a
+  few of the wake-word model's own measurements of your voice (not a recording), sealed on the phone, and wakes when
+  it hears them again. "Forget" removes them. Measured offline on four synthetic voices with the shipped models, the
+  share of "Hey ATOM"s that woke it went from 15% / 47% / 93% / 93% to 80% / 100% / 100% / 100%.
+- **Fewer wakes from videos.** While another app plays out loud (not into headphones), one frame must score 0.7 to
+  wake it, not 0.5 (offline: 13 of 670 other-speech clips woke it, against 34), and the phone's echo canceller is on.
+  Once your voice is taught, only a match with it wakes ATOM then (offline: 0 to 3 of 108 other-voice clips).
+- **The Hey ATOM panel moves above the keyboard** while you type, so the field stays in sight.
+- **Model mistakes caught:** a reminder at a time you gave is always saved as a scheduled reminder; a made-up
+  recipient becomes the one number you gave and a copied instruction becomes the message; Messages gets up to 15 s to
+  show its message box; an answer ending "I will now create..." is sent back once to do it.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 3feca1b, 25 Dec 19:12 to 19:22 UTC | passed |
+| Build, unit tests and repo rules (CI) | e983fab (adds the taught voice), 25 Dec 19:22 to 19:35 UTC | passed |
+| Full phone tests | 223b4a4 (keyboard, video guard, model guards), 25 Dec 19:06 to 20:30 UTC | 60 passed, 1 skipped (a, the Linux terminal, as in every run); y, zi and h failed |
+| Rerun of y, zi and h | 223b4a4, 25 Dec 20:52 to 21:11 UTC | all passed: y in 33 s, zi in 20 s, h in 111 s |
+| Wake-word tests on the final code | e983fab, 25 Dec 19:36 to 19:58 UTC | q, k, s and the new yv all passed |
+
+- **y** (About and the update check) failed because the test phone had no internet ("Couldn't check: No
+  connection"); it passed on the rerun.
+- **zi** (two runs, two conversations) ran out of time on a slow phone (the test AI wrote at 11 tokens a second
+  during a 1277 s run); it passed in 20 s on the rerun.
+- **h** (the bubble mini chat) did not open its chat once; the bubble does not use the window this release changed,
+  and it passed on the rerun.
+- **yv** (new) teaches a synthetic Caribbean-accented voice from four recordings, then checks that its "Hey ATOM"s
+  wake ATOM, that other phrases and voices do not, also as if a video played, and that "Forget" undoes it.
+- The commits after 223b4a4 change only "Hey ATOM" listening and its Settings row; the four wake-word tests above
+  ran on that final code.
+
+Result: ready
+
 # ATOM 4.0.40 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

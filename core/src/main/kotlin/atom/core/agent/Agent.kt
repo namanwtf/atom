@@ -1271,15 +1271,19 @@ class Agent(
             ?: return ToolResult.error("Unknown tool '${call.name}'. Available: ${exposure.specs().joinToString { it.name }}")
         exposure.onCall(call.name)
 
-        val args: JsonObject = try {
+        val parsed: JsonObject = try {
             if (call.argumentsJson.isBlank()) JsonObject(emptyMap()) else json.parseToJsonElement(call.argumentsJson).jsonObject
         } catch (e: Exception) {
             return ToolResult.error("Arguments for '${call.name}' were not a valid JSON object: ${e.message}")
         }
+        // A made-up recipient where the user gave a number is put right before anything asks or runs.
+        val args = if (Recipients.correctable(call.name)) Recipients.corrected(call.name, parsed, trust.userWords()) else parsed
 
         if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
-        ToolGate.admit(call.name, tool, args, ctx, trust, firstCallSteer) { describe(call) }?.let { return it }
+        // The trust state rides along here too, so a tool's own check before approval can read the user's words.
+        kotlinx.coroutines.withContext(trust) { ToolGate.admit(call.name, tool, args, ctx, trust, firstCallSteer) { describe(call) } }
+            ?.let { return it }
 
         // The screen went off or locked mid-task: wait for it here, not inside the tool's timeout, so the model never
         // sees a misleading "timed out" for an action that simply waited for the user to unlock.

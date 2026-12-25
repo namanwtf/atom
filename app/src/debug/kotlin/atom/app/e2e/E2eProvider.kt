@@ -267,6 +267,20 @@ class E2eProvider : ContentProvider() {
             // does, runs each once on silence and closes them again: "ok: ..." with the output sizes and the score,
             // or the load or inference error.
             "wake_models" -> runBlocking(Dispatchers.IO) { wakeModelsCheck() }
+            // "Teach ATOM your voice" from recordings (the emulator has no voice): "voice_teach" --arg "a.wav|b.wav|..."
+            // teaches from WAVs under files/; "voice_wake" --arg "c.wav" (--extra loud:b:true: as if a video played)
+            // says whether that recording would wake "Hey ATOM" now; "voice_forget" forgets the taught voice.
+            "voice_teach" -> runBlocking(Dispatchers.IO) {
+                val takes = arg.orEmpty().split('|').filter { it.isNotBlank() }.map { atom.voice.YourVoiceCheck.pcm(voiceFile(ctx, it).readBytes()) }
+                atom.voice.YourVoiceCheck.teach(ctx, takes)
+            }
+            "voice_wake" -> runBlocking(Dispatchers.IO) {
+                atom.voice.YourVoiceCheck.wake(ctx, atom.voice.YourVoiceCheck.pcm(voiceFile(ctx, arg.orEmpty()).readBytes()), extras?.getBoolean("loud") == true)
+            }
+            "voice_forget" -> {
+                atom.voice.YourVoice.forget(ctx)
+                "forgotten"
+            }
             // Settings → Background virtual display, set the way its switch sets it (--arg on|off): with Shizuku the
             // hidden screen only serves once the user has switched it on themselves.
             "background" -> {
@@ -560,6 +574,13 @@ class E2eProvider : ContentProvider() {
     private fun heyOverlayState(): JSONObject {
         val described = runCatching { runBlocking(Dispatchers.Main) { atom.overlay.hey.HeyAtomOverlay.describe() } }.getOrNull()
         return JSONObject().apply { described?.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }
+    }
+
+    /** A plain relative path inside files/ (the test writes its recordings there with run-as). */
+    private fun voiceFile(ctx: android.content.Context, rel: String): File {
+        val parts = rel.split('/')
+        require(parts.isNotEmpty() && parts.none { it.isEmpty() || it == "." || it == ".." }) { "bad path" }
+        return File(ctx.filesDir, rel)
     }
 
     private fun wakeModelsCheck(): String {

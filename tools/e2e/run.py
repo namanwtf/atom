@@ -1010,6 +1010,54 @@ def s_wake_models(res):
     res.check("ok:" in out, f"melspectrogram, embedding and classifier load and run on silence ({out})")
 
 
+def s_your_voice(res):
+    """yv. "Teach ATOM your voice", from recordings (the emulator has no voice to hear): a synthetic voice with a
+    Caribbean accent that "Hey ATOM" alone hardly hears. Before teaching, its "Hey ATOM"s do not wake it; taught from
+    four takes, most do, while other phrases and other voices still do not, also with a video playing out loud."""
+    st = state()
+    if not res.check(bool(st.get("packReady")), "on-device AI pack installed (it carries the wake word)"):
+        return
+    folder = os.path.join(HERE, "voice")
+    names = sorted(n for n in os.listdir(folder) if n.endswith(".wav"))
+    sh(f"run-as {PKG} sh -c 'mkdir -p files/e2e_voice'")
+    for n in names:
+        with open(os.path.join(folder, n), "rb") as f:
+            subprocess.run(["adb", "exec-in", "run-as", PKG, "sh", "-c", f"cat > files/e2e_voice/{n}"],
+                           stdin=f, capture_output=True, timeout=60)
+    log("  " + call("voice_forget"))
+    says = [n for n in names if n.startswith("say")]
+    others = [n for n in names if n.startswith("other")]
+
+    def wakes(group, loud=False):
+        outs = [call("voice_wake", f"e2e_voice/{n}", _timeout=120, loud=loud) for n in group]
+        for n, o in zip(group, outs):
+            log(f"  {n}{' (video playing)' if loud else ''}: {o}")
+        return sum("wake=true" in o for o in outs), outs
+
+    before, outs = wakes(says)
+    if not res.check(all(o.startswith("wake=") for o in outs), f"each recording runs through the wake models ({outs[0][:120]})"):
+        return
+    res.notes.append(f"before teaching: {before} of {len(says)} woke it")
+    out = call("voice_teach", "|".join(f"e2e_voice/{n}" for n in names if n.startswith("teach")), _timeout=180)
+    log("  " + out)
+    if not res.check(out.startswith("ok: taught 4 takes"), f"taught from all four takes ({out})"):
+        return
+    after, _ = wakes(says)
+    res.notes.append(f"after teaching: {after} of {len(says)}")
+    res.check(after >= 3 and after > before, f"taught, most of its \"Hey ATOM\"s wake it: {after} of {len(says)}, was {before}")
+    wrong, _ = wakes(others)
+    res.check(wrong == 0, f"other phrases and voices do not wake it: {wrong} of {len(others)}")
+    loud_wrong, _ = wakes(others, loud=True)
+    res.check(loud_wrong == 0, f"with a video playing, other voices do not wake it: {loud_wrong} of {len(others)}")
+    loud_right, _ = wakes(says, loud=True)
+    res.notes.append(f"with a video playing: {loud_right} of {len(says)}")
+    res.check(loud_right >= 2, f"with a video playing, the taught voice still wakes it: {loud_right} of {len(says)}")
+    log("  " + call("voice_forget"))
+    forgot, outs = wakes(says)
+    res.check(forgot == before and "taught=false" in outs[0], f"forgotten: back to how it was before ({forgot} of {len(says)})")
+    sh(f"run-as {PKG} sh -c 'rm -r files/e2e_voice'")
+
+
 def s_hey_atom_charging(res):
     """k. Battery fix check: "Hey Atom" pauses with the screen off on battery and listens again when plugged in."""
     st = state()
@@ -1284,6 +1332,18 @@ def hey_windows():
     return sorted(set(re.findall(r"AtomHeyAtom(?:Glow)?\b", out)))
 
 
+def window_frame(title):
+    """The frame [left, top, right, bottom] of the window whose title is [title] (dumpsys window), or None."""
+    out = sh("dumpsys window windows")
+    for block in out.split("Window #"):
+        head = block.splitlines()[0] if block.splitlines() else ""
+        if re.search(r"\b" + re.escape(title) + r"\}", head):
+            m = re.search(r"(?:mFrame|\bframe)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
+            if m:
+                return [int(x) for x in m.groups()]
+    return None
+
+
 def resumed_activity():
     out = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -2")
     return out.strip()
@@ -1435,7 +1495,14 @@ def s_hey_atom_type(res):
     res.check(hs.get("draft") == "What is 3", f"the words heard so far fill the field ({hs.get('draft')!r})")
     res.check(hs.get("panelMode") == "Typing", f"the panel takes the keyboard only now ({hs.get('panelMode')})")
     time.sleep(2)
-    res.notes.append(f"keyboard shown: {keyboard_shown()}")
+    shown = keyboard_shown()
+    res.notes.append(f"keyboard shown: {shown}")
+    if shown:
+        # The keyboard used to cover the whole card, so the user could not see what they typed.
+        card, ime = window_frame("AtomHeyAtom"), window_frame("InputMethod")
+        res.notes.append(f"card {card}, keyboard {ime}")
+        if card and ime and 0 < ime[3] - ime[1] < 0.7 * ime[3]:  # a keyboard-sized frame, not a full-screen IME window
+            res.check(card[3] <= ime[1] + 2, f"the card sits above the keyboard (card bottom {card[3]}, keyboard top {ime[1]})")
     sh("input text '%splus%s3'")
     time.sleep(2)
     hs = hey_state()
@@ -4237,6 +4304,7 @@ SCENARIOS = [
     ("i", "Automations: boot receiver on while a task exists", s_receiver),
     ("j", "Notification history keeps ordinary notifications", s_notification_history),
     ("q", "Hey Atom models: every stage loads and runs on silence", s_wake_models),
+    ("yv", "Hey ATOM: taught your voice, it hears you and not videos", s_your_voice),
     ("k", "Hey Atom: pauses on battery, listens when charging", s_hey_atom_charging),
     ("mc", "Privacy: no microphone while Hey ATOM is off", s_mic_off),
     ("bt", "Battery: ATOM in the background, measured", s_battery),
@@ -4482,7 +4550,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120,
 }
 SHARD_DEFAULT_SECONDS = 300
 
