@@ -9,6 +9,9 @@ import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager.LayoutParams
 import androidx.compose.runtime.Composable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import java.util.function.Consumer
@@ -55,6 +58,21 @@ internal class CardWindow(
     /** Called with the compositor's current answer whenever cross-window blur turns on or off. */
     var onBlurChanged: ((Boolean) -> Unit)? = null
 
+    /**
+     * Called with the keyboard's height from the bottom of the screen in px whenever it changes while the card shows,
+     * 0 once it is gone. The card itself moves above it (see [setLift]); the host uses it to cap the card's height.
+     */
+    var onKeyboard: ((Int) -> Unit)? = null
+
+    /** The gap below the card with no keyboard, from [place]. */
+    private var baseY = 0
+
+    /** How far above the bottom edge the card must sit to clear the keyboard (0: no keyboard). */
+    private var lift = 0
+
+    /** The keyboard height last measured from the insets, kept while it stays open (the card then no longer overlaps it). */
+    private var keyboardPx = 0
+
     init {
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
@@ -71,6 +89,51 @@ internal class CardWindow(
         // The window's own title (a dialog's setTitle only names it for accessibility): window dumps and the
         // end-to-end checks find the card by it.
         window.attributes = window.attributes.also { it.title = title }
+        // The insets come to the card itself, not as padding: a floating overlay card is not resized or moved for the
+        // keyboard by the system, which left the typing field under it. The card moves itself above the keyboard.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets -> onInsets(v, insets); insets }
+    }
+
+    private fun onInsets(v: android.view.View, insets: WindowInsetsCompat) {
+        val open = insets.isVisible(WindowInsetsCompat.Type.ime())
+        val overlap = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val measured = when {
+            !open -> 0
+            // The keyboard covers the card's lowest [overlap] px: its top edge is that far above the card's bottom.
+            overlap > 0 -> {
+                val at = IntArray(2)
+                v.getLocationOnScreen(at)
+                val screen = v.context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds.height()
+                val cardBottom = at[1] + v.height
+                (screen - (cardBottom - overlap)).coerceAtLeast(overlap)
+            }
+            // Open but no longer over the card (it already moved up): keep the last height.
+            else -> keyboardPx
+        }
+        setKeyboard(measured)
+    }
+
+    /**
+     * The keyboard's height from the bottom of the screen in px, 0 when it is closed. Also fed by the host from the
+     * accessibility service's window list, for phones that do not send the card the keyboard's insets.
+     */
+    fun setKeyboard(px: Int) {
+        if (px == keyboardPx) return
+        keyboardPx = px
+        val d = view.resources.displayMetrics.density
+        setLift(if (px > 0) px + (10 * d).toInt() else 0)
+        onKeyboard?.invoke(px)
+    }
+
+    /** Keeps the card at least [px] above the bottom edge (0: back to where [place] put it). */
+    private fun setLift(px: Int) {
+        lift = px
+        val p = window.attributes
+        val y = maxOf(baseY, lift)
+        if (p.y == y) return
+        p.y = y
+        window.attributes = p
     }
 
     /** Size and place the card: [widthPx] wide, its own height, [bottomPx] above the bottom edge. */
@@ -79,7 +142,8 @@ internal class CardWindow(
         p.width = widthPx
         p.height = LayoutParams.WRAP_CONTENT
         p.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        p.y = bottomPx
+        baseY = bottomPx
+        p.y = maxOf(bottomPx, lift)
         window.attributes = p
     }
 

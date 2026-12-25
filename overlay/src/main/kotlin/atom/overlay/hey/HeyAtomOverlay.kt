@@ -130,6 +130,13 @@ object HeyAtomOverlay : WakePresenter {
     internal var screenHeight by mutableFloatStateOf(0f)
         private set
 
+    /** The keyboard's height in px while it is open under the card (0: closed); the card's height cap leaves room for it. */
+    internal var keyboardHeight by mutableFloatStateOf(0f)
+        private set
+
+    /** Asks the accessibility service where the keyboard is, for phones that do not tell the card. */
+    private var keyboardWatch: Job? = null
+
     /** The conversation's last turns, shown in the card once a command has an answer (newest last). */
     internal var turns by mutableStateOf<List<OverlayMessage>>(emptyList())
         private set
@@ -764,6 +771,7 @@ object HeyAtomOverlay : WakePresenter {
             blurred = enabled
             applyGlass()
         }
+        w.onKeyboard = { px -> keyboardHeight = px.toFloat() }
         panelMode = HeyPanel.None
         if (!w.show()) return
         panel = w
@@ -808,6 +816,41 @@ object HeyAtomOverlay : WakePresenter {
         panelMode = mode
         panel?.setInput(modal = mode == HeyPanel.Modal, typing = mode == HeyPanel.Typing)
         panel?.setTouchable(true)
+        watchKeyboard(mode == HeyPanel.Typing)
+    }
+
+    /**
+     * While typing, also asks the accessibility service where the keyboard's top edge is, a few times as it slides
+     * in and then every second (it can change height, or close with Back): some phones never send the card the
+     * keyboard's insets, and the card then has to move above it from this alone. Off once typing ends.
+     */
+    private fun watchKeyboard(on: Boolean) {
+        keyboardWatch?.cancel()
+        keyboardWatch = null
+        if (!on) {
+            panel?.setKeyboard(0)
+            return
+        }
+        keyboardWatch = OverlayRuntime.scope.launch {
+            var wait = 0L
+            for (step in KEYBOARD_PROBE_MS) {
+                delay(step - wait)
+                wait = step
+                probeKeyboard()
+            }
+            while (true) {
+                delay(1_000)
+                probeKeyboard()
+            }
+        }
+    }
+
+    private fun probeKeyboard() {
+        val card = panel ?: return
+        val probe = Windows.keyboardProbe() ?: return // the service cannot see the windows: the insets decide alone
+        val top = probe.top ?: return card.setKeyboard(0)
+        val screen = Windows.appOverlay()?.context?.let { Windows.area(it).height } ?: return
+        card.setKeyboard((screen - top).roundToInt().coerceAtLeast(0))
     }
 
     /** The card follows its content's height. */
@@ -818,6 +861,9 @@ object HeyAtomOverlay : WakePresenter {
     }
 
     private fun removePanel() {
+        keyboardWatch?.cancel()
+        keyboardWatch = null
+        keyboardHeight = 0f
         removeConfigListener?.invoke()
         removeConfigListener = null
         cardHeight = 0
@@ -870,6 +916,9 @@ object HeyAtomOverlay : WakePresenter {
     private const val CAPTURE_WAIT_MS = 600L
     private const val SETTLE_MS = 120L
     private const val HANDOVER_MS = 80L
+
+    /** When to look for the keyboard after typing starts, in ms (it slides in over about a third of a second). */
+    private val KEYBOARD_PROBE_MS = longArrayOf(150, 400, 700)
     const val GLOW_TITLE = "AtomHeyAtomGlow"
     const val PANEL_TITLE = "AtomHeyAtom"
 }

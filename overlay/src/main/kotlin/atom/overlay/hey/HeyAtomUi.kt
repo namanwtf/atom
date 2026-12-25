@@ -465,13 +465,17 @@ private fun Body(s: HeyStage) {
 
 /**
  * The conversation's last turns, newest at the bottom: the user's words on the right in a soft bubble, ATOM's answers
- * on the left. Scrolls inside at most 45% of the screen, kept at the newest turn.
+ * on the left. Scrolls inside at most 45% of the screen (40% of what the keyboard leaves while it is open), kept at
+ * the newest turn.
  */
 @Composable
 private fun Turns(turns: List<OverlayMessage>) {
     val h = LocalHey.current
     val density = LocalDensity.current
-    val cap = with(density) { (HeyAtomOverlay.screenHeight * 0.45f).toDp() }.coerceAtLeast(160.dp)
+    // With the keyboard open the card sits above it: the turns get what is left of the screen, not 45% of all of it.
+    val room = HeyAtomOverlay.screenHeight - HeyAtomOverlay.keyboardHeight
+    val share = if (HeyAtomOverlay.keyboardHeight > 0f) 0.4f else 0.45f
+    val cap = with(density) { (room * share).toDp() }.coerceAtLeast(if (HeyAtomOverlay.keyboardHeight > 0f) 96.dp else 160.dp)
     val scroll = rememberScrollState()
     LaunchedEffect(turns.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
     Column(
