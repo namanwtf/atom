@@ -1,3 +1,55 @@
+# ATOM 4.0.39 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.39 brings
+
+ATOM's side of Engram's nudges, built to Engram's merged agreement (spec D443): Engram plans the day and nudges, and
+ATOM does the work when the person taps.
+
+- **Each kind done its own way.** A birthday wish is one or two warm sentences under 40 words, with leftovers like
+  "[Your Name]" removed. A trip, meeting, call, renewal or order gets a brief of at most four lines that is only shown,
+  never sent. A free slot is found and added to the calendar, and ATOM asks before inviting anyone. A check-in does
+  not start before it opens or after the flight has left.
+- **Exactly what was shown, to exactly who was shown.** ATOM sends an approved message itself, word for word, as the
+  task's first step, so the model cannot change it. The approval covers the person and the app shown; another app,
+  person or wording asks again, and with no app named the person picks it. A send goes to exactly one person; if a
+  nudge does not name exactly one, nothing is sent ("No single recipient, so ATOM sent nothing.").
+- **Send or read is said out loud.** Each preparation tells Engram whether it is a message to send or a brief to read;
+  ATOM never sends a brief.
+- **Too early comes back with a time.** A check-in tapped before it opens answers in plain words when it opens, with a
+  time Engram can re-nudge at, and the nudge can be tapped again later.
+- **Plain, honest answers.** A second tap never sends twice. Deleting always asks first; payments already did. A
+  status never says "done" for a message that did not go out. Everything shown to the person is plain text with no
+  links or formatting.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 83887b6, 23 Dec 06:29 to 06:41 UTC | passed |
+| Birthday nudge end to end, phone test en | same change (4e7daab), 23 Dec 06:06 to 06:27 UTC | passed in 303 s: prepared in 23 s and marked send; the phone's sent texts show exactly "Happy birthday, Sam! Hope it's a great day." to 5551234 |
+| Full phone tests | 83887b6, 23 Dec 06:29 to 07:58 UTC | 64 passed, 1 skipped (a, the Linux terminal, as in every run); zh and y failed |
+| Rerun | 83887b6, 25 Dec 12:53 to 13:23 UTC | y passed in 31 s, zh in 1004 s |
+
+- **zh** (a long task with waits) ran out of time on a slow phone (1418 s); passed on rerun.
+- **y** (checking for updates) found no internet connection on that test phone ("Couldn't check: No connection");
+  passed on rerun. No app change.
+- Engram's side is simulated in en through a debug hook that sends the same calls Engram would.
+
+## What was not tested, and what an emulator cannot tell
+
+- **ATOM with the real Engram installed.** Engram ships its test-phone (x86_64) build with 0.7.2; the two-app test
+  runs then.
+- **Cloud models and Live**, **real phones** and **the pack updating itself** (release builds only), as before.
+
+## Verdict
+
+Every failure is explained: a slow test machine (zh) and a test phone without internet (y), both passed on rerun.
+
+Result: ready
+
 # ATOM 4.0.38 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

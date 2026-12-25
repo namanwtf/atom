@@ -170,9 +170,19 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.38, the current release**
+**4.0.39, the current release**
+
+- **Engram's nudges, done well:** when Engram reminds you of a birthday, a trip or a free hour, one tap lets ATOM do it. A birthday wish is short and warm; a trip or meeting gets a four-line brief just for you; a free hour gets a calendar slot, and ATOM asks before inviting anyone.
+- **Exactly what you saw:** ATOM sends the message you approved, word for word, to the one person and through the app you saw. If anything would change, it asks you again; if no single person is named, it sends nothing and says why.
+- **Too early, told plainly:** tap a flight check-in before it opens and ATOM tells you when it opens, so Engram can remind you then.
+- **Never twice, never by surprise:** a second tap never sends again, deleting always asks first, and ATOM never says "done" for a message that did not go out.
+
+<details>
+<summary><b>Earlier: 4.0.38</b></summary>
 
 - **Photos send on slow phones:** when ATOM sends a photo, it waits up to 15 seconds for the app's Send button to appear while the photo loads, instead of giving up after 8. On a quick phone it sends as soon as Send shows.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.37</b></summary>
