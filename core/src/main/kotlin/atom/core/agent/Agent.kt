@@ -1281,7 +1281,9 @@ class Agent(
 
         if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
-        ToolGate.admit(call.name, tool, args, ctx, trust, firstCallSteer) { describe(call) }?.let { return it }
+        // The trust state rides along here too, so a tool's own check before approval can read the user's words.
+        kotlinx.coroutines.withContext(trust) { ToolGate.admit(call.name, tool, args, ctx, trust, firstCallSteer) { describe(call) } }
+            ?.let { return it }
 
         // The screen went off or locked mid-task: wait for it here, not inside the tool's timeout, so the model never
         // sees a misleading "timed out" for an action that simply waited for the user to unlock.
