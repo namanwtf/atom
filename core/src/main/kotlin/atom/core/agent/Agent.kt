@@ -1271,11 +1271,13 @@ class Agent(
             ?: return ToolResult.error("Unknown tool '${call.name}'. Available: ${exposure.specs().joinToString { it.name }}")
         exposure.onCall(call.name)
 
-        val args: JsonObject = try {
+        val parsed: JsonObject = try {
             if (call.argumentsJson.isBlank()) JsonObject(emptyMap()) else json.parseToJsonElement(call.argumentsJson).jsonObject
         } catch (e: Exception) {
             return ToolResult.error("Arguments for '${call.name}' were not a valid JSON object: ${e.message}")
         }
+        // A made-up recipient where the user gave a number is put right before anything asks or runs.
+        val args = if (Recipients.correctable(call.name)) Recipients.corrected(call.name, parsed, trust.userWords()) else parsed
 
         if (runCatching { tool.usesPhoneUiFor(args) }.getOrDefault(tool.usesPhoneUi)) control.acquirePhone()
 
