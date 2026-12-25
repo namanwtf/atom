@@ -1,3 +1,38 @@
+# ATOM 4.0.40 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.40 brings
+
+- **Made-up demo data.** The sample work app in ATOM's built-in demo and tests is now "WorkDesk", a made-up name,
+  instead of a name modelled on a real company's app.
+- **Pictures of the app as it is now.** The README's Today picture shows the current Today screen: your day in a few
+  lines, clashes found for you, and what people asked of you. The screenshot tool now also photographs "Make ATOM do
+  more" and Today's "From your apps" section.
+
+No change to how ATOM works.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 406f2b3, 25 Dec 14:43 to 14:47 UTC | passed |
+| Full phone tests | 406f2b3, 25 Dec 14:43 to 16:51 UTC | 63 passed, 1 skipped (a, the Linux terminal, as in every run); e, zh and zo failed |
+| Rerun of e, zh and zo | 406f2b3, 25 Dec 16:53 to 17:17 UTC | zh passed in 517 s; e and zo failed again in a new way (below) |
+
+- **e** (a timed reminder) was stopped at its time limit on a slow phone (the test AI wrote at 1.4 tokens a second,
+  usual 3); the same test passed in 171 s on 23 Dec.
+- **zh** (a long task with waits) ran out of time on a slow phone (893 s), as in 4.0.39's first run.
+- **zo** (optional: texting a number by SMS) ran out of time while typing in Messages on a slow phone.
+- On the rerun the slow phones were gone, and e and zo failed because the small test AI picked the wrong step. In e
+  it saved a daily automation that runs a terminal command instead of a reminder. In zo it tried to text "Mom" when
+  the request said 5551234; ATOM found no such contact and sent nothing, as it should.
+- The app code in 4.0.40 is the same as 4.0.39, which passed e and zo; only the debug demo data, unit tests, README
+  pictures and test tools changed. Making ATOM catch both of these model mistakes is the next release's work.
+
+Result: ready
+
 # ATOM 4.0.39 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

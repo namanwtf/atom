@@ -19,7 +19,7 @@ class DayStoryTest {
         ChatNotice(key, now - ago, pkg, app, title, text, null, category)
 
     private val notices = listOf(
-        notice("a", 5 * min, "com.transsion.oa", "Transsioner", "Approval pending", "Purchase order 4411 needs you"),
+        notice("a", 5 * min, "com.example.workdesk", "WorkDesk", "Approval pending", "Purchase order 4411 needs you"),
         notice("b", 20 * min, "com.slack", "Slack", "Asha", "Can you send the deck before 3?", "msg"),
         notice("c", 30 * min, "com.bank", "Bank", "OTP", "Your code is 482913. Do not share it."),
         notice("d", min, "com.spotify.music", "Spotify", "Playing", "Song", "transport"),
@@ -30,26 +30,26 @@ class DayStoryTest {
     @Test
     fun theInputHasEveryAppButNoNoiseAndNoCodes() {
         val text = DayStory.input(inputs()) { line -> Regex("\\d{6}").find(line)?.value }
-        assertTrue("Transsioner · Approval pending: Purchase order 4411 needs you" in text, text)
+        assertTrue("WorkDesk · Approval pending: Purchase order 4411 needs you" in text, text)
         assertTrue("Slack · Asha: Can you send the deck before 3?" in text, text)
         assertFalse("Spotify" in text, text)
         assertFalse("482913" in text, text)
-        assertTrue(text.indexOf("Transsioner") < text.indexOf("Slack"), "newest first")
+        assertTrue(text.indexOf("WorkDesk") < text.indexOf("Slack"), "newest first")
     }
 
     @Test
     fun theReplyBecomesLinesThatOpenTheirApp() {
         val raw = """
             <think>Looking at it.</think>
-            1. [Transsioner] Approve purchase order 4411.
+            1. [WorkDesk] Approve purchase order 4411.
             - [Slack] Asha wants the deck before 3pm.
             [Unknown App] Something else
             Not a line
             - [Slack] Asha wants the deck before 3pm.
         """.trimIndent()
         val lines = assertNotNull(DayStory.parse(raw, notices))
-        assertEquals(listOf("Transsioner", "Slack", "Unknown App"), lines.map { it.app })
-        assertEquals("com.transsion.oa", lines[0].packageName)
+        assertEquals(listOf("WorkDesk", "Slack", "Unknown App"), lines.map { it.app })
+        assertEquals("com.example.workdesk", lines[0].packageName)
         assertEquals(null, lines[2].packageName)
         assertEquals("Approve purchase order 4411.", lines[0].text)
     }
@@ -65,15 +65,15 @@ class DayStoryTest {
     fun smallModelFormsAreReadWhenTheAppIsKnown() {
         val raw = """
             Here is what needs you:
-            1. **Transsioner**: Approve purchase order 4411.
+            1. **WorkDesk**: Approve purchase order 4411.
             - Slack (2) - Asha wants the deck before 3pm.
             * (Calendar) Design review at 12:30.
             Note: this is not an app
         """.trimIndent()
         val lines = assertNotNull(DayStory.parse(raw, notices))
-        assertEquals(listOf("Transsioner", "Slack", "Calendar"), lines.map { it.app })
+        assertEquals(listOf("WorkDesk", "Slack", "Calendar"), lines.map { it.app })
         assertEquals("Approve purchase order 4411.", lines[0].text)
-        assertEquals("com.transsion.oa", lines[0].packageName)
+        assertEquals("com.example.workdesk", lines[0].packageName)
         assertEquals("Asha wants the deck before 3pm.", lines[1].text)
     }
 

@@ -433,6 +433,10 @@ def today_pass(p):
         sh("input swipe 540 1800 540 500 300")
         time.sleep(1)
         shot(p + "30_today_scrolled")
+        # Further down: From your apps, the work app's and mail's news under their app.
+        sh("input swipe 540 1800 540 500 300")
+        time.sleep(1)
+        shot(p + "30_today_apps")
         back()
         # Back on the empty home: the compact Today card sits above the suggestions.
         launch(wait=3)
@@ -789,6 +793,8 @@ def main():
     crash_log()
 
     routes = [
+        # "Make ATOM do more": the setup page reached from the drawer, with the Engram card when Engram is installed.
+        ("09_setup", "setup"),
         ("10_settings", "settings"),
         # Settings > Advanced: the power-user limits, all on Auto in a fresh install.
         ("10b_advanced", "settings-advanced"),
