@@ -179,4 +179,71 @@ internal object Recipients {
         }
         return "$what? You did not name them in your request."
     }
+
+    /**
+     * A number the user's words address a message or call to: "Text 5551234 that...", "send a message to +44 20 7946
+     * 0000", "call 98765 43210". Only a number right after such a verb counts, so "my new number is 5551234" names
+     * nobody to send to.
+     */
+    private val ADDRESSED_NUMBER = Regex(
+        "\\b(?:text|message|msg|sms|whatsapp|tell|ping|call|ring|dial|" +
+            "send(?:\\s+(?:a|an))?(?:\\s+(?:text|message|sms|whatsapp))?(?:\\s+to)?)\\s+(\\+?\\d[\\d\\s().-]{5,}\\d)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The tools whose recipient can be put right from the user's words. */
+    private val CORRECTABLE = setOf("send_message", "send_file", "phone_call")
+
+    /** Whether [corrected] may change a call to [tool]. */
+    fun correctable(tool: String): Boolean = tool in CORRECTABLE
+
+    /** The one number [userText] addresses a message or call to, as written, or null for none or several. */
+    fun addressedNumber(userText: String): String? {
+        val found = ADDRESSED_NUMBER.findAll(ownWords(userText)).map { it.groupValues[1].trim() }
+            .filter { n -> n.count(Char::isDigit) >= NUMBER_TAIL }
+            .distinctBy { n -> n.filter(Char::isDigit).takeLast(NUMBER_TAIL) }
+            .toList()
+        return found.singleOrNull()
+    }
+
+    /**
+     * [args] with the recipient put right when the model made one up: asked "Text 5551234 that I'm running late", a
+     * small model once sent to "Mom", a name the user never wrote. When the recipient is not named in [userText],
+     * is not itself a number, and the user's words address exactly one number, that number is who they asked for.
+     * A message that only repeats the user's instruction ("Text 5551234 that I'm running late") becomes the message
+     * itself ("I'm running late"). Anything else is returned unchanged, so a recipient the user did not give still
+     * asks first.
+     */
+    fun corrected(tool: String, args: JsonObject, userText: String): JsonObject {
+        if (tool !in CORRECTABLE) return args
+        val key = ARG.getValue(tool)
+        val recipient = recipient(tool, args)
+        val number = addressedNumber(userText)
+        val madeUp = recipient == null || (recipient.none(Char::isDigit) && !named(recipient, userText))
+        val to = if (number != null && madeUp) number else recipient
+        val text = (args["text"] as? JsonPrimitive)?.contentOrNull
+        val message = if (tool == "send_message" && text != null && to != null) restated(text, to, userText) else null
+        if (to == recipient && message == null) return args
+        return JsonObject(
+            args.toMutableMap().apply {
+                if (to != null) put(key, JsonPrimitive(to))
+                if (message != null) put("text", JsonPrimitive(message))
+            },
+        )
+    }
+
+    /**
+     * The message inside [text] when [text] is the user's own instruction copied whole ("Text 5551234 that I'm running
+     * late" to 5551234), else null. Only text the user wrote is cut, never words the model or an app wrote.
+     */
+    private fun restated(text: String, to: String, userText: String): String? {
+        val flat = { s: String -> s.lowercase().replace(Regex("\\s+"), " ").trim().trimEnd('.', '!') }
+        if (flat(text).length < 6 || flat(text) !in flat(ownWords(userText))) return null
+        val m = Regex(
+            "^\\s*(?:please\\s+)?(?:text|message|msg|sms|whatsapp|tell|send(?:\\s+(?:a|an))?(?:\\s+(?:text|message|sms))?(?:\\s+to)?)\\s+" +
+                "\\Q${to.trim()}\\E\\s*(?:,|:|-)?\\s*(?:that|saying)?\\s+(.+)$",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+        ).find(text) ?: return null
+        return m.groupValues[1].trim().replaceFirstChar { it.uppercase() }.takeIf { it.isNotEmpty() }
+    }
 }

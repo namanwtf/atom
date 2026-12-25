@@ -115,4 +115,49 @@ class RecipientsTest {
         val told = Recipients.contactNotSaved(Recipients.ContactAsk("Ravi Kumar", "9876543210"))
         assertTrue("add_contact with name=\"Ravi Kumar\" and phone=\"9876543210\"" in told, told)
     }
+
+    private fun send(to: String, text: String) = buildJsonObject { put("to", to); put("text", text); put("app", "whatsapp") }
+    private fun arg(o: kotlinx.serialization.json.JsonObject, k: String) = (o[k] as JsonPrimitive).content
+
+    // Phone test zo, run 51817632868: asked "Text 5551234 that I'm running late", the small model sent the whole
+    // instruction to "Mom", a name the user never wrote.
+    @Test
+    fun aMadeUpRecipientBecomesTheNumberTheUserGave() {
+        val said = "Text 5551234 that I'm running late"
+        val fixed = Recipients.corrected("send_message", send("Mom", said), said)
+        assertEquals("5551234", arg(fixed, "to"))
+        assertEquals("I'm running late", arg(fixed, "text"))
+        assertEquals("whatsapp", arg(fixed, "app"))
+        // Once put right, the user named who it goes to: nothing asks again.
+        assertTrue(Recipients.named(arg(fixed, "to"), said))
+        assertEquals("98765 43210", arg(Recipients.corrected("phone_call", buildJsonObject { put("to", "Dad") }, "please call 98765 43210"), "to"))
+    }
+
+    @Test
+    fun onlyANumberTheUserAddressedIsUsed() {
+        // A recipient the user named stays, and so does a number the model chose itself (it still asks first).
+        val named = send("Mom", "I'm late")
+        assertEquals(named, Recipients.corrected("send_message", named, "Text Mom and 5551234 that I'm late"))
+        val number = send("5559999", "Hi")
+        assertEquals(number, Recipients.corrected("send_message", number, "Text 5551234 hi"))
+        // A number the user only mentioned is nobody to send to; two addressed numbers are not one.
+        val made = send("Dad", "My new number is 5551234")
+        assertEquals(made, Recipients.corrected("send_message", made, "Tell everyone my new number is 5551234"))
+        assertEquals(made, Recipients.corrected("send_message", made, "Text 5551234 and text 5559876 that I'm late"))
+        assertNull(Recipients.addressedNumber("[Current time: 2026-12-25 09:00]\n\nRemind me at 9"))
+        // Other tools are left alone.
+        val reply = buildJsonObject { put("from", "Sam"); put("text", "ok") }
+        assertEquals(reply, Recipients.corrected("reply_to_notification", reply, "Text 5551234 ok"))
+    }
+
+    @Test
+    fun aMessageIsCutOnlyWhenItRepeatsTheUsersInstruction() {
+        val said = "Message 5551234: see you at 7"
+        assertEquals("See you at 7", arg(Recipients.corrected("send_message", send("5551234", said), said), "text"))
+        // Words the model wrote itself are sent as they are.
+        val own = send("5551234", "Text 5551234 that I'm on my way")
+        assertEquals(own, Recipients.corrected("send_message", own, "Text 5551234 that I'm running late"))
+        val plain = send("5551234", "I'm running late")
+        assertEquals(plain, Recipients.corrected("send_message", plain, "Text 5551234 that I'm running late"))
+    }
 }
