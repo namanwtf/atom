@@ -23,7 +23,7 @@ plus a small AI model running on the same machine), never on a personal computer
 |---|---|---|
 | Build, unit tests and repo rules (CI) | 3feca1b, 25 Dec 19:12 to 19:22 UTC | passed |
 | Build, unit tests and repo rules (CI) | e983fab (adds the taught voice), 25 Dec 19:22 to 19:35 UTC | passed |
-| Full phone tests | 223b4a4 (keyboard, video guard, model guards), 25 Dec 19:06 to 20:30 UTC | 63 passed, 1 skipped (a, the Linux terminal, as in every run); y, zi and h failed |
+| Full phone tests | 223b4a4 (keyboard, video guard, model guards), 25 Dec 19:06 to 20:30 UTC | 60 passed, 1 skipped (a, the Linux terminal, as in every run); y, zi and h failed |
 | Rerun of y, zi and h | 223b4a4, 25 Dec 20:52 to 21:11 UTC | all passed: y in 33 s, zi in 20 s, h in 111 s |
 | Wake-word tests on the final code | e983fab, 25 Dec 19:36 to 19:58 UTC | q, k, s and the new yv all passed |
 
