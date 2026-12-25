@@ -100,7 +100,7 @@ class LlmRuleCompiler(
             appendLine("actions (run in order), by \"type\":")
             appendLine("""- tool {"tool": exact tool name from the list below, "args": {...matching its parameters}} for anything a tool can do directly (settings, toggles, device controls)""")
             appendLine("""- agent {"prompt": what ATOM should do, "wait_for": "none"|"charging"|"idle", "capabilities": subset of ["web","device_read","device_control","terminal","mcp","app_ui"]} only for work that needs reasoning (summaries, research, reading messages). Leave wait_for "none" unless the sentence asks to wait for charging or an idle phone, or the work is heavy and not urgent; never for a reminder or for anything the sentence puts at a time.""")
-            appendLine("""- notify {"title", "text"}""")
+            appendLine("""- notify {"title", "text"} to show the user a message or a reminder; never a terminal command such as echo for that""")
             appendLine("""- wait {"seconds": 1-600}""")
             appendLine("""- stop_unless {"condition": {a condition object}}""")
             appendLine("Strings may contain {{time}} and {{battery}}. Agent prompts and notify strings may also contain {{event.app}}, {{event.title}}, {{event.text}}; tool args never may (someone else wrote that text), so use an agent action when the notification's text is needed.")
