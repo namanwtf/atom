@@ -3422,7 +3422,7 @@ def s_today_apps(res):
     try:
         out = call("today")
         res.notes.append(f"today: {out[:240]}")
-        res.check("Transsioner (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
+        res.check("WorkDesk (2)" in out and "Gmail (1)" in out, "the work app and mail are in Today's data")
         res.check("Spotify" not in out, "music playing is left out")
         clashes = out.split("clashes=", 1)[-1].split(" | ", 1)[0] if "clashes=" in out else ""
         res.check("Sample: Lunch with Sam / Sample: Dentist" in clashes, f"lunch and the dentist overlap: a clash ({clashes!r})")
@@ -3443,14 +3443,14 @@ def s_today_apps(res):
         # The section sits below the calendar and the chats: scroll down to it, then back to the top.
         seen = set(on_screen())
         for _ in range(4):
-            if "From your apps" in seen and any(s.startswith("Transsioner") for s in seen):
+            if "From your apps" in seen and any(s.startswith("WorkDesk") for s in seen):
                 break
             sh("input swipe 540 1800 540 600 300")
             time.sleep(1.5)
             seen.update(on_screen())
         shot(f"e2e_{res.key}_apps")
         res.check("From your apps" in seen, "the From your apps section shows")
-        res.check(any(s.startswith("Transsioner") for s in seen), "with the work app")
+        res.check(any(s.startswith("WorkDesk") for s in seen), "with the work app")
         # Back to the top, where the offer is (reopening Today keeps the scroll position).
         offer = find("^Tell me what needs me today$")
         for _ in range(6):
