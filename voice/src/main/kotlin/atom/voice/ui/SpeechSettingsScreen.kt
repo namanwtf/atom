@@ -302,7 +302,12 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
     LaunchedEffect(Unit) { atom.voice.WakeUsage.refresh(context) }
     val p = prefs ?: return
 
+    // Turned on here for the first time with no voice taught: the teaching dialog opens once by itself, since the
+    // shipped model alone misses many real voices and few people would find the row below.
+    var offerTeach by remember { mutableStateOf(false) }
+
     fun apply(next: WakePrefs) {
+        if (next.enabled && !p.enabled) offerTeach = true
         scope.launch {
             if (wakePreferences != null) wakePreferences.set(next)
             else Speech.update { it.copy(wakeEnabled = next.enabled, wakeScreenOff = next.screenOff, wakeWhileCharging = next.whileCharging) }
@@ -365,7 +370,7 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
                 trailing = { AtomSwitch(draft.wakeSensitive, { set(draft.copy(wakeSensitive = it)) }) },
             )
             GroupDivider(inset = 18.dp)
-            YourVoiceRow()
+            YourVoiceRow(offer = offerTeach, onOffered = { offerTeach = false })
             if (Wake.presenter != null) {
                 GroupDivider(inset = 18.dp)
                 OverlayRow()
@@ -383,11 +388,17 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
 
 /** "Teach ATOM your voice": opens the teaching dialog; once taught, says so and offers to forget it. */
 @Composable
-private fun YourVoiceRow() {
+private fun YourVoiceRow(offer: Boolean = false, onOffered: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { atom.voice.YourVoice.refresh(context) } }
     val taught by atom.voice.YourVoice.taught.collectAsState()
     var teaching by remember { mutableStateOf(false) }
+    LaunchedEffect(offer) {
+        if (!offer) return@LaunchedEffect
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { atom.voice.YourVoice.refresh(context) }
+        if (atom.voice.YourVoice.taught.value == null) teaching = true
+        onOffered()
+    }
     val forget: @Composable () -> Unit = {
         CompactButton(stringResource(R.string.speech_set_hey_atom_voice_forget), onClick = { atom.voice.YourVoice.forget(context) }, primary = false)
     }
