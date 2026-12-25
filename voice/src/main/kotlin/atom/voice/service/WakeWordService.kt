@@ -173,6 +173,13 @@ class WakeWordService : Service() {
         }
     }
 
+    /** A new listening session, so it takes the voice the user just taught or forgot. Main thread. */
+    internal fun restartListener() {
+        if (listener == null) return
+        stopListening()
+        evaluate()
+    }
+
     /** ATOM's own capture started or ended (see [Wake.ownVoiceStarted]). Main thread. */
     internal fun onOwnVoiceChanged() = evaluate()
 

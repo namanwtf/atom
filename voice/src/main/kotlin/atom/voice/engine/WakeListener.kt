@@ -13,8 +13,6 @@ import android.os.Process
 import android.os.SystemClock
 import atom.core.ondevice.WakeModelsLoad
 import atom.voice.audio.PlaybackWatch
-import atom.voice.audio.ShortRingBuffer
-import atom.voice.audio.SpeechGate
 import atom.voice.audio.TriggerDebouncer
 import atom.voice.engine.WakePipeline.Companion.FRAME_SAMPLES
 
@@ -46,8 +44,6 @@ internal class WakeListener(
 
     companion object {
         const val SAMPLE_RATE = 16_000
-        /** 19 x 80 ms = 1.52 s of pre-roll so the start of "hey" is not lost when the gate opens. */
-        const val PREROLL_FRAMES = 19
         /** How often the measured cost is added to today's total while listening. */
         const val TALLY_MS = 60_000L
     }
@@ -104,7 +100,13 @@ internal class WakeListener(
                         outcome = { listener.onMicUnavailable("Microphone unavailable") }
                         return
                     }
-                    outcome = runLoop(rec, WakePipeline(result.models))
+                    val detector = WakeDetector(
+                        WakePipeline(result.models),
+                        debouncer,
+                        print = atom.voice.YourVoice.print(context),
+                        threshold = atom.voice.Wake::threshold,
+                    )
+                    outcome = runLoop(rec, detector)
                 }
             }
         } catch (e: SecurityException) {
@@ -161,11 +163,8 @@ internal class WakeListener(
         return if (rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) rec else null
     }
 
-    private fun runLoop(rec: AudioRecord, pipeline: WakePipeline): () -> Unit {
+    private fun runLoop(rec: AudioRecord, detector: WakeDetector): () -> Unit {
         val frame = ShortArray(FRAME_SAMPLES)
-        val ring = ShortRingBuffer(PREROLL_FRAMES * FRAME_SAMPLES)
-        val replay = ShortArray(ring.capacity)
-        val gate = SpeechGate()
         // Measured cost, added to today's total about once a minute and when the session ends.
         var since = SystemClock.elapsedRealtime()
         var cpuSince = Debug.threadCpuTimeNanos()
@@ -177,23 +176,13 @@ internal class WakeListener(
             cpuSince = cpu
         }
         try {
-            return listen(rec, pipeline, frame, ring, replay, gate) { if (SystemClock.elapsedRealtime() - since >= TALLY_MS) tally() }
+            return listen(rec, detector, frame) { if (SystemClock.elapsedRealtime() - since >= TALLY_MS) tally() }
         } finally {
             runCatching { tally() }
         }
     }
 
-    private fun listen(
-        rec: AudioRecord,
-        pipeline: WakePipeline,
-        frame: ShortArray,
-        ring: ShortRingBuffer,
-        replay: ShortArray,
-        gate: SpeechGate,
-        onFrame: () -> Unit,
-    ): () -> Unit {
-        var wasOpen = false
-        var strict = false
+    private fun listen(rec: AudioRecord, detector: WakeDetector, frame: ShortArray, onFrame: () -> Unit): () -> Unit {
         while (running) {
             var filled = 0
             while (filled < FRAME_SAMPLES && running) {
@@ -205,32 +194,10 @@ internal class WakeListener(
             }
             if (!running) break
             onFrame()
-            ring.write(frame)
-            val open = gate.process(frame)
-            var triggered = false
-            if (open) {
-                // Another app playing out loud: the echo canceller on, and a stricter bar (see TriggerDebouncer).
-                strict = playback.loud(SystemClock.elapsedRealtime())
-                echo?.let { e -> runCatching { if (e.enabled != strict) e.enabled = strict } }
-            }
-            if (open && !wasOpen) {
-                // Gate just opened: rebuild model context from the pre-roll (includes this frame), and pick up a
-                // changed "More sensitive" setting.
-                debouncer.threshold = atom.voice.Wake.threshold()
-                pipeline.reset()
-                debouncer.reset()
-                val count = ring.copyTo(replay)
-                var off = 0
-                while (off + FRAME_SAMPLES <= count && !triggered) {
-                    triggered = debouncer.onScore(pipeline.process(replay, off), SystemClock.elapsedRealtime(), strict)
-                    off += FRAME_SAMPLES
-                }
-            } else if (open) {
-                triggered = debouncer.onScore(pipeline.process(frame), SystemClock.elapsedRealtime(), strict)
-            } else if (wasOpen) {
-                debouncer.reset()
-            }
-            wasOpen = open
+            val now = SystemClock.elapsedRealtime()
+            // Another app playing out loud: a stricter bar (see TriggerDebouncer), and the echo canceller on.
+            val triggered = detector.process(frame, now) { playback.loud(now) }
+            echo?.let { e -> runCatching { if (e.enabled != detector.strict) e.enabled = detector.strict } }
             if (triggered) {
                 running = false
                 return { listener.onWakeWord() }

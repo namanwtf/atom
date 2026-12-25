@@ -42,6 +42,9 @@ internal class WakePipeline(private val models: WakeModels) {
         validEmbeddings = 0
     }
 
+    /** The classifier's input after the last [process]: the last 16 embeddings, oldest first. Read only, do not keep. */
+    fun window(): FloatArray = embeddings
+
     /** Processes one 80 ms frame; returns the classifier score or [NOT_READY] until enough embeddings exist. */
     fun process(frame: ShortArray, offset: Int = 0): Float {
         System.arraycopy(audio, FRAME_SAMPLES, audio, 0, CONTEXT_SAMPLES)

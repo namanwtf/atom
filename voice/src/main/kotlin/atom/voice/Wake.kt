@@ -149,6 +149,11 @@ object Wake {
         mainHandler.post { service?.onOwnVoiceChanged() }
     }
 
+    /** The taught voice changed (YourVoice): a running listener starts a new session with it. Any thread. */
+    internal fun onVoiceChanged() {
+        mainHandler.post { service?.restartListener() }
+    }
+
     /** ATOM's own capture ended; "Hey ATOM" listens again after a short grace. Any thread. */
     internal fun ownVoiceEnded() {
         ownVoiceUntil = android.os.SystemClock.elapsedRealtime() + OWN_VOICE_GRACE_MS

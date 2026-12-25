@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -363,6 +364,8 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
                 onClick = { set(draft.copy(wakeSensitive = !draft.wakeSensitive)) },
                 trailing = { AtomSwitch(draft.wakeSensitive, { set(draft.copy(wakeSensitive = it)) }) },
             )
+            GroupDivider(inset = 18.dp)
+            YourVoiceRow()
             if (Wake.presenter != null) {
                 GroupDivider(inset = 18.dp)
                 OverlayRow()
@@ -376,6 +379,25 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
             }
         }
     }
+}
+
+/** "Teach ATOM your voice": opens the teaching dialog; once taught, says so and offers to forget it. */
+@Composable
+private fun YourVoiceRow() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { atom.voice.YourVoice.refresh(context) } }
+    val taught by atom.voice.YourVoice.taught.collectAsState()
+    var teaching by remember { mutableStateOf(false) }
+    val forget: @Composable () -> Unit = {
+        CompactButton(stringResource(R.string.speech_set_hey_atom_voice_forget), onClick = { atom.voice.YourVoice.forget(context) }, primary = false)
+    }
+    GroupRow(
+        title = stringResource(R.string.speech_set_hey_atom_voice),
+        subtitle = stringResource(if (taught != null) R.string.speech_set_hey_atom_voice_on else R.string.speech_set_hey_atom_voice_sub),
+        onClick = { teaching = true },
+        trailing = if (taught != null) forget else null,
+    )
+    YourVoiceDialog(show = teaching, onDismiss = { teaching = false })
 }
 
 /**

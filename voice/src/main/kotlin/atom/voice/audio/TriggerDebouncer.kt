@@ -32,16 +32,18 @@ class TriggerDebouncer(
 
     /**
      * Returns true exactly when a trigger fires. A negative score means "not ready" and breaks the streak. [strict]:
-     * the stricter rule for while another app plays sound (see the class).
+     * the stricter rule for while another app plays sound (see the class). [matched]: the frame matched the voice the
+     * user taught ATOM (see VoicePrint), which counts as clearing the bar. [voiceOnly]: only a [matched] frame counts
+     * (the user taught ATOM their voice and another app plays out loud: a video's voices do not wake it).
      */
-    fun onScore(score: Float, nowMs: Long, strict: Boolean = false): Boolean {
+    fun onScore(score: Float, nowMs: Long, strict: Boolean = false, matched: Boolean = false, voiceOnly: Boolean = false): Boolean {
         if (nowMs < cooldownUntil) {
             streak = 0
             return false
         }
         val bar = if (strict) maxOf(threshold, strictThreshold) else threshold
         val need = if (strict) maxOf(consecutive, strictConsecutive) else consecutive
-        if (score < 0f || score < bar) {
+        if (score < 0f || (if (voiceOnly) !matched else score < bar && !matched)) {
             streak = 0
             return false
         }
