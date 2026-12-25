@@ -70,4 +70,20 @@ class TriggerDebouncerTest {
         assertFalse(d.onScore(0.9f, 160))
         assertTrue(d.onScore(0.9f, 2_080))
     }
+
+    @Test
+    fun whileAnotherAppPlaysTwoHighFramesAreNeeded() {
+        val d = TriggerDebouncer(threshold = 0.5f, consecutive = 1)
+        // A video's single frame over the normal bar no longer wakes it.
+        assertFalse(d.onScore(0.6f, 0, strict = true))
+        assertFalse(d.onScore(0.85f, 80, strict = true))
+        assertFalse(d.onScore(0.7f, 160, strict = true))
+        assertFalse(d.onScore(0.9f, 240, strict = true))
+        assertTrue(d.onScore(0.82f, 320, strict = true))
+        // "More sensitive" does not lower the strict bar.
+        val s = TriggerDebouncer(threshold = 0.21f, consecutive = 1)
+        assertFalse(s.onScore(0.5f, 0, strict = true))
+        assertFalse(s.onScore(0.5f, 80, strict = true))
+        assertTrue(s.onScore(0.5f, 160))
+    }
 }
