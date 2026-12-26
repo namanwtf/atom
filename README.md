@@ -170,9 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.44, the current release**
+**4.0.45, the current release**
+
+- **ATOM reads pictures for Engram, on your phone:** with "Read text in pictures" on in ATOM, Engram can ask ATOM to read the text in a screenshot or photo it keeps. The picture is read on the phone, never online, and ATOM keeps no copy of it or its text. Only Engram, checked by its signing key, can ask, under the link you already allowed.
+
+<details>
+<summary><b>Earlier: 4.0.44</b></summary>
 
 - **Choose an AI:** before any AI is set up, the button at the top of the chat reads "Choose an AI" and opens the list of AI services, instead of showing a default you never picked with "add key".
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.43</b></summary>
