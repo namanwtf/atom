@@ -1,3 +1,40 @@
+# ATOM 4.0.44 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.44 brings
+
+- **"Choose an AI" at the top of the chat.** On a phone where no AI is set up yet, the model button at the top of the
+  chat used to read "DeepSeek Flash · add key", a built-in default nobody chose, and opened that default's key page.
+  It now reads "Choose an AI" and opens the list of AI services. Once an AI is set up, it shows that AI as before.
+- Phone test **st** now also checks the button reads "Choose an AI" and not "add key" on a fresh setup.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 38ea5cc, 26 Dec 09:08 to 09:16 UTC | passed |
+| Test st | 38ea5cc, 26 Dec 09:08 to 09:25 UTC | passed in 47 s |
+| Full phone tests, group 1 | 38ea5cc, 26 Dec 09:26 to 10:24 UTC | 22 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, groups 2 and 3 | 38ea5cc, 26 Dec 09:26 | broke before any result: lost the model server (2), emulator failed to start (3) |
+| Rerun of group 3 | 38ea5cc, 26 Dec 10:25 to 11:25 UTC | 23 passed |
+| Rerun of group 2 | 38ea5cc, 26 Dec 10:25 to 12:45 UTC | 19 passed; zq ran out of time; r3, ck and l not run |
+| zq, r3, ck and l | 38ea5cc, 26 Dec 12:46 to 13:12 UTC | zq passed in 237 s, r3 in 141 s, ck in 75 s; l failed |
+| l alone | 38ea5cc, 26 Dec 13:13 to 13:30 UTC | passed in 65 s |
+
+In all: 68 passed, 1 skipped (a), nothing left failing.
+
+- Groups 2 and 3 of the first run broke on the test machines themselves before testing anything; their rerun ran
+  them in full.
+- The rerun of group 2 landed on a machine 2.5 times slower than usual (the model read 5 to 8 tokens a second,
+  against about 20 to 45 normally). **zq** (calling a number) started the call correctly but did not finish its
+  run within 750 s; **r3**, **ck** and **l** never started because that machine's 130-minute budget ran out.
+- **l** (reboot): once, ATOM was not seen starting again after the test phone restarted. It passed on its own run.
+  4.0.44 does not touch reboots or alarms; l passed in the 4.0.43 full run.
+
+Result: ready
+
 # ATOM 4.0.43 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
