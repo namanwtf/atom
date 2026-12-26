@@ -13,6 +13,7 @@ import atom.app.agent.PendingApproval
 import atom.app.agent.RetryNotice
 import atom.app.agent.RunOutcome
 import atom.app.agent.Transcript
+import atom.app.data.AppSettings
 import atom.app.data.Attachment
 import atom.app.data.AttachmentKind
 import atom.app.data.Attachments
@@ -80,6 +81,8 @@ data class EngineInfo(
     val providerName: String? = null,
     /** The selected cloud provider's id, for opening its key screen. */
     val providerId: String? = null,
+    /** Still a fresh install's built-in default with no key: nothing was chosen yet, whatever the selection says. */
+    val fresh: Boolean = false,
 ) {
     /** What the capsule and the drawer say; Settings derives the same from [modelStatus]. */
     val status: ModelStatus get() = if (live && name != null) ModelStatus.Ready(name) else ModelStatus.of(name, if (ready) null else reason, providerName)
@@ -891,6 +894,7 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
             reason = reason,
             providerName = provider?.displayName,
             providerId = cloud?.providerId,
+            fresh = selection == AppSettings.DEFAULT_SELECTION && reason == NotReady.NeedsKey,
         )
     }
 

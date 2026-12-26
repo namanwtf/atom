@@ -224,7 +224,12 @@ fun ChatScreen(
     val capsuleTap = {
         val engine = state.engine
         val providerId = engine.providerId
-        if (onOpenProviderKey != null && providerId != null && engine.opensKey) onOpenProviderKey(providerId) else pickModel()
+        when {
+            // Nothing chosen yet: the list of AI services (with its one plain line), not the built-in default's key page.
+            engine.fresh && !engine.live -> onOpenModels()
+            onOpenProviderKey != null && providerId != null && engine.opensKey -> onOpenProviderKey(providerId)
+            else -> pickModel()
+        }
     }
     val permissions = onOpenPermissions ?: onOpenSetup
 
@@ -1004,12 +1009,14 @@ private fun ModelCapsule(info: EngineInfo, enabled: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun capsuleLabel(info: EngineInfo): String = engineLabel(info)
+private fun capsuleLabel(info: EngineInfo): String =
+    if (info.fresh && !info.live) stringResource(R.string.home_choose_ai) else engineLabel(info)
 
 /** What a screen reader says the capsule does: choose a model, or add the missing key. */
 @Composable
 private fun capsuleDescription(info: EngineInfo): String =
-    if (info.opensKey) stringResource(R.string.home_add_key_cd, info.providerName ?: info.name.orEmpty()) else stringResource(R.string.home_choose_model)
+    if (info.fresh && !info.live) stringResource(R.string.home_choose_ai)
+    else if (info.opensKey) stringResource(R.string.home_add_key_cd, info.providerName ?: info.name.orEmpty()) else stringResource(R.string.home_choose_model)
 
 /** The capsule's and the drawer's model label: the same [ModelStatus] that Settings shows. */
 @Composable
