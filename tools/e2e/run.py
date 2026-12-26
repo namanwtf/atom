@@ -2374,6 +2374,30 @@ def s_update_check(res):
     capture.back()
 
 
+def s_start_here(res):
+    """st. No AI chosen yet, as on a new install: the home chat offers "On this phone" and "Online AI"; Online AI opens
+    Model providers with one plain line on what to do there, which is gone once an AI is chosen."""
+    try:
+        res.check(call("selection_clear") == "cleared", "no AI chosen")
+        launch(wait=4)
+        shown = on_screen()
+        shot(f"e2e_{res.key}_home")
+        res.check("First, choose how ATOM thinks" in shown and "On this phone" in shown and "Online AI" in shown,
+                  f"the home chat offers On this phone and Online AI ({[s for s in shown if 'ATOM' in s or 'AI' in s][:4]})")
+        if res.check(tap("^Online AI$", wait=3), "Online AI can be tapped"):
+            shown = on_screen()
+            shot(f"e2e_{res.key}_providers")
+            res.check("Model providers" in shown, f"Model providers opened ({shown[:4]})")
+            res.check(any(s.startswith("Pick the AI you use") for s in shown), "one plain line says what to do there")
+    finally:
+        log("  configure again: " + call("configure", SETUP["configure"]))
+    launch("models", wait=4)
+    shown = on_screen()
+    res.check("local-test-model" in str(state().get("selection")) and not any(s.startswith("Pick the AI you use") for s in shown),
+              "with the test AI chosen again, the line is gone")
+    capture.back()
+
+
 def s_permissions_denied(res):
     """z. Permissions taken away: with ATOM's accessibility service off, a screen task ends and says what is missing
     (no hang, no made-up screen); with notifications denied, a task left in the background still finishes."""
@@ -4369,6 +4393,7 @@ SCENARIOS = [
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
+    ("st", "No AI chosen yet: the home chat offers On this phone and Online AI, and Online AI says what to do", s_start_here, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
     ("en", "Engram's birthday nudge: a short wish prepared, sent exactly as shown on one tap, the same task on a second tap", s_engram_birthday, True),
     ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
@@ -4532,6 +4557,7 @@ def setup():
         "extra_body": {"return_progress": True},
     }
     configured = call("configure", json.dumps(options, separators=(",", ":")))
+    SETUP["configure"] = json.dumps(options, separators=(",", ":"))
     log("configure: " + configured)
     if not configured.startswith("configured"):
         capture.fail("the debug configure call failed")
@@ -4558,7 +4584,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
 }
 SHARD_DEFAULT_SECONDS = 300
 

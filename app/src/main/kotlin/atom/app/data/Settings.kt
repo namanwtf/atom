@@ -114,6 +114,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[SELECTION] = json.encodeToString(EngineSelection.serializer(), selection) }
     }
 
+    /** Back to no AI chosen, as on a new install (the debug test provider uses it). */
+    suspend fun clearSelection() {
+        store.edit { it.remove(SELECTION) }
+    }
+
     /**
      * New installs start with the original app's defaults: reasoning on by default. Installs that finished setup
      * (or already chose) keep what they have.

@@ -114,6 +114,11 @@ class E2eProvider : ContentProvider() {
                 if (options.has("titles")) graph.settings.setAutoTitles(options.optBoolean("titles"))
                 "configured provider=$id model=$model window=$window base=$baseUrl"
             }
+            // No AI chosen, as on a new install; "configure" chooses the test model again.
+            "selection_clear" -> runBlocking(Dispatchers.IO) {
+                graph.settings.clearSelection()
+                "cleared"
+            }
             // Smart model routing: --arg '{"enabled": true, "light_name": "Smart light"}' adds a second model to the
             // test provider (the same server, so the run works) and sets it as LIGHT and the provider's default
             // model as STRONG. {"enabled": false} turns Smart mode off again. No on-device language model is
