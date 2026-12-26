@@ -197,6 +197,21 @@ private fun ModelsRoot(vm: ModelsViewModel, nav: ModelsNav, onBack: () -> Unit) 
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             )
         }
+        // Nothing chosen yet: the one choice that needs no account, key or web address comes first, in plain words.
+        if (settings != null && settings?.selection == null && query.isBlank()) {
+            item(key = "h-start") { SectionLabel(stringResource(R.string.mdl_start_here)) }
+            item(key = "g-start") {
+                Group {
+                    ArrowRow(
+                        title = stringResource(R.string.mdl_start_free),
+                        summary = stringResource(R.string.mdl_start_free_sub),
+                        icon = Icons.Rounded.Memory,
+                        onClick = { nav.open(ModelsPage.OnDevice) },
+                    )
+                }
+            }
+            item(key = "n-start") { Note(stringResource(R.string.mdl_start_online)) }
+        }
         item(key = "h-add") { SectionLabel(stringResource(R.string.set_add_new_provider)) }
         item(key = "g-add") {
             Group {
