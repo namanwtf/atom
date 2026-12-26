@@ -2379,6 +2379,8 @@ def s_start_here(res):
     Model providers with one plain line on what to do there, which is gone once an AI is chosen."""
     try:
         res.check(call("selection_clear") == "cleared", "no AI chosen")
+        # A cold start: the scenario before may have left ATOM on another page (Today), which a plain launch resumes.
+        sh(f"am force-stop {PKG}")
         launch(wait=4)
         # The last chat reopens on launch; the card is on a new, empty one.
         if tap("^Conversations$", wait=2) and not tap("^New conversation$", wait=3):
