@@ -36,6 +36,8 @@ internal object LinkCallers {
         val model: String? = null,
         val where: String? = null,
         val result: String,
+        /** For a file read (ai.read_text): the file's size in bytes. */
+        val bytes: Long? = null,
     )
 
     private const val PREFS = "atom4_link"
@@ -108,7 +110,7 @@ internal object LinkCallers {
         .sortedBy { it.first }
 
     fun record(context: Context, pkg: String, s: CosmosAi.Served) {
-        val row = Row(System.currentTimeMillis(), pkg, s.task, s.items, s.chars, s.model, s.onDevice?.let { if (it) "on_device" else "cloud" }, s.result)
+        val row = Row(System.currentTimeMillis(), pkg, s.task, s.items, s.chars, s.model, s.onDevice?.let { if (it) "on_device" else "cloud" }, s.result, s.bytes)
         synchronized(lock) {
             val p = prefs(context)
             val rows = (listOf(row) + log(context)).take(LOG_ROWS)

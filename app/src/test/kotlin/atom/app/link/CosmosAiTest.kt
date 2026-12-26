@@ -230,5 +230,108 @@ class CosmosAiTest {
         assertTrue(worker.prepared.isEmpty() && worker.acted.isEmpty())
     }
 
+    private class FakeReader(
+        var ready: String? = "Reader",
+        val lines: List<CosmosAi.Line> = listOf(CosmosAi.Line("IndiGo 6E-512", 0.97f, 48, 212, 310, 36)),
+        val fail: CosmosAi.Refused? = null,
+    ) : CosmosAi.Reader {
+        val asked = mutableListOf<CosmosAi.Read>()
+        override fun ready() = ready
+        override suspend fun readText(r: CosmosAi.Read): CosmosAi.ReadResult {
+            asked += r
+            fail?.let { throw it }
+            return CosmosAi.ReadResult(lines, "Reader", 1_234)
+        }
+    }
+
+    private val picture = """{"v":1,"input":"engram://file/01J?once=abc","mime":"image/png","languages":["en"],"privacy":"on_device_only","deadline_ms":30000}"""
+
+    @Test
+    fun readTextIsOfferedOnlyWhileTheReaderIsReady() = runTest {
+        val listCall = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"v":1}}"""
+        suspend fun names(r: CosmosAi.Reader?) =
+            obj(CosmosAi.handle(listCall, Fake(), "v", allowed = {}, reader = r))["result"]!!.jsonObject["tools"]!!.jsonArray
+                .map { it.jsonObject["name"]!!.jsonPrimitive.content }
+        assertTrue("ai.read_text" in names(FakeReader()))
+        assertFalse("ai.read_text" in names(FakeReader(ready = null)))
+        assertFalse("ai.read_text" in names(null))
+        val infoCall = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"v":1,"name":"ai.info","arguments":{"v":1}}}"""
+        val info = obj(CosmosAi.handle(infoCall, Fake(), "v", allowed = {}, reader = FakeReader()))["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        assertEquals(listOf("generate", "read_text"), info["can"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("text", "image"), info["accepts"]!!.jsonArray.map { it.jsonPrimitive.content })
+        val reader = info["models"]!!.jsonArray.last().jsonObject
+        assertEquals("on_device", reader["where"]!!.jsonPrimitive.content)
+        assertEquals(listOf("read_text"), reader["can"]!!.jsonArray.map { it.jsonPrimitive.content })
+        val plain = obj(CosmosAi.handle(infoCall, Fake(), "v", allowed = {}))["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        assertEquals(listOf("generate"), plain["can"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("text"), plain["accepts"]!!.jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun readTextReadsOnThePhoneForTheSuiteOnly() = runTest {
+        val r = FakeReader()
+        var logged: CosmosAi.Served? = null
+        val out = obj(CosmosAi.handle(tool("ai.read_text", picture), Fake(), "v", allowed = {}, suite = {}, reader = r, log = { logged = it }))
+        val content = out["result"]!!.jsonObject["structuredContent"]!!.jsonObject
+        val line = content["lines"]!!.jsonArray.single().jsonObject
+        assertEquals("IndiGo 6E-512", line["text"]!!.jsonPrimitive.content)
+        assertEquals(listOf(48, 212, 310, 36), line["box"]!!.jsonArray.map { it.jsonPrimitive.content.toInt() })
+        assertEquals("on_device", content["where"]!!.jsonPrimitive.content)
+        assertEquals("en", content["language"]!!.jsonPrimitive.content)
+        assertEquals("engram://file/01J?once=abc", r.asked.single().input)
+        assertEquals(1_234L, logged!!.bytes)
+        assertFalse("once=" in logged.toString(), "the log keeps no URI or token")
+        // Another app, even one the person allowed for text: refused before any file is fetched.
+        val r2 = FakeReader()
+        assertEquals(-32002, code(CosmosAi.handle(tool("ai.read_text", picture), Fake(), "v", allowed = {}, reader = r2)))
+        assertTrue(r2.asked.isEmpty())
+        // Not ready on the phone: not_available, nothing fetched.
+        val off = FakeReader(ready = null)
+        assertEquals(-32010, code(CosmosAi.handle(tool("ai.read_text", picture), Fake(), "v", allowed = {}, suite = {}, reader = off)))
+        assertTrue(off.asked.isEmpty())
+    }
+
+    @Test
+    fun readTextRefusesTheCloudAndOtherKindsOfFile() = runTest {
+        val r = FakeReader()
+        val cloud = picture.replace("on_device_only", "allow_cloud")
+        assertEquals(-32602, code(CosmosAi.handle(tool("ai.read_text", cloud), Fake(), "v", allowed = {}, suite = {}, reader = r)))
+        val gif = picture.replace("image/png", "image/gif")
+        assertEquals(-32014, code(CosmosAi.handle(tool("ai.read_text", gif), Fake(), "v", allowed = {}, suite = {}, reader = r)))
+        val noInput = picture.replace("\"input\":\"engram://file/01J?once=abc\",", "")
+        assertEquals(-32602, code(CosmosAi.handle(tool("ai.read_text", noInput), Fake(), "v", allowed = {}, suite = {}, reader = r)))
+        assertTrue(r.asked.isEmpty())
+        val failing = FakeReader(fail = CosmosAi.notFound())
+        assertEquals(-32005, code(CosmosAi.handle(tool("ai.read_text", picture), Fake(), "v", allowed = {}, suite = {}, reader = failing)))
+    }
+
+    @Test
+    fun theBytesDecideTheKindOfPicture() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0)
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        val webp = "RIFF\u0000\u0000\u0000\u0000WEBPVP8 ".toByteArray(Charsets.ISO_8859_1)
+        assertTrue(CosmosAi.sniff(png, "image/png"))
+        assertTrue(CosmosAi.sniff(jpeg, "image/jpeg"))
+        assertTrue(CosmosAi.sniff(webp, "image/webp"))
+        assertFalse(CosmosAi.sniff(jpeg, "image/png"), "a JPEG sent as PNG is not a PNG")
+        assertFalse(CosmosAi.sniff(byteArrayOf(1, 2), "image/jpeg"))
+    }
+
+    @Test
+    fun theLanguageFollowsTheScriptAndALongReadIsCut() {
+        fun line(t: String) = CosmosAi.Line(t, 0.9f, 0, 0, 1, 1)
+        assertEquals("hi", CosmosAi.language(listOf(line("नमस्ते दुनिया"), line("ok"))))
+        assertEquals("en", CosmosAi.language(listOf(line("Hello there"))))
+        assertEquals("und", CosmosAi.language(emptyList()))
+        val many = List(5_000) { line("x".repeat(60)) }
+        val out = CosmosAi.readResult(CosmosAi.ReadResult(many, "Reader", 1))
+        assertTrue(out["truncated"]!!.jsonPrimitive.content.toBoolean())
+        assertTrue(out.toString().toByteArray().size < CosmosAi.MAX_READ_RESULT)
+        assertTrue(out["lines"]!!.jsonArray.size < many.size)
+        val empty = CosmosAi.readResult(CosmosAi.ReadResult(emptyList(), "Reader", 1))
+        assertEquals(0, empty["lines"]!!.jsonArray.size, "a picture with no text is not an error")
+        assertNull(empty["truncated"])
+    }
+
     private fun code(s: String) = obj(s)["error"]!!.jsonObject["code"]!!.jsonPrimitive.content.toInt()
 }

@@ -36,6 +36,18 @@ and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keep
 - `ai.generate`: text in, text out with the model the person picked in ATOM. Tasks: `answer`, `summarize`,
   `draft_reply`, `extract`. The caller's data is quoted material, never instructions; no tool runs and nothing is
   kept. `privacy` is `on_device_only` (the default) or `allow_cloud`.
+- `ai.read_text` (Engram's proposal D360; the apps of the suite only): reads the text in a picture the caller holds,
+  on this phone only. Arguments: `input` (the caller's one-time URI for the file, such as `engram://file/<id>?once=<token>`),
+  `mime` (`image/png`, `image/jpeg` or `image/webp`), `languages` (hints), `privacy` (must be `on_device_only`) and
+  `deadline_ms` (at most 60 000). ATOM binds the caller's own Link service, found in the caller's package and checked
+  against its pinned key, calls `open(input)` once and reads the file in memory, at most 25 MB, a picture shrunk by
+  halves to at most 4 096 pixels a side and 16 million pixels, refused over 100 million. The result is `lines` (each
+  `text`, `confidence` 0 to 1, `box` `[x, y, width, height]` in pixels of the picture), `language` (`en`, `hi`, `zh` or
+  `und`), `model` and `where: on_device`, with `truncated: true` if lines were dropped to stay under the message limit.
+  Nothing of the file or its text is kept; the log has the size in bytes, never the URI, the token or the text. It is
+  offered (in `tools/list`, and in `ai.info` as `can: read_text` with `image` in `accepts`) only while "Read text in
+  pictures" is on and ready in ATOM. `ai.info` lists `can` at the top level and on each model.
+- `ai.transcribe` is not offered: ATOM has no offline speech-to-text for files yet.
 
 ## Worker calls
 
@@ -150,7 +162,7 @@ word for word: no markdown, no HTML and no links.
 ## No circles
 
 While ATOM answers a request from Engram (`ai.generate`, `agent.prepare` and the model call behind it), it does not call
-Engram back for the profile or memory, and a preparation starts no other preparation. A task started by `agent.act` is
+Engram back for the profile or memory (`ai.read_text` only opens the one file the request names), and a preparation starts no other preparation. A task started by `agent.act` is
 a real task and may read Engram like any other.
 
 ## What goes back to Engram
@@ -214,3 +226,5 @@ The contract's codes: -32002 `not_allowed`, -32003 `approval_required` (with `ap
 -32006 `busy` (also past an hourly limit; `data.retryAfterMs` says when to try again: 5 s when ATOM is answering
 another request, the time until the oldest counted request leaves the hour past a limit), -32010 `not_available`, -32011 `cloud_refused`, -32012 `timeout`,
 -32013 `user_disabled`, -32602 `invalid_params` (a missing or malformed argument), -32601 `method_not_found` for an unknown method or tool.
+For `ai.read_text` also: -32005 `not_found` (the file could not be fetched), -32014 `unsupported_media` (another
+kind of file, or bytes that are not the stated kind), -32010 `not_available` (reading is not ready in ATOM).

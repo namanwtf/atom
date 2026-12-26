@@ -25,7 +25,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * ATOM's Cosmos Link service: other apps of the suite (Engram first) bind it and hand ATOM text to turn into text with the
  * model the person picked ([CosmosAi]). Every call is checked: the calling app is read from the system and must be one the
  * person allowed ([LinkCallers]). It does nothing in the background: the model runs only for a request, and nothing of the
- * request or the answer is kept. Files are not served ([ICosmosProvider.open] answers null).
+ * request or the answer is kept. ATOM serves no files itself ([ICosmosProvider.open] answers null); to read a picture for
+ * an app of the suite, it fetches that app's file once ([LinkReader]).
  */
 class CosmosLinkService : Service() {
     private val binder = object : ICosmosProvider.Stub() {
@@ -43,6 +44,8 @@ class CosmosLinkService : Service() {
                     agent = caller?.takeIf { LinkCallers.pinned(it) }?.let { AgentLinkHost.worker(app, it.pkg, backend) },
                     suite = { if (caller == null || !LinkCallers.pinned(caller)) throw CosmosAi.notAllowed() },
                     log = { s -> caller?.let { LinkCallers.record(app, it.pkg, s) } },
+                    // Reading pictures (ai.read_text) fetches the file from the caller's own service: suite apps only.
+                    reader = caller?.takeIf { LinkCallers.pinned(it) }?.let { LinkReader(app, it) },
                 )
             }
         }

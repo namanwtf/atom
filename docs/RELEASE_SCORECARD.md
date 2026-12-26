@@ -1,3 +1,48 @@
+# ATOM 4.0.45 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.45 brings
+
+- **ATOM reads pictures for Engram, on the phone.** Over the Link that Engram already uses, Engram can now ask ATOM
+  to read the text in one picture it keeps (`ai.read_text`). ATOM fetches that one picture from Engram once, reads
+  it with "Read text in pictures" (on the phone, never online), sends back the lines of text with where each sits,
+  and keeps no copy of the picture or its text.
+- Only Engram can ask, checked by its signing key, and only while "Read text in pictures" is set up. Anything else
+  (an online request, a file that is not a PNG, JPEG or WebP picture, a picture too large) is refused with a plain
+  reason.
+- `ai.info` now says what ATOM can do (`generate`, `read_text`), so Engram knows when to ask.
+- Unit tests cover when reading is offered, the refusals, how the kind of picture is checked from its bytes, the
+  language guess and the cut of a very long read. No phone test covers the full trip from Engram yet, because
+  Engram's side is not built yet.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 9ad9f48, 26 Dec 14:19 to 14:22 UTC | failed: a new unit test did not compile |
+| Build, unit tests and repo rules (CI) | 7f076a4 (the fix), 26 Dec 14:23 to 14:33 UTC | passed |
+| Full phone tests, group 2 | 7f076a4, 26 Dec 14:34 to 15:36 UTC | 23 passed |
+| Full phone tests, group 1 | 7f076a4, 26 Dec 14:34 to 15:45 UTC | 21 passed, 1 skipped (a, the Linux terminal, as in every run); b ran out of time |
+| Full phone tests, group 3 | 7f076a4, 26 Dec 14:34 to 15:45 UTC | 11 passed, 12 failed after the test machine lost its network |
+| Rerun of group 1 | 7f076a4, 26 Dec 15:48 to 16:51 UTC | 22 passed, 1 skipped (a) |
+| Rerun of group 3 | 7f076a4, 26 Dec 15:47 to 16:47 UTC | 22 passed; r failed |
+| r alone | 7f076a4, 26 Dec 16:52 to 17:17 UTC | passed in 488 s |
+
+In all: 69 tests, 68 passed, 1 skipped (a), nothing left failing.
+
+- **b** (first run): the machine's model wrote 1.7 tokens a second, against about 20 to 45 normally, and b did
+  not finish within its 600 s. It passed on the rerun.
+- Group 3 of the first run lost its network: "The connection to the model was lost" and "Unable to resolve host
+  huggingface.co". Its rerun ran it in full.
+- **r** (Hey ATOM over another app): once, ATOM did not read the app in front at the wake word (app none, 0
+  characters), so no screen note went with the command; the command itself was answered ("4"). In the first run
+  the same check passed on the same code (Clock, 968 characters), and r passed in full on its own run.
+  4.0.45 does not touch Hey ATOM or screen reading.
+
+Result: ready
+
 # ATOM 4.0.44 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
