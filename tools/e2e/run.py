@@ -4304,6 +4304,17 @@ def engram_tap(pattern, wait=2, scrolls=3):
     return False
 
 
+def engram_find(pattern, scrolls=2):
+    """Whether Engram's screen shows this text, scrolling down to look for it (nothing is tapped)."""
+    for i in range(scrolls + 1):
+        if find(pattern):
+            return True
+        if i < scrolls:
+            sh("input swipe 540 1700 540 700 300")
+            time.sleep(1)
+    return False
+
+
 def engram_read_rows():
     return [r for r in cosmos_log() if r.get("task") == "read_text"]
 
@@ -4353,10 +4364,25 @@ def s_engram_reads(res):
         shot(f"e2e_{res.key}_started")
 
         # "Use Atom's AI" in Settings > AI and reading.
-        opened = engram_tap(r"^Settings$", scrolls=0)
-        opened = engram_tap(r"^AI and reading$") if opened else False
+        opened = False
+        # "Use Atom's AI" sits in one of Settings' sections; each is tried in turn (Engram's screens have no ids).
+        for section in (None, r"^More$", r"^What Engram keeps$", r"^Your memory$", r"^Safety$"):
+            sh(f"am start -W -n {ENGRAM_MAIN}")
+            time.sleep(2)
+            if not find(r"^Settings$"):
+                sh("input keyevent KEYCODE_BACK")
+                time.sleep(1)
+            engram_tap(r"^Settings$", scrolls=0)
+            if section and not engram_tap(section, scrolls=1):
+                continue
+            if engram_find(r"^AI and reading$"):
+                engram_tap(r"^AI and reading$", scrolls=0)
+            if engram_find(r"^Use Atom.s AI$"):
+                opened = True
+                break
+            shot(f"e2e_{res.key}_settings_{(section or 'top').strip('^$').replace(' ', '_')}")
         shot(f"e2e_{res.key}_ai_settings")
-        if not res.check(opened, "Engram's Settings > AI and reading opened"):
+        if not res.check(opened, "Engram's setting Use Atom's AI found"):
             return
         if switch_checked("Use Atom's AI") is not True:
             engram_tap(r"^Use Atom.s AI$")
