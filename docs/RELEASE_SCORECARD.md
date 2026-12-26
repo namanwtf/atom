@@ -1,3 +1,39 @@
+# ATOM 4.0.42 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.42 brings
+
+- **Teach your voice right away.** Turning on "Hey ATOM" in Settings > Speech opens "Teach ATOM your voice" once,
+  when no voice is taught yet.
+- **The browser answers instead of re-reading.** When the agent browser is asked for the same whole page a second
+  time (another read mode, or after opening already showed all of it), ATOM gives the model a short note that the page
+  has nothing more and to answer from it, not the same text again. On 25 Dec, test b failed twice with the model
+  re-reading example.com until its 600 s limit.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | f36f18b (teach on enable), 25 Dec 22:53 to 23:02 UTC | passed |
+| Build, unit tests and repo rules (CI) | e7d510a (browser note), 26 Dec 00:53 to 01:03 UTC | passed |
+| Build, unit tests and repo rules (CI) | 364c0a1 (phone test zh only), 26 Dec 03:44 to 03:55 UTC | passed |
+| Voice and wake tests | f36f18b, 25 Dec | q passed in 3 s, yv in 187 s, zu in 97 s |
+| Browser tests | e7d510a, 26 Dec 01:04 to 01:16 UTC | b passed in 106 s, o in 42 s |
+| Full phone tests | e7d510a, 26 Dec 01:17 to 03:19 UTC | 63 passed, 1 skipped (a, the Linux terminal, as in every run); zh failed |
+| Rerun of zh | e7d510a, 26 Dec 03:18 to 03:43 UTC | failed again, for the same slow-machine reason |
+| zh with the fixed test | 364c0a1, 26 Dec 03:44 to 04:07 UTC | passed in 733 s |
+
+- **zh** (a message typed while a task runs is queued) checks the message box during a first task of four 60 s waits.
+  On both slow test phones (the model read 6 to 7 tokens a second, usual 20) the typed keys were dropped and typed
+  again, once for 10 minutes, so the first task had already ended and Send rightly read "Send". The test now makes the
+  first task wait up to 8 times 60 s on a slow machine and says when it ended first; with that it passed. The app
+  itself is unchanged by this fix.
+- In the full run, b (the browser test that failed twice on 25 Dec) passed in 553 s and o in 100 s.
+
+Result: ready
+
 # ATOM 4.0.41 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
