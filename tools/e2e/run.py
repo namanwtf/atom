@@ -4000,6 +4000,37 @@ def s_shared_routine(res):
     res.check(app_alive(), "app alive")
 
 
+def s_hindi(res):
+    """hn. ATOM in Hindi, no model: with the app's language set to Hindi (as Android's per-app language page does),
+    Settings shows Hindi words in Devanagari, the language list offers Hindi, nothing crashes, and setting it back
+    brings English back."""
+    deva = re.compile("[\u0900-\u097F]")
+    try:
+        out = sh(f"cmd locale set-app-locales {PKG} --locales hi")
+        res.notes.append("set: " + out.strip()[:80])
+        time.sleep(2)
+        res.check("hi" in sh(f"cmd locale get-app-locales {PKG}"), "Android has Hindi for ATOM")
+        launch("settings-advanced", wait=5)
+        shown = on_screen()
+        shot(f"e2e_{res.key}_advanced")
+        hindi = [s for s in shown if deva.search(s)]
+        res.notes.append("hindi: " + " | ".join(hindi[:6])[:300])
+        res.check(len(hindi) >= 5, f"Settings > Advanced is in Hindi ({len(hindi)} of {len(shown)} lines)")
+        res.check(app_alive(), "app alive in Hindi")
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(2)
+        shot(f"e2e_{res.key}_settings")
+        res.check(sum(1 for s in on_screen() if deva.search(s)) >= 3, "the main Settings page is in Hindi too")
+    finally:
+        sh(f'cmd locale set-app-locales {PKG} --locales ""')
+        time.sleep(2)
+    launch("settings-advanced", wait=5)
+    back = on_screen()
+    res.check(not any(deva.search(s) for s in back), "setting it back brings English back")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -4472,6 +4503,7 @@ SCENARIOS = [
     ("r2", "Learned steps replayed: the same request runs the steps that worked, without the model for each", s_learned_replay, True),
     ("r3", "Muscle memory: a request of the same shape runs the learned steps with the new word filled in", s_learned_blank, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
+    ("hn", "ATOM in Hindi: Settings in Devanagari, back to English after", s_hindi, True),
     ("rs", "Shared steps: share a routine, add one after seeing every step, refuse odd steps", s_shared_routine, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
@@ -4666,7 +4698,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
 }
 SHARD_DEFAULT_SECONDS = 300
 
