@@ -18,6 +18,7 @@ Usage: python3 tools/e2e/run.py [scenario ...]     (default: all; E2E_ONLY="a,c"
 
 import json
 import os
+import math
 import re
 import shlex
 import subprocess
@@ -2794,8 +2795,11 @@ def s_queue_message(res):
     # A first turn that mostly waits (no streaming), so the keys typed meanwhile are not dropped on the slow emulator.
     # Typing the second message steadily takes up to about 3 minutes there, so the first turn waits longer than that.
     # Spelled out tool by tool: a small model asked to "wait" loosely has gone on to tap around the phone instead.
-    send_prompt("Call the wait tool with seconds 60. Then call it again with seconds 60. Then again with seconds 60. "
-                "Then again with seconds 60. Use no other tool. Then reply with just the word DONE.")
+    # On a slow machine the keys are dropped and typed again, which took 10 minutes once: there the first turn waits
+    # up to twice as long (the wait tool takes at most 60 s at a time).
+    waits = min(8, max(4, math.ceil(4 * PACE.factor)))
+    send_prompt("Call the wait tool with seconds 60. " + "Then call it again with seconds 60. " * (waits - 1) +
+                "Use no other tool. Then reply with just the word DONE.")
     run = w.wait(120, res.key, until=lambda r: r["active"])
     if not res.check(run is not None, "first run started"):
         return
@@ -2832,6 +2836,10 @@ def s_queue_message(res):
     shot(f"e2e_{res.key}_typed")
     res.check(bool(seen) and seen[-1] is not None and text in seen[-1], f"the whole text reached the composer while the task runs ({seen[-1]!r})")
     q = find("^Queue message$")
+    if q is None:
+        first = next((r for r in state().get("runs", []) if r["runId"] == first_id), None)
+        if first is None or not first["active"]:
+            log(f"  the first task ({waits} waits) ended before the typing finished: the typing, not the queue, was slow")
     if not res.check(q is not None, "Send reads Queue message while it works"):
         return
     tap_bounds(q)

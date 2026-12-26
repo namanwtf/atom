@@ -170,13 +170,21 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.41, the current release**
+**4.0.42, the current release**
+
+- **Teach your voice right away:** turning on "Hey ATOM" in Settings opens "Teach ATOM your voice" once, if ATOM does not know your voice yet, so it wakes for you from the start.
+- **Answers from a web page, not loops:** when ATOM's browser reads the same page a second time, it is told the page has nothing more and answers you from what it read, instead of reading it again and again on a slow phone.
+
+<details>
+<summary><b>Earlier: 4.0.41</b></summary>
 
 - **Hey ATOM learns your voice:** in Settings > Speech, tap "Teach ATOM your voice" and say "Hey ATOM" 4 times. ATOM then wakes for you even if it rarely heard you before, in a quiet or a noisy room. It keeps only what it needs to recognise you, locked on your phone, and "Forget" removes it.
 - **Fewer wakes from videos:** while a video or music plays out loud, "Hey ATOM" needs to hear you much more clearly, and once it knows your voice, it listens only for you then.
 - **You can see what you type:** typing in the Hey ATOM panel moves it above the keyboard, so the field stays in sight.
 - **Reminders stay reminders:** "remind me at 9 to …" is always saved as a reminder at that time, even when the AI writes it another way.
 - **The number you give is the number texted:** if the AI makes up a contact, ATOM texts the one number you gave, with your message, and waits longer for Messages on a slow phone.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.40</b></summary>

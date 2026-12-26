@@ -142,6 +142,7 @@ internal object BrowserTools {
             val base = s.url()
             val doc = withContext(Dispatchers.Default) { Readable.extract(html, base) }
             val summary = Paging.page(doc.text, 0, 1500)
+            if (!summary.hasMore) s.seen.mark(base, doc.text)
             return ToolResult.ok(
                 header(s) + "\n\n" + summary.text.ifBlank { "(No readable text yet.)" } +
                     (if (summary.hasMore) "\n…\n[browser_extract for the full text; browser_find for buttons, links and fields.]" else ""),
@@ -177,6 +178,10 @@ internal object BrowserTools {
                 }
             }
             val p = Paging.page(text, offset, limit)
+            // The whole page again, word for word: a short note instead of the same text (see SeenPages).
+            if (offset == 0 && !p.hasMore && args.optString("mode") != "links" && s.seen.mark(s.url(), text)) {
+                return ToolResult.ok(header(s) + "\n\n" + SeenPages.NOTE)
+            }
             return ToolResult.ok(header(s) + "\n\n" + p.text.ifBlank { "(Nothing found.)" } + p.footer())
         }
     }
