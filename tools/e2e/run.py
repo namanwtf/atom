@@ -4288,6 +4288,146 @@ def s_engram_link(res):
     adb("uninstall", ENGRAM_PKG, timeout=120)
 
 
+ENGRAM_MAIN = f"{ENGRAM_PKG}/.MainActivity"
+ENGRAM_SHARE = f"{ENGRAM_PKG}/.capture.ShareActivity"
+ENGRAM_WORDS = "ENGRAM ASKS 8642"
+
+
+def engram_tap(pattern, wait=2, scrolls=3):
+    """Taps Engram's control with this text (its screens have no ids), scrolling down to find it."""
+    for i in range(scrolls + 1):
+        if tap(pattern, wait=wait):
+            return True
+        if i < scrolls:
+            sh("input swipe 540 1700 540 700 300")
+            time.sleep(1)
+    return False
+
+
+def engram_read_rows():
+    return [r for r in cosmos_log() if r.get("task") == "read_text"]
+
+
+def s_engram_reads(res):
+    """er. Engram asks ATOM to read a picture, on one phone with Engram's published app: ATOM's reader is switched on,
+    Engram is set up with no lock and "Use Atom's AI" on, a picture with words is shared into Engram, the person allows
+    Engram in ATOM, and "Read text now" in Engram has ATOM fetch that one picture with Engram's one-time link, read it on
+    the phone and answer: ATOM's log shows the read (ok, its size, never the text) and Engram shows the words."""
+    apk = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "engram.apk")
+    if not os.path.exists(apk):
+        res.skip("Engram's app could not be downloaded for this run")
+        return
+    # ATOM's reader first: the files come from the internet (see real_clock()).
+    real_clock()
+    try:
+        call("picture_text_on")
+        st, started = "", time.time()
+        for _ in range(PACE.scale(60)):
+            st = call("picture_text_state")
+            if st in ("Ready", "NeedsPack") or st.startswith("Failed"):
+                break
+            time.sleep(5)
+    finally:
+        freeze_clock()
+    if not res.check(st == "Ready", f"ATOM's reader is on and ready ({st}, {int(time.time() - started)} s)"):
+        return
+    call("cosmos_self", json.dumps({"op": "clear"}))
+
+    if sh(f"pm path {ENGRAM_PKG}").strip():
+        adb("uninstall", ENGRAM_PKG, timeout=120)
+    adb("install", "-r", "-g", apk, timeout=180)
+    if not res.check(bool(sh(f"pm path {ENGRAM_PKG}").strip()), "Engram is installed"):
+        return
+    version = re.search(r"versionName=(\S+)", sh(f"dumpsys package {ENGRAM_PKG}"))
+    res.notes.append(f"Engram {version.group(1) if version else '?'}")
+    try:
+        # First run: one Start, no lock on a test phone.
+        sh(f"am start -W -n {ENGRAM_MAIN}")
+        time.sleep(4)
+        shot(f"e2e_{res.key}_first_run")
+        if not res.check(engram_tap(r"^Start$", wait=4, scrolls=1), "Engram's first screen: Start"):
+            return
+        for _ in range(2):  # Android's photo permission, if it still asks
+            if not (tap(r"^Allow( all)?$", wait=2) or tap(r"^While using the app$", wait=2)):
+                break
+        shot(f"e2e_{res.key}_started")
+
+        # "Use Atom's AI" in Settings > AI and reading.
+        opened = engram_tap(r"^Settings$", scrolls=0)
+        opened = engram_tap(r"^AI and reading$") if opened else False
+        shot(f"e2e_{res.key}_ai_settings")
+        if not res.check(opened, "Engram's Settings > AI and reading opened"):
+            return
+        if switch_checked("Use Atom's AI") is not True:
+            engram_tap(r"^Use Atom.s AI$")
+        res.check(switch_checked("Use Atom's AI") is True, "Use Atom's AI is on in Engram")
+
+        # A picture with words, shared into Engram (saved without a screen).
+        uri = call("engram_picture", ENGRAM_WORDS)
+        res.notes.append(f"picture: {uri}")
+        if not res.check(uri.startswith("content://"), f"a picture to share ({uri[:80]})"):
+            return
+        sh(f"am start -W -n {ENGRAM_SHARE} -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM {uri}")
+        time.sleep(4)
+
+        def open_note():
+            sh(f"am start -W -n {ENGRAM_MAIN}")
+            time.sleep(3)
+            for _ in range(3):
+                sh("input keyevent KEYCODE_BACK")
+                time.sleep(1)
+                if find(r"^Settings$"):
+                    break
+            sh(f"am start -W -n {ENGRAM_MAIN}")
+            time.sleep(3)
+            shot(f"e2e_{res.key}_list")
+            return engram_tap(r"atom_e2e_|^Picture$|^Image$|^Photo$|^Screenshot$", wait=3, scrolls=1)
+
+        def read_now():
+            if not engram_tap(r"^Read text now$|^Read again$", wait=2):
+                return False
+            end = time.time() + PACE.scale(120)
+            while time.time() < end and not find(r"8642"):
+                time.sleep(3)
+            return True
+
+        if not res.check(open_note(), "the shared picture's note opened in Engram"):
+            shot(f"e2e_{res.key}_no_note")
+            return
+        shot(f"e2e_{res.key}_note")
+        t0 = time.time()
+        if not res.check(read_now(), "Read text now tapped in Engram"):
+            return
+        rows = engram_read_rows()
+        res.notes.append(f"first read: {time.time() - t0:.0f} s, ATOM log {json.dumps(rows)[:300]}")
+        shot(f"e2e_{res.key}_first_read")
+        if not rows:
+            # Engram is not allowed in ATOM yet: it asked, and the person allows it in ATOM, once.
+            pending = cosmos_log()
+            res.notes.append(f"ATOM log before allowing: {json.dumps(pending)[:300]}")
+            link_dialog("atom.app.action.ALLOW_AI_FOR_APP")
+            shot(f"e2e_{res.key}_allow")
+            res.check(find(r"Engram") is not None and tap(r"^Allow$", wait=2), "ATOM asks about Engram once, and Allow is tapped")
+            if not res.check(open_note(), "back on the note in Engram"):
+                return
+            t0 = time.time()
+            res.check(read_now(), "Read again tapped in Engram")
+            rows = engram_read_rows()
+            res.notes.append(f"read after allowing: {time.time() - t0:.0f} s, ATOM log {json.dumps(rows)[:300]}")
+        shot(f"e2e_{res.key}_read")
+        newest = rows[0] if rows else {}
+        res.check(newest.get("pkg") == ENGRAM_PKG and newest.get("result") == "ok",
+                  f"ATOM read the picture for Engram ({json.dumps(newest)[:200]})")
+        res.check((newest.get("bytes") or 0) > 1000, f"ATOM fetched the picture itself from Engram ({newest.get('bytes')} bytes)")
+        res.check(newest.get("where") in (None, "on_device") and newest.get("model") != "cloud",
+                  f"read on the phone ({newest.get('model')})")
+        res.check(all("8642" not in json.dumps(r) and "ENGRAM ASKS" not in json.dumps(r) for r in cosmos_log()),
+                  "ATOM's log keeps no text of the picture")
+        res.check(find(r"8642") is not None, "Engram shows the words ATOM read")
+    finally:
+        adb("uninstall", ENGRAM_PKG, timeout=120)
+
+
 def bubble_visible():
     """Whether the bubble's window is on screen: None without the window, else True or False. A hidden bubble keeps its
     window with its view set invisible, so the window's view visibility is read, not just its frame."""
@@ -4404,6 +4544,7 @@ SCENARIOS = [
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
     ("st", "No AI chosen yet: the home chat offers On this phone and Online AI, and Online AI says what to do", s_start_here, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
+    ("er", "Engram asks ATOM to read a picture: fetched once from Engram, read on the phone, words back in Engram", s_engram_reads, True),
     ("en", "Engram's birthday nudge: a short wish prepared, sent exactly as shown on one tap, the same task on a second tap", s_engram_birthday, True),
     ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
@@ -4593,7 +4734,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "zz": 300, "ck": 120, "eg": 40, "er": 240, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
 }
 SHARD_DEFAULT_SECONDS = 300
 

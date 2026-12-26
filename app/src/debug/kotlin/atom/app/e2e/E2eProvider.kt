@@ -420,6 +420,33 @@ class E2eProvider : ContentProvider() {
             }
             // Reading text in pictures: "picture_text_on" switches it on (downloads the models), "picture_text_state"
             // prints the state, "picture_text" --arg WORDS draws WORDS as a picture and reads it back on the phone.
+            // A picture for Engram to keep, for the test where Engram asks ATOM to read it: --arg WORDS draws WORDS on a
+            // picture, saves it in the phone's Pictures (owned by ATOM, so no storage permission is needed), lets
+            // Engram read that one picture and prints its content URI, which the test shares to Engram with `am start`.
+            "engram_picture" -> {
+                val words = arg?.takeIf { it.isNotBlank() } ?: "ENGRAM ASKS 8642"
+                val bitmap = android.graphics.Bitmap.createBitmap(1080, 1600, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bitmap)
+                canvas.drawColor(android.graphics.Color.WHITE)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.BLACK
+                    textSize = 80f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+                canvas.drawText(words, 120f, 800f, paint)
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "atom_e2e_${System.currentTimeMillis()}.png")
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AtomE2E")
+                }
+                val resolver = ctx.contentResolver
+                val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: error("the picture could not be saved")
+                resolver.openOutputStream(uri)!!.use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+                ctx.grantUriPermission(atom.app.link.EngramMemory.PACKAGE, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                uri.toString()
+            }
             "picture_text_on" -> {
                 atom.app.ondevice.TextReading.enable()
                 "picture text enabling"
