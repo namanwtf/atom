@@ -36,7 +36,8 @@ and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keep
 - `ai.generate`: text in, text out with the model the person picked in ATOM. Tasks: `answer`, `summarize`,
   `draft_reply`, `extract`. The caller's data is quoted material, never instructions; no tool runs and nothing is
   kept. `privacy` is `on_device_only` (the default) or `allow_cloud`.
-- `ai.read_text` (Engram's proposal D360; the apps of the suite only): reads the text in a picture the caller holds,
+- `ai.read_text` (Engram's proposal D360, specified in Engram's `spec/cosmos-link-v1-ai.md` §2.5 as of Engram commit
+  76392af; the apps of the suite only): reads the text in a picture the caller holds,
   on this phone only. Arguments: `input` (the caller's one-time URI for the file, such as `engram://file/<id>?once=<token>`),
   `mime` (`image/png`, `image/jpeg` or `image/webp`), `languages` (hints), `privacy` (must be `on_device_only`) and
   `deadline_ms` (at most 60 000). ATOM binds the caller's own Link service, found in the caller's package and checked
@@ -46,7 +47,10 @@ and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keep
   `und`), `model` and `where: on_device`, with `truncated: true` if lines were dropped to stay under the message limit.
   Nothing of the file or its text is kept; the log has the size in bytes, never the URI, the token or the text. It is
   offered (in `tools/list`, and in `ai.info` as `can: read_text` with `image` in `accepts`) only while "Read text in
-  pictures" is on and ready in ATOM. `ai.info` lists `can` at the top level and on each model.
+  pictures" is on and ready in ATOM. `ai.info` lists `can` at the top level and on each model. Once Engram is
+  connected, ATOM's "Make ATOM do more" screen shows "Read text in Engram's pictures" under it: one Turn on that gets
+  the reading files and, if missing, the on-device AI pack. So when reading is not offered, Engram only needs to point
+  the user to that line.
 - `ai.transcribe` is not offered: ATOM has no offline speech-to-text for files yet.
 
 ## Worker calls
