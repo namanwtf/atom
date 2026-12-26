@@ -1,3 +1,41 @@
+# ATOM 4.0.43 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.43 brings
+
+- **A clear first step for online AI.** On a phone where no AI is set up yet, the home card "First, choose how ATOM
+  thinks" has two buttons. "On this phone" (unchanged) gets the free on-phone AI in one tap. "Online AI" used to open
+  the built-in default's key page (Base URL, endpoint mode, custom headers), which nobody had chosen. It now opens the
+  list of AI services, which starts with one plain line: pick the AI you use, like ChatGPT or Gemini, then sign in or
+  paste its key. The line goes away once an AI is set up.
+- New phone test **st** covers this: no AI chosen, the card's two buttons, Online AI opening the list with the line,
+  and the line gone once an AI is chosen again.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | daef52e (Online AI opens the list), 26 Dec 05:51 to 06:01 UTC | passed |
+| Build, unit tests and repo rules (CI) | ca7b7f3 (line on the keyless default), 26 Dec 06:10 to 06:19 UTC | passed |
+| Build, unit tests and repo rules (CI) | bc08c25 (release branch, phone test fixes only), 26 Dec 08:35 to 08:42 UTC | passed |
+| New test st | ca7b7f3, 26 Dec 06:10 to 06:27 UTC | passed in 39 s |
+| Full phone tests | ca7b7f3, 26 Dec 06:28 to 08:04 UTC | 65 passed, 1 skipped (a, the Linux terminal, as in every run); st, s and zb failed |
+| Rerun of st, s and zb | c8a18be, 26 Dec 08:05 to 08:34 UTC | st passed in 40 s, zb in 375 s; s failed the same single check |
+| s with the fixed test | bc08c25, 26 Dec 08:35 to 08:49 UTC | passed in 202 s |
+
+- **st** failed in the full run because the test before it left ATOM on the Today page, which a plain launch
+  resumes. The test now starts ATOM cold; it passed.
+- **zb** (five typed turns in one chat): the third answer failed while the test model wrote 1.5 tokens a second. It
+  passed on the rerun. 4.0.43 does not change chat answers.
+- **s** (Hey ATOM): every real step passed both times, including the follow-up running in the same conversation. Only
+  the check that the follow-up field opened failed, because it waited 4 s on a slow machine. It now waits up to 10 s,
+  longer on a slow machine; it passed. The app is unchanged by this fix.
+- In the 4.0.42 pull request's own phone run, zi and r3 failed once on a slow machine. Both passed in this full run.
+
+Result: ready
+
 # ATOM 4.0.42 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

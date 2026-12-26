@@ -170,10 +170,17 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.42, the current release**
+**4.0.43, the current release**
+
+- **A clear first step for online AI:** on a new phone, the "First, choose how ATOM thinks" card's "Online AI" button now opens the list of AI services, with one plain line on what to do: pick the AI you use, like ChatGPT or Gemini, then sign in or paste its key. "On this phone" still gets the free AI in one tap.
+
+<details>
+<summary><b>Earlier: 4.0.42</b></summary>
 
 - **Teach your voice right away:** turning on "Hey ATOM" in Settings opens "Teach ATOM your voice" once, if ATOM does not know your voice yet, so it wakes for you from the start.
 - **Answers from a web page, not loops:** when ATOM's browser reads the same page a second time, it is told the page has nothing more and answers you from what it read, instead of reading it again and again on a slow phone.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.41</b></summary>
