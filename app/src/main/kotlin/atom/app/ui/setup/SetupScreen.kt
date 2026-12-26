@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,6 +103,9 @@ fun SetupScreen(
     var accessibilityEnabled by remember { mutableStateOf(Accessibility.isEnabled(context)) }
     var notificationsGranted by remember { mutableStateOf(notificationsGranted(context)) }
     var checkingShell by remember { mutableStateOf(false) }
+    // A first start shows only what ATOM needs to do anything (how it thinks, tapping in other apps, Engram when it is
+    // on the phone); the rest waits behind one row, and is all in Settings too. From Settings, everything shows.
+    var showMore by rememberSaveable { mutableStateOf(!firstRun) }
 
     // Settings screens are outside the app; refresh what we show when the user comes back.
     LifecycleResumeEffect(Unit) {
@@ -210,6 +214,16 @@ fun SetupScreen(
         }
 
         item(key = "engram") { EngramGroup() }
+
+        if (!showMore) {
+            item(key = "more") {
+                CapabilityGroup(icon = AtomIcons.Bolt, title = stringResource(R.string.setup_more_title)) {
+                    Body(stringResource(R.string.setup_more_text))
+                    Actions { CompactButton(stringResource(R.string.setup_more_show), primary = false, onClick = { showMore = true }) }
+                }
+            }
+            return@LargeTitleScreen
+        }
 
         item(key = "voice") { VoiceGroup() }
 

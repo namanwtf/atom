@@ -194,6 +194,9 @@
     <string name="setup_model_title">How ATOM thinks</string>
     <string name="setup_model_text">Use a free AI that runs on this phone, or sign in or add a key for an online AI.</string>
     <string name="setup_continue">Continue</string>
+    <string name="setup_more_title">More, whenever you like</string>
+    <string name="setup_more_text">Voice and “Hey ATOM”, working without internet, notifications, battery and expert options. They are all in Settings too, so you can skip them now.</string>
+    <string name="setup_more_show">Show them</string>
     <string name="setup_offline_title">Works without internet + “Hey ATOM”</string>
     <string name="setup_offline_text">Run models offline and answer “Hey ATOM”. A one-time download of about %1$s; the app itself stays small.</string>
     <string name="setup_offline_text_nosize">Run models offline and answer “Hey ATOM”. A one-time download; the app itself stays small.</string>
