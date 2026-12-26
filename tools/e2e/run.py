@@ -1526,8 +1526,10 @@ def s_hey_atom_type(res):
     if not res.check(ok, f"the result shows ({hs.get('stage')}; seen {sorted(x for x in seen if x)})"):
         return
     hey_overlay("type")
-    ok, hs = wait_hey(r"^typing$", timeout=4, gap=0.5)
-    res.check(ok and hs.get("continueIn") == first, f"the bar on the result asks a follow-up in the same conversation ({hs.get('continueIn')})")
+    # The keyboard comes up first; on a slow emulator the field can take longer than 4 s to report typing.
+    ok, hs = wait_hey(r"^typing$", timeout=round(10 * PACE.factor), gap=0.5)
+    res.check(ok and hs.get("continueIn") == first,
+              f"the bar on the result asks a follow-up in the same conversation ({hs.get('stage')}, {hs.get('continueIn')})")
     shot(f"e2e_{res.key}_followup")
     known = run_ids()
     freeze_clock()
