@@ -122,6 +122,8 @@ class BrowserSession internal constructor(val key: String, context: Context, pri
 
     internal var navigations = 0
     internal var lastError: String? = null
+    /** Whole-page texts already given to the model (see [SeenPages]). */
+    internal val seen = SeenPages()
     internal val notices = ArrayList<String>()
     private var consoleErrors = 0
     private var waiter: CompletableDeferred<Unit>? = null
