@@ -249,10 +249,9 @@ class CosmosAiTest {
     @Test
     fun readTextIsOfferedOnlyWhileTheReaderIsReady() = runTest {
         val listCall = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"v":1}}"""
-        val names = { r: CosmosAi.Reader? ->
+        suspend fun names(r: CosmosAi.Reader?) =
             obj(CosmosAi.handle(listCall, Fake(), "v", allowed = {}, reader = r))["result"]!!.jsonObject["tools"]!!.jsonArray
                 .map { it.jsonObject["name"]!!.jsonPrimitive.content }
-        }
         assertTrue("ai.read_text" in names(FakeReader()))
         assertFalse("ai.read_text" in names(FakeReader(ready = null)))
         assertFalse("ai.read_text" in names(null))
