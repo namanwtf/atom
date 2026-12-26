@@ -28,6 +28,16 @@
     <string name="adv_learned_item">In %1$s: %2$s</string>
     <string name="adv_learned_missed">%1$s · Did not work last time; forgotten if it fails again</string>
     <string name="adv_learned_remove">Forget these steps</string>
+    <string name="adv_learned_share">Share these steps</string>
+    <string name="adv_learned_shared">Shared with you · %1$s</string>
+    <string name="adv_learned_add">Add a shared routine</string>
+    <string name="adv_learned_add_sub">Copy the message someone sent you, then tap here. You can also share that message to ATOM.</string>
+    <string name="routine_share_intro">Steps for ATOM: %1$s (in %2$s). To use them, share this message to ATOM, or copy it and tap Settings > Advanced > Add a shared routine.</string>
+    <string name="routine_share_unreadable">This is not a routine ATOM can add. Copy the whole message, including the last line.</string>
+    <string name="routine_add_title">Add these steps?</string>
+    <string name="routine_add_body">For: %1$s\nIn: %2$s\n\n%3$s\n\nATOM uses them only as a guide: it reads the screen and checks each step, and it still stops before paying, posting or deleting.</string>
+    <string name="routine_add">Add</string>
+    <string name="routine_added">Steps added</string>
     <string name="adv_learned_none">None saved yet. After a phone task ATOM checked and found done, it keeps the steps on this phone to repeat them faster next time.</string>
     <plurals name="adv_learned_count">
         <item quantity="one">%d saved on this phone, from tasks ATOM checked and found done. Clearing makes ATOM find its way again.</item>

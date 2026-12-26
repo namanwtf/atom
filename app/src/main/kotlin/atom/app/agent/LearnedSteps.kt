@@ -51,10 +51,15 @@ internal object LearnedSteps {
          * that works saves fresh, whole steps in its place ([add]).
          */
         val partial: Boolean = false,
+        /**
+         * Added from a routine someone shared (RoutineShare). Like a partial copy, it only guides the model, which
+         * checks each step on the screen; it is never run on its own.
+         */
+        val shared: Boolean = false,
     )
 
-    /** Whether [r]'s steps may run again without the model checking each one first: not for a partial copy. */
-    fun replayable(r: Routine): Boolean = !r.partial
+    /** Whether [r]'s steps may run again without the model checking each one first: not for a partial or shared copy. */
+    fun replayable(r: Routine): Boolean = !r.partial && !r.shared
 
     /** The routine a run that did [request] with [calls] teaches, or null when it did nothing on the phone worth keeping. */
     fun learn(request: String, calls: List<Call>, now: Long): Routine? {
@@ -186,9 +191,13 @@ internal object LearnedSteps {
     }
 
     /** The hint the model gets with the request. */
-    fun hint(r: Routine): String =
+    fun hint(r: Routine): String = if (r.shared) {
+        "[Steps someone shared for a request like this: " + r.steps.joinToString("; ") +
+            ". Use them only as a guide and only where they fit what the user asked: read the screen and check each step.]"
+    } else {
         "[Steps that worked for a similar request before: " + r.steps.joinToString("; ") +
             ". Use them as a guide: read the screen and check each step, the app may look different now.]"
+    }
 
     /** [messages] with [hint] added to the latest user message as the model sees it (the stored message is unchanged). */
     fun withHint(messages: List<ChatMessage>, hint: String?): List<ChatMessage> {
@@ -261,6 +270,14 @@ internal object LearnedSteps {
         synchronized(lock) {
             val f = file(context)
             save(f, without(load(f), r))
+        }
+    }
+
+    /** Adds a routine someone shared ([RoutineShare.decode]), in place of one added before for the same request. */
+    fun install(context: android.content.Context, r: Routine) {
+        synchronized(lock) {
+            val f = file(context)
+            save(f, add(load(f), r))
         }
     }
 
