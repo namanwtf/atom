@@ -304,6 +304,42 @@ private fun EngramGroup() {
     ) {
         Body(stringResource(ui.text))
         ui.button?.let { label -> Actions { CompactButton(stringResource(label), onClick = ui.onButton) } }
+        if (card == atom.app.link.EngramConnect.Card.Done) EngramReadingLine()
+    }
+}
+
+/** Under a connected Engram: one tap gets ATOM ready to read the text in Engram's pictures, on the phone. */
+@Composable
+private fun EngramReadingLine() {
+    val graph = LocalContext.current.graph
+    val reading by atom.app.ondevice.TextReading.state.collectAsStateWithLifecycle()
+    val pack by OnDevicePack.state.collectAsStateWithLifecycle()
+    val packReady by OnDevicePack.ready.collectAsStateWithLifecycle()
+    val offer by OnDevicePack.offer.collectAsStateWithLifecycle()
+    LaunchedEffect(packReady) { if (!packReady) OnDevicePack.refreshOffer() }
+    val view = atom.app.link.EngramReading.view(
+        reading, pack, packReady, atom.app.ondevice.TextReading.sizeBytes, (offer as? PackOffer.Available)?.bytes,
+    )
+    Text(
+        stringResource(R.string.engram_reading_title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
+    )
+    Body(
+        when (view) {
+            is atom.app.link.EngramReading.View.Offer ->
+                view.mb?.let { stringResource(R.string.engram_reading_offer, it) } ?: stringResource(R.string.engram_reading_offer_unsized)
+            is atom.app.link.EngramReading.View.Getting -> stringResource(R.string.engram_reading_getting, view.percent)
+            atom.app.link.EngramReading.View.Ready -> stringResource(R.string.engram_reading_ready)
+            is atom.app.link.EngramReading.View.Failed -> view.reason
+        },
+    )
+    view.button?.let { button ->
+        val label = when (button) {
+            atom.app.link.EngramReading.Button.TurnOn -> R.string.engram_reading_turn_on
+            atom.app.link.EngramReading.Button.TryAgain -> R.string.pack_retry
+        }
+        Actions { CompactButton(stringResource(label), onClick = { atom.app.link.EngramReading.turnOn(graph.appScope) }) }
     }
 }
 

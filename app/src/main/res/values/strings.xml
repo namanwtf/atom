@@ -359,4 +359,10 @@
     <string name="engram_problem_not_allowed">Engram was not allowed yet. Tap Connect to ask again.</string>
     <string name="engram_problem_no_answer">Engram did not answer. Try again in a moment.</string>
     <string name="engram_open">Open Engram</string>
+    <string name="engram_reading_title">Read text in Engram\'s pictures</string>
+    <string name="engram_reading_offer">Engram can ask ATOM to read the text in your screenshots and photos. They are read on your phone, never online. Downloads about %1$d MB once.</string>
+    <string name="engram_reading_offer_unsized">Engram can ask ATOM to read the text in your screenshots and photos. They are read on your phone, never online. Downloads what it needs once.</string>
+    <string name="engram_reading_getting">Getting it ready… %1$d%%</string>
+    <string name="engram_reading_ready">On. Engram\'s pictures are read on your phone; nothing is sent anywhere for it.</string>
+    <string name="engram_reading_turn_on">Turn on</string>
 </resources>
