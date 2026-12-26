@@ -493,8 +493,9 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             icon = Icons.Rounded.Notifications,
         )
         SettingsRows.LANGUAGE -> {
-            // Only languages that ship: "Follow system" plus any translation in AppLanguage.available.
-            val tags = listOf<String?>(null) + AppLanguage.available
+            // Only languages that ship: "Follow system" plus each one in AppLanguage.available. Before Android 13
+            // an app cannot pick its own language, so ATOM follows the phone's.
+            val tags = listOf<String?>(null) + if (AppLanguage.perAppSupported) AppLanguage.available else emptyList()
             var current by rememberSaveable { mutableStateOf(AppLanguage.current(context)?.takeIf { it in AppLanguage.available }) }
             DropdownRow(
                 title = stringResource(R.string.set_language),

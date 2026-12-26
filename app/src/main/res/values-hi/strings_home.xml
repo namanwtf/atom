@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_not_set">सेट नहीं</string>
+    <string name="home_model_needs_key">%1$s · key जोड़ें</string>
+    <string name="home_model_key_unreadable">%1$s · key फिर डालें</string>
+    <string name="home_model_needs_pack">%1$s · फ़ोन वाला AI चाहिए</string>
+    <string name="home_choose_model">मॉडल चुनें</string>
+    <string name="home_choose_ai">AI चुनें</string>
+    <string name="home_add_key_cd">%1$s के लिए API key जोड़ें</string>
+    <string name="home_open_character">कैरेक्टर खोलें</string>
+    <string name="home_sign_in_capsule">%1$s में साइन इन करें</string>
+    <string name="home_sign_in_needed">यह मॉडल इस्तेमाल करने के लिए मॉडल में जाकर %1$s में साइन इन करें</string>
+    <string name="home_close_drawer">बातचीत बंद करें</string>
+    <string name="chat_search_suggestions">सुझाव खोजें</string>
+    <string name="menu_auto_read_on">अपने आप पढ़कर सुनाना चालू करें</string>
+    <string name="menu_auto_read_off">अपने आप पढ़कर सुनाना बंद करें</string>
+
+    <string name="home_suggest_open">%1$s खोलें</string>
+    <string name="home_suggest_open_prompt">%1$s खोलो</string>
+    <string name="home_suggest_catch_up">%1$s में क्या नया है</string>
+    <string name="home_suggest_catch_up_prompt">%1$s खोलो और बताओ वहां क्या नया है</string>
+    <string name="home_suggest_continue">जारी रखें: %1$s</string>
+    <string name="home_suggest_continue_prompt">मेरी पिछली चैट \"%1$s\" वहीं से आगे बढ़ाते हैं। अगला अच्छा कदम क्या होगा?</string>
+    <string name="home_suggest_morning">सुबह की खबर</string>
+    <string name="home_suggest_morning_prompt">सुबह की छोटी सी जानकारी दो: आज का कैलेंडर और छूटे हुए नोटिफ़िकेशन</string>
+    <string name="home_suggest_evening">कल एक नज़र में</string>
+    <string name="home_suggest_evening_prompt">कल का मेरा कैलेंडर देखो और छोटे में बताओ</string>
+    <string name="home_suggest_storage">कितनी जगह बची है?</string>
+    <string name="home_suggest_storage_prompt">इस फ़ोन में कितनी स्टोरेज खाली है, और सबसे ज़्यादा जगह किसने ली है?</string>
+    <string name="home_usage_hint">ATOM को देखने दें कि आप कौन से ऐप्स सबसे ज़्यादा चलाते हैं, ताकि वह उन्हें यहां सुझा सके।</string>
+    <string name="home_usage_enable">अनुमति दें</string>
+
+    <string name="home_try_examples">कुछ भी लिखें या बोलें, जैसे “सुबह 7 बजे का अलार्म लगाओ”, “मम्मी को कॉल करो” या “आज मौसम कैसा है?”</string>
+    <string name="home_brain_title">पहले, चुनें कि ATOM कैसे सोचे</string>
+    <string name="home_brain_text">इसी फ़ोन पर: मुफ़्त और प्राइवेट, बिना इंटरनेट चलता है, एक बार डाउनलोड करना होता है। ऑनलाइन AI: तेज़ और ज़्यादा समझदार; साइन इन करें या key जोड़ें।</string>
+    <string name="home_brain_on_device">इसी फ़ोन पर</string>
+    <string name="home_brain_online">ऑनलाइन AI</string>
+    <string name="home_quick_working">इस फ़ोन पर ATOM तैयार हो रहा है… %1$d%%</string>
+    <string name="home_quick_wifi">इस फ़ोन पर ATOM तैयार करने के लिए Wi-Fi का इंतज़ार है।</string>
+    <string name="home_quick_mobile">इसके लिए %1$s चाहिए। आप मोबाइल डेटा पर हैं। अभी इस्तेमाल करें, या Wi-Fi का इंतज़ार करें?</string>
+    <string name="home_quick_use_mobile">मोबाइल डेटा लें</string>
+    <string name="home_quick_wait_wifi">Wi-Fi का इंतज़ार</string>
+    <string name="home_quick_failed_network">अभी इंटरनेट नहीं है। Wi-Fi से कनेक्ट करके फिर कोशिश करें।</string>
+    <string name="home_quick_failed_storage">आपका फ़ोन लगभग भर गया है। थोड़ी जगह खाली करके फिर कोशिश करें।</string>
+    <string name="home_quick_failed">यह पूरा नहीं हुआ। फिर कोशिश करें।</string>
+    <string name="home_quick_retry">फिर कोशिश करें</string>
+    <string name="home_quick_more">और विकल्प</string>
+    <string name="home_story_begins">कहानी यहां से शुरू होती है</string>
+
+    <string name="composer_hint_character">%1$s से कुछ कहें…</string>
+    <string name="composer_stop_run">चल रहा काम रोकें</string>
+    <string name="composer_context_cd">कॉन्टेक्स्ट का इस्तेमाल, सेशन के आंकड़े खोलें</string>
+    <string name="composer_edit_replace">भेजने पर यह मैसेज बदल जाएगा</string>
+    <string name="composer_edit_replace_later">भेजने पर यह मैसेज और इसके बाद का सब बदल जाएगा</string>
+    <string name="composer_cancel_edit">बदलाव रद्द करें</string>
+    <string name="attach_path_hint">पूरा पाथ</string>
+
+    <string name="chat_edited">बदला गया</string>
+    <string name="chat_copy_answer">जवाब कॉपी करें</string>
+    <string name="chat_stats_pill">TTFT %1$s · %2$s tok/s</string>
+    <string name="chat_stats_ttft">TTFT %1$s</string>
+    <string name="chat_stats_speed">%1$s tok/s</string>
+    <string name="work_analyzing">काम समझ रहा है</string>
+    <string name="work_step">काम जारी · स्टेप %1$d</string>
+    <string name="work_step_tool">काम जारी · स्टेप %1$d · %2$s</string>
+    <string name="work_done">समझ पूरी हुई</string>
+    <plurals name="work_completed">
+        <item quantity="one">%d स्टेप पूरा हुआ</item>
+        <item quantity="other">%d स्टेप पूरे हुए</item>
+    </plurals>
+    <string name="hosted_running">%1$s चल रहा है</string>
+    <string name="hosted_web_search">वेब सर्च</string>
+    <string name="hosted_file_search">फ़ाइल सर्च</string>
+    <string name="hosted_code_execution">कोड चलाना</string>
+    <string name="hosted_computer_use">कंप्यूटर इस्तेमाल</string>
+    <string name="hosted_image_generation">तस्वीर बनाना</string>
+    <string name="hosted_mcp">MCP टूल</string>
+    <plurals name="work_calls">
+        <item quantity="one">%d कॉल</item>
+        <item quantity="other">%d कॉल</item>
+    </plurals>
+    <string name="browser_loading">लोड हो रहा है · %1$d%%</string>
+    <string name="browser_open_current">मौजूदा ब्राउज़र खोलें</string>
+    <string name="image_view">तस्वीर देखें</string>
+    <string name="image_save">सेव करें</string>
+    <string name="image_saved">Pictures/Atom में सेव हुई</string>
+    <string name="image_save_failed">तस्वीर सेव नहीं हो सकी</string>
+    <string name="image_share">शेयर करें</string>
+    <string name="image_share_failed">तस्वीर शेयर नहीं हो सकी</string>
+    <string name="image_continue_editing">एडिट जारी रखें</string>
+    <string name="chat_loading">लोड हो रहा है…</string>
+    <string name="chat_load_failed">लोड नहीं हुआ। फिर कोशिश के लिए टैप करें</string>
+
+    <string name="drawer_empty_hint">ऊपर नई चैट बटन पर टैप करें और कुछ भी पूछें, जैसे “सुबह 7 बजे का अलार्म लगाओ”।</string>
+    <string name="drawer_rename_title">बातचीत का नाम बदलें</string>
+    <string name="drawer_tools">टूल</string>
+    <string name="drawer_skills">स्किल</string>
+    <string name="drawer_scheduled">तय समय वाले काम</string>
+    <string name="drawer_more">और</string>
+    <string name="drawer_clear_search">साफ़ करें</string>
+    <string name="drawer_close_search">खोज बंद करें</string>
+</resources>

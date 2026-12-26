@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Read aloud -->
+    <string name="assistant_voice_channel">असिस्टेंट की आवाज़</string>
+    <string name="assistant_voice_channel_desc">जब ATOM ऐप के बाहर सुन रहा हो या पढ़कर सुना रहा हो, तब रोकें बटन के साथ दिखता है।</string>
+    <string name="assistant_voice_listening">ATOM सुन रहा है</string>
+    <string name="assistant_voice_listening_text">सिर्फ़ तब चालू, जब असिस्टेंट ओवरले दिख रहा हो</string>
+    <string name="speech_reading_title">ATOM पढ़कर सुना रहा है</string>
+    <string name="speech_stop">रोकें</string>
+    <string name="speech_read_aloud">पढ़कर सुनाएँ</string>
+    <string name="speech_stop_reading">पढ़ना रोकें</string>
+
+    <!-- Feature entries -->
+    <string name="speech_title">आवाज़</string>
+    <string name="speech_subtitle">आवाज़ पहचान, बोलकर जवाब, Hey ATOM</string>
+
+    <!-- Dictation -->
+    <string name="speech_dictation_cd">आवाज़ से लिखें</string>
+    <string name="speech_dictation_hold_hint">भेजने के लिए छोड़ें, रद्द करने के लिए खिसकाएँ</string>
+    <string name="speech_dictation_release_cancel">रद्द करने के लिए छोड़ें</string>
+    <string name="speech_dictation_done">हो गया</string>
+    <string name="speech_dictation_cancel">रद्द करें</string>
+    <string name="speech_dictation_settings_link">आवाज़ सेटिंग्स</string>
+    <string name="speech_dictation_mic_denied">आवाज़ से लिखने के लिए माइक्रोफ़ोन की इजाज़त दें। कीबोर्ड फिर भी चलता है।</string>
+    <string name="speech_voice_female">महिला</string>
+    <string name="speech_voice_male">पुरुष</string>
+    <string name="speech_dictation_open_settings">ऐप सेटिंग्स खोलें</string>
+    <string name="speech_dictation_finish">बोलना खत्म करें</string>
+    <string name="speech_dictation_sending">लिखकर भेजा जा रहा है…</string>
+    <string name="speech_dictation_file_wait">फ़ाइल को लिखे जाने का इंतज़ार, कभी भी रद्द करने के लिए टैप करें</string>
+
+    <!-- Phases -->
+    <string name="speech_phase_connecting">कनेक्ट हो रहा है…</string>
+    <string name="speech_phase_listening">सुन रहा है…</string>
+    <string name="speech_phase_recognizing">पहचान रहा है…</string>
+    <string name="speech_phase_uploading">अपलोड हो रहा है…</string>
+    <string name="speech_phase_proofreading">जाँच रहा है…</string>
+
+    <!-- Errors -->
+    <string name="speech_err_no_permission">माइक्रोफ़ोन की इजाज़त बंद है।</string>
+    <string name="speech_err_disabled">आवाज़ पहचान बंद है।</string>
+    <string name="speech_err_missing_key">इस आवाज़ सेवा के लिए API key जोड़ें।</string>
+    <string name="speech_err_unreadable_key">सेव की हुई आवाज़ key अब पढ़ी नहीं जा सकती। कृपया उसे फिर से डालें।</string>
+    <string name="speech_err_missing_storage">पहले रिकॉर्डिंग स्टोरेज सेट करें।</string>
+    <string name="speech_err_auth">आवाज़ सेवा ने key नहीं मानी (key और क्षेत्र जाँचें)।</string>
+    <string name="speech_err_quota">आवाज़ सेवा का कोटा खत्म हो गया है या सीमा लग गई है।</string>
+    <string name="speech_err_network">आवाज़ सेवा से कनेक्शन नहीं है।</string>
+    <string name="speech_err_timeout">आवाज़ सेवा ने बहुत देर लगा दी।</string>
+    <string name="speech_err_no_speech">सुनाई नहीं दिया।</string>
+    <string name="speech_err_too_long">रिकॉर्डिंग बहुत लंबी थी।</string>
+    <string name="speech_err_busy">माइक्रोफ़ोन या पहचान सेवा व्यस्त है।</string>
+    <string name="speech_err_unsupported">इस डिवाइस पर काम नहीं करता।</string>
+    <string name="speech_err_server">आवाज़ सेवा में गड़बड़ी हुई।</string>
+
+    <!-- Settings: overview -->
+    <string name="speech_set_enable_recognition">आवाज़ पहचान चालू करें</string>
+    <string name="speech_set_enable_recognition_sub">बंद होने पर माइक हट जाता है और असिस्टेंट कीबोर्ड के साथ खुलता है</string>
+    <string name="speech_set_recognition">आवाज़ पहचान</string>
+    <string name="speech_set_recognition_service">पहचान सेवा</string>
+    <string name="speech_set_spoken_answers">बोलकर जवाब</string>
+    <string name="speech_set_voice_service">आवाज़ सेवा</string>
+    <string name="speech_set_storage">रिकॉर्डिंग स्टोरेज</string>
+    <string name="speech_set_storage_sub">आपका Alibaba OSS bucket, Qwen फ़ाइल ट्रांसक्रिप्शन के लिए</string>
+    <string name="speech_set_assistant">असिस्टेंट</string>
+    <string name="speech_set_overlay_speak">जवाब अपने आप बोलें</string>
+    <string name="speech_set_overlay_speak_sub">बोलकर पूछे गए सवालों के आखिरी जवाब, जब असिस्टेंट खुला हो</string>
+    <string name="speech_set_auto_send">रुकने पर अपने आप भेजें</string>
+    <string name="speech_set_auto_read">चैट के जवाब पढ़कर सुनाएँ</string>
+    <string name="speech_set_auto_read_sub">हर पूरा जवाब पढ़ता है; चैट के \'और\' मेनू में भी है</string>
+    <string name="speech_set_accuracy">सटीकता और पढ़ना</string>
+    <string name="speech_set_smart_correction">स्मार्ट सुधार</string>
+    <string name="speech_set_smart_correction_sub">चैट मॉडल मिलते-जुलते शब्द और मिली-जुली भाषा के शब्द ठीक करता है (8 s तक)</string>
+    <string name="speech_set_filter_markdown">पढ़ने से पहले Markdown फ़ॉर्मैटिंग हटाएँ</string>
+    <string name="speech_set_filter_markdown_sub">टेबल, कोड, फ़ोटो, HTML और लिंक छोड़ देता है</string>
+    <string name="speech_set_open_live">Live खोलें</string>
+    <string name="speech_set_chat_barge">बोलकर बीच में रोकें</string>
+    <string name="speech_set_chat_barge_sub">ATOM के बोलते समय बोलकर उसे रोकें</string>
+    <string name="speech_set_chat_barge_unsupported">इस फ़ोन में गूँज हटाने की सुविधा नहीं है; रोकने के लिए टैप करें</string>
+    <string name="speech_set_hey_atom">Hey ATOM</string>
+    <string name="speech_set_hey_atom_switch">“Hey ATOM” सुनें</string>
+    <string name="speech_set_hey_atom_how">स्क्रीन चालू रहने तक माइक्रोफ़ोन खुला रखता है। बैटरी सेवर में, 20% से कम बैटरी पर, कॉल के दौरान और जब ATOM पहले से सुन रहा हो, तब रुक जाता है।</string>
+    <string name="speech_set_hey_atom_today">आज: माइक्रोफ़ोन खुला %1$s, प्रोसेसर समय %2$s</string>
+    <string name="speech_set_hey_atom_screen_off">स्क्रीन बंद होने पर भी सुनें</string>
+    <string name="speech_set_hey_atom_screen_off_sub">ज़्यादा बैटरी लगती है</string>
+    <string name="speech_set_hey_atom_sensitive">ज़्यादा संवेदनशील</string>
+    <string name="speech_set_hey_atom_sensitive_sub">“Hey ATOM” ज़्यादा बार और दूर से भी सुनता है। कभी-कभी मिलते-जुलते शब्दों पर भी जाग सकता है, जैसे “hey Adam”</string>
+    <string name="speech_set_hey_atom_voice">ATOM को अपनी आवाज़ सिखाएँ</string>
+    <string name="speech_set_hey_atom_voice_sub">4 बार “Hey ATOM” कहें, ताकि ATOM आपकी बोली या शोर वाले कमरे में भी आपको जवाब दे। और वीडियो या गाना चलते समय सिर्फ़ आपकी आवाज़ से जागे।</string>
+    <string name="speech_set_hey_atom_voice_on">ATOM आपकी आवाज़ पहचानता है। फिर से सिखाने के लिए टैप करें।</string>
+    <string name="speech_set_hey_atom_voice_forget">भूल जाएँ</string>
+    <string name="speech_voice_title">ATOM को अपनी आवाज़ सिखाएँ</string>
+    <string name="speech_voice_intro">आप 4 बार “Hey ATOM” कहेंगे, जैसे आप आम तौर पर कहते हैं। फ़ोन वैसे ही पकड़ें जैसे हमेशा पकड़ते हैं। आपकी आवाज़ पहचानने के लिए ATOM सिर्फ़ ज़रूरी चीज़ें रखता है, इसी फ़ोन पर, लॉक करके।</string>
+    <string name="speech_voice_say">“Hey ATOM” कहें (%2$d में से %1$d)</string>
+    <string name="speech_voice_again_quiet">मुझे सुनाई नहीं दिया। “Hey ATOM” थोड़ा ज़ोर से कहें।</string>
+    <string name="speech_voice_again_long">यह “Hey ATOM” से ज़्यादा था। सिर्फ़ ये दो शब्द कहें।</string>
+    <string name="speech_voice_again_different">इनमें से एक अलग सुनाई दिया। एक बार और “Hey ATOM” कहें।</string>
+    <string name="speech_voice_saving">सेव हो रहा है…</string>
+    <string name="speech_voice_done">हो गया। अब ATOM आपकी आवाज़ पहचानता है।</string>
+    <string name="speech_voice_failed_takes">मुझे “Hey ATOM” साफ़ सुनाई नहीं दिया। किसी शांत जगह पर फिर से कोशिश करें।</string>
+    <string name="speech_voice_failed_save">आपकी आवाज़ सेव नहीं हो सकी। फ़ोन अनलॉक करें और फिर से कोशिश करें।</string>
+    <string name="speech_voice_start">शुरू करें</string>
+    <string name="speech_voice_cancel">रद्द करें</string>
+    <string name="speech_voice_close">बंद करें</string>
+    <string name="speech_voice_try_again">फिर से कोशिश करें</string>
+    <string name="speech_set_hey_atom_charging">चार्जिंग के समय सुनें</string>
+    <string name="speech_set_hey_atom_charging_sub">स्क्रीन बंद होने पर भी</string>
+    <string name="speech_set_hey_atom_missing">फ़ोन पर चलने वाला AI पैक चाहिए। पाने के लिए टैप करें।</string>
+    <string name="speech_set_hey_atom_overlay">ATOM को स्क्रीन पर दिखाएँ</string>
+    <string name="speech_set_hey_atom_overlay_on">स्क्रीन के चारों ओर हल्की रोशनी बताती है कि ATOM सुन रहा है, आपके बोले शब्द साथ-साथ दिखते हैं और ATOM वहीं काम करता है जहाँ आप हैं</string>
+    <string name="speech_set_hey_atom_overlay_needs">“दूसरे ऐप के ऊपर दिखाएँ” इजाज़त चाहिए। इसके बिना, वेक वर्ड के बाद ATOM खुल जाता है।</string>
+    <string name="speech_set_hey_atom_overlay_allow">इजाज़त दें</string>
+    <string name="speech_set_hey_atom_screen">स्क्रीन पर जो है, उसका इस्तेमाल करें</string>
+    <string name="speech_set_hey_atom_screen_sub">जब आप “Hey ATOM” कहते हैं, तो ATOM सामने खुले ऐप को एक बार पढ़ता है, ताकि “यह क्या है?” और “इसका अनुवाद करो” काम करें। सुरक्षित स्क्रीन पर या पासवर्ड वाला खाना दिखने पर कभी नहीं।</string>
+    <string name="speech_set_try">आज़माएँ</string>
+    <string name="speech_set_try_sub">इस पेज की सेटिंग्स इस्तेमाल करता है, सेव करने से पहले भी। क्लाउड सेवाएँ पैसे ले सकती हैं।</string>
+    <string name="speech_set_test_recognition">पहचान जाँचें</string>
+    <string name="speech_set_test_stop">जाँच रोकें</string>
+    <string name="speech_set_preview_voice">आवाज़ सुनें</string>
+    <string name="speech_set_preview_text">सुनने के लिए टेक्स्ट</string>
+    <string name="speech_set_save">सेव करें</string>
+    <string name="speech_set_saved">सेव हो गया</string>
+    <string name="speech_pause_1">1 s</string>
+    <string name="speech_pause_15">1.5 s</string>
+    <string name="speech_pause_2">2 s</string>
+    <string name="speech_pause_3">3 s</string>
+    <string name="speech_pause_never">कभी नहीं</string>
+
+    <!-- Settings: services -->
+    <string name="speech_asr_auto">अपने आप</string>
+    <string name="speech_asr_android_on_device">फ़ोन पर (Android)</string>
+    <string name="speech_asr_android_on_device_sub">मुफ़्त, निजी, बिना इंटरनेट चलता है</string>
+    <string name="speech_asr_android_on_device_unavailable">इस फ़ोन पर उपलब्ध नहीं</string>
+    <string name="speech_asr_android_default">सिस्टम पहचान सेवा</string>
+    <string name="speech_asr_android_default_sub">फ़ोन की डिफ़ॉल्ट आवाज़ सेवा</string>
+    <string name="speech_asr_qwen_realtime">Qwen Realtime</string>
+    <string name="speech_asr_qwen_realtime_sub">लाइव प्रीव्यू · सुझाई गई क्लाउड सेवा</string>
+    <string name="speech_asr_qwen_short">Qwen छोटा ऑडियो</string>
+    <string name="speech_asr_qwen_short_sub">रिकॉर्ड करता है, फिर लिखता है</string>
+    <string name="speech_asr_qwen_file">Qwen फ़ाइल ट्रांसक्रिप्शन</string>
+    <string name="speech_asr_qwen_file_sub">आपके अपने OSS bucket में अपलोड करता है, फिर मिटा देता है</string>
+    <string name="speech_asr_doubao">Doubao Streaming 2.0</string>
+    <string name="speech_asr_doubao_sub">लाइव प्रीव्यू</string>
+    <string name="speech_asr_mimo">MiMo</string>
+    <string name="speech_asr_mimo_sub">रिकॉर्ड करता है, फिर लिखता है · बीटा</string>
+    <string name="speech_asr_deepseek">DeepSeek</string>
+    <string name="speech_asr_deepseek_sub">120 s तक रिकॉर्ड करता है, फिर लिखता है</string>
+
+    <string name="speech_tts_off">बंद</string>
+    <string name="speech_tts_off_sub">पढ़कर सुनाना फिर भी सिस्टम आवाज़ इस्तेमाल करता है</string>
+    <string name="speech_tts_system">सिस्टम आवाज़</string>
+    <string name="speech_tts_system_sub">Android टेक्स्ट-से-आवाज़, मुफ़्त और बिना इंटरनेट</string>
+    <string name="speech_tts_qwen">Qwen</string>
+    <string name="speech_tts_doubao">Doubao</string>
+    <string name="speech_tts_gemini">Gemini</string>
+    <string name="speech_tts_minimax">MiniMax</string>
+    <string name="speech_tts_mimo">MiMo</string>
+    <string name="speech_tts_deepseek">DeepSeek</string>
+    <string name="speech_tts_fallback_note">अगर क्लाउड आवाज़ काम न करे, तो ATOM चुपचाप सिस्टम आवाज़ पर चला जाता है।</string>
+
+    <!-- Settings: fields -->
+    <string name="speech_f_language">भाषा</string>
+    <string name="speech_f_language_hint">खाली = अपने आप (en, zh, yue, hi…)</string>
+    <string name="speech_f_region">क्षेत्र</string>
+    <string name="speech_f_region_hint">आपकी key के क्षेत्र से मेल खाना चाहिए</string>
+    <string name="speech_f_beijing">बीजिंग</string>
+    <string name="speech_f_singapore">सिंगापुर</string>
+    <string name="speech_f_base_url">Base URL (वैकल्पिक)</string>
+    <string name="speech_f_base_url_hint">जैसे कोई वर्कस्पेस डोमेन; खाली छोड़ने पर क्षेत्र इस्तेमाल होता है</string>
+    <string name="speech_f_api_key">API key</string>
+    <string name="speech_f_api_key_reuse">खाली छोड़ने पर आपकी %1$s मॉडल key इस्तेमाल होती है</string>
+    <string name="speech_f_key_saved">सेव है · बदलने के लिए टाइप करें</string>
+    <string name="speech_f_remove">हटाएँ</string>
+    <string name="speech_f_doubao_resource">Resource ID</string>
+    <string name="speech_f_doubao_app_id">App ID (पुराना कंसोल, वैकल्पिक)</string>
+    <string name="speech_f_doubao_app_id_hint">API key की जगह App ID + Access Token से साइन इन करने के लिए इसे भरें</string>
+    <string name="speech_f_doubao_token">Access Token (पुराना)</string>
+    <string name="speech_f_mimo_language">पहचान की भाषा</string>
+    <string name="speech_f_auto">अपने आप</string>
+    <string name="speech_f_chinese">चीनी</string>
+    <string name="speech_f_english">अंग्रेज़ी</string>
+    <string name="speech_f_voice">आवाज़</string>
+    <string name="speech_f_custom_voice">कस्टम आवाज़ ID</string>
+    <string name="speech_f_custom_voice_hint">आवाज़ ID खुद डालें</string>
+    <string name="speech_f_custom">कस्टम</string>
+    <string name="speech_f_model">मॉडल</string>
+    <string name="speech_f_style">पढ़ने का अंदाज़ (वैकल्पिक)</string>
+    <string name="speech_f_style_hint">लहजा, भावना, रफ़्तार या बोली, अपने शब्दों में</string>
+    <string name="speech_f_speed">रफ़्तार %1$.1fx</string>
+    <string name="speech_f_normalize">नंबर सहज तरीके से पढ़ें</string>
+    <string name="speech_f_site">साइट</string>
+    <string name="speech_f_overseas">विदेश</string>
+    <string name="speech_f_china">चीन</string>
+    <string name="speech_f_oss_region">क्षेत्र</string>
+    <string name="speech_f_oss_region_hint">जैसे cn-hangzhou, ap-southeast-1</string>
+    <string name="speech_f_oss_endpoint">Endpoint (वैकल्पिक)</string>
+    <string name="speech_f_oss_endpoint_hint">खाली छोड़ने पर क्षेत्र से बन जाता है</string>
+    <string name="speech_f_oss_bucket">Bucket</string>
+    <string name="speech_f_oss_prefix">प्रीफ़िक्स</string>
+    <string name="speech_f_oss_ak">AccessKey ID</string>
+    <string name="speech_f_oss_sk">AccessKey secret</string>
+    <string name="speech_f_oss_note">रिकॉर्डिंग निजी ऑब्जेक्ट के रूप में अपलोड होती हैं, लिखी जाती हैं, फिर मिटा दी जाती हैं। जो मिट न पाएँ, उन्हें अगले अपलोड से पहले फिर से मिटाने की कोशिश होती है।</string>
+    <string name="speech_f_oss_pending">%1$d रिकॉर्डिंग मिटाए जाने का इंतज़ार कर रही हैं</string>
+    <string name="speech_f_file_needs_storage">रिकॉर्डिंग स्टोरेज चाहिए</string>
+</resources>

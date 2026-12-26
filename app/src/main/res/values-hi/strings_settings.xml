@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings page: group titles, in page order. -->
+    <string name="set_group_llm">LLM प्रोवाइडर</string>
+    <string name="set_group_context">कॉन्टेक्स्ट और एक्सटेंशन</string>
+    <string name="set_group_tools">टूल</string>
+    <string name="set_group_assistant">सिस्टम असिस्टेंट की जगह</string>
+    <string name="set_group_cts">Circle to Search</string>
+    <string name="set_group_general">सामान्य</string>
+    <string name="set_group_permissions">अनुमतियां</string>
+    <string name="set_group_about">जानकारी</string>
+
+    <!-- LLM providers -->
+    <string name="set_not_configured">सेट नहीं है</string>
+    <string name="set_no_model">%1$s / कोई मॉडल नहीं चुना</string>
+    <string name="set_effort_unsupported">चुना गया मॉडल इसे सपोर्ट नहीं करता</string>
+    <string name="set_on_device">फ़ोन पर चलने वाले मॉडल</string>
+    <string name="set_on_device_sub">इसी फ़ोन पर मॉडल चलाएं (LiteRT और llama.cpp)</string>
+    <!-- Settings > Advanced (power users). -->
+    <string name="adv_title">एडवांस्ड</string>
+    <string name="adv_row_sub">आउटपुट की जगह, कदमों की सीमा, टूल नतीजे, इंतज़ार और सीखे गए कदम, जानकार लोगों के लिए</string>
+    <string name="adv_intro">जानकार लोगों के लिए। ऑटो (सुझाया गया) पर ATOM हर सीमा चुने गए मॉडल के हिसाब से तय करता है: उसकी कॉन्टेक्स्ट विंडो, आउटपुट सीमा और क्या वह इमेज देख सकता है। फ़ोन पर चलने वाले छोटे मॉडल की सीमाएं कम ही रहती हैं। यहां सेट की गई वैल्यू हर मॉडल पर लगती है; ATOM किसी मॉडल से उसकी बताई सीमा से ज़्यादा आउटपुट कभी नहीं मांगता।</string>
+    <string name="adv_auto">ऑटो (सुझाया गया)</string>
+    <string name="adv_section_model">मॉडल रिक्वेस्ट</string>
+    <string name="adv_section_time">समय सीमा</string>
+    <string name="adv_section_learned">सीखे गए कदम</string>
+    <string name="adv_learned_clear">सीखे गए कदम मिटाएं</string>
+    <string name="adv_learned_item">%1$s में: %2$s</string>
+    <string name="adv_learned_missed">%1$s · पिछली बार काम नहीं किया; फिर फ़ेल हुआ तो भूल जाएगा</string>
+    <string name="adv_learned_remove">ये कदम भूल जाएं</string>
+    <string name="adv_learned_share">ये कदम शेयर करें</string>
+    <string name="adv_learned_shared">आपसे शेयर किया गया · %1$s</string>
+    <string name="adv_learned_add">शेयर किया रूटीन जोड़ें</string>
+    <string name="adv_learned_add_sub">किसी का भेजा मैसेज कॉपी करें, फिर यहां टैप करें। आप वह मैसेज ATOM को शेयर भी कर सकते हैं।</string>
+    <string name="routine_share_intro">ATOM के लिए कदम: %1$s (%2$s में)। इन्हें इस्तेमाल करने के लिए यह मैसेज ATOM को शेयर करें, या कॉपी करके सेटिंग्स > एडवांस्ड > शेयर किया रूटीन जोड़ें पर टैप करें।</string>
+    <string name="routine_share_unreadable">यह ऐसा रूटीन नहीं है जिसे ATOM जोड़ सके। आखिरी लाइन समेत पूरा मैसेज कॉपी करें।</string>
+    <string name="routine_add_title">ये कदम जोड़ें?</string>
+    <string name="routine_add_body">काम: %1$s\nकहां: %2$s\n\n%3$s\n\nATOM इन्हें सिर्फ़ गाइड की तरह इस्तेमाल करता है: वह स्क्रीन पढ़ता है, हर कदम जांचता है, और पैसे देने, पोस्ट करने या डिलीट करने से पहले फिर भी रुकता है।</string>
+    <string name="routine_add">जोड़ें</string>
+    <string name="routine_added">कदम जोड़े गए</string>
+    <string name="adv_learned_none">अभी कुछ सेव नहीं। जब ATOM फ़ोन का कोई काम जांचकर पूरा पाता है, तो वह उसके कदम इस फ़ोन पर रख लेता है ताकि अगली बार जल्दी कर सके।</string>
+    <plurals name="adv_learned_count">
+        <item quantity="one">इस फ़ोन पर %d सेव है, उन कामों से जिन्हें ATOM ने जांचकर पूरा पाया। मिटाने पर ATOM फिर से रास्ता खोजेगा।</item>
+        <item quantity="other">इस फ़ोन पर %d सेव हैं, उन कामों से जिन्हें ATOM ने जांचकर पूरा पाया। मिटाने पर ATOM फिर से रास्ता खोजेगा।</item>
+    </plurals>
+    <string name="adv_max_output">ज़्यादा से ज़्यादा आउटपुट टोकन</string>
+    <string name="adv_max_output_sub">एक जवाब में सोचने और जवाब की जगह। ऑटो: बिना सोचे 2,048, मॉडल सोचे तो 128K तक।</string>
+    <string name="adv_max_steps">एजेंट के कदमों की सीमा</string>
+    <string name="adv_max_steps_sub">एक काम में कितनी बार मॉडल बुलाया जाए, उसके बाद ATOM रुककर बताता है। ऑटो: क्लाउड में 400, फ़ोन पर 60।</string>
+    <string name="adv_tool_result">टूल नतीजे का साइज़</string>
+    <string name="adv_tool_result_sub">एक टूल नतीजे का कितना हिस्सा मॉडल पूरा पढ़ता है। ऑटो: 8,000 अक्षर, बड़ी विंडो वाले मॉडल के लिए 60,000 तक।</string>
+    <string name="adv_images">हर रिक्वेस्ट में रखी इमेज</string>
+    <string name="adv_images_sub">देख सकने वाला मॉडल कितने स्क्रीनशॉट और फ़ोटो सामने रखे। ऑटो: बड़ी विंडो के लिए 6 तक।</string>
+    <string name="adv_subagent">सबएजेंट का समय</string>
+    <string name="adv_subagent_sub">एक सबएजेंट कितनी देर काम कर सकता है। ऑटो: क्लाउड में 14 मिनट।</string>
+    <string name="adv_approval">मंज़ूरी का इंतज़ार</string>
+    <string name="adv_approval_sub">किसी काम को हां या ना कहने के लिए ATOM आपका कितना इंतज़ार करे। ऑटो: 10 मिनट। इस बीच wake lock नहीं रखा जाता।</string>
+    <string name="adv_approval_pause">कोई जवाब न दे तो रोकें</string>
+    <string name="adv_approval_pause_sub">चालू: काम रुक जाता है और सवाल आपके जवाब तक खुला रहता है। बंद: काम मना हो जाता है।</string>
+    <string name="adv_task">शेड्यूल किए काम का समय</string>
+    <string name="adv_task_sub">नया शेड्यूल किया काम ज़्यादा से ज़्यादा कितनी देर चले। ऑटो: 15 मिनट। पुराने काम अपना समय रखते हैं।</string>
+    <string name="adv_minutes">%1$d मिनट</string>
+    <string name="adv_chars">%1$s अक्षर</string>
+
+    <!-- Rows that open feature screens, with the classic titles. -->
+    <string name="set_memory">मेमोरी</string>
+    <string name="set_subagent">सबएजेंट</string>
+    <string name="set_skills">स्किल</string>
+    <string name="set_mcp">MCP सर्वर</string>
+    <string name="set_scheduled">शेड्यूल किए काम</string>
+    <string name="set_characters">कैरेक्टर</string>
+    <string name="set_tool_list">टूल सूची</string>
+    <string name="set_web">वेब सर्च और पढ़ना</string>
+    <string name="set_images">AI इमेज जनरेशन</string>
+    <string name="set_images_on">चालू · %1$s</string>
+    <string name="set_images_off">बंद</string>
+    <string name="set_linux">Linux टूल एनवायरनमेंट</string>
+    <string name="set_system">रूट और सिस्टम सुधार</string>
+    <string name="set_floating">फ़्लोटिंग असिस्टेंट</string>
+    <string name="set_appearance">रूप और थीम</string>
+    <string name="set_speech">आवाज़</string>
+    <string name="set_backup">डेटा बैकअप</string>
+    <string name="set_all_permissions">सभी अनुमतियां</string>
+    <string name="set_all_permissions_sub">ATOM जो भी अनुमतियां इस्तेमाल कर सकता है, उनकी स्थिति के साथ</string>
+
+    <!-- General -->
+    <string name="set_language">भाषा</string>
+    <string name="set_language_system">सिस्टम जैसी</string>
+
+    <!-- Permissions -->
+    <string name="set_overlay_permission">फ़्लोटिंग विंडो की अनुमति</string>
+    <string name="set_authorized">अनुमति है</string>
+    <string name="set_not_authorized">अनुमति नहीं</string>
+    <string name="set_accessibility">एक्सेसिबिलिटी टूल</string>
+    <string name="set_enabled">चालू</string>
+    <string name="set_disabled">बंद</string>
+
+    <!-- About -->
+    <string name="set_version">वर्शन</string>
+    <string name="set_check_updates">अपडेट देखें</string>
+    <string name="set_checking">देख रहे हैं…</string>
+    <string name="set_up_to_date">आप सबसे नए वर्शन पर हैं</string>
+    <string name="set_update_failed">अपडेट नहीं देख सके। बाद में फिर कोशिश करें</string>
+    <string name="set_updates_not_configured">इस बिल्ड में अपडेट सेट नहीं हैं</string>
+    <string name="set_no_releases">अभी कोई रिलीज़ नहीं आई</string>
+    <string name="set_update_available">अपडेट उपलब्ध है</string>
+    <string name="set_update_versions">नया वर्शन %1$s, अभी का वर्शन %2$s</string>
+    <string name="set_download">डाउनलोड</string>
+    <string name="set_cancel">रद्द करें</string>
+    <string name="set_feedback">फ़ीडबैक</string>
+    <string name="set_source">सोर्स कोड</string>
+    <string name="set_source_sub">अगर ATOM आपके काम आता है, तो GitHub पर इसे स्टार दें — इससे हमें बहुत खुशी होती है</string>
+
+    <!-- Auto-generate titles page -->
+    <string name="set_titles_group">सामान्य और मॉडल</string>
+    <string name="set_titles_enable">टाइटल अपने-आप बनाएं</string>
+    <string name="set_titles_model">टाइटल बनाने वाला मॉडल</string>
+    <string name="set_titles_follow">बातचीत वाला मॉडल (%1$s)</string>
+    <string name="set_titles_follow_hint">अभी की बातचीत या डिफ़ॉल्ट मॉडल इस्तेमाल होता है</string>
+    <string name="set_titles_reasoning">सोचने का स्तर</string>
+    <string name="set_titles_auto">ऑटो (सबसे कम / बंद)</string>
+    <string name="set_titles_note">टाइटल के लिए हल्का और तेज़ मॉडल काफ़ी है, इससे टोकन बचते हैं।</string>
+
+    <!-- Model providers page -->
+    <string name="set_search_provider">प्रोवाइडर खोजें</string>
+    <string name="set_add_new_provider">नया प्रोवाइडर जोड़ें</string>
+    <string name="set_configured_providers">सेट किए गए प्रोवाइडर (%1$d)</string>
+    <string name="set_tag_current">अभी वाला</string>
+    <string name="set_tag_builtin">बिल्ट-इन</string>
+    <string name="set_tag_disabled">बंद</string>
+    <string name="set_no_providers">अभी कोई मॉडल प्रोवाइडर नहीं। शुरू करने के लिए एक जोड़ें</string>
+    <string name="set_no_matching_providers">कोई मिलता प्रोवाइडर नहीं</string>
+    <string name="set_more_models">और</string>
+    <string name="set_remove_provider_title">प्रोवाइडर हटाएं</string>
+    <string name="set_remove_provider_text">\"%1$s\" हमेशा के लिए डिलीट हो जाएगा।</string>
+    <string name="set_delete">डिलीट</string>
+
+    <!-- Provider detail -->
+    <string name="set_tab_configuration">कॉन्फ़िगरेशन</string>
+    <string name="set_tab_model">मॉडल</string>
+    <string name="set_connection">कनेक्शन</string>
+    <string name="set_preferences">पसंद और तरीके</string>
+    <string name="set_enable_provider">यह प्रोवाइडर चालू करें</string>
+    <string name="set_anthropic_version">anthropic-version</string>
+    <string name="set_anthropic_version_hint">2023-06-01</string>
+    <string name="set_advanced">एडवांस्ड</string>
+    <string name="set_save_configuration">सेटिंग सेव करें</string>
+    <string name="set_saving">सेव हो रहा है…</string>
+    <string name="set_saved_selected">सेव हुआ और अभी का मॉडल प्रोवाइडर चुना गया</string>
+    <string name="set_saved_not_enabled">सेव हुआ, प्रोवाइडर चालू नहीं है</string>
+    <string name="set_created_selected">बनाया गया और अभी का मॉडल प्रोवाइडर चुना गया</string>
+    <string name="set_reset_builtin">बिल्ट-इन सेटिंग वापस लाएं</string>
+    <string name="set_remove_this_provider">प्रोवाइडर हटाएं</string>
+    <string name="set_models_title">मॉडल (%1$d)</string>
+    <string name="set_models_match">मॉडल (%2$d में से %1$d मिले)</string>
+    <string name="set_model_management">मॉडल संभालें</string>
+    <string name="set_pull_remote">सर्वर से अपने-आप लाएं</string>
+    <string name="set_pull_remote_sub">%1$s से /models सूची पढ़ें</string>
+    <string name="set_retrieving">ला रहे हैं…</string>
+    <string name="set_add_custom_model_sub">दिखने वाला नाम और मॉडल ID खुद भरें</string>
+    <string name="set_n_selected">%1$d चुने गए</string>
+    <string name="set_select_all">सब चुनें</string>
+    <string name="set_select_none">कुछ न चुनें</string>
+    <string name="set_delete_n_models">%1$d मॉडल डिलीट करें</string>
+    <string name="set_edit_model">मॉडल की सेटिंग बदलें</string>
+    <string name="set_context_tag">%1$s कॉन्टेक्स्ट</string>
+    <string name="set_context_unknown_tag">कॉन्टेक्स्ट विंडो पता नहीं</string>
+    <string name="set_supports_reasoning">सोच सकता है</string>
+
+    <!-- Model picker -->
+    <string name="set_choose_model">मॉडल चुनें</string>
+    <string name="set_search_model">मॉडल खोजें</string>
+    <string name="set_all">सभी</string>
+    <string name="set_no_matching_model">कोई मिलता मॉडल नहीं मिला</string>
+    <string name="set_type_openai">OpenAI-compatible</string>
+    <string name="set_type_responses">OpenAI Responses</string>
+    <string name="set_type_anthropic">Anthropic Messages</string>
+    <string name="set_type_gemini">Gemini</string>
+    <string name="set_type_vertex">Vertex AI</string>
+
+    <!-- Open-source notices -->
+    <string name="set_legal_ofl">SIL Open Font License 1.1</string>
+    <string name="set_legal_ofl_desc">JetBrains Mono, टर्मिनल का फ़ॉन्ट।</string>
+    <string name="set_legal_lobe">MIT License (Lobe Icons)</string>
+    <string name="set_legal_lobe_desc">प्रोवाइडर और मॉडल के ब्रांड लोगो। ये लोगो उनके मालिकों के ट्रेडमार्क हैं।</string>
+    <string name="set_legal_models_dev">MIT License (models.dev)</string>
+    <string name="set_legal_models_dev_desc">साथ आने वाली models.dev प्रोवाइडर और मॉडल सूची।</string>
+
+    <!-- General -->
+    <string name="set_live_updates">Live Update नोटिफ़िकेशन</string>
+    <string name="set_live_updates_sub">चल रहा काम स्टेटस बार में दिखाएं (Android 16 और उसके बाद)</string>
+    <string name="set_delete_current_warning">अभी वाला मॉडल भी इनमें है। इस प्रोवाइडर का कोई दूसरा मॉडल चुना जाएगा, या कोई न बचे तो डिफ़ॉल्ट मॉडल।</string>
+    <string name="set_no_models_yet">अभी कोई मॉडल नहीं। मॉडल प्रोवाइडर में कोई प्रोवाइडर जोड़ें या चालू करें</string>
+    <string name="set_effort_saved_unsupported">%1$s (यह मॉडल सपोर्ट नहीं करता)</string>
+</resources>

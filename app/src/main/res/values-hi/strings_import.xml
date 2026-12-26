@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_summary">पिछले ATOM से लाया गया: %1$s, %2$s (%3$s, %4$s)।</string>
+    <plurals name="import_conversations">
+        <item quantity="one">%d बातचीत</item>
+        <item quantity="other">%d बातचीत</item>
+    </plurals>
+    <plurals name="import_providers">
+        <item quantity="one">%d प्रोवाइडर</item>
+        <item quantity="other">%d प्रोवाइडर</item>
+    </plurals>
+    <plurals name="import_keys">
+        <item quantity="one">%d API key</item>
+        <item quantity="other">%d API key</item>
+    </plurals>
+    <plurals name="import_sign_ins">
+        <item quantity="one">%d साइन-इन</item>
+        <item quantity="other">%d साइन-इन</item>
+    </plurals>
+    <string name="import_selection">आपका डिफ़ॉल्ट मॉडल साथ आ गया।</string>
+    <string name="import_memory">आपकी लंबी मेमोरी साथ आ गई।</string>
+    <string name="import_memory_failed">इस बार आपकी पिछली मेमोरी नहीं लाई जा सकी। ATOM अगली बार शुरू होने पर फिर कोशिश करेगा; तब तक पुरानी मेमोरी रखी रहेगी।</string>
+    <string name="import_memory_too_large">आपकी पिछली मेमोरी जोड़ने के लिए बहुत बड़ी है। मेमोरी में जाकर ATOM की मेमोरी छोटी करें, फिर ATOM दोबारा कोशिश करेगा।</string>
+    <string name="import_sign_in_again">फिर से साइन इन करें: %1$s।</string>
+    <plurals name="import_failed_providers">
+        <item quantity="one">%d प्रोवाइडर पढ़ा नहीं जा सका; फिर से इंपोर्ट करने पर दोबारा कोशिश होगी।</item>
+        <item quantity="other">%d प्रोवाइडर पढ़े नहीं जा सके; फिर से इंपोर्ट करने पर दोबारा कोशिश होगी।</item>
+    </plurals>
+    <plurals name="import_failed_conversations">
+        <item quantity="one">%d बातचीत पढ़ी नहीं जा सकी; फिर से इंपोर्ट करने पर दोबारा कोशिश होगी।</item>
+        <item quantity="other">%d बातचीत पढ़ी नहीं जा सकीं; फिर से इंपोर्ट करने पर दोबारा कोशिश होगी।</item>
+    </plurals>
+    <plurals name="import_failed_sign_ins">
+        <item quantity="one">इस बार %d साइन-इन पढ़ा नहीं जा सका; फिर से इंपोर्ट करने पर दोबारा कोशिश होगी।</item>
+        <item quantity="other">इस बार %d साइन-इन पढ़े नहीं जा सके; फिर से इंपोर्ट करने पर दोबारा कोशिश होगी।</item>
+    </plurals>
+    <plurals name="import_without_tool_details">
+        <item quantity="one">%d बातचीत में कुछ टूल स्टेप की सिर्फ़ छोटी झलक रखी गई।</item>
+        <item quantity="other">%d बातचीत में कुछ टूल स्टेप की सिर्फ़ छोटी झलक रखी गई।</item>
+    </plurals>
+    <plurals name="import_truncated">
+        <item quantity="one">%d बहुत लंबा मैसेज छोटा किया गया।</item>
+        <item quantity="other">%d बहुत लंबे मैसेज छोटे किए गए।</item>
+    </plurals>
+    <plurals name="import_damaged">
+        <item quantity="one">%d खराब मैसेज खाली लाया गया।</item>
+        <item quantity="other">%d खराब मैसेज खाली लाए गए।</item>
+    </plurals>
+    <plurals name="import_images_skipped">
+        <item quantity="one">%d तस्वीर रखी नहीं जा सकी और उसे [image] लिखा गया है।</item>
+        <item quantity="other">%d तस्वीरें रखी नहीं जा सकीं और उन्हें [image] लिखा गया है।</item>
+    </plurals>
+    <plurals name="import_characters">
+        <item quantity="one">%d कैरेक्टर चैट आम चैट की तरह लाई गई।</item>
+        <item quantity="other">%d कैरेक्टर चैट आम चैट की तरह लाई गईं।</item>
+    </plurals>
+    <string name="import_not_included">ये नहीं लाए गए: MCP सर्वर, स्किल, तय समय वाले काम और दूसरी सेटिंग्स। जिस इंपोर्ट में सब कुछ आ गया, उसके बाद पुराने ऐप की फ़ाइलें 7 दिन रहती हैं, फिर उन्हीं के साथ हटा दी जाती हैं (सेटिंग्स, डेटा बैकअप से पहले भी हटा सकते हैं)।</string>
+    <string name="import_nothing">इस फ़ोन पर पिछले ATOM का कोई डेटा नहीं मिला।</string>
+    <string name="import_error">इंपोर्ट बीच में रुक गया (%1$s)। जो आ गया वह रखा रहेगा; अगली बार शुरू होने पर या फिर से इंपोर्ट करने पर यह आगे चलेगा।</string>
+    <string name="import_error_space">कुछ देर की कॉपी के लिए काफ़ी खाली स्टोरेज नहीं है</string>
+    <string name="import_busy">एक इंपोर्ट पहले से चल रहा है।</string>
+    <string name="import_notice_interrupted">बीच में रुका</string>
+    <string name="import_notice_retry">मॉडल रिक्वेस्ट दोबारा भेजी गई</string>
+    <string name="import_notice_compaction">पहले के मैसेज का यहां सारांश बनाया गया</string>
+    <string name="import_notice_detail">%1$s: %2$s</string>
+</resources>

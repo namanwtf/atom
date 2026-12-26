@@ -18,6 +18,7 @@
     <!-- allowBackup is off: API keys are sealed with a Keystore key that never leaves this device. -->
     <application
         android:name=".AtomApp"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

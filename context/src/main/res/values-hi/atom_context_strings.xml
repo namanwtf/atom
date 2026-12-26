@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_context_listener_label">ATOM नोटिफ़िकेशन हिस्ट्री</string>
+    <string name="atom_context_health_rationale">ATOM और आपका सेहत का डेटा</string>
+    <string name="atom_context_history">नोटिफ़िकेशन हिस्ट्री</string>
+    <string name="atom_context_history_sub">पिछले 7 दिन, सिर्फ़ इसी फ़ोन पर रखी गई</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="models_progress_short">%1$d%% · %2$s</string>
+    <string name="models_from_links">लिंक से जोड़े गए</string>
+    <string name="models_more">और मॉडल</string>
+    <string name="models_downloads">डाउनलोड</string>
+    <string name="models_choose_from_list">सूची से चुनें</string>
+    <string name="models_test_connection">कनेक्शन जांचें</string>
+
+    <string name="settings_behaviour">व्यवहार</string>
+    <string name="settings_theme">थीम</string>
+    <string name="settings_system">सिस्टम</string>
+    <string name="settings_shell_row">शेल एक्सेस</string>
+    <string name="settings_shell_not_checked">जांचा नहीं गया</string>
+    <string name="settings_tier_root">Root</string>
+    <string name="settings_tier_shizuku">Shizuku</string>
+    <string name="settings_tier_app">ऐप</string>
+    <string name="settings_terminal_row">टर्मिनल</string>
+    <string name="settings_terminal_row_desc">अपने मौजूदा शेल लेवल पर कमांड चलाएं</string>
+    <string name="settings_linux_row">Linux</string>
+    <string name="settings_linux_row_desc">Alpine या Debian, एक टैप में</string>
+    <string name="settings_voice">आवाज़</string>
+    <string name="settings_hey_atom_on">चालू</string>
+    <string name="settings_license_row">लाइसेंस</string>
+</resources>

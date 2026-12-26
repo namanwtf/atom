@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_voice_assistant_label">ATOM</string>
+    <string name="atom_speech_recognition_label">ATOM आवाज़ पहचान</string>
+    <string name="atom_voice_title">ATOM</string>
+    <string name="atom_voice_listening">“Hey ATOM” सुनने के लिए तैयार</string>
+    <string name="atom_voice_paused">“Hey ATOM” रुका हुआ है: %1$s</string>
+    <string name="atom_voice_turn_off">बंद करें</string>
+    <string name="atom_voice_channel_name">“Hey ATOM” सुनना</string>
+    <string name="atom_voice_channel_description">तब दिखता है जब ATOM वेक वर्ड सुन सकता है।</string>
+</resources>

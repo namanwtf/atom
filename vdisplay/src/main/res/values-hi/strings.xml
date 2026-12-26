@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entry -->
+    <string name="vd_system_title">रूट और सिस्टम सुधार</string>
+    <string name="vd_system_sub">रूट की इजाज़त और फ़्रेमवर्क की स्थिति</string>
+
+    <!-- Status -->
+    <string name="vd_section_status">स्थिति</string>
+    <string name="vd_root">रूट</string>
+    <string name="vd_root_granted">इजाज़त मिली</string>
+    <string name="vd_root_checking">जाँच हो रही है…</string>
+    <string name="vd_root_unknown">अभी जाँच नहीं हुई</string>
+    <string name="vd_root_not_detected">नहीं मिला</string>
+    <string name="vd_root_timed_out">सवाल का जवाब नहीं मिला</string>
+    <string name="vd_root_denied">रूट मैनेजर में मना कर दिया गया</string>
+    <string name="vd_authorize">इजाज़त दें</string>
+    <string name="vd_check_again">फिर जाँचें</string>
+    <string name="vd_framework">फ़्रेमवर्क कनेक्शन</string>
+    <string name="vd_framework_connected">%1$s %2$s · API %3$d</string>
+    <string name="vd_framework_not_connected">कनेक्ट नहीं है</string>
+    <string name="vd_framework_scope">स्कोप: %1$s</string>
+    <string name="vd_framework_scope_none">अभी कोई स्कोप चालू नहीं</string>
+    <string name="vd_framework_hooked">ATOM के हुक के साथ चल रहे हैं: %1$s</string>
+    <string name="vd_framework_hooked_none">अभी कोई प्रोसेस ATOM के हुक नहीं चला रहा; स्कोप चालू करने के बाद उन्हें रीस्टार्ट करें (या फ़ोन रीबूट करें)।</string>
+    <string name="vd_module_help">मॉड्यूल चालू करना और स्कोप</string>
+    <string name="vd_module_help_body">पावर बटन, असिस्टेंट, Circle to Search और एक्सेसिबिलिटी के विकल्पों के लिए LSPosed (या नए API 101+ वाला कोई मिलता-जुलता फ़ोर्क) चाहिए। LSPosed में ATOM को मॉड्यूल के रूप में चालू करें और इसका सुझाया गया स्कोप चुनें: System Framework, System UI, Google और आपका लॉन्चर। फिर फ़ोन रीबूट करें।\n\nकनेक्ट होने का मतलब है कि LSPosed को मॉड्यूल दिख रहा है; इससे यह पक्का नहीं होता कि हर हुक चालू है। स्कोप वाले प्रोसेस रीस्टार्ट होने के बाद हुक शुरू होते हैं, और अगर ROM हुक की उम्मीद से अलग है तो वह विकल्प बस काम नहीं करता (यह LSPosed के लॉग में एक बार लिखा जाता है)। ATOM के हुक चलाने वाले प्रोसेस की लिस्ट बताती है कि असल में क्या चालू है।</string>
+    <string name="vd_request_scope">सुझाया गया स्कोप माँगें</string>
+
+    <!-- Assistant -->
+    <string name="vd_section_assistant">असिस्टेंट</string>
+    <string name="vd_digital_assistant">डिजिटल असिस्टेंट ऐप</string>
+    <string name="vd_assistant_atom">ATOM</string>
+    <string name="vd_assistant_other">%1$s</string>
+    <string name="vd_assistant_none">सेट नहीं है</string>
+    <string name="vd_power_target">पावर बटन देर तक दबाना</string>
+    <string name="vd_power_system">सिस्टम का डिफ़ॉल्ट असिस्टेंट</string>
+    <string name="vd_power_gemini">Gemini</string>
+    <string name="vd_power_atom">ATOM</string>
+    <string name="vd_power_sub">HyperOS, ColorOS, MagicOS, One UI, OriginOS, HiOS, XOS और दूसरे Android फ़ोन</string>
+    <string name="vd_auto_assistant">डिफ़ॉल्ट असिस्टेंट अपने-आप सेट करें</string>
+    <string name="vd_auto_assistant_sub">अगर सिस्टम बदल दे, तो असिस्टेंट की भूमिका पावर बटन वाले ऐप पर बनी रहती है</string>
+
+    <!-- Circle to Search -->
+    <string name="vd_section_cts">Circle to Search</string>
+    <string name="vd_cts_bar">Circle to Search शुरू करने के लिए जेस्चर बार को दबाए रखें</string>
+    <string name="vd_cts_bar_sub">नेविगेशन हैंडल को दबाए रखें</string>
+    <string name="vd_cts_two_finger">Circle to Search शुरू करने के लिए दो उंगलियों से दबाए रखें</string>
+    <string name="vd_cts_two_finger_sub">कहीं भी दो उंगलियों से दबाए रखें</string>
+    <string name="vd_google_app">Google ऐप</string>
+    <string name="vd_google_system">सिस्टम ऐप के रूप में इंस्टॉल है</string>
+    <string name="vd_google_priv">खास अधिकार वाले सिस्टम ऐप के रूप में इंस्टॉल है</string>
+    <string name="vd_google_user">इंस्टॉल है (यूज़र ऐप)</string>
+    <string name="vd_google_missing">इंस्टॉल नहीं है; Circle to Search के लिए यह ज़रूरी है</string>
+    <string name="vd_google_eligibility">जब भी Google ऐप के लिए मॉड्यूल चालू हो, तब यह सुविधा मिलती है।</string>
+
+    <!-- Protection -->
+    <string name="vd_section_protection">सुरक्षा</string>
+    <string name="vd_enforce_a11y">एक्सेसिबिलिटी चालू रखें</string>
+    <string name="vd_enforce_a11y_sub">अगर ROM ATOM की एक्सेसिबिलिटी सर्विस बंद कर दे, तो उसे फिर चालू करता है (कुछ ही बार)। चालू रहने पर, सिस्टम सेटिंग्स में सर्विस बंद करना भी पलट दिया जाता है।</string>
+
+    <!-- Background display -->
+    <string name="vd_section_background">बैकग्राउंड</string>
+    <string name="vd_bg_display">बैकग्राउंड वर्चुअल डिस्प्ले</string>
+    <string name="vd_bg_display_sub">दूसरे ऐप के काम एक छिपी स्क्रीन पर चलते हैं, ताकि आपकी स्क्रीन खाली रहे। रूट के साथ काम करता है, या Shizuku के साथ, अगर आप इसे खुद चालू करें।</string>
+    <string name="vd_bg_active">अभी इस्तेमाल में: %1$dx%2$d</string>
+
+    <string name="vd_lsposed_needed">LSPosed मॉड्यूल चाहिए</string>
+
+    <!-- Viewfinder & stage -->
+    <string name="vd_viewfinder_label">बैकग्राउंड</string>
+    <string name="vd_viewfinder_open">बैकग्राउंड डिस्प्ले खोलें</string>
+    <string name="vd_stage_title">बैकग्राउंड डिस्प्ले</string>
+    <string name="vd_stage_agent">ATOM यहाँ काम कर रहा है</string>
+    <string name="vd_stage_user">कंट्रोल आपके पास है</string>
+    <string name="vd_take_over">कंट्रोल लें</string>
+    <string name="vd_continue">जारी रखें</string>
+    <string name="vd_fullscreen">फ़ुल स्क्रीन</string>
+    <string name="vd_exit_fullscreen">फ़ुल स्क्रीन से बाहर</string>
+    <string name="vd_collapse">स्टेज छोटा करें</string>
+    <string name="vd_present">मुख्य स्क्रीन पर दिखाएँ</string>
+    <string name="vd_back">वापस</string>
+    <string name="vd_waiting_frame">पहले फ़्रेम का इंतज़ार…</string>
+    <string name="vd_display_unavailable">डिस्प्ले उपलब्ध नहीं</string>
+
+    <!-- System enhancements page: what root and the framework add (information only) -->
+    <string name="vd_section_root_caps">रूट से क्या-क्या होता है</string>
+    <string name="vd_cap_apps">ऐप और सिस्टम मैनेजमेंट</string>
+    <string name="vd_cap_apps_sub">ऐप फ़्रीज़, अनफ़्रीज़ और ज़बरदस्ती बंद करें, सुरक्षित सेटिंग्स बदलें और सिस्टम लॉग पढ़ें</string>
+    <string name="vd_cap_data">सुरक्षित डेटा और फ़ाइलें</string>
+    <string name="vd_cap_data_sub">सेव किए गए Wi-Fi पासवर्ड, कीबोर्ड क्लिपबोर्ड हिस्ट्री और दूसरे ऐप की निजी फ़ाइलें सिर्फ़ पढ़ने की सुविधा</string>
+    <string name="vd_cap_linux">Linux और टर्मिनल सुधार</string>
+    <string name="vd_cap_linux_sub">Linux एनवायरनमेंट के लिए रूट मोड (chroot), रूट शेल कमांड और बैकग्राउंड वर्चुअल डिस्प्ले</string>
+    <string name="vd_section_assist_caps">सिस्टम असिस्टेंट और सुधार</string>
+    <string name="vd_cap_cts">Gemini और Circle to Search</string>
+    <string name="vd_cap_cts_sub">फ़्रेमवर्क के साथ: चुनें कि पावर बटन क्या खोले, और जेस्चर बार से या दो उंगलियों से Circle to Search शुरू करें</string>
+    <string name="vd_cap_a11y">एक्सेसिबिलिटी सुरक्षा</string>
+    <string name="vd_cap_a11y_sub">फ़्रेमवर्क के साथ: सिस्टम के बंद करने पर भी ATOM की एक्सेसिबिलिटी सर्विस चालू रखता है</string>
+    <string name="vd_settings_hint">पावर बटन, Circle to Search, एक्सेसिबिलिटी सुरक्षा और बैकग्राउंड डिस्प्ले के स्विच सेटिंग्स पेज पर हैं।</string>
+    <string name="vd_assistant_open_failed">डिफ़ॉल्ट असिस्टेंट सेटिंग्स नहीं खुल सकीं</string>
+</resources>

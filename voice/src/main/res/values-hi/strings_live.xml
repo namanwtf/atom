@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_title">Live</string>
+    <string name="live_subtitle">बात करें, ATOM आपकी स्क्रीन देखकर काम कर देगा</string>
+    <string name="live_intro">ATOM से बात करें, वह आपकी स्क्रीन देखते हुए आपके चुने हुए मॉडल से फ़ोन चलाता है। कभी भी बोलें, काम के बीच में भी: कुछ जोड़ें, अपना मन बदलें या “रुको” कहें। किसी भी ऐप में जाएँ: ATOM सुनता रहता है और जानता है कि आप किस ऐप में हैं। एक सेशन 10 मिनट बाद खत्म हो जाता है।</string>
+    <string name="live_privacy">Live उन सभी मॉडल के साथ चलता है जो ATOM में हैं: DeepSeek, Kimi, OpenRouter, आपके फ़ोन पर चलने वाला मॉडल, Gemini, OpenAI और बाकी सब। ATOM अपनी आवाज़ पहचान से आपको सुनता है, ज़रूरत होने पर स्क्रीन देखता है और बोलकर जवाब देता है। Gemini या OpenAI की key हो, तो यह रियल-टाइम में भी बात कर सकता है: आपकी आवाज़ और स्क्रीन आपकी अपनी key से उसी कंपनी को जाती है। कैमरा चालू होने पर ATOM स्क्रीन की जगह पीछे वाले कैमरे का दृश्य भेजता है, सिर्फ़ तब तक जब तक Live स्क्रीन खुली है। जो ऐप स्क्रीनशॉट रोकते हैं, जैसे बैंकिंग ऐप, वे कभी नहीं भेजे जाते। पेमेंट और पासवर्ड आपके ही हाथ में रहते हैं।</string>
+    <string name="live_engine_realtime">रियल-टाइम आवाज़</string>
+    <string name="live_engine_chat">आपका चुना हुआ मॉडल</string>
+    <string name="live_start">Live शुरू करें</string>
+    <string name="live_camera_on">कैमरा दिखाएँ</string>
+    <string name="live_camera_off">स्क्रीन पर वापस</string>
+    <string name="live_stop">रोकें</string>
+    <string name="live_connecting">कनेक्ट हो रहा है…</string>
+    <string name="live_listening">सुन रहा है</string>
+    <string name="live_talking">बोल रहा है</string>
+    <string name="live_working">काम चल रहा है: %1$s</string>
+    <string name="live_time_left">%1$d:%2$02d बाकी</string>
+    <string name="live_you">आप</string>
+    <string name="live_atom">ATOM</string>
+    <string name="live_end_stopped">Live खत्म हुआ।</string>
+    <string name="live_end_time">10 मिनट बाद Live खत्म हुआ।</string>
+    <string name="live_end_quiet">बैटरी बचाने के लिए, 2 मिनट की चुप्पी के बाद Live खत्म हुआ।</string>
+    <string name="live_end_no_key">रियल-टाइम आवाज़ के लिए चुने हुए मॉडल की आपकी API key चाहिए।</string>
+    <string name="live_end_no_mic">Live को माइक्रोफ़ोन चाहिए। इजाज़त दें और फिर से कोशिश करें।</string>
+    <string name="live_end_no_model">यह Gemini key कोई लाइव आवाज़ मॉडल इस्तेमाल नहीं कर सकती।</string>
+    <string name="live_end_failed">Live रुक गया: %1$s</string>
+    <string name="live_open_settings">आवाज़ सेटिंग्स</string>
+    <string name="live_notification_title">ATOM Live</string>
+    <string name="live_notification_text">सुन रहा है और स्क्रीन देख रहा है</string>
+    <string name="live_pal_hint">ATOM Live। म्यूट या अनम्यूट के लिए टैप करें, रोकने के लिए दबाकर रखें, हिलाने के लिए खींचें।</string>
+    <string name="live_muted">म्यूट है: अनम्यूट के लिए सूरज पर टैप करें</string>
+</resources>

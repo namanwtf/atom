@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entry -->
+    <string name="overlay_entry_title">फ़्लोटिंग असिस्टेंट</string>
+    <string name="overlay_entry_subtitle">बबल, रन कंट्रोल और असिस्टेंट ओवरले</string>
+    <string name="overlay_settings_title">फ़्लोटिंग असिस्टेंट</string>
+
+    <string name="overlay_section_bubble">बबल</string>
+    <string name="overlay_bubble_switch">फ़्लोटिंग बबल</string>
+    <string name="overlay_bubble_hint">छोटी चैट के लिए टैप करें। ऐक्शन के लिए बबल को दबाए रखें।</string>
+    <string name="overlay_bubble_needs_permission">चालू है, पर छिपा है: ATOM को दूसरे ऐप के ऊपर दिखने की इजाज़त नहीं है। इजाज़त देने के लिए टैप करें।</string>
+    <string name="overlay_permission">दूसरे ऐप के ऊपर दिखाएँ</string>
+    <string name="overlay_permission_granted">इजाज़त है</string>
+    <string name="overlay_permission_missing">इजाज़त नहीं है। बबल और रन कैप्सूल के लिए ज़रूरी है।</string>
+    <string name="overlay_reset_position">जगह रीसेट करें</string>
+    <string name="overlay_reset_position_hint">बबल को वापस दाएँ किनारे पर ले जाएँ</string>
+
+    <string name="overlay_section_running">जब ATOM स्क्रीन चला रहा हो</string>
+    <string name="overlay_edge_glow">किनारों पर रोशनी</string>
+    <string name="overlay_edge_glow_hint">जब ATOM स्क्रीन चलाता है, तब स्क्रीन के चारों ओर पतली रोशनी</string>
+    <string name="overlay_tap_pointer">दिखाएँ कि ATOM कहाँ टैप करता है</string>
+    <string name="overlay_tap_pointer_hint">ATOM के टैप करने से पहले एक छोटी रोशनी हर बटन पर जाती है, साथ में एक लाइन कि वह क्या कर रहा है</string>
+    <string name="overlay_capsule">रन कैप्सूल</string>
+    <string name="overlay_capsule_accessibility">ATOM की एक्सेसिबिलिटी सर्विस से दिखता है। रोकने, दिशा देने या बंद करने के लिए टैप करें।</string>
+    <string name="overlay_capsule_overlay">दूसरे ऐप के ऊपर दिखता है। रोकने, दिशा देने या बंद करने के लिए टैप करें।</string>
+    <string name="overlay_capsule_missing">रन कंट्रोल देखने के लिए दूसरे ऐप के ऊपर दिखने की इजाज़त दें, या ATOM की एक्सेसिबिलिटी सर्विस चालू करें।</string>
+
+    <string name="overlay_section_assistant">असिस्टेंट</string>
+    <string name="overlay_section_overlay">असिस्टेंट ओवरले</string>
+    <string name="overlay_reasoning">सोचने का स्तर</string>
+    <string name="overlay_reasoning_hint">असिस्टेंट कितना गहराई से सोचे; इसके मॉडल के साथ सेट होता है</string>
+    <string name="overlay_default_assistant">डिफ़ॉल्ट असिस्टेंट</string>
+    <string name="overlay_default_assistant_hint">किसी भी ऐप में ATOM बुलाने के लिए पावर बटन दबाए रखें या असिस्ट जेस्चर इस्तेमाल करें</string>
+    <string name="overlay_assistant_atom">ATOM</string>
+    <string name="overlay_assistant_other">कोई दूसरा ऐप</string>
+    <string name="overlay_assistant_none">सेट नहीं है</string>
+    <string name="overlay_assistant_other_or_none">ATOM नहीं</string>
+    <string name="overlay_assistant_model">असिस्टेंट मॉडल</string>
+    <string name="overlay_assistant_model_hint">असिस्टेंट ओवरले के लिए मॉडल और सोचने का स्तर</string>
+    <string name="overlay_chips">सुझाव चिप</string>
+    <string name="overlay_chips_hint">स्क्रीन का सार, यह पेज समझाएँ, खास जानकारी निकालें</string>
+    <string name="overlay_auto_speak">जवाब अपने-आप बोलें</string>
+    <string name="overlay_auto_speak_hint">असिस्टेंट खुला होने पर आवाज़ से पूछे गए सवालों के आखिरी जवाब। यही स्विच सेटिंग्स → आवाज़ में भी है।</string>
+    <string name="overlay_auto_speak_unavailable">बोलकर पढ़ने के लिए एक आवाज़ चाहिए (सेटिंग्स → आवाज़)</string>
+    <string name="overlay_screen_context_title">स्क्रीन की जानकारी</string>
+    <string name="overlay_screen_context_hint">ATOM स्क्रीन को सिर्फ़ उसी पल पढ़ता है जब आप उसे बुलाते हैं। इसके लिए सिस्टम की असिस्टेंट सेटिंग्स में \"स्क्रीन का टेक्स्ट इस्तेमाल करें\" और \"स्क्रीनशॉट इस्तेमाल करें\" चालू करें।</string>
+
+    <!-- Bubble -->
+    <string name="overlay_bubble_description">ATOM बबल। चैट के लिए टैप करें, ऐक्शन के लिए दबाए रखें।</string>
+    <string name="overlay_hide">छिपाएँ</string>
+    <string name="overlay_open_chat">चैट खोलें</string>
+    <string name="overlay_talk">बोलें</string>
+    <string name="overlay_dismiss_target">बबल छिपाने के लिए यहाँ छोड़ें</string>
+    <string name="overlay_bubble_off">बबल बंद है। इसे सेटिंग्स → फ़्लोटिंग असिस्टेंट में फिर से चालू करें।</string>
+    <string name="overlay_status_with_hint">%1$s · ऐक्शन के लिए बबल दबाए रखें</string>
+
+    <!-- Mini chat -->
+    <string name="overlay_title">ATOM</string>
+    <string name="overlay_new_chat">नई चैट</string>
+    <string name="overlay_open_app">ATOM में खोलें</string>
+    <string name="overlay_close">बंद करें</string>
+    <string name="overlay_no_model">कोई मॉडल नहीं</string>
+    <string name="overlay_empty_title">ATOM से कुछ भी पूछें</string>
+    <string name="overlay_empty_hint">जवाब लिखवाएँ, कुछ खोजें, या मुझे कोई काम दें।</string>
+    <string name="overlay_composer_hint">ATOM से पूछें…</string>
+    <string name="overlay_send">भेजें</string>
+    <string name="overlay_stop">रोकें</string>
+    <string name="overlay_mic">बोलकर लिखें</string>
+    <string name="overlay_listening">सुन रहा है…</string>
+    <string name="overlay_thinking">सोच रहा है…</string>
+    <string name="overlay_not_ready">ATOM अभी शुरू हो रहा है। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="overlay_failed">ATOM यह पूरा नहीं कर सका।</string>
+    <string name="overlay_stopped">रुक गया।</string>
+    <plurals name="overlay_steps">
+        <item quantity="one">%d स्टेप</item>
+        <item quantity="other">%d स्टेप</item>
+    </plurals>
+    <string name="overlay_approval_title">ATOM यह करना चाहता है</string>
+    <string name="overlay_allow">इजाज़त दें</string>
+    <string name="overlay_deny">मना करें</string>
+
+    <!-- Run capsule -->
+    <string name="overlay_phase_starting">शुरू हो रहा है</string>
+    <string name="overlay_phase_working">काम चल रहा है</string>
+    <string name="overlay_phase_reasoning">सोच रहा है</string>
+    <string name="overlay_phase_answering">जवाब बन रहा है</string>
+    <string name="overlay_phase_stopping">रुक रहा है</string>
+    <string name="overlay_phase_continuing">जारी है</string>
+    <string name="overlay_input_received">नई जानकारी मिल गई। काम जारी है</string>
+    <string name="overlay_finishing_up">काम पूरा हो रहा है। नतीजा आने के बाद जानकारी जोड़ें</string>
+    <string name="overlay_input_unsupported">यहाँ और जानकारी नहीं जोड़ी जा सकती</string>
+    <string name="overlay_capsule_cd">%1$s। कंट्रोल देखने के लिए टैप करें</string>
+    <string name="overlay_phase_paused">रुका हुआ</string>
+    <string name="overlay_phase_waiting_control">स्क्रीन का इंतज़ार</string>
+    <string name="overlay_phase_waiting_unlock">स्क्रीन अनलॉक होने का इंतज़ार</string>
+    <string name="overlay_phase_approval">आपकी मंज़ूरी चाहिए</string>
+    <string name="overlay_paused_detail">कंट्रोल आपके पास है। तैयार हों तो फिर शुरू करें।</string>
+    <string name="overlay_queued">अगले स्टेप के लिए कतार में: %d</string>
+    <string name="overlay_collapse">छोटा करें</string>
+    <string name="overlay_pause">रोकें</string>
+    <string name="overlay_resume">फिर शुरू करें</string>
+    <string name="overlay_add_input">जानकारी जोड़ें</string>
+    <string name="overlay_reply">लिखें</string>
+    <string name="overlay_steer_hint">निर्देश जोड़ें; ATOM मौजूदा काम जारी रखेगा</string>
+    <string name="overlay_result_ready">नतीजा तैयार है</string>
+    <string name="overlay_result_failed">अनुरोध नहीं हो सका</string>
+    <!-- The task-level check of a run that acted on the phone. -->
+    <string name="overlay_result_verified">जाँच पूरी</string>
+    <string name="overlay_result_not_verified">जाँच नहीं हुई</string>
+    <string name="overlay_result_check_failed">नाकाम</string>
+    <string name="overlay_result_ready_locked">नतीजा तैयार है</string>
+    <string name="overlay_unlock_to_answer">जवाब देने के लिए अनलॉक करें</string>
+    <string name="overlay_open_screen">स्क्रीन खोलें</string>
+    <string name="overlay_cancel">रद्द करें</string>
+    <string name="overlay_open_atom">ATOM खोलें</string>
+    <string name="overlay_done">हो गया</string>
+
+    <!-- Assistant overlay -->
+    <string name="overlay_chip_summarize">स्क्रीन का सार</string>
+    <string name="overlay_chip_summarize_prompt">मेरी स्क्रीन पर जो है, उसका सार बताओ।</string>
+    <string name="overlay_chip_explain">यह पेज समझाएँ</string>
+    <string name="overlay_chip_explain_prompt">मुझे यह पेज समझाओ।</string>
+    <string name="overlay_chip_extract">खास जानकारी निकालें</string>
+    <string name="overlay_chip_extract_prompt">इस स्क्रीन से खास जानकारी निकालो।</string>
+    <string name="overlay_assistant_hint">ATOM को मैसेज करें…</string>
+    <string name="overlay_assistant_hold_hint">भेजने के लिए छोड़ें, रद्द करने के लिए खिसकाएँ</string>
+    <string name="overlay_tap_to_speak">बोलने के लिए टैप करें</string>
+    <string name="overlay_finish_and_send">रिकॉर्डिंग खत्म करके भेजें</string>
+    <string name="overlay_recognizing">पहचान रहा है…</string>
+    <string name="overlay_release_to_cancel">रद्द करने के लिए छोड़ें</string>
+    <string name="overlay_working_hint">काम हो रहा है…</string>
+    <string name="overlay_use_keyboard">लिखकर बताएँ</string>
+    <string name="overlay_pull_to_open">ATOM खोलने के लिए ऊपर खींचें</string>
+    <string name="overlay_release_to_open">ATOM खोलने के लिए छोड़ें</string>
+    <string name="overlay_screen_context">%1$s · %2$s की स्क्रीन</string>
+    <string name="overlay_screen_context_off">स्क्रीन की जानकारी बंद · जोड़ने के लिए टैप करें</string>
+    <string name="overlay_this_screen">यह स्क्रीन</string>
+    <string name="overlay_drop_context">स्क्रीन न भेजें</string>
+    <string name="overlay_read_aloud">बोलकर पढ़ें</string>
+    <string name="overlay_stop_reading">पढ़ना रोकें</string>
+    <string name="overlay_copy">कॉपी करें</string>
+
+    <!-- Voice -->
+    <string name="overlay_voice_settings">आवाज़ की सेटिंग्स</string>
+    <string name="overlay_voice_not_set_up">वॉइस इनपुट अभी सेट नहीं है।</string>
+    <string name="overlay_voice_no_permission">सुनने के लिए ATOM को माइक्रोफ़ोन की इजाज़त चाहिए।</string>
+    <string name="overlay_voice_no_recognizer">इस डिवाइस पर बोली पहचानने वाला कोई टूल नहीं है।</string>
+    <string name="overlay_voice_no_match">समझ नहीं आया।</string>
+    <string name="overlay_voice_network">बोली पहचानने के लिए इंटरनेट चाहिए।</string>
+    <string name="overlay_voice_failed">बोली पहचानना रुक गया।</string>
+
+    <!-- "Hey ATOM" overlay -->
+    <string name="hey_atom_listening">सुन रहा है…</string>
+    <string name="hey_atom_listening_hint">बताएँ कि ATOM क्या करे</string>
+    <string name="hey_atom_got_it">समझ गया</string>
+    <string name="hey_atom_working">ATOM काम पर है</string>
+    <string name="hey_atom_done">हो गया</string>
+    <string name="hey_atom_done_empty">पूरा हुआ।</string>
+    <string name="hey_atom_failed">पूरा नहीं हो सका</string>
+    <string name="hey_atom_open_hint">ATOM में खोलने के लिए टैप करें</string>
+    <string name="hey_atom_missed_title">समझ नहीं आया।</string>
+    <string name="hey_atom_missed_hint">फिर कोशिश करने के लिए \"Hey ATOM\" बोलें।</string>
+    <string name="hey_atom_opening">ATOM में जारी है…</string>
+    <string name="hey_atom_cancel">रद्द करें</string>
+    <string name="hey_atom_stop">रोकें</string>
+    <string name="hey_atom_close">बंद करें</string>
+    <string name="hey_atom_open_full">ATOM में खोलें</string>
+    <string name="hey_atom_typing">अपना अनुरोध लिखें</string>
+    <string name="hey_atom_type_hint">ATOM को लिखें</string>
+    <string name="hey_atom_speak">बोलकर बताएँ</string>
+    <string name="hey_atom_screen_chip">स्क्रीन की जानकारी इस्तेमाल हो रही है</string>
+    <string name="hey_atom_screen_chip_app">स्क्रीन की जानकारी इस्तेमाल हो रही है · %1$s</string>
+    <string name="hey_atom_screen_chip_off">स्क्रीन इस्तेमाल नहीं हो रही</string>
+    <string name="hey_atom_new_chat">नई चैट</string>
+    <string name="hey_atom_new_chat_cd">ATOM के साथ आपकी पिछली चैट जारी है। नई चैट शुरू करने के लिए टैप करें।</string>
+    <string name="hey_atom_screen_chip_cd_on">स्क्रीन की जानकारी इस्तेमाल हो रही है। इस अनुरोध से हटाने के लिए टैप करें।</string>
+    <string name="hey_atom_screen_chip_cd_off">स्क्रीन इस्तेमाल नहीं हो रही। इस अनुरोध में जोड़ने के लिए टैप करें।</string>
+    <string name="hey_atom_screen_note">इस अनुरोध के लिए ATOM ने स्क्रीन की जानकारी इस्तेमाल की</string>
+    <string name="hey_atom_screen_note_app">इस अनुरोध के लिए ATOM ने %1$s की स्क्रीन की जानकारी इस्तेमाल की</string>
+</resources>

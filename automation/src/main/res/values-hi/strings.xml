@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_tasks_title">शेड्यूल किए टास्क</string>
+    <string name="automation_tasks_subtitle">ATOM को तय समय पर चलाएँ</string>
+    <string name="automation_rules_title">ऑटोमेशन</string>
+    <string name="automation_rules_subtitle">एक बार बताएँ; फ़ोन पर कुछ होने पर यह चलता है</string>
+    <string name="automation_channel_results">शेड्यूल किए टास्क के नतीजे</string>
+    <string name="automation_channel_results_desc">शेड्यूल किए टास्क और ऑटोमेशन के नतीजे</string>
+    <string name="automation_channel_alerts">शेड्यूल किए टास्क की चेतावनियाँ</string>
+    <string name="automation_channel_alerts_desc">गड़बड़ियाँ, अपने आप रुकना और वे टास्क जो आपके फ़ोन अनलॉक करने का इंतज़ार कर रहे हैं</string>
+    <string name="automation_channel_listening">ऑटोमेशन सुन रहे हैं</string>
+    <string name="automation_channel_listening_desc">तब दिखता है जब ऑटोमेशन फ़ोन पर कुछ होने का इंतज़ार कर रहे हों</string>
+
+    <!-- Ready-made routines: each opens the scheduled-task editor filled in; the person only taps Save. -->
+    <string name="routines_section">तैयार रूटीन</string>
+    <string name="routines_footer">हर रूटीन भरा हुआ खुलता है: देखें, फिर सेव पर टैप करें। पहले आप कुछ भी बदल सकते हैं।</string>
+    <string name="routines_empty_title">अभी कोई शेड्यूल किया टास्क नहीं</string>
+    <string name="routines_empty_body">किसी तैयार रूटीन से शुरू करें। यह भरा हुआ खुलता है, बस सेव पर टैप करना है।</string>
+
+    <string name="routine_morning_title">सुबह की जानकारी</string>
+    <string name="routine_morning_when">सोमवार से शुक्रवार, 7:45 पर</string>
+    <string name="routine_morning_blurb">कैलेंडर, मौसम और ज़रूरी नोटिफ़िकेशन</string>
+    <string name="routine_morning_prompt">मुझे सुबह की जानकारी दें। 1) आज के कैलेंडर इवेंट, समय और जगह के साथ। 2) आज जहाँ मैं हूँ वहाँ का मौसम: सबसे ज़्यादा और सबसे कम तापमान, और बारिश या हवा अगर जानने लायक हो। 3) कल रात से आए नोटिफ़िकेशन जिन पर मुझे कुछ करना है (लोगों के मैसेज, डिलीवरी, बिल, सुरक्षा चेतावनियाँ); प्रमोशन और आम ऐप अपडेट छोड़ दें। जो ज़रूरी हो, उसे सबसे पहले बताएँ। 12 लाइन से कम रखें।</string>
+
+    <string name="routine_price_title">कीमत पर नज़र</string>
+    <string name="routine_price_when">हर दिन 10:00 पर</string>
+    <string name="routine_price_blurb">कीमत गिरने पर बताता है</string>
+    <string name="routine_price_name">कीमत पर नज़र: %1$s</string>
+    <string name="routine_price_prompt">%2$s पर %1$s की मौजूदा कीमत देखें। दुकान का अपना पेज इस्तेमाल करें और सिर्फ़ उस चीज़ की कीमत पढ़ें, शिपिंग या ऐड-ऑन की नहीं। अगर तुलना के लिए कोई पिछला नतीजा नहीं है, तो मौजूदा कीमत, करेंसी और लिंक बताएँ। अगर है, तो तुलना करें: अगर अब कीमत कम है, तो जवाब \"कीमत गिरी:\" से शुरू करें और पुरानी कीमत, नई कीमत और लिंक दें। अगर कीमत उतनी ही है या ज़्यादा है, या कीमत नहीं मिलती, तो जवाब में ठीक-ठीक %3$s लिखें।</string>
+    <string name="routine_price_ask_title">ATOM किस पर नज़र रखे?</string>
+    <string name="routine_price_ask_summary">ATOM दिन में एक बार देखता है और सिर्फ़ कीमत गिरने पर आपको बताता है।</string>
+    <string name="routine_price_what">चीज़, जैसे हेडफ़ोन का कोई मॉडल</string>
+    <string name="routine_price_where">कहाँ: दुकान का नाम या लिंक</string>
+    <string name="routine_price_continue">आगे बढ़ें</string>
+    <string name="routine_cancel">रद्द करें</string>
+
+    <string name="routine_cleanup_title">हफ़्ते की फ़ोन सफ़ाई</string>
+    <string name="routine_cleanup_when">रविवार को 19:30 पर</string>
+    <string name="routine_cleanup_blurb">बड़ी फ़ाइलें, बिना इस्तेमाल के ऐप और डाउनलोड, एक रिपोर्ट में</string>
+    <string name="routine_cleanup_prompt">मेरी हफ़्ते की फ़ोन सफ़ाई रिपोर्ट बनाएँ। यह सिर्फ़ रिपोर्ट है: कुछ भी न मिटाएँ, न हटाएँ, न अनइंस्टॉल करें, न बदलें, और इस बार ऐसा करने की पेशकश भी न करें। लिस्ट बनाएँ: 1) फ़ोन की सबसे बड़ी फ़ाइलें (10 तक, साइज़ और फ़ोल्डर के साथ)। 2) वे ऐप जो मैंने पिछले 30 दिनों में नहीं खोले, हर एक कितनी जगह लेता है। 3) Downloads में क्या है: कितनी फ़ाइलें, उनका कुल साइज़ और सबसे पुरानी फ़ाइलें। 4) कितनी स्टोरेज खाली बची है। आखिर में एक छोटी लिस्ट दें कि मैं क्या हटा सकता हूँ; मैं खुद तय करके आपसे कहूँगा।</string>
+
+    <string name="routine_evening_title">शाम का सार</string>
+    <string name="routine_evening_when">हर दिन 20:30 पर</string>
+    <string name="routine_evening_blurb">छूटे नोटिफ़िकेशन और कल का पहला इवेंट</string>
+    <string name="routine_evening_prompt">मुझे शाम का सार दें। 1) आज के वे नोटिफ़िकेशन जो शायद मुझसे छूट गए, ऐप के हिसाब से, और जिन लोगों ने मुझे लिखा वे सबसे पहले; प्रमोशन छोड़ दें। 2) कल का पहला कैलेंडर इवेंट, उसके समय और जगह के साथ। छोटा रखें।</string>
+</resources>
