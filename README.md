@@ -170,9 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.43, the current release**
+**4.0.44, the current release**
+
+- **Choose an AI:** before any AI is set up, the button at the top of the chat reads "Choose an AI" and opens the list of AI services, instead of showing a default you never picked with "add key".
+
+<details>
+<summary><b>Earlier: 4.0.43</b></summary>
 
 - **A clear first step for online AI:** on a new phone, the "First, choose how ATOM thinks" card's "Online AI" button now opens the list of AI services, with one plain line on what to do: pick the AI you use, like ChatGPT or Gemini, then sign in or paste its key. "On this phone" still gets the free AI in one tap.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.42</b></summary>

@@ -2391,6 +2391,8 @@ def s_start_here(res):
         shot(f"e2e_{res.key}_home")
         res.check("First, choose how ATOM thinks" in shown and "On this phone" in shown and "Online AI" in shown,
                   f"the home chat offers On this phone and Online AI ({[s for s in shown if 'ATOM' in s or 'AI' in s][:4]})")
+        res.check("Choose an AI" in shown and not any("add key" in s for s in shown),
+                  "the model button at the top says Choose an AI, not the built-in default's name with add key")
         if res.check(tap("^Online AI$", wait=3), "Online AI can be tapped"):
             shown = on_screen()
             shot(f"e2e_{res.key}_providers")
