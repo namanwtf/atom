@@ -2380,6 +2380,9 @@ def s_start_here(res):
     try:
         res.check(call("selection_clear") == "cleared", "no AI chosen")
         launch(wait=4)
+        # The last chat reopens on launch; the card is on a new, empty one.
+        if tap("^Conversations$", wait=2) and not tap("^New conversation$", wait=3):
+            capture.back()
         shown = on_screen()
         shot(f"e2e_{res.key}_home")
         res.check("First, choose how ATOM thinks" in shown and "On this phone" in shown and "Online AI" in shown,
