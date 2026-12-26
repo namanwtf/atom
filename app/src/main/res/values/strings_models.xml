@@ -144,6 +144,7 @@
     <string name="mdl_account_browser">Finish signing in in your browser, then come back here.</string>
     <string name="mdl_device_code_hint">Open the sign-in page and enter this code:</string>
     <string name="mdl_account_note">Sign-in tokens are encrypted on this phone and are never included in backups.</string>
+    <string name="mdl_start_online">Pick the AI you use, like ChatGPT or Gemini, under Configured providers below. Then sign in or paste its key, and ATOM is ready.</string>
     <string name="mdl_sign_in_chatgpt">Sign in with ChatGPT</string>
     <string name="mdl_sign_in_grok">Sign in with Grok</string>
     <string name="mdl_open_browser">Open browser</string>

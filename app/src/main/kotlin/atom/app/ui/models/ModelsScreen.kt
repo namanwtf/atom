@@ -184,6 +184,8 @@ private fun ModelsRoot(vm: ModelsViewModel, nav: ModelsNav, onBack: () -> Unit) 
     val settings by vm.settings.collectAsStateWithLifecycle()
     val providers by vm.providers.collectAsStateWithLifecycle()
     val roles by vm.roleSettings.collectAsStateWithLifecycle()
+    val savedKeys by vm.savedKeys.collectAsStateWithLifecycle()
+    val signedIn by vm.signedIn.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var confirmRemove by remember { mutableStateOf<ProviderConfig?>(null) }
     val selection = settings?.selection as? EngineSelection.Cloud
@@ -196,6 +198,14 @@ private fun ModelsRoot(vm: ModelsViewModel, nav: ModelsNav, onBack: () -> Unit) 
                 label = stringResource(R.string.set_search_provider),
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             )
+        }
+        // Still on a fresh install's default with no key (the home card's "Online AI" opens this page): one plain
+        // line on what to do here. The free on-phone choice is the home card's other button.
+        val fresh = settings?.selection.let { sel ->
+            sel == null || (sel == AppSettings.DEFAULT_SELECTION && AppSettings.DEFAULT_SELECTION.providerId.let { it !in savedKeys && it !in signedIn })
+        }
+        if (settings != null && fresh && query.isBlank()) {
+            item(key = "n-start") { Note(stringResource(R.string.mdl_start_online), Modifier.padding(top = 6.dp)) }
         }
         item(key = "h-add") { SectionLabel(stringResource(R.string.set_add_new_provider)) }
         item(key = "g-add") {

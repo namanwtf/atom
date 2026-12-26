@@ -765,7 +765,9 @@ private fun ChatPane(
                 onSuggestion = onSuggestion,
                 onOpenSetup = onOpenSetup,
                 needsBrain = StartChoice.show(state.engine.status, state.engine.live),
-                onPickModel = onPickModel,
+                // "Online AI" on the start card lists the AI services. The capsule's own tap would open the built-in
+                // default's key page (Base URL, endpoint mode, headers), which nobody chose yet.
+                onPickModel = onOpenModels,
                 onOpenOnDevice = onOpenOnDevice,
                 quickStart = quickStart,
                 onQuickStart = { mobile -> vm.startOnDevice(context, mobile) },
