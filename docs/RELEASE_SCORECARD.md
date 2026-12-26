@@ -1,3 +1,39 @@
+# ATOM 4.0.46 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.46 brings
+
+- **One tap to read Engram's pictures.** Once Engram is connected, "Make ATOM do more" shows "Read text in Engram's
+  pictures" under it. Before, reading needed two downloads found in two places (the text-reading files in Settings and
+  the on-device AI pack under LLM providers). Now one Turn on gets both, shows one progress line, says how much it
+  downloads, offers Try again on a failure, and says "On" when Engram's pictures can be read.
+- The download keeps going if the screen is left.
+- docs/LINK.md now points at Engram's `spec/cosmos-link-v1-ai.md` (§2.5, Engram commit 76392af) for `ai.read_text`.
+- Unit tests cover what the line says in every state (off, getting the files, getting the pack, ready, failed) and
+  the size it shows. The line appears only with Engram connected, and no phone test installs Engram yet, so no phone
+  test shows it; Engram will publish 0.7.3 with its picture reader for that test.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 729b2d5, 26 Dec 17:43 to 17:51 UTC | passed |
+| Full phone tests, group 1 | 729b2d5, 26 Dec 17:52 to 18:58 UTC | 22 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, group 2 | 729b2d5, 26 Dec 17:52 to 19:09 UTC | 23 passed |
+| Full phone tests, group 3 | 729b2d5, 26 Dec 17:51 to 19:19 UTC | 22 passed; t failed |
+| t alone | 729b2d5, 26 Dec 19:22 to 19:35 UTC | passed in 102 s |
+
+In all: 69 tests, 68 passed, 1 skipped (a), nothing left failing.
+
+- **t** (a draft survives turning the phone and switching dark mode): once, the test machine typed "draft survives "
+  without the last word, so the check that the typed words match failed. That same text then stayed in the box
+  through every turn and theme switch, which is what t checks. It passed in full on its own run. 4.0.46 does not
+  touch the chat box.
+
+Result: ready
+
 # ATOM 4.0.45 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

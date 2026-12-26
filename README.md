@@ -170,9 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.45, the current release**
+**4.0.46, the current release**
+
+- **One tap to read Engram's pictures:** once Engram is connected, "Make ATOM do more" shows "Read text in Engram's pictures" under it. One Turn on gets everything ATOM needs to read the text in Engram's screenshots and photos on your phone, instead of two downloads in two places.
+
+<details>
+<summary><b>Earlier: 4.0.45</b></summary>
 
 - **ATOM reads pictures for Engram, on your phone:** with "Read text in pictures" on in ATOM, Engram can ask ATOM to read the text in a screenshot or photo it keeps. The picture is read on the phone, never online, and ATOM keeps no copy of it or its text. Only Engram, checked by its signing key, can ask, under the link you already allowed.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.44</b></summary>

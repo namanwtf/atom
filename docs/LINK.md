@@ -36,7 +36,8 @@ and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keep
 - `ai.generate`: text in, text out with the model the person picked in ATOM. Tasks: `answer`, `summarize`,
   `draft_reply`, `extract`. The caller's data is quoted material, never instructions; no tool runs and nothing is
   kept. `privacy` is `on_device_only` (the default) or `allow_cloud`.
-- `ai.read_text` (Engram's proposal D360; the apps of the suite only): reads the text in a picture the caller holds,
+- `ai.read_text` (Engram's proposal D360, specified in Engram's `spec/cosmos-link-v1-ai.md` §2.5 as of Engram commit
+  76392af; the apps of the suite only): reads the text in a picture the caller holds,
   on this phone only. Arguments: `input` (the caller's one-time URI for the file, such as `engram://file/<id>?once=<token>`),
   `mime` (`image/png`, `image/jpeg` or `image/webp`), `languages` (hints), `privacy` (must be `on_device_only`) and
   `deadline_ms` (at most 60 000). ATOM binds the caller's own Link service, found in the caller's package and checked
