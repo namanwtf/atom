@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat screen (restyle). Shared chat strings stay in strings.xml. -->
+    <string name="chat_empty_headline">Como posso ajudar?</string>
+    <string name="chat_cd_more">Mais opções</string>
+    <string name="chat_recent">Recentes</string>
+</resources>
