@@ -128,8 +128,10 @@ internal class CalendarTools(context: Context) {
 
     /** Said whenever the phone has no account calendar: the events may still be in a calendar app's own storage. */
     private val noAccountCalendar =
-        "This phone has no account calendar ATOM can read, but a calendar app may keep events in its own storage: " +
-            "open the calendar app and read its screen to find, check or change them there."
+        "This phone has no account calendar ATOM can read, but a calendar app may keep events in its own storage. " +
+            "To add an event, still call calendar_create: it opens the calendar app's new-event screen with the date, " +
+            "time, all-day and repeat already filled in, so only Save is left. To find, check or change existing " +
+            "events, open the calendar app and read its screen."
 
     private fun hasAnyCalendar(): Boolean = runCatching {
         cr.query(CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID), null, null, null)?.use { it.count > 0 } ?: false
