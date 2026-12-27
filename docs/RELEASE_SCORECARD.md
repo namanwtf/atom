@@ -24,7 +24,7 @@ plus a small AI model running on the same machine), never on a personal computer
 | Full phone tests, group 1 | 72eacf9, 26 Dec 21:19 to 22:31 UTC | 22 run: 20 passed, 1 skipped (a, the Linux terminal, as in every run); zo failed |
 | Full phone tests, group 2 | 72eacf9, 26 Dec 21:19 to 22:13 UTC | 22 passed |
 | Full phone tests, group 3 | 72eacf9, 26 Dec 21:19 to 22:53 UTC | 10 passed, then GitHub's log stopped mid-line at 22:12 and nothing more came; stopped by hand |
-| The 16 tests group 3 had not reached, plus zo | 72eacf9, 26 Dec 22:54 to 23:48 UTC | 14 passed, zo passed; zu, ra, rb failed |
+| The 16 tests group 3 had not reached, plus zo | 72eacf9, 26 Dec 22:54 to 23:48 UTC | 13 passed, zo passed; zu, ra, rb failed |
 | zu, ra, rb again | 72eacf9, 26 Dec 23:48 to 27 Dec 00:28 UTC | zu passed in 89 s; ra, rb failed |
 
 In all: 70 tests, 67 passed, 1 skipped (a), 2 optional tests failed (ra, rb), nothing required left failing.
