@@ -170,9 +170,17 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.49, the current release**
+**4.0.50, the current release**
+
+- **Tested on everyday tasks in real apps:** a new test set gives ATOM 35 everyday jobs in real open-source apps (alarms, timers, calendar events, contacts, texts, calls, notes, gallery, files and settings) and checks each result in the app itself, not ATOM's own words. It runs by hand or once a week, with a full-size AI model, so ATOM's success rate on real apps can be measured and improved.
+- **ATOM and Engram tested together:** the phone tests can now build Engram's test version on the same machine and run ATOM against it, so the two apps are checked together on every change. Only test versions trust each other this way; the published apps keep their fixed signing-key check.
+
+<details>
+<summary><b>Earlier: 4.0.49</b></summary>
 
 - **ATOM in Spanish and Portuguese:** ATOM's screens now also come in Spanish (español) and Brazilian Portuguese (português), next to English and Hindi. Pick one in Settings ▸ Language, or on Android's own app language page; on a phone set to one of them, ATOM follows it. Choosing needs Android 13 or newer. Chats still go in whatever language you write.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.48</b></summary>
