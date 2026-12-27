@@ -40,6 +40,10 @@ internal object UiController {
             "Ask the user to enable ATOM in Settings > Accessibility, then try again."
 
     private const val MAX_NODES = 1_500
+    /** The longest one look at an app's nodes may take (see [nodesOf]). */
+    private const val NODES_BUDGET_MS = 2_500L
+    /** The longest one read of the screen's tree may take (see [snapshot]). */
+    private const val SNAPSHOT_BUDGET_MS = 8_000L
     private const val MAX_DEPTH = 64
 
     /** Room for the outline a lookup by name renders (only to find the element; nothing is shown). */
@@ -203,13 +207,24 @@ internal object UiController {
         }
     }
 
-    private fun snapshot(n: AccessibilityNodeInfo, raw: MutableList<AccessibilityNodeInfo>, depth: Int): UiNode {
+    /**
+     * The tree under [n], up to [MAX_NODES] nodes. An app whose main thread is busy answers each node slowly: past
+     * [until] (uptime ms, [SNAPSHOT_BUDGET_MS] from the first call) the nodes not yet read are left out, so a read
+     * returns what it has instead of outlasting the step.
+     */
+    private fun snapshot(
+        n: AccessibilityNodeInfo,
+        raw: MutableList<AccessibilityNodeInfo>,
+        depth: Int,
+        until: Long = android.os.SystemClock.uptimeMillis() + SNAPSHOT_BUDGET_MS,
+    ): UiNode {
         val handle = raw.size
         raw += n
         val visible = n.isVisibleToUser
         val children = if (visible && depth < MAX_DEPTH) {
             (0 until n.childCount).mapNotNull { i ->
-                if (raw.size >= MAX_NODES) null else n.getChild(i)?.let { snapshot(it, raw, depth + 1) }
+                if (raw.size >= MAX_NODES || android.os.SystemClock.uptimeMillis() >= until) null
+                else n.getChild(i)?.let { snapshot(it, raw, depth + 1, until) }
             }
         } else {
             emptyList()
@@ -1154,7 +1169,10 @@ internal object UiController {
         val r = android.graphics.Rect()
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         var visited = 0
-        while (queue.isNotEmpty() && visited++ < MAX_NODES) {
+        // Each node is a call into the app; an app whose main thread is busy answers each one slowly, so one look
+        // could outlast the whole step. Past the budget, the nodes read so far are the look.
+        val until = android.os.SystemClock.uptimeMillis() + NODES_BUDGET_MS
+        while (queue.isNotEmpty() && visited++ < MAX_NODES && android.os.SystemClock.uptimeMillis() < until) {
             val n = queue.removeFirst()
             if (n.isVisibleToUser) {
                 n.getBoundsInScreen(r)
