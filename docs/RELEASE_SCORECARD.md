@@ -1,3 +1,43 @@
+# ATOM 4.0.47 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.47 brings
+
+- **Share a routine with a friend.** Each set of learned steps (Settings ▸ Advanced ▸ Learned steps) has a Share
+  button. It sends the steps as a normal message: a short intro, the numbered steps, and one line ATOM can read back.
+- **Add steps someone shared.** Share that message to ATOM, or copy it and tap "Add a shared routine". ATOM shows
+  every step and the app first and adds nothing until Add is tapped.
+- **Shared steps only guide.** ATOM never replays them blindly: the model gets them as a guide, reads the screen and
+  checks each step. Steps from someone else are marked "Shared with you".
+- **Only steps ATOM writes itself are accepted.** A shared message is refused if it holds anything else: a step
+  outside ATOM's own short list, an app not named, too many steps, or anything too long.
+- Unit tests cover the round trip, the refusals and broken messages. A new phone test (rs) shares steps, adds them
+  after seeing each one, and checks a made-up step is refused without asking.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 72eacf9, 26 Dec 21:06 to 21:15 UTC | passed |
+| Full phone tests, group 1 | 72eacf9, 26 Dec 21:19 to 22:31 UTC | 22 run: 20 passed, 1 skipped (a, the Linux terminal, as in every run); zo failed |
+| Full phone tests, group 2 | 72eacf9, 26 Dec 21:19 to 22:13 UTC | 22 passed |
+| Full phone tests, group 3 | 72eacf9, 26 Dec 21:19 to 22:53 UTC | 10 passed, then GitHub's log stopped mid-line at 22:12 and nothing more came; stopped by hand |
+| The 16 tests group 3 had not reached, plus zo | 72eacf9, 26 Dec 22:54 to 23:48 UTC | 14 passed, zo passed; zu, ra, rb failed |
+| zu, ra, rb again | 72eacf9, 26 Dec 23:48 to 27 Dec 00:28 UTC | zu passed in 89 s; ra, rb failed |
+
+In all: 70 tests, 67 passed, 1 skipped (a), 2 optional tests failed (ra, rb), nothing required left failing.
+
+- **zo** (send a text by SMS when WhatsApp is missing): once, the phone's Messages app did not come to the front in
+  time. It passed on its own run in 190 s.
+- **zu** (the day story): a tap on the offer did not take, as in earlier runs. It passed on its own run.
+- **ra and rb** (a note and a checklist in the Notes app; optional, never block a release): the small test model sent
+  several taps at once and guessed element ids, so ATOM stopped those steps and no note was saved. This is the same
+  small-model failure recorded before; 4.0.47 does not change how ATOM taps or types. No shared routine was involved.
+
+Result: ready
+
 # ATOM 4.0.46 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
