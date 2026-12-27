@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
@@ -23,6 +24,7 @@ import atom.core.tool.optBoolean
 import atom.core.tool.optInt
 import atom.core.tool.optString
 import atom.core.tool.schema
+import atom.device.control.DeviceEnv
 import atom.device.undo.Undo
 import atom.device.undo.UndoResult
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +125,32 @@ internal class CalendarTools(context: Context) {
             }
             out
         }.orEmpty()
+
+    private fun hasWritableCalendar(): Boolean = runCatching {
+        cr.query(
+            CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID),
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}", null, null,
+        )?.use { it.count > 0 } ?: false
+    }.getOrDefault(true)
+
+    /** The calendar app's new-event screen with [d] filled in; an all-day event on its own date in the phone's zone. */
+    private fun insertIntent(d: EventData): Intent {
+        val zone = ZoneId.systemDefault()
+        fun local(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        val begin = if (d.allDay) local(d.start) else d.start
+        val end = d.end?.let { if (d.allDay) local(it) else it } ?: (begin + 3_600_000L)
+        return Intent(Intent.ACTION_INSERT).setData(Events.CONTENT_URI)
+            .putExtra(Events.TITLE, d.title)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+            .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, d.allDay)
+            .apply {
+                d.location?.let { putExtra(Events.EVENT_LOCATION, it) }
+                d.description?.let { putExtra(Events.DESCRIPTION, it) }
+                d.rrule?.let { putExtra(Events.RRULE, it) }
+            }
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 
     private fun defaultCalendar(): Long =
         cr.query(
@@ -347,9 +375,25 @@ internal class CalendarTools(context: Context) {
     ) { args, _ ->
         guarded {
             needWrite()
+            val batch0 = args.optString("events_json")?.takeIf { it.isNotBlank() }
+            // No account calendar to write to (a phone without a Google account, or a calendar app that keeps events
+            // in its own storage): hand one event to the calendar app's own new-event screen, filled in, instead of
+            // giving up. It is saved only when Save is tapped there, so the answer says so.
+            if (batch0 == null && args.optString("calendar_id") == null && !hasWritableCalendar()) {
+                val d = withContext(Dispatchers.IO) { spec(args) { -1L } }
+                return@guarded if (DeviceEnv(app).startActivity(insertIntent(d))) {
+                    ToolResult.ok(
+                        "This phone has no calendar account ATOM can write to, so ATOM opened the calendar app's " +
+                            "new-event screen with \"${d.title}\" filled in (unsaved). Read the screen, check the date, " +
+                            "all-day and repeat fields match the request, fix any that do not, then tap Save.",
+                    )
+                } else {
+                    ToolResult.error("There is no writable calendar on this phone and no calendar app opens new events. Add an account with a calendar first.")
+                }
+            }
             val specs = withContext(Dispatchers.IO) {
                 val cal by lazy { defaultCalendar() }
-                val batch = args.optString("events_json")?.takeIf { it.isNotBlank() }
+                val batch = batch0
                 if (batch != null) {
                     val arr = runCatching { json.parseToJsonElement(batch) as JsonArray }.getOrNull()
                         ?: throw ToolArgumentException("events_json must be a JSON array of objects.")
