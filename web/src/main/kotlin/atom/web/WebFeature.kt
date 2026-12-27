@@ -133,7 +133,7 @@ object WebFeature : AtomFeature {
         val web = WebSettings.of(context).value
         val img = ImageSettings.of(context).value.enabled
         return buildString {
-            append("Files: file_* tools work on Android storage (relative paths are your workspace); scope=root or linux reach other paths. view_image looks at a local image.")
+            append("Files: file_* tools work on Android storage (relative paths are your workspace); scope=root or linux reach other paths. file_move renames or moves a file directly, with no file manager. view_image looks at a local image.")
             if (web.enabled) append(" ").append(WebToolSet.webHint(web.browserEnabled))
             if (img) append(" Images: generate_image / edit_image create pictures; results show in the chat, so just say briefly what you made.")
         }

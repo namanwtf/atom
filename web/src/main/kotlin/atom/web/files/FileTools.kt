@@ -103,7 +103,7 @@ internal object FileTools {
 
     fun create(context: Context, priv: () -> PrivilegedFiles?): List<Tool> {
         val s = FileScopes(context, priv)
-        return listOf(Read(s), Write(s), Edit(s), Info(s), ListDir(s), Find(s), Grep(s))
+        return listOf(Read(s), Write(s), Edit(s), Move(s), Info(s), ListDir(s), Find(s), Grep(s))
     }
 
     private suspend fun readText(fs: Fs, path: String): String {
@@ -179,6 +179,43 @@ internal object FileTools {
             }
             val size = fs.stat(path)?.size
             return ToolResult.ok("$verb $path${size?.let { " (${Sizes.human(it)})" } ?: ""}.")
+        }
+    }
+
+    private class Move(private val s: FileScopes) : BaseTool(
+        "file_move",
+        "Rename or move a file or folder. to is the new path; when to is an existing folder, it goes inside it under " +
+            "the same name. Never overwrites: fails if the new path exists. Works in shared storage (/sdcard/Download, " +
+            "/sdcard/Documents...), so a rename needs no file manager.",
+        schema {
+            string("path", "The file or folder to move", required = true)
+            string("to", "The new path, or the folder to move it into", required = true)
+            scope()
+        },
+        Risk.Act,
+    ) {
+        override suspend fun exec(args: JsonObject, ctx: ToolContext): ToolResult {
+            val fs = s.fs(args)
+            val from = s.path(args, fs)
+            val entry = fs.stat(from) ?: return ToolResult.error("$from does not exist." + s.missingHint(args, fs) + s.sharedNote(fs, from, "Moving other apps' files in shared storage"))
+            val named = s.path(args, fs, "to")
+            val to = if (fs.stat(named)?.isDir == true) named.trimEnd('/') + "/" + entry.name else named
+            if (to.trimEnd('/') == from.trimEnd('/')) return ToolResult.error("$from is already there.")
+            if (entry.isDir && (to.trimEnd('/') + "/").startsWith(from.trimEnd('/') + "/")) return ToolResult.error("A folder cannot be moved inside itself.")
+            if (fs.stat(to) != null) return ToolResult.error("$to already exists; nothing was moved. Choose another name.")
+            val guard = s.guarded(fs, from) ?: s.guarded(fs, to)
+                ?: if (fs is LocalFs && s.isAppPrivate(from) && !s.isAppPrivate(to)) "it takes a file out of ATOM's private storage" else null
+            val where = if (fs.label == "root") " as root" else if (fs.label == "linux") " in Linux" else ""
+            if ((guard != null || fs.label == "root") && !ctx.confirm("Move $from to $to$where" + (guard?.let { "\nAsks because $it." } ?: ""))) {
+                return ToolResult.error("The user declined moving $from.")
+            }
+            runCatching { fs.move(from, to) }.onFailure {
+                val m = if (it is java.nio.file.FileAlreadyExistsException) "$to already exists" else deniedHint(it, fs)
+                return ToolResult.error("Could not move $from: $m")
+            }
+            if (fs.stat(to) == null) return ToolResult.error("The move of $from reported no error, but $to is not there.")
+            val verb = if (from.substringBeforeLast('/') == to.substringBeforeLast('/')) "Renamed" else "Moved"
+            return ToolResult.ok("$verb $from to $to.")
         }
     }
 

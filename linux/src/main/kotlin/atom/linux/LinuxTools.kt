@@ -87,7 +87,8 @@ object LinuxTools {
         } else {
             null
         }
-        is LinuxState.Installing -> "Linux (${s.distro.displayName}) is still being installed (${s.step}, ${(s.progress * 100).toInt()}%). Wait for it to finish."
+        is LinuxState.Installing -> "Linux (${s.distro.displayName}) is still being installed (${s.step}, ${(s.progress * 100).toInt()}%). " +
+            "Wait for it to finish, or run a command that needs only Android's own tools (ls, cp, mv, cat, find on /sdcard) now with env \"android\"."
         else -> "Linux is not installed on this phone. Ask the user to open ATOM's Linux screen and tap Install " +
             "(Alpine is about 4 MB; Debian is larger but has more packages), then try again."
     }
