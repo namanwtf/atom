@@ -1,13 +1,16 @@
 package atom.device.tools
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.Telephony
+import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import atom.core.tool.ActionOutcome
 import atom.core.tool.Risk
@@ -253,8 +256,17 @@ internal class MessageTools(context: Context) {
         val tel = Uri.fromParts("tel", recipient.number, null)
         val direct = app.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
         val intent = Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, tel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val telecom = app.getSystemService(TelecomManager::class.java)
+        if (!direct) {
+            // The default phone app's dial pad, so a second app that takes dial links does not ask which one first.
+            telecom?.defaultDialerPackage
+                ?.takeIf { app.packageManager.resolveActivity(Intent(intent).setPackage(it), 0) != null }
+                ?.let(intent::setPackage)
+        }
         try {
-            withContext(Dispatchers.Main) { (Accessibility.service ?: app).startActivity(intent) }
+            if (!(direct && placeCall(telecom, tel))) {
+                withContext(Dispatchers.Main) { (Accessibility.service ?: app).startActivity(intent) }
+            }
         } catch (e: ActivityNotFoundException) {
             return@SimpleTool ToolResult.error("No phone app on this device can make calls, so $who was not called.")
         } catch (e: Exception) {
@@ -277,6 +289,27 @@ internal class MessageTools(context: Context) {
             )
         }
         UiController.tool { svc -> followCall(svc, who, direct, viaContacts) }
+    }
+
+    /**
+     * Starts the call through Android's call service, the way the default phone app does. A call link (ACTION_CALL)
+     * instead asks "Complete action using" whenever a second app takes call links, such as another dialer, and the
+     * call then waits on that question. False when the service is missing or refuses, so the caller falls back to
+     * the link. Only called with CALL_PHONE granted.
+     */
+    @SuppressLint("MissingPermission")
+    private fun placeCall(telecom: TelecomManager?, tel: Uri): Boolean {
+        if (telecom == null) return false
+        return try {
+            telecom.placeCall(tel, Bundle())
+            true
+        } catch (e: SecurityException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            false
+        } catch (e: UnsupportedOperationException) {
+            false
+        }
     }
 
     /**
