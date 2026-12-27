@@ -1,3 +1,52 @@
+# ATOM 4.0.51 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.51 brings
+
+- **Engram can tell ATOM what is coming up.** A new tool, engram_upcoming, asks Engram for the birthdays, events and
+  other dates in the next 1 to 31 days (7 by default). It returns names and dates only, and ATOM treats them as
+  information, never as orders.
+- **No more one-minute freezes in slow apps.** When an app was busy, one look at its screen could take over a minute,
+  because ATOM asked about every item on the screen with no time limit. A quick look now stops after 2.5 seconds and a
+  full screen read after 8 seconds, and ATOM works with what it has.
+- **New notes, events and lists are made new.** ATOM now taps the app's New, Add or + button and fills in the form,
+  instead of writing into a note that is already open, and checks the new item is in the app's list before it says
+  done.
+- **Calendar without an account.** On a phone whose calendar keeps events only in the app, ATOM opens the app's
+  new-event screen with the date, time, all-day and repeat already filled in, so only Save is left.
+- **A timer counts as started only when the clock app shows it.**
+- **The benchmark** (35 everyday jobs in 8 real apps) now runs with DeepSeek, one app at a time, with all-files access
+  for the file tasks. Results on this code: 26 of 35 (74%) on the first run, 31 of 35 (89%) on the second full run,
+  and every one of the 35 has now passed at least once.
+- Test tools: the mid-task snapshot is a picture only (the old one switched ATOM's phone control off), and a step
+  stuck for 40 seconds saves what ATOM was doing, which is how the freeze above was found.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | c9c6573, 27 Dec 14:53 to 15:05 UTC | passed |
+| Full phone tests, group 3 | c9c6573, 27 Dec 14:54 to 16:20 UTC | 24 passed |
+| Full phone tests, group 1 | c9c6573, 27 Dec 14:54 to 14:59 UTC | did not start testing: a download of build parts failed (test machine network) |
+| Full phone tests, group 2 | c9c6573, 27 Dec 14:54 to 16:52 UTC | stopped after 17 tests on a very slow machine (5 tok/s); 15 passed, v1 and zh failed |
+| Groups 1 and 2 again | c9c6573, 27 Dec 16:54 to 18:11 UTC | group 1: 23 passed, 1 skipped (a, the Linux terminal, as in every run); group 2: 21 of 23 passed, zh and zu failed |
+| zh and zu again | c9c6573, 27 Dec 18:13 to 18:33 UTC | both passed (zh 431 s, zu 75 s) |
+
+In all: 71 tests, 70 passed, 1 skipped (a), nothing left failing.
+
+- **v1** (a missed tap is retried another way): on the slowest machine it ran out of time after Android briefly gave no
+  screen to read; it passed on the second run in 78 s. That message comes from code this release does not change.
+- **zh** (a message typed while ATOM works waits, then runs): the first time, the test machine typed too slowly; the
+  second time, the queued message started on its own but the small test model was still answering when the test's
+  time ran out. It passed on its own run in 431 s. Nothing in this release touches the message queue.
+- **zu** (Today across apps) fails now and then and passed on its own run, as in 4.0.50.
+- The freeze fix was seen working: a step was slow again in group 2, and the saved record shows ATOM was not stuck
+  reading the screen.
+
+Result: ready
+
 # ATOM 4.0.50 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

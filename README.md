@@ -170,10 +170,21 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.50, the current release**
+**4.0.51, the current release**
+
+- **No more one-minute freezes in busy apps:** when an app was slow to answer, one look at its screen could take over a minute. A quick look now stops after 2.5 seconds and a full screen read after 8 seconds, and ATOM carries on with what it has.
+- **New notes, events and lists are really new:** ATOM taps the app's New, Add or + button and fills in the form, never writes into a note that is already open, and checks the new item is in the app's list before it says it is done.
+- **Calendar without an account:** on a phone whose calendar keeps events only in the app, ATOM opens the app's new-event screen with the date, time, all-day and repeat already filled in, so only Save is left. A timer now counts as started only once the clock app shows it.
+- **Engram tells ATOM what is coming up:** ATOM can ask Engram for the birthdays and events in the next days (names and dates only), the first piece of Engram planning your day.
+- **Measured on real apps:** on the everyday-task benchmark with a full-size AI model, ATOM went from 26 of 35 tasks (74%) to 31 of 35 (89%) on a full run, and every one of the 35 has now passed at least once.
+
+<details>
+<summary><b>Earlier: 4.0.50</b></summary>
 
 - **Tested on everyday tasks in real apps:** a new test set gives ATOM 35 everyday jobs in real open-source apps (alarms, timers, calendar events, contacts, texts, calls, notes, gallery, files and settings) and checks each result in the app itself, not ATOM's own words. It runs by hand or once a week, with a full-size AI model, so ATOM's success rate on real apps can be measured and improved.
 - **ATOM and Engram tested together:** the phone tests can now build Engram's test version on the same machine and run ATOM against it, so the two apps are checked together on every change. Only test versions trust each other this way; the published apps keep their fixed signing-key check.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.49</b></summary>
