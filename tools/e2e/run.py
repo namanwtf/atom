@@ -45,6 +45,8 @@ REAL_MODEL_URL = os.environ.get("E2E_MODEL_BASE_URL", "").strip()
 REAL_MODEL = os.environ.get("E2E_MODEL", "").strip()
 REAL_MODEL_KEY = os.environ.get("E2E_MODEL_KEY", "").strip()
 REAL_MODEL_CONTEXT = int(os.environ.get("E2E_MODEL_CONTEXT", "") or 1000000)
+# Whether the real service reads images (marked screenshots); DeepSeek's chat models read text only.
+REAL_MODEL_VISION = os.environ.get("E2E_MODEL_VISION", "1").strip() != "0"
 if REAL_MODEL_URL:
     APP_BASE_URL = REAL_MODEL_URL
 # Each poll makes the app serialize its runs; on an emulator that translates the app from ARM, keep it light.
@@ -340,6 +342,20 @@ class Watch:
         self.run = None
         self.seen_calls = 0
         self.mid_shot = False
+        # When the step now running first showed no result, and whether ATOM's threads were dumped for a stuck step.
+        self.step_since = None
+        self.stacks_dumped = False
+
+    def stuck_stacks(self, tool):
+        """Once per run: ATOM's Java stacks while a step hangs (debuggerd -j; needs adb root), the main thread and any
+        thread in ATOM's own code, so a 60 s step timeout shows where it was stuck."""
+        self.stacks_dumped = True
+        out = sh(f"debuggerd -j $(pidof {PKG}) 2>&1", timeout=60)
+        blocks = [b for b in re.split(r"\n\s*\n", out) if '"main"' in b or "atom." in b]
+        print(f"=====STUCK STACKS ({tool}, {len(blocks)} threads)=====")
+        print("\n\n".join(blocks)[:30000] or out[:3000])
+        print("=====END=====")
+        sys.stdout.flush()
 
     def poll(self):
         s = state()
@@ -353,6 +369,11 @@ class Watch:
         while self.seen_calls < len(calls):
             c = calls[self.seen_calls]
             if c.get("result") is None and run["active"]:
+                key = (self.seen_calls, c["name"])
+                if self.step_since is None or self.step_since[0] != key:
+                    self.step_since = (key, time.time())
+                elif not self.stacks_dumped and time.time() - self.step_since[1] > 40:
+                    self.stuck_stacks(c["name"])
                 break
             res = (c.get("result") or "(no result)").replace("\n", " ")[:200]
             log(f"  tool {c['name']} {c.get('args', '')[:160]} -> {'ERROR ' if c.get('isError') else ''}{res}")
@@ -387,7 +408,8 @@ class Watch:
                     return run
             if not self.mid_shot and time.time() - start > 150:
                 self.mid_shot = True
-                shot(f"{name}_mid")
+                # A picture only: a UI dump (uiautomator) would switch ATOM's accessibility service off mid-task.
+                capture.shot_only(f"{name}_mid")
             time.sleep(POLL_S)
         log(f"  timed out after {timeout}s")
         if self.run and self.run["active"] and until is None:
@@ -4593,6 +4615,23 @@ def install_suite_apps():
     # Apps that work on files by path ask for all-files access on first start; granted up front, as a user would.
     for pkg in STORAGE_APPS:
         storage_access(pkg)
+    if os.environ.get("E2E_ONE_APP_EACH", "") == "1":
+        one_app_each()
+
+
+# The emulator image ships Google's Clock and Calendar next to the open-source ones the tasks check. A phone has one
+# of each, so for the benchmark the extra ones are switched off: what ATOM opens, and where the clock's and the
+# calendar's own intents go, is then the app the task reads back.
+DUPLICATE_APPS = ("com.google.android.deskclock", "com.android.deskclock", "com.google.android.calendar")
+
+
+def one_app_each():
+    for pkg in DUPLICATE_APPS:
+        if installed(pkg):
+            out = sh(f"pm disable-user --user 0 {pkg}").strip()
+            log(f"  real apps: one app each, {pkg}: {out[-60:]}")
+    # Moving or finding the user's files needs all-files access, which a user asking for it would allow.
+    sh(f"appops set --uid {PKG} MANAGE_EXTERNAL_STORAGE allow")
 
 
 def installed(pkg):
@@ -5926,9 +5965,9 @@ def setup():
         "extra_body": {"return_progress": True},
     }
     if REAL_MODEL_URL:
-        # A real service: no llama-server options; it reads images, so marked screenshots reach it.
+        # A real service: no llama-server options; marked screenshots reach it when it reads images.
         options.pop("extra_body")
-        options["vision"] = True
+        options["vision"] = REAL_MODEL_VISION
         if REAL_MODEL_KEY:
             options["api_key"] = REAL_MODEL_KEY
     configured = call("configure", json.dumps(options, separators=(",", ":")))
