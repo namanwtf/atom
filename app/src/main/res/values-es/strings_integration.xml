@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Backup sections (Settings > Data backup) -->
+    <string name="backup_part_conversations">Conversaciones</string>
+    <string name="backup_part_providers">Proveedores de modelos y claves de API</string>
+    <string name="backup_part_settings">Ajustes de la app</string>
+    <string name="backup_part_memory">Memoria (MEMORY.md)</string>
+    <string name="backup_part_characters">Personajes</string>
+    <string name="backup_part_voice">Ajustes de voz</string>
+    <string name="backup_invalid_section">Esta parte del archivo está dañada.</string>
+    <string name="backup_unsupported_version">Esta parte se hizo con una versión más nueva de ATOM.</string>
+</resources>

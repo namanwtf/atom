@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Read aloud -->
+    <string name="assistant_voice_channel">Voz do assistente</string>
+    <string name="assistant_voice_channel_desc">Aparece enquanto o ATOM escuta ou lê em voz alta fora do app, com um botão Parar.</string>
+    <string name="assistant_voice_listening">O ATOM está ouvindo</string>
+    <string name="assistant_voice_listening_text">Ativo só enquanto o assistente aparece na tela</string>
+    <string name="speech_reading_title">O ATOM está lendo em voz alta</string>
+    <string name="speech_stop">Parar</string>
+    <string name="speech_read_aloud">Ler em voz alta</string>
+    <string name="speech_stop_reading">Parar de ler</string>
+
+    <!-- Feature entries -->
+    <string name="speech_title">Voz</string>
+    <string name="speech_subtitle">Reconhecimento, respostas faladas, Hey ATOM</string>
+
+    <!-- Dictation -->
+    <string name="speech_dictation_cd">Entrada de voz</string>
+    <string name="speech_dictation_hold_hint">Solte para enviar, deslize para cancelar</string>
+    <string name="speech_dictation_release_cancel">Solte para cancelar</string>
+    <string name="speech_dictation_done">Pronto</string>
+    <string name="speech_dictation_cancel">Cancelar</string>
+    <string name="speech_dictation_settings_link">Configurações de voz</string>
+    <string name="speech_dictation_mic_denied">Permita o acesso ao microfone para usar a entrada de voz. O teclado continua funcionando.</string>
+    <string name="speech_voice_female">Feminina</string>
+    <string name="speech_voice_male">Masculina</string>
+    <string name="speech_dictation_open_settings">Abrir configurações do app</string>
+    <string name="speech_dictation_finish">Terminar ditado</string>
+    <string name="speech_dictation_sending">Transcrevendo e enviando…</string>
+    <string name="speech_dictation_file_wait">Esperando a transcrição do arquivo, toque para cancelar quando quiser</string>
+
+    <!-- Phases -->
+    <string name="speech_phase_connecting">Conectando…</string>
+    <string name="speech_phase_listening">Ouvindo…</string>
+    <string name="speech_phase_recognizing">Reconhecendo…</string>
+    <string name="speech_phase_uploading">Enviando…</string>
+    <string name="speech_phase_proofreading">Revisando…</string>
+
+    <!-- Errors -->
+    <string name="speech_err_no_permission">O acesso ao microfone está desativado.</string>
+    <string name="speech_err_disabled">O reconhecimento de voz está desativado.</string>
+    <string name="speech_err_missing_key">Adicione uma chave de API para este serviço de voz.</string>
+    <string name="speech_err_unreadable_key">Uma chave de voz salva não pode mais ser lida. Digite de novo.</string>
+    <string name="speech_err_missing_storage">Configure primeiro o armazenamento de gravações.</string>
+    <string name="speech_err_auth">O serviço de voz recusou a chave (confira a chave e a região).</string>
+    <string name="speech_err_quota">O serviço de voz está sem cota ou com limite de uso.</string>
+    <string name="speech_err_network">Sem conexão com o serviço de voz.</string>
+    <string name="speech_err_timeout">O serviço de voz demorou demais.</string>
+    <string name="speech_err_no_speech">Não entendi.</string>
+    <string name="speech_err_too_long">A gravação ficou longa demais.</string>
+    <string name="speech_err_busy">O microfone ou o reconhecedor está ocupado.</string>
+    <string name="speech_err_unsupported">Não compatível com este dispositivo.</string>
+    <string name="speech_err_server">O serviço de voz retornou um erro.</string>
+
+    <!-- Settings: overview -->
+    <string name="speech_set_enable_recognition">Ativar reconhecimento de voz</string>
+    <string name="speech_set_enable_recognition_sub">Desativado, o microfone some e o assistente abre com o teclado</string>
+    <string name="speech_set_recognition">Reconhecimento de voz</string>
+    <string name="speech_set_recognition_service">Serviço de reconhecimento</string>
+    <string name="speech_set_spoken_answers">Respostas faladas</string>
+    <string name="speech_set_voice_service">Serviço de voz</string>
+    <string name="speech_set_storage">Armazenamento de gravações</string>
+    <string name="speech_set_storage_sub">Seu bucket do Alibaba OSS, para a transcrição de arquivos do Qwen</string>
+    <string name="speech_set_assistant">Assistente</string>
+    <string name="speech_set_overlay_speak">Falar as respostas sozinho</string>
+    <string name="speech_set_overlay_speak_sub">Respostas finais a perguntas por voz, enquanto o assistente está aberto</string>
+    <string name="speech_set_auto_send">Enviar sozinho após uma pausa</string>
+    <string name="speech_set_auto_read">Ler as respostas do chat em voz alta</string>
+    <string name="speech_set_auto_read_sub">Lê cada resposta concluída; também no menu Mais do chat</string>
+    <string name="speech_set_accuracy">Precisão e leitura</string>
+    <string name="speech_set_smart_correction">Correção inteligente</string>
+    <string name="speech_set_smart_correction_sub">O modelo do chat corrige palavras de som igual e termos em outros idiomas (até 8 s)</string>
+    <string name="speech_set_filter_markdown">Tirar a formatação Markdown antes de ler em voz alta</string>
+    <string name="speech_set_filter_markdown_sub">Pula tabelas, código, imagens, HTML e links</string>
+    <string name="speech_set_open_live">Abrir Live</string>
+    <string name="speech_set_chat_barge">Interromper falando</string>
+    <string name="speech_set_chat_barge_sub">Fale por cima do ATOM para interromper</string>
+    <string name="speech_set_chat_barge_unsupported">Este celular não tem cancelamento de eco; toque para interromper</string>
+    <string name="speech_set_hey_atom">Hey ATOM</string>
+    <string name="speech_set_hey_atom_switch">Ouvir \"Hey ATOM\"</string>
+    <string name="speech_set_hey_atom_how">Mantém o microfone aberto enquanto a tela está ligada. Pausa na economia de bateria, com a bateria abaixo de 20% ou em chamadas, e quando o ATOM já está ouvindo.</string>
+    <string name="speech_set_hey_atom_today">Hoje: microfone aberto %1$s, tempo de processador %2$s</string>
+    <string name="speech_set_hey_atom_screen_off">Ouvir com a tela desligada</string>
+    <string name="speech_set_hey_atom_screen_off_sub">Usa mais bateria</string>
+    <string name="speech_set_hey_atom_sensitive">Mais sensível</string>
+    <string name="speech_set_hey_atom_sensitive_sub">Ouve \"Hey ATOM\" mais vezes e de mais longe. Às vezes pode acordar com uma frase parecida, como \"hey Adam\"</string>
+    <string name="speech_set_hey_atom_voice">Ensine sua voz ao ATOM</string>
+    <string name="speech_set_hey_atom_voice_sub">Diga \"Hey ATOM\" 4 vezes para o ATOM responder a você, mesmo com seu sotaque ou em um lugar barulhento. E quando um vídeo ou música está tocando, só a sua voz o acorda.</string>
+    <string name="speech_set_hey_atom_voice_on">O ATOM conhece sua voz. Toque para ensinar de novo.</string>
+    <string name="speech_set_hey_atom_voice_forget">Esquecer</string>
+    <string name="speech_voice_title">Ensine sua voz ao ATOM</string>
+    <string name="speech_voice_intro">Você vai dizer \"Hey ATOM\" 4 vezes, do jeito que fala normalmente. Segure o celular como sempre. O ATOM guarda só o que precisa para reconhecer sua voz, neste celular e protegido.</string>
+    <string name="speech_voice_say">Diga \"Hey ATOM\" (%1$d de %2$d)</string>
+    <string name="speech_voice_again_quiet">Não ouvi. Diga \"Hey ATOM\" um pouco mais alto.</string>
+    <string name="speech_voice_again_long">Isso foi mais que \"Hey ATOM\". Diga só essas duas palavras.</string>
+    <string name="speech_voice_again_different">Uma delas soou diferente. Diga \"Hey ATOM\" mais uma vez.</string>
+    <string name="speech_voice_saving">Salvando…</string>
+    <string name="speech_voice_done">Pronto. O ATOM já conhece sua voz.</string>
+    <string name="speech_voice_failed_takes">Não consegui ouvir \"Hey ATOM\" com clareza. Tente de novo em um lugar mais silencioso.</string>
+    <string name="speech_voice_failed_save">Não foi possível salvar sua voz. Desbloqueie o celular e tente de novo.</string>
+    <string name="speech_voice_start">Começar</string>
+    <string name="speech_voice_cancel">Cancelar</string>
+    <string name="speech_voice_close">Fechar</string>
+    <string name="speech_voice_try_again">Tentar de novo</string>
+    <string name="speech_set_hey_atom_charging">Ouvir enquanto carrega</string>
+    <string name="speech_set_hey_atom_charging_sub">Mesmo com a tela desligada</string>
+    <string name="speech_set_hey_atom_missing">Precisa do pacote de IA no dispositivo. Toque para baixar.</string>
+    <string name="speech_set_hey_atom_overlay">Mostrar o ATOM na tela</string>
+    <string name="speech_set_hey_atom_overlay_on">Uma luz suave em volta da tela mostra que o ATOM está ouvindo, suas palavras aparecem enquanto você fala e o ATOM trabalha bem onde você está</string>
+    <string name="speech_set_hey_atom_overlay_needs">Precisa de \"Sobrepor a outros apps\". Sem isso, o ATOM abre depois da palavra de ativação.</string>
+    <string name="speech_set_hey_atom_overlay_allow">Permitir</string>
+    <string name="speech_set_hey_atom_screen">Usar o que está na tela</string>
+    <string name="speech_set_hey_atom_screen_sub">Quando você diz \"Hey ATOM\", o ATOM lê uma vez o app que está aberto, assim \"o que é isto?\" e \"traduza isto\" funcionam. Nunca em telas protegidas ou quando aparece um campo de senha.</string>
+    <string name="speech_set_try">Experimente</string>
+    <string name="speech_set_try_sub">Usa as configurações desta página, mesmo antes de salvar. Serviços na nuvem podem cobrar.</string>
+    <string name="speech_set_test_recognition">Testar reconhecimento</string>
+    <string name="speech_set_test_stop">Parar teste</string>
+    <string name="speech_set_preview_voice">Ouvir voz</string>
+    <string name="speech_set_preview_text">Texto de teste</string>
+    <string name="speech_set_save">Salvar</string>
+    <string name="speech_set_saved">Salvo</string>
+    <string name="speech_pause_1">1 s</string>
+    <string name="speech_pause_15">1,5 s</string>
+    <string name="speech_pause_2">2 s</string>
+    <string name="speech_pause_3">3 s</string>
+    <string name="speech_pause_never">Nunca</string>
+
+    <!-- Settings: services -->
+    <string name="speech_asr_auto">Automático</string>
+    <string name="speech_asr_android_on_device">No dispositivo (Android)</string>
+    <string name="speech_asr_android_on_device_sub">Grátis, privado, funciona sem internet</string>
+    <string name="speech_asr_android_on_device_unavailable">Indisponível neste celular</string>
+    <string name="speech_asr_android_default">Reconhecedor do sistema</string>
+    <string name="speech_asr_android_default_sub">O serviço de voz padrão do celular</string>
+    <string name="speech_asr_qwen_realtime">Qwen Realtime</string>
+    <string name="speech_asr_qwen_realtime_sub">Prévia ao vivo · serviço na nuvem recomendado</string>
+    <string name="speech_asr_qwen_short">Qwen Áudio curto</string>
+    <string name="speech_asr_qwen_short_sub">Grava e depois transcreve</string>
+    <string name="speech_asr_qwen_file">Qwen Transcrição de arquivos</string>
+    <string name="speech_asr_qwen_file_sub">Envia para o seu próprio bucket OSS e depois apaga</string>
+    <string name="speech_asr_doubao">Doubao Streaming 2.0</string>
+    <string name="speech_asr_doubao_sub">Prévia ao vivo</string>
+    <string name="speech_asr_mimo">MiMo</string>
+    <string name="speech_asr_mimo_sub">Grava e depois transcreve · beta</string>
+    <string name="speech_asr_deepseek">DeepSeek</string>
+    <string name="speech_asr_deepseek_sub">Grava até 120 s e depois transcreve</string>
+
+    <string name="speech_tts_off">Desativado</string>
+    <string name="speech_tts_off_sub">Ler em voz alta continua usando a voz do sistema</string>
+    <string name="speech_tts_system">Voz do sistema</string>
+    <string name="speech_tts_system_sub">Texto para fala do Android, grátis e sem internet</string>
+    <string name="speech_tts_qwen">Qwen</string>
+    <string name="speech_tts_doubao">Doubao</string>
+    <string name="speech_tts_gemini">Gemini</string>
+    <string name="speech_tts_minimax">MiniMax</string>
+    <string name="speech_tts_mimo">MiMo</string>
+    <string name="speech_tts_deepseek">DeepSeek</string>
+    <string name="speech_tts_fallback_note">Se uma voz na nuvem falhar, o ATOM muda sem avisar para a voz do sistema.</string>
+
+    <!-- Settings: fields -->
+    <string name="speech_f_language">Idioma</string>
+    <string name="speech_f_language_hint">Vazio = automático (en, zh, yue, hi…)</string>
+    <string name="speech_f_region">Região</string>
+    <string name="speech_f_region_hint">Precisa ser a mesma região da sua chave</string>
+    <string name="speech_f_beijing">Pequim</string>
+    <string name="speech_f_singapore">Singapura</string>
+    <string name="speech_f_base_url">URL base (opcional)</string>
+    <string name="speech_f_base_url_hint">ex.: um domínio de workspace; vazio usa a região</string>
+    <string name="speech_f_api_key">Chave de API</string>
+    <string name="speech_f_api_key_reuse">Vazio usa sua chave do modelo %1$s</string>
+    <string name="speech_f_key_saved">Salva · digite para trocar</string>
+    <string name="speech_f_remove">Remover</string>
+    <string name="speech_f_doubao_resource">ID do recurso</string>
+    <string name="speech_f_doubao_app_id">App ID (console antigo, opcional)</string>
+    <string name="speech_f_doubao_app_id_hint">Preencha para entrar com App ID + Access Token em vez da chave de API</string>
+    <string name="speech_f_doubao_token">Access Token (antigo)</string>
+    <string name="speech_f_mimo_language">Idioma do reconhecimento</string>
+    <string name="speech_f_auto">Auto</string>
+    <string name="speech_f_chinese">Chinês</string>
+    <string name="speech_f_english">Inglês</string>
+    <string name="speech_f_voice">Voz</string>
+    <string name="speech_f_custom_voice">ID de voz personalizada</string>
+    <string name="speech_f_custom_voice_hint">Digite um ID de voz à mão</string>
+    <string name="speech_f_custom">Personalizada</string>
+    <string name="speech_f_model">Modelo</string>
+    <string name="speech_f_style">Estilo de leitura (opcional)</string>
+    <string name="speech_f_style_hint">Tom, emoção, velocidade ou sotaque, com suas palavras</string>
+    <string name="speech_f_speed">Velocidade %1$.1fx</string>
+    <string name="speech_f_normalize">Ler números de forma natural</string>
+    <string name="speech_f_site">Site</string>
+    <string name="speech_f_overseas">Internacional</string>
+    <string name="speech_f_china">China</string>
+    <string name="speech_f_oss_region">Região</string>
+    <string name="speech_f_oss_region_hint">ex.: cn-hangzhou, ap-southeast-1</string>
+    <string name="speech_f_oss_endpoint">Endpoint (opcional)</string>
+    <string name="speech_f_oss_endpoint_hint">Vazio, é calculado a partir da região</string>
+    <string name="speech_f_oss_bucket">Bucket</string>
+    <string name="speech_f_oss_prefix">Prefixo</string>
+    <string name="speech_f_oss_ak">AccessKey ID</string>
+    <string name="speech_f_oss_sk">AccessKey secret</string>
+    <string name="speech_f_oss_note">As gravações são enviadas como objetos privados, transcritas e depois apagadas. Exclusões que falham são tentadas de novo antes do próximo envio.</string>
+    <string name="speech_f_oss_pending">%1$d gravação(ões) esperando para ser apagada(s)</string>
+    <string name="speech_f_file_needs_storage">Precisa de armazenamento de gravações</string>
+</resources>

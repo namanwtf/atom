@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Agent runtime and chat. -->
+    <string name="share_target_label">ATOM</string>
+    <string name="process_text_label">Perguntar ao ATOM</string>
+
+    <!-- Runs -->
+    <string name="run_interrupted">Interrompido. Os passos concluídos foram recuperados; nada foi repetido.</string>
+    <string name="run_stopped">Parado</string>
+    <!-- The task-level check after a run that acted on the phone: status, then one line of evidence. -->
+    <string name="run_verified">Conferido · %1$s</string>
+    <string name="run_not_verified">Não conferido · %1$s</string>
+    <string name="run_check_failed">Falhou · %1$s</string>
+    <string name="run_failed">A execução falhou</string>
+    <string name="run_chat_unreadable">Não dá para abrir este chat agora, então nada foi adicionado a ele. Tente de novo daqui a pouco.</string>
+    <string name="run_no_text">A execução terminou sem resposta em texto.</string>
+    <string name="run_save_failed">Não deu para salvar a conversa. Tente de novo.</string>
+    <string name="run_regenerate_interrupted">A regeneração foi interrompida. A resposta original foi mantida.</string>
+    <string name="run_compaction_stopped">A compactação do contexto foi parada. O contexto completo foi mantido.</string>
+    <string name="run_step_limit">Parou no limite de passos antes de terminar.</string>
+    <string name="run_stuck">Parou porque os últimos passos se repetiam sem resultados novos.</string>
+    <string name="run_step_limit_banner">Esta execução chegou ao limite de passos. Toque em Continuar para seguir de onde parou.</string>
+    <string name="run_stuck_banner">A execução parou porque estava andando em círculos. Toque em Continuar para tentar de novo daqui.</string>
+    <string name="run_output_limit">O modelo ficou sem espaço antes de terminar a resposta.</string>
+    <string name="run_output_limit_banner">O modelo ficou sem espaço antes de terminar a resposta, mesmo depois de o ATOM pedir para ele concluir. Toque em Continuar para ver o resto.</string>
+    <string name="run_continue">Continuar</string>
+    <!-- Sent as the user's message when they tap Continue after a run stopped at its step limit. -->
+    <string name="run_continue_prompt">Continue de onde parou.</string>
+    <string name="run_model_gone">%1$s não está mais disponível, então esta conversa usa %2$s.</string>
+    <string name="run_small_model_agent">Atenção: este é um modelo bem pequeno que roda no celular. Modelos tão pequenos muitas vezes não conseguem fazer tarefas de vários passos, como usar o navegador ou mexer no celular, e podem responder de memória. Para tarefas assim, escolha um modelo maior.</string>
+    <string name="run_tiny_model_task">Atenção: este modelo do celular é bem pequeno. Ele consegue conversar e fazer ações de um passo, como alarmes, timers e configurações rápidas, mas não tarefas como esta. Para navegar ou usar apps, escolha um modelo maior, como o Gemma 4 E2B, em Configurações &gt; Provedores de LLM &gt; Modelos no celular.</string>
+    <string name="run_window_unknown">A janela de contexto deste modelo é desconhecida, então a compactação automática está desligada.</string>
+    <string name="run_compaction_failed">Não deu para compactar o contexto: %1$s</string>
+    <string name="run_pause">Pausar</string>
+    <string name="run_resume">Retomar</string>
+    <string name="run_paused">Pausado</string>
+    <string name="run_paused_hint">Pausado. O celular está com você.</string>
+    <string name="run_waiting_control">Esperando o controle do celular</string>
+    <string name="run_waiting_unlock">Esperando a tela ser desbloqueada</string>
+    <string name="notif_open_to_review">Abrir para revisar</string>
+    <string name="run_retrying">Tentando de novo a solicitação ao modelo (%1$d de %2$d) em %3$d s</string>
+    <string name="run_retrying_short">Tentando de novo a solicitação ao modelo</string>
+    <string name="run_compacting">Compactando o contexto…</string>
+    <string name="run_answering">Respondendo</string>
+
+    <!-- Notifications -->
+    <string name="notif_running_tasks">O ATOM está trabalhando</string>
+    <plurals name="notif_running_count">
+        <item quantity="one">%d tarefa em andamento. Volte ao ATOM para ver como está.</item>
+        <item quantity="many">%d tarefas em andamento. Volte ao ATOM para ver como estão.</item>
+        <item quantity="other">%d tarefas em andamento. Volte ao ATOM para ver como estão.</item>
+    </plurals>
+    <string name="notif_open">Abrir</string>
+
+    <!-- Composer -->
+    <string name="composer_hint">Peça algo ao ATOM</string>
+    <string name="composer_hint_running">O ATOM está trabalhando…</string>
+    <string name="composer_queue">Pôr na fila</string>
+    <string name="composer_attach">Anexar</string>
+    <string name="composer_editing">Editando a mensagem. Ao enviar, ela substitui esta mensagem e tudo o que vem depois.</string>
+    <string name="queue_title">Na fila</string>
+    <string name="queue_label">Na fila · %1$d</string>
+    <string name="queue_interrupting">Interrompendo</string>
+    <plurals name="queue_images">
+        <item quantity="one">[%d imagem]</item>
+        <item quantity="many">[%d imagens]</item>
+        <item quantity="other">[%d imagens]</item>
+    </plurals>
+    <plurals name="queue_files">
+        <item quantity="one">[%d arquivo]</item>
+        <item quantity="many">[%d arquivos]</item>
+        <item quantity="other">[%d arquivos]</item>
+    </plurals>
+    <string name="queue_send_now">Enviar agora</string>
+    <string name="queue_next_step">No próximo passo</string>
+    <string name="queue_after_task">Depois desta tarefa</string>
+    <string name="queue_attachments_only">Anexos</string>
+    <string name="attach_image">Imagem</string>
+    <string name="attach_camera">Tirar foto</string>
+    <string name="attach_camera_name">Foto da câmera</string>
+    <string name="attach_no_camera">Este celular não tem um app de câmera que possa tirar fotos.</string>
+    <string name="attach_file">Arquivo</string>
+    <string name="attach_folder">Pasta</string>
+    <string name="attach_path">Digitar caminho</string>
+    <string name="attach_path_title">Caminho do arquivo</string>
+    <string name="attach_path_text">Aceita arquivos e pastas em qualquer caminho local absoluto</string>
+    <string name="attach_path_add">Adicionar</string>
+    <string name="attach_path_added">O caminho escolhido foi adicionado</string>
+    <string name="attach_switched">Você mudou de conversa; o caminho escolhido não foi adicionado</string>
+    <string name="attach_partial">%1$s itens adicionados; %2$s itens não puderam ser usados</string>
+    <string name="image_reattached">Anexada à mensagem. Descreva as mudanças que você quer.</string>
+    <string name="attach_image_limit">Até %1$s imagens por mensagem.</string>
+    <string name="attach_too_large">Essa imagem é grande demais (no máximo 20 MB).</string>
+    <string name="attach_unreadable">Não deu para ler esse item.</string>
+    <string name="attach_folder_unsupported">Só dá para anexar pastas do armazenamento deste celular.</string>
+    <string name="attach_some_failed">Não deu para ler %1$s itens compartilhados.</string>
+
+    <!-- Reasoning -->
+    <string name="reasoning_think">Pensar</string>
+    <string name="reasoning_deep">Deep Think</string>
+    <string name="reasoning_deep_with">Deep Think · %1$s</string>
+    <string name="reasoning_fixed_default">Padrão</string>
+    <string name="reasoning_effort">Esforço de raciocínio</string>
+    <string name="effort_off">Desligado</string>
+    <string name="effort_default">Padrão</string>
+    <string name="effort_low">Baixo</string>
+    <string name="effort_medium">Médio</string>
+    <string name="effort_high">Alto</string>
+    <string name="effort_xhigh">Muito alto</string>
+    <string name="effort_max">Máximo</string>
+    <string name="reasoning_live">Raciocinando…</string>
+    <plurals name="reasoning_done">
+        <item quantity="one">Raciocínio concluído · %d segundo</item>
+        <item quantity="many">Raciocínio concluído · %d segundos</item>
+        <item quantity="other">Raciocínio concluído · %d segundos</item>
+    </plurals>
+    <string name="reasoning_done_plain">Raciocínio concluído</string>
+
+    <!-- Transcript -->
+    <string name="chat_empty_title">Como posso ajudar?</string>
+    <string name="chat_suggest_screen">O que tem na minha tela?</string>
+    <string name="chat_suggest_screen_prompt">Faça uma captura de tela e me diga em palavras simples o que tem na minha tela</string>
+    <string name="chat_suggest_web">Principais notícias de hoje</string>
+    <string name="chat_suggest_web_prompt">No navegador de agente integrado do ATOM (não num app de navegador externo), busque as principais notícias de tecnologia de hoje e faça um resumo</string>
+    <string name="chat_suggest_memory">Meu celular está lento?</string>
+    <string name="chat_suggest_memory_prompt">Meu celular está lento agora? Leia /proc/meminfo e /proc/pressure/ (PSI) e depois explique em palavras simples quanto a memória está ocupada e o que ajudaria</string>
+    <string name="chat_configure_model">Primeiro escolha como o ATOM pensa: de graça neste celular ou com uma IA on-line.</string>
+    <plurals name="timeline_thought">
+        <item quantity="one">Pensou uma vez</item>
+        <item quantity="many">Pensou %d vezes</item>
+        <item quantity="other">Pensou %d vezes</item>
+    </plurals>
+    <plurals name="timeline_calls">
+        <item quantity="one">%d uso de ferramenta</item>
+        <item quantity="many">%d usos de ferramentas</item>
+        <item quantity="other">%d usos de ferramentas</item>
+    </plurals>
+    <string name="timeline_failed">%1$d falharam</string>
+    <string name="timeline_working">Trabalhando</string>
+    <string name="step_command">Comando</string>
+    <string name="step_copy_command">Copiar comando</string>
+    <string name="step_unknown">Resultado desconhecido</string>
+    <string name="chat_back_to_bottom">Ir para o fim</string>
+    <string name="chat_load_older">Ver mensagens anteriores</string>
+    <string name="chat_steered">Enviado para a tarefa em andamento</string>
+    <string name="chat_compacted">Contexto compactado · toque para ver o resumo</string>
+    <string name="chat_message_actions">Ações da mensagem</string>
+    <string name="chat_copy">Copiar</string>
+    <string name="chat_copied">Copiado</string>
+    <string name="chat_edit">Editar</string>
+    <string name="chat_regenerate">Regenerar</string>
+    <string name="chat_regenerate_title">Regenerar esta resposta?</string>
+    <plurals name="chat_regenerate_text">
+        <item quantity="one">%d rodada seguinte será excluída.</item>
+        <item quantity="many">As %d rodadas seguintes serão excluídas.</item>
+        <item quantity="other">As %d rodadas seguintes serão excluídas.</item>
+    </plurals>
+    <string name="chat_branch">Criar uma conversa nova a partir daqui</string>
+    <string name="chat_branch_suffix">Ramo</string>
+    <string name="chat_read_aloud">Ler em voz alta</string>
+    <string name="chat_delete_turn">Excluir</string>
+    <string name="chat_delete_message_title">Excluir mensagem?</string>
+    <string name="chat_delete_message_text">Esta mensagem será excluída.</string>
+    <plurals name="chat_delete_message_later">
+        <item quantity="one">Esta mensagem e %d rodada seguinte serão excluídas.</item>
+        <item quantity="many">Esta mensagem e %d rodadas seguintes serão excluídas.</item>
+        <item quantity="other">Esta mensagem e %d rodadas seguintes serão excluídas.</item>
+    </plurals>
+
+    <!-- Markdown -->
+    <string name="md_code">código</string>
+    <string name="md_copy">Copiar</string>
+    <string name="md_copied">Copiado</string>
+    <string name="md_note">Nota</string>
+    <string name="md_tip">Dica</string>
+    <string name="md_important">Importante</string>
+    <string name="md_warning">Aviso</string>
+    <string name="md_caution">Cuidado</string>
+
+    <!-- Drawer -->
+    <string name="drawer_pinned">Fixadas</string>
+    <string name="drawer_today">Hoje</string>
+    <string name="drawer_yesterday">Ontem</string>
+    <string name="drawer_search">Buscar conversas</string>
+    <string name="drawer_no_matches">Nenhuma conversa encontrada</string>
+    <string name="drawer_reasoning">O ATOM está raciocinando</string>
+    <string name="drawer_using_tool">Usando %1$s</string>
+    <string name="drawer_pin">Fixar</string>
+    <string name="drawer_unpin">Desafixar</string>
+    <string name="drawer_rename">Renomear</string>
+    <string name="drawer_rename_hint">Nome da conversa</string>
+    <string name="drawer_export">Exportar como Markdown</string>
+    <string name="drawer_stop_and_delete">Parar tarefa e excluir</string>
+    <string name="drawer_stop_and_delete_text">Há uma tarefa em andamento aqui. Ela será parada e os resultados serão salvos antes; se não der para salvar, a conversa é mantida.</string>
+    <string name="drawer_characters">Personagens</string>
+    <string name="drawer_permissions">Deixe o ATOM fazer mais</string>
+    <string name="drawer_permissions_attention">Há permissões para revisar</string>
+    <string name="delete_save_failed">Não deu para salvar os resultados da tarefa, então a conversa foi mantida.</string>
+    <string name="export_done">Conversa exportada</string>
+    <string name="export_failed">Não deu para exportar a conversa</string>
+
+    <!-- Top bar and stats -->
+    <string name="menu_open_terminal">Abrir terminal</string>
+    <string name="menu_open_browser">Abrir navegador</string>
+    <string name="menu_compact">Compactar contexto</string>
+    <string name="menu_stats">Estatísticas da sessão</string>
+    <string name="context_ring_cd">Contexto usado: %1$d%%</string>
+    <string name="compact_done">Contexto compactado: %1$d mensagens resumidas.</string>
+    <string name="compact_nothing">Ainda não há nada para compactar.</string>
+    <string name="compact_busy">Espere a tarefa terminar e depois compacte.</string>
+    <string name="compact_failed">A compactação falhou: %1$s</string>
+    <string name="stats_title">Estatísticas da sessão</string>
+    <string name="stats_context">Contexto</string>
+    <string name="stats_context_value">%1$s de %2$s (%3$d%%)</string>
+    <string name="stats_autocompact_on" formatted="false">Compacta sozinho quando a janela chega a cerca de 85%.</string>
+    <string name="stats_autocompact_unknown">Janela desconhecida: a compactação automática está desligada.</string>
+    <string name="stats_turns">Rodadas</string>
+    <string name="stats_steps">Passos</string>
+    <string name="stats_model_time">Tempo do modelo</string>
+    <string name="stats_tool_time">Tempo das ferramentas</string>
+    <string name="stats_tool_value">%1$s · %2$d usos · %3$d falharam</string>
+    <string name="stats_ttft">Tempo médio até o primeiro token</string>
+    <string name="stats_speed">Velocidade de saída</string>
+    <string name="stats_tokens">Tokens</string>
+    <string name="stats_cost">Custo estimado</string>
+    <string name="stats_cost_value">%1$s pelos preços de tabela</string>
+    <string name="stats_cost_partial">%1$s pelos preços de tabela; %2$d solicitações não contadas (sem preço conhecido ou anteriores ao medidor de custo)</string>
+    <string name="stats_cache">Cache do prompt</string>
+    <string name="stats_cache_value">%1$s lidos · %2$s gravados · %3$d%% de acertos</string>
+    <string name="stats_cache_none">Sem dados</string>
+    <string name="stats_cache_misses">Falhas de cache</string>
+    <string name="stats_cache_misses_value">%1$d de %2$d solicitações</string>
+    <string name="stats_subagents">Subagentes</string>
+    <string name="stats_subagents_value">%1$d execuções · %2$d usos de ferramentas · %3$s</string>
+    <string name="stats_compactions">Compactações</string>
+    <string name="stats_compactions_value">%1$d · %2$s tokens gastos</string>
+    <string name="stats_payback">Retorno da compactação</string>
+    <string name="stats_payback_value">depois de cerca de %1$s solicitações</string>
+</resources>

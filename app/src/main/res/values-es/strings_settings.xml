@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings page: group titles, in page order. -->
+    <string name="set_group_llm">Proveedores de LLM</string>
+    <string name="set_group_context">Contexto y extensiones</string>
+    <string name="set_group_tools">Herramientas</string>
+    <string name="set_group_assistant">Reemplazar el asistente del sistema</string>
+    <string name="set_group_cts">Circular para buscar</string>
+    <string name="set_group_general">General</string>
+    <string name="set_group_permissions">Permisos</string>
+    <string name="set_group_about">Acerca de</string>
+
+    <!-- LLM providers -->
+    <string name="set_not_configured">Sin configurar</string>
+    <string name="set_no_model">%1$s / Sin modelo elegido</string>
+    <string name="set_effort_unsupported">El modelo elegido no lo admite</string>
+    <string name="set_on_device">Modelos en el teléfono</string>
+    <string name="set_on_device_sub">Usa modelos en este teléfono (LiteRT y llama.cpp)</string>
+    <!-- Settings > Advanced (power users). -->
+    <string name="adv_title">Avanzado</string>
+    <string name="adv_row_sub">Espacio de salida, límite de pasos, resultados de herramientas, esperas y pasos aprendidos, para usuarios avanzados</string>
+    <string name="adv_intro">Para usuarios avanzados. En Auto (recomendado), ATOM calcula cada límite según el modelo elegido: su ventana de contexto, su límite de salida y si puede ver imágenes. Los modelos pequeños del teléfono mantienen sus límites ajustados. Un valor puesto aquí se aplica a todos los modelos; ATOM nunca le pide a un modelo más salida de la que dice que puede dar.</string>
+    <string name="adv_auto">Auto (recomendado)</string>
+    <string name="adv_section_model">Solicitudes al modelo</string>
+    <string name="adv_section_time">Límites de tiempo</string>
+    <string name="adv_section_learned">Pasos aprendidos</string>
+    <string name="adv_learned_clear">Borrar pasos aprendidos</string>
+    <string name="adv_learned_item">En %1$s: %2$s</string>
+    <string name="adv_learned_missed">%1$s · No funcionó la última vez; se olvidará si vuelve a fallar</string>
+    <string name="adv_learned_remove">Olvidar estos pasos</string>
+    <string name="adv_learned_share">Compartir estos pasos</string>
+    <string name="adv_learned_shared">Compartido contigo · %1$s</string>
+    <string name="adv_learned_add">Agregar una rutina compartida</string>
+    <string name="adv_learned_add_sub">Copia el mensaje que alguien te envió y luego toca aquí. También puedes compartir ese mensaje con ATOM.</string>
+    <string name="routine_share_intro">Pasos para ATOM: %1$s (en %2$s). Para usarlos, comparte este mensaje con ATOM, o cópialo y toca Ajustes > Avanzado > Agregar una rutina compartida.</string>
+    <string name="routine_share_unreadable">Esta no es una rutina que ATOM pueda agregar. Copia todo el mensaje, incluida la última línea.</string>
+    <string name="routine_add_title">¿Agregar estos pasos?</string>
+    <string name="routine_add_body">Para: %1$s\nEn: %2$s\n\n%3$s\n\nATOM solo los usa como guía: lee la pantalla y revisa cada paso, y se sigue deteniendo antes de pagar, publicar o borrar.</string>
+    <string name="routine_add">Agregar</string>
+    <string name="routine_added">Pasos agregados</string>
+    <string name="adv_learned_none">Aún no hay ninguno. Cuando ATOM revisa una tarea del teléfono y ve que quedó hecha, guarda los pasos en este teléfono para repetirlos más rápido la próxima vez.</string>
+    <plurals name="adv_learned_count">
+        <item quantity="one">%d guardado en este teléfono, de tareas que ATOM revisó y vio hechas. Si lo borras, ATOM tendrá que encontrar el camino otra vez.</item>
+        <item quantity="many">%d guardados en este teléfono, de tareas que ATOM revisó y vio hechas. Si los borras, ATOM tendrá que encontrar el camino otra vez.</item>
+        <item quantity="other">%d guardados en este teléfono, de tareas que ATOM revisó y vio hechas. Si los borras, ATOM tendrá que encontrar el camino otra vez.</item>
+    </plurals>
+    <string name="adv_max_output">Máximo de tokens de salida</string>
+    <string name="adv_max_output_sub">Espacio para el razonamiento y la respuesta en una sola respuesta. Auto: 2,048 sin pensar, hasta 128K cuando el modelo piensa.</string>
+    <string name="adv_max_steps">Límite de pasos del agente</string>
+    <string name="adv_max_steps_sub">Llamadas al modelo en una ejecución antes de que ATOM se detenga e informe. Auto: 400 en la nube, 60 en el teléfono.</string>
+    <string name="adv_tool_result">Tamaño del resultado de herramientas</string>
+    <string name="adv_tool_result_sub">Cuánto de un resultado de herramienta lee completo el modelo. Auto: 8,000 caracteres, hasta 60,000 en modelos con ventanas grandes.</string>
+    <string name="adv_images">Imágenes por solicitud</string>
+    <string name="adv_images_sub">Capturas y fotos que mantiene a la vista un modelo que puede ver. Auto: hasta 6 con ventanas grandes.</string>
+    <string name="adv_subagent">Tiempo para subagentes</string>
+    <string name="adv_subagent_sub">Cuánto tiempo puede trabajar un subagente. Auto: 14 minutos en la nube.</string>
+    <string name="adv_approval">Espera de aprobación</string>
+    <string name="adv_approval_sub">Cuánto espera ATOM a que permitas o rechaces una acción. Auto: 10 minutos. Mientras tanto, el teléfono puede dormir.</string>
+    <string name="adv_approval_pause">Pausar si nadie responde</string>
+    <string name="adv_approval_pause_sub">Activado: la tarea se pausa y la pregunta sigue abierta hasta que respondas. Desactivado: la acción se rechaza.</string>
+    <string name="adv_task">Duración de tareas programadas</string>
+    <string name="adv_task_sub">Lo máximo que puede durar una tarea programada nueva. Auto: 15 minutos. Las tareas existentes mantienen la suya.</string>
+    <string name="adv_minutes">%1$d min</string>
+    <string name="adv_chars">%1$s caracteres</string>
+
+    <!-- Rows that open feature screens, with the classic titles. -->
+    <string name="set_memory">Memoria</string>
+    <string name="set_subagent">Subagente</string>
+    <string name="set_skills">Habilidades</string>
+    <string name="set_mcp">Servidores MCP</string>
+    <string name="set_scheduled">Tareas programadas</string>
+    <string name="set_characters">Personajes</string>
+    <string name="set_tool_list">Lista de herramientas</string>
+    <string name="set_web">Búsqueda y lectura web</string>
+    <string name="set_images">Generación de imágenes con IA</string>
+    <string name="set_images_on">Activado · %1$s</string>
+    <string name="set_images_off">Desactivado</string>
+    <string name="set_linux">Entorno de herramientas Linux</string>
+    <string name="set_system">Root y mejoras del sistema</string>
+    <string name="set_floating">Asistente flotante</string>
+    <string name="set_appearance">Apariencia y tema</string>
+    <string name="set_speech">Voz</string>
+    <string name="set_backup">Copia de seguridad</string>
+    <string name="set_all_permissions">Todos los permisos</string>
+    <string name="set_all_permissions_sub">Cada permiso que ATOM puede usar, con su estado</string>
+
+    <!-- General -->
+    <string name="set_language">Idioma</string>
+    <string name="set_language_system">Usar el del sistema</string>
+
+    <!-- Permissions -->
+    <string name="set_overlay_permission">Permiso de ventana flotante</string>
+    <string name="set_authorized">Autorizado</string>
+    <string name="set_not_authorized">Sin autorizar</string>
+    <string name="set_accessibility">Herramientas de accesibilidad</string>
+    <string name="set_enabled">Activado</string>
+    <string name="set_disabled">Desactivado</string>
+
+    <!-- About -->
+    <string name="set_version">Versión</string>
+    <string name="set_check_updates">Buscar actualizaciones</string>
+    <string name="set_checking">Buscando…</string>
+    <string name="set_up_to_date">Ya tienes la última versión</string>
+    <string name="set_update_failed">No se pudo buscar actualizaciones. Inténtalo más tarde</string>
+    <string name="set_updates_not_configured">Las actualizaciones no están configuradas en esta versión</string>
+    <string name="set_no_releases">Aún no hay versiones publicadas</string>
+    <string name="set_update_available">Hay una actualización</string>
+    <string name="set_update_versions">Última versión %1$s, versión actual %2$s</string>
+    <string name="set_download">Descargar</string>
+    <string name="set_cancel">Cancelar</string>
+    <string name="set_feedback">Comentarios</string>
+    <string name="set_source">Código fuente</string>
+    <string name="set_source_sub">Si ATOM te ayuda, dale una estrella en GitHub — significa mucho para nosotros</string>
+
+    <!-- Auto-generate titles page -->
+    <string name="set_titles_group">General y modelo</string>
+    <string name="set_titles_enable">Activar títulos automáticos</string>
+    <string name="set_titles_model">Modelo para generar títulos</string>
+    <string name="set_titles_follow">Igual que la conversación (%1$s)</string>
+    <string name="set_titles_follow_hint">Usa el modelo de la conversación actual o el predeterminado</string>
+    <string name="set_titles_reasoning">Nivel de razonamiento</string>
+    <string name="set_titles_auto">Auto (mínimo / desactivado)</string>
+    <string name="set_titles_note">Para los títulos basta un modelo ligero y rápido, y ahorra tokens.</string>
+
+    <!-- Model providers page -->
+    <string name="set_search_provider">Buscar proveedor</string>
+    <string name="set_add_new_provider">Agregar proveedor</string>
+    <string name="set_configured_providers">Proveedores configurados (%1$d)</string>
+    <string name="set_tag_current">actual</string>
+    <string name="set_tag_builtin">integrado</string>
+    <string name="set_tag_disabled">Desactivado</string>
+    <string name="set_no_providers">Aún no hay proveedores de modelos. Agrega uno para empezar</string>
+    <string name="set_no_matching_providers">No hay proveedores que coincidan</string>
+    <string name="set_more_models">Más</string>
+    <string name="set_remove_provider_title">Quitar proveedor</string>
+    <string name="set_remove_provider_text">\"%1$s\" se borrará para siempre.</string>
+    <string name="set_delete">Borrar</string>
+
+    <!-- Provider detail -->
+    <string name="set_tab_configuration">Configuración</string>
+    <string name="set_tab_model">Modelo</string>
+    <string name="set_connection">Conexión</string>
+    <string name="set_preferences">Preferencias y estrategias</string>
+    <string name="set_enable_provider">Activar este proveedor</string>
+    <string name="set_anthropic_version">anthropic-version</string>
+    <string name="set_anthropic_version_hint">2023-06-01</string>
+    <string name="set_advanced">Avanzado</string>
+    <string name="set_save_configuration">Guardar configuración</string>
+    <string name="set_saving">Guardando…</string>
+    <string name="set_saved_selected">Guardado y elegido como proveedor de modelos actual</string>
+    <string name="set_saved_not_enabled">Guardado, el proveedor no está activado</string>
+    <string name="set_created_selected">Creado y elegido como proveedor de modelos actual</string>
+    <string name="set_reset_builtin">Restablecer configuración integrada</string>
+    <string name="set_remove_this_provider">Quitar proveedor</string>
+    <string name="set_models_title">Modelos (%1$d)</string>
+    <string name="set_models_match">Modelos (%1$d de %2$d coinciden)</string>
+    <string name="set_model_management">Administrar modelos</string>
+    <string name="set_pull_remote">Obtener del servidor automáticamente</string>
+    <string name="set_pull_remote_sub">Leer la lista /models de %1$s</string>
+    <string name="set_retrieving">Obteniendo…</string>
+    <string name="set_add_custom_model_sub">Escribe a mano el nombre visible y el ID del modelo</string>
+    <string name="set_n_selected">%1$d elegidos</string>
+    <string name="set_select_all">Elegir todo</string>
+    <string name="set_select_none">Elegir ninguno</string>
+    <string name="set_delete_n_models">Borrar %1$d modelos</string>
+    <string name="set_edit_model">Editar parámetros del modelo</string>
+    <string name="set_context_tag">Contexto de %1$s</string>
+    <string name="set_context_unknown_tag">Ventana de contexto desconocida</string>
+    <string name="set_supports_reasoning">Admite razonamiento</string>
+
+    <!-- Model picker -->
+    <string name="set_choose_model">Elegir modelo</string>
+    <string name="set_search_model">Buscar modelo</string>
+    <string name="set_all">Todos</string>
+    <string name="set_no_matching_model">No se encontró ningún modelo</string>
+    <string name="set_type_openai">Compatible con OpenAI</string>
+    <string name="set_type_responses">OpenAI Responses</string>
+    <string name="set_type_anthropic">Anthropic Messages</string>
+    <string name="set_type_gemini">Gemini</string>
+    <string name="set_type_vertex">Vertex AI</string>
+
+    <!-- Open-source notices -->
+    <string name="set_legal_ofl">SIL Open Font License 1.1</string>
+    <string name="set_legal_ofl_desc">JetBrains Mono, la fuente de la terminal.</string>
+    <string name="set_legal_lobe">Licencia MIT (Lobe Icons)</string>
+    <string name="set_legal_lobe_desc">Logotipos de proveedores y modelos. Los logotipos son marcas de sus dueños.</string>
+    <string name="set_legal_models_dev">Licencia MIT (models.dev)</string>
+    <string name="set_legal_models_dev_desc">El catálogo de proveedores y modelos de models.dev que viene incluido.</string>
+
+    <!-- General -->
+    <string name="set_live_updates">Notificación en vivo</string>
+    <string name="set_live_updates_sub">Muestra una tarea en curso en la barra de estado (Android 16 o posterior)</string>
+    <string name="set_delete_current_warning">El modelo actual está entre ellos. Se elegirá otro modelo de este proveedor o, si no queda ninguno, el modelo predeterminado.</string>
+    <string name="set_no_models_yet">Aún no hay modelos. Agrega o activa un proveedor en Proveedores de modelos</string>
+    <string name="set_effort_saved_unsupported">%1$s (este modelo no lo admite)</string>
+</resources>

@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Smart model -->
+    <string name="smart_title">Modelo inteligente</string>
+    <string name="smart_row_sub">Tarefas fáceis num modelo leve, difíceis num modelo forte</string>
+    <string name="smart_on">Ligado</string>
+    <string name="smart_desc">Antes de começar, o ATOM escolhe um modelo leve para tarefas fáceis e um forte para as difíceis. Se você escolher um modelo para um chat, ele sempre vale.</string>
+    <string name="smart_light">Modelo leve</string>
+    <string name="smart_strong">Modelo forte</string>
+    <string name="smart_incomplete">Escolha os dois modelos para o Modelo inteligente funcionar.</string>
+    <!-- Models root -->
+    <string name="mdl_section_default">Modelo padrão</string>
+    <string name="mdl_default_model_sub">Usado em conversas novas</string>
+    <string name="mdl_reasoning_default">Raciocínio ligado por padrão</string>
+    <string name="mdl_reasoning_default_sub">Conversas novas começam no Deep Think</string>
+    <string name="mdl_reasoning_effort_default">Esforço de raciocínio padrão</string>
+    <string name="mdl_section_roles">Modelos para tarefas específicas</string>
+    <string name="mdl_follow_primary">Igual ao modelo principal</string>
+    <string name="mdl_follow_conversation">Igual ao da conversa</string>
+    <string name="mdl_tab_providers">Provedores</string>
+    <string name="mdl_search_providers">Buscar provedores</string>
+    <string name="mdl_search_models">Buscar modelo</string>
+    <string name="mdl_add_provider">Adicionar provedor</string>
+    <string name="mdl_add_openai">Adicionar provedor compatível com OpenAI</string>
+    <string name="mdl_add_openai_sub">Suporta ChatGPT, DeepSeek, Kimi, GLM, Qwen e outros.</string>
+    <string name="mdl_add_anthropic">Adicionar provedor Anthropic</string>
+    <string name="mdl_add_anthropic_sub">Suporta a API oficial da Anthropic ou uma compatível</string>
+    <string name="mdl_add_gemini">Adicionar Gemini</string>
+    <string name="mdl_add_gemini_sub">Suporta Google AI Studio e Vertex AI</string>
+    <string name="mdl_add_catalog">Adicionar do models.dev</string>
+    <string name="mdl_add_catalog_sub">Veja o catálogo da comunidade models.dev e escolha modelos</string>
+    <string name="mdl_configured">Provedores configurados (%1$d)</string>
+    <string name="mdl_no_match">Nada encontrado</string>
+    <string name="mdl_no_base_url">Sem URL base</string>
+    <string name="mdl_badge_builtin">integrado</string>
+    <string name="mdl_badge_account">conta</string>
+    <string name="mdl_badge_current">Atual</string>
+    <string name="mdl_badge_reasoning">Raciocínio</string>
+    <string name="mdl_status_disabled">Desligado</string>
+    <string name="mdl_status_no_key">Falta a chave</string>
+    <string name="mdl_status_signed_out">Sem login</string>
+    <string name="mdl_fallback_clear">Remover reserva na nuvem</string>
+    <string name="mdl_on_this_phone">Neste celular</string>
+
+    <plurals name="mdl_model_count">
+        <item quantity="one">%1$d modelo</item>
+        <item quantity="many">%1$d modelos</item>
+        <item quantity="other">%1$d modelos</item>
+    </plurals>
+
+    <!-- Roles -->
+    <string name="mdl_role_assistant">Assistente flutuante</string>
+    <string name="mdl_role_assistant_desc">O modelo por trás do botão liga/desliga e da janela do assistente do sistema.</string>
+    <string name="mdl_role_subagent">Subagentes</string>
+    <string name="mdl_role_subagent_desc">Usado quando o agente passa parte de uma tarefa para um subagente.</string>
+    <string name="mdl_role_title">Gerar títulos</string>
+    <string name="mdl_role_title_desc">Dá nome a uma conversa depois da primeira rodada, no seu idioma. Um modelo pequeno e rápido funciona bem aqui.</string>
+    <string name="mdl_role_scheduled">Tarefas agendadas</string>
+    <string name="mdl_role_scheduled_desc">O modelo que as tarefas agendadas usam, a menos que uma tarefa escolha o seu.</string>
+    <string name="mdl_role_scheduled_note">Cada tarefa agendada ainda pode escolher outro modelo nas próprias configurações.</string>
+    <string name="mdl_role_image">Gerar imagens</string>
+    <string name="mdl_role_image_desc">A geração de imagens usa serviço e modelo próprios, definidos em Geração de imagens com IA.</string>
+    <string name="mdl_role_image_value">Definido em Geração de imagens com IA</string>
+    <string name="mdl_role_specific">Modelo específico</string>
+    <string name="mdl_choose_model">Escolher modelo</string>
+    <string name="mdl_auto_titles">Gerar títulos sozinho</string>
+    <string name="mdl_auto_titles_sub">Depois da primeira resposta</string>
+    <string name="mdl_reasoning">Raciocínio</string>
+    <string name="mdl_reasoning_follow">Usar o padrão</string>
+    <string name="mdl_reasoning_auto_minimal">Auto (o mais leve disponível)</string>
+
+    <!-- Efforts -->
+    <string name="mdl_effort_model_default">Do modelo</string>
+    <string name="mdl_effort_off">Desligado</string>
+    <string name="mdl_effort_low">Baixo</string>
+    <string name="mdl_effort_medium">Médio</string>
+    <string name="mdl_effort_high">Alto</string>
+    <string name="mdl_effort_xhigh">Muito alto</string>
+    <string name="mdl_effort_max">Máximo</string>
+
+    <!-- Protocols -->
+    <string name="mdl_wire_chat">Chat Completions</string>
+    <string name="mdl_wire_responses">Responses API</string>
+    <string name="mdl_wire_anthropic">Anthropic Messages</string>
+    <string name="mdl_wire_gemini">AI Studio</string>
+    <string name="mdl_wire_vertex">Vertex AI</string>
+
+    <!-- Provider detail -->
+    <string name="mdl_tab_settings">Configuração</string>
+    <string name="mdl_tab_models">Modelo</string>
+    <string name="mdl_more">Mais</string>
+    <string name="mdl_duplicate">Duplicar</string>
+    <string name="mdl_copy_suffix">Cópia</string>
+    <string name="mdl_reset">Restaurar configuração integrada</string>
+    <string name="mdl_reset_title">Voltar à configuração integrada?</string>
+    <string name="mdl_reset_text">A URL base oficial, a lista de modelos e o prompt do sistema voltam. Sua chave de API continua salva.</string>
+    <string name="mdl_reset_confirm">Restaurar</string>
+    <string name="mdl_remove_provider">Remover provedor</string>
+    <string name="mdl_remove_title">Remover provedor?</string>
+    <string name="mdl_remove_text">%1$s, os modelos dele e a chave ou login salvos serão removidos deste celular.</string>
+    <string name="mdl_enabled">Ligado</string>
+    <string name="mdl_enabled_sub">Mostrar os modelos dele no seletor de modelos</string>
+    <string name="mdl_display_name">Nome de exibição</string>
+    <string name="mdl_display_name_optional">Nome de exibição (opcional)</string>
+    <string name="mdl_name_hint">Meu provedor</string>
+    <string name="mdl_auth_method">Autenticação</string>
+    <string name="mdl_auth_key">Chave de API</string>
+    <string name="mdl_auth_chatgpt">Conta do ChatGPT</string>
+    <string name="mdl_auth_grok">Conta do Grok</string>
+    <string name="mdl_key_unreadable">Não deu para descriptografar a chave salva neste celular. Digite de novo.</string>
+    <string name="mdl_connection">Conexão</string>
+    <string name="mdl_endpoint_mode">Modo de endpoint</string>
+    <string name="mdl_gemini_mode">Serviço</string>
+    <string name="mdl_vertex_proxy">Proxy HTTPS (opcional)</string>
+    <string name="mdl_vertex_project">ID ou número do projeto</string>
+    <string name="mdl_vertex_project_hint">Deixe vazio para o modo express</string>
+    <string name="mdl_vertex_location">Local</string>
+    <string name="mdl_vertex_note">O Vertex AI usa uma chave de API ligada ao seu projeto do Google Cloud. Os modelos Gemini 4 precisam do local global, us ou eu.</string>
+    <string name="mdl_account_endpoint">Definido pelo login da sua conta</string>
+    <string name="mdl_hosted_tools">Ferramentas do provedor</string>
+    <string name="mdl_hosted_search">Busca na web do provedor</string>
+    <string name="mdl_hosted_search_sub">O modelo busca na web pelo lado do provedor e cita as fontes</string>
+    <string name="mdl_google_search">Google Search</string>
+    <string name="mdl_google_search_sub">O Gemini baseia as respostas no Google Search e cita as fontes</string>
+    <string name="mdl_system_prompt">Prompt do sistema</string>
+    <string name="mdl_system_prompt_hint">Instruções enviadas antes de cada conversa com este provedor</string>
+    <string name="mdl_system_prompt_note">Vai antes das instruções do próprio ATOM. Deixe vazio para não enviar nada.</string>
+    <string name="mdl_headers">Cabeçalhos personalizados</string>
+    <string name="mdl_header_name">Nome do cabeçalho</string>
+    <string name="mdl_header_value">Valor</string>
+    <string name="mdl_header_protected">Os cabeçalhos de autenticação são controlados pelo ATOM e não podem ser trocados.</string>
+    <string name="mdl_add_header">Adicionar cabeçalho</string>
+    <string name="mdl_headers_note">Enviados em cada solicitação, por exemplo um User-Agent próprio.</string>
+    <string name="mdl_extra_body">Corpo extra da solicitação</string>
+    <string name="mdl_extra_body_note">Um objeto JSON juntado a cada solicitação. Os campos de modelo, mensagens e streaming são sempre do ATOM.</string>
+    <string name="mdl_extra_body_invalid">Ainda não é um objeto JSON. O último valor válido continua salvo.</string>
+    <string name="mdl_test_needs_model">Adicione um modelo antes de testar a conexão.</string>
+
+    <!-- Account sign-in -->
+    <string name="mdl_account">Conta</string>
+    <string name="mdl_account_risk">Experimental e arriscado: isto reaproveita o login do app oficial do fornecedor, que ele não oferece a outros apps, e sua conta pode ser marcada ou limitada. O recomendado é usar uma chave de API.</string>
+    <string name="mdl_account_signed_out">Sem login. Depois que você entrar, as solicitações usam a cota da sua assinatura.</string>
+    <string name="mdl_account_signed_in">Conectado</string>
+    <string name="mdl_account_working">Entrando…</string>
+    <string name="mdl_account_browser">Termine o login no navegador e depois volte aqui.</string>
+    <string name="mdl_device_code_hint">Abra a página de login e digite este código:</string>
+    <string name="mdl_account_note">Os tokens de login ficam criptografados neste celular e nunca entram nos backups.</string>
+    <string name="mdl_start_online">Escolha a IA que você usa, como ChatGPT ou Gemini, em Provedores configurados abaixo. Depois entre na conta ou cole a chave, e o ATOM está pronto.</string>
+    <string name="mdl_sign_in_chatgpt">Entrar com ChatGPT</string>
+    <string name="mdl_sign_in_grok">Entrar com Grok</string>
+    <string name="mdl_open_browser">Abrir navegador</string>
+    <string name="mdl_copy_code">Copiar código</string>
+    <string name="mdl_reauthorize">Autorizar de novo</string>
+    <string name="mdl_manage_usage">Ver uso</string>
+    <string name="mdl_sync_models">Sincronizar modelos</string>
+    <string name="mdl_sign_out">Sair</string>
+    <string name="mdl_try_again">Tentar de novo</string>
+
+    <plurals name="mdl_synced_models">
+        <item quantity="one">%1$d modelo sincronizado da sua conta</item>
+        <item quantity="many">%1$d modelos sincronizados da sua conta</item>
+        <item quantity="other">%1$d modelos sincronizados da sua conta</item>
+    </plurals>
+
+    <!-- Models tab -->
+    <string name="mdl_manage_models">Gerenciar modelos</string>
+    <string name="mdl_pull_models">Buscar modelos</string>
+    <string name="mdl_pull_models_sub">Ler a lista de modelos do provedor</string>
+    <string name="mdl_pull_none">Nenhum modelo novo</string>
+    <string name="mdl_add_custom_model">Adicionar modelo próprio</string>
+    <string name="mdl_model_id">ID do modelo</string>
+    <string name="mdl_add">Adicionar</string>
+    <string name="mdl_no_models">Ainda não há modelos. Busque a lista ou adicione um pelo ID.</string>
+    <string name="mdl_models_hint">Toque num modelo para editar. Toque e segure para escolher vários.</string>
+    <string name="mdl_select_all">Selecionar tudo</string>
+    <string name="mdl_select_none">Selecionar nenhum</string>
+    <string name="mdl_delete_models_text">As conversas que usam esses modelos passam para o seu modelo padrão.</string>
+
+    <plurals name="mdl_new_models">
+        <item quantity="one">%1$d modelo novo disponível</item>
+        <item quantity="many">%1$d modelos novos disponíveis</item>
+        <item quantity="other">%1$d modelos novos disponíveis</item>
+    </plurals>
+    <plurals name="mdl_add_n">
+        <item quantity="one">Adicionar %1$d</item>
+        <item quantity="many">Adicionar %1$d</item>
+        <item quantity="other">Adicionar %1$d</item>
+    </plurals>
+    <plurals name="mdl_selected">
+        <item quantity="one">%1$d selecionado</item>
+        <item quantity="many">%1$d selecionados</item>
+        <item quantity="other">%1$d selecionados</item>
+    </plurals>
+    <plurals name="mdl_delete_models_title">
+        <item quantity="one">Excluir este modelo?</item>
+        <item quantity="many">Excluir %1$d modelos?</item>
+        <item quantity="other">Excluir %1$d modelos?</item>
+    </plurals>
+
+    <!-- Model detail -->
+    <string name="mdl_set_default">Definir como modelo padrão</string>
+    <string name="mdl_is_default">Modelo padrão</string>
+    <string name="mdl_context_window">Janela de contexto</string>
+    <string name="mdl_context_hint">Tokens, por exemplo 131072</string>
+    <string name="mdl_detected_context">Detectado sozinho: %1$s tokens (%2$s). Usado para compactar o contexto.</string>
+    <string name="mdl_context_unknown">Auto: desconhecido. A compactação automática fica desligada até você definir um tamanho.</string>
+    <string name="mdl_supports_reasoning">Suporta raciocínio</string>
+    <string name="mdl_auto">Auto</string>
+    <string name="mdl_on">Ligado</string>
+    <string name="mdl_off">Desligado</string>
+    <string name="mdl_reasoning_unknown">Auto: sem suporte ou desconhecido. Ligue para escolher os níveis à mão.</string>
+    <string name="mdl_reasoning_detected_none">Detectado sozinho: sem raciocínio (%1$s).</string>
+    <string name="mdl_reasoning_detected_forced">Detectado sozinho: sempre raciocina, com esforço fixo (%1$s).</string>
+    <string name="mdl_reasoning_detected_levels">Detectado sozinho: %1$s (%2$s).</string>
+    <string name="mdl_reasoning_levels">Níveis de raciocínio</string>
+    <string name="mdl_restore_automatic">Voltar ao automático</string>
+    <string name="mdl_restore_automatic_sub">As configurações manuais substituem o que foi detectado para este modelo. Toque para usar de novo a janela de contexto e o raciocínio detectados.</string>
+    <string name="mdl_restore_automatic_none">A janela de contexto e o raciocínio seguem o que foi detectado automaticamente.</string>
+    <string name="mdl_gemini_levels_note">O Gemini e o Vertex AI enviam o nível como o nível de pensamento do modelo. Padrão deixa a escolha para o modelo (Alto no Gemini 4 Neon e Hydrogen, Médio no Carbon). Os modelos Gemini 4 não conseguem desligar o raciocínio, então Desligado não aparece para eles.</string>
+    <string name="mdl_levels_note">Marque os níveis que este modelo aceita. Do modelo está sempre disponível. Se o modelo não aceitar um nível salvo, ele passa para o mais próximo.</string>
+    <string name="mdl_delete_model">Excluir modelo</string>
+    <string name="mdl_source_catalog">catálogo integrado</string>
+    <string name="mdl_source_remote">dados do provedor</string>
+    <string name="mdl_source_family">família do modelo</string>
+    <string name="mdl_source_auto">automático</string>
+
+    <!-- Add provider -->
+    <string name="mdl_create_provider">Adicionar provedor</string>
+    <string name="mdl_add_note">Depois de adicionar, abra a aba Modelos dele para buscar a lista de modelos ou adicionar modelos pelo ID.</string>
+
+    <!-- models.dev -->
+    <string name="mdl_catalog_title">Catálogo do models.dev</string>
+    <string name="mdl_catalog_intro">Um catálogo de provedores e modelos feito pela comunidade. Vem com o ATOM, é atualizado on-line uma vez por dia e suas chaves nunca são enviadas.</string>
+    <string name="mdl_catalog_loading">Carregando o catálogo…</string>
+    <string name="mdl_catalog_import_note">O provedor é adicionado desligado e sem chave. Adicione sua chave e depois ligue.</string>
+    <string name="mdl_catalog_no_url">Este provedor não tem endpoint público no catálogo. Adicione a URL base depois de importar.</string>
+    <string name="mdl_refresh">Atualizar</string>
+    <string name="mdl_no_tools">não usa ferramentas</string>
+    <string name="mdl_filter_all">Todos</string>
+    <string name="mdl_catalog_status">Status do catálogo</string>
+    <string name="mdl_catalog_source_bundled">Cópia integrada do catálogo</string>
+    <string name="mdl_catalog_source_cached">Catálogo salvo no celular</string>
+    <string name="mdl_catalog_source_online">Catálogo on-line</string>
+    <string name="mdl_catalog_updated">Atualizado em %1$s</string>
+    <string name="mdl_catalog_refreshing">Atualizando do models.dev…</string>
+    <string name="mdl_catalog_refresh_failed">Falha ao atualizar: %1$s A lista abaixo é a cópia antiga.</string>
+    <string name="mdl_catalog_unavailable">O catálogo não está disponível: %1$s</string>
+    <string name="mdl_catalog_err_http">O models.dev respondeu com HTTP %1$d.</string>
+    <string name="mdl_catalog_err_timeout">O models.dev demorou demais para responder.</string>
+    <string name="mdl_catalog_err_dns">O models.dev não foi encontrado. Confira a conexão ou o DNS privado.</string>
+    <string name="mdl_catalog_err_ssl">A conexão segura com o models.dev falhou.</string>
+    <string name="mdl_catalog_err_size">O download do catálogo foi maior que o permitido.</string>
+    <string name="mdl_catalog_err_format">Não deu para ler o catálogo baixado.</string>
+    <string name="mdl_catalog_err_network">Sem conexão com o models.dev.</string>
+    <string name="mdl_catalog_importable">Provedores para importar (%1$d)</string>
+    <string name="mdl_catalog_import">Importar (%1$d)</string>
+
+    <!-- Routing -->
+    <string name="mdl_route_disabled">%1$s está desligado. Ligue em Modelos.</string>
+    <string name="mdl_route_no_model">%1$s ainda não tem modelos. Adicione um em Modelos.</string>
+    <string name="mdl_route_bad_body">O corpo extra da solicitação de %1$s não é um JSON válido. Corrija em Modelos.</string>
+    <string name="mdl_route_key_unreadable">Não deu para descriptografar a chave de API de %1$s neste celular. Digite de novo em Modelos.</string>
+    <string name="mdl_route_signin">%1$s: %2$s</string>
+</resources>

@@ -500,7 +500,7 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             DropdownRow(
                 title = stringResource(R.string.set_language),
                 items = tags.map { tag ->
-                    tag?.let { java.util.Locale.forLanguageTag(it).let { l -> l.getDisplayName(l) } } ?: stringResource(R.string.set_language_system)
+                    tag?.let { java.util.Locale.forLanguageTag(it).let { l -> l.getDisplayName(l).replaceFirstChar { c -> c.titlecase(l) } } } ?: stringResource(R.string.set_language_system)
                 },
                 selectedIndex = tags.indexOf(current).coerceAtLeast(0),
                 onSelect = { i ->

@@ -13,7 +13,7 @@ import android.os.LocaleList
  */
 object AppLanguage {
     /** Languages the screens ship in: English (the default strings) and the translations. */
-    val available: List<String> = listOf("en", "hi")
+    val available: List<String> = listOf("en", "hi", "es", "pt")
 
     val perAppSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 

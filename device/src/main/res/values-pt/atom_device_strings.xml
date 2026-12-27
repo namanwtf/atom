@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_device_accessibility_label">Agente ATOM</string>
+    <string name="atom_device_accessibility_summary">Permite que o ATOM veja e use a tela enquanto faz uma tarefa que você pediu.</string>
+    <string name="atom_device_accessibility_description">O ATOM lê o que está na tela e toca, digita e rola por você, só enquanto faz uma tarefa que você iniciou. Quando nenhuma tarefa está em andamento, ele não recebe eventos da tela. Campos de senha nunca são lidos. O conteúdo da tela vai apenas para o modelo de IA que você escolheu no ATOM, neste celular ou na nuvem.</string>
+
+    <string name="atom_device_permissions">Permissões</string>
+    <string name="atom_device_permissions_sub">Os acessos que o ATOM tem e o que precisa de atenção</string>
+    <string name="atom_device_tool_list">Lista de ferramentas</string>
+    <string name="atom_device_tool_list_sub">Chaves gerais e o que cada ferramenta precisa</string>
+    <string name="atom_device_changes">Histórico de alterações</string>
+    <string name="atom_device_changes_sub">Cada alteração que o ATOM fez, com desfazer em um toque</string>
+    <string name="atom_device_power">Ferramentas avançadas</string>
+    <string name="atom_device_app_rules">Regras de apps</string>
+    <string name="atom_device_app_rules_sub">Apps que o ATOM nunca usa e apps em que ele pergunta antes</string>
+    <string name="atom_device_power_sub">Firewall, limite de carga, taxa de atualização, consumo de bateria, GPS falso</string>
+</resources>
