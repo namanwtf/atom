@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.50 tests ATOM on 35 everyday tasks in real apps and together with Engram; 4.0.49 brings ATOM’s screens in Spanish and Portuguese.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.51 ends one-minute freezes in slow apps and lifts ATOM to 31 of 35 everyday real-app tasks; 4.0.50 tests ATOM on 35 everyday tasks in real apps and together with Engram.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.50 tests ATOM on 35 everyday tasks in real apps and together with Engram; 4.0.49 brings ATOM’s screens in Spanish and Portuguese.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.51 ends one-minute freezes in slow apps and lifts ATOM to 31 of 35 everyday real-app tasks; 4.0.50 tests ATOM on 35 everyday tasks in real apps and together with Engram.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.50 tests ATOM on 35 everyday tasks in real apps and together with Engram; 4.0.49 brings ATOM’s screens in Spanish and Portuguese.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.51 ends one-minute freezes in slow apps and lifts ATOM to 31 of 35 everyday real-app tasks; 4.0.50 tests ATOM on 35 everyday tasks in real apps and together with Engram.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -61,11 +61,28 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.51">
+      <header>
+        <h2>4.0.51</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">27 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>No more one-minute freezes in busy apps:</strong> when an app was slow to answer, one look at its screen could take over a minute. A quick look now stops after 2.5 seconds and a full screen read after 8 seconds, and ATOM carries on with what it has.</li>
+          <li><strong>New notes, events and lists are really new:</strong> ATOM taps the app’s New, Add or + button and fills in the form, never writes into a note that is already open, and checks the new item is in the app’s list before it says it is done.</li>
+          <li><strong>Calendar without an account:</strong> on a phone whose calendar keeps events only in the app, ATOM opens the app’s new-event screen with the date, time, all-day and repeat already filled in, so only Save is left. A timer now counts as started only once the clock app shows it.</li>
+          <li><strong>Engram tells ATOM what is coming up:</strong> ATOM can ask Engram for the birthdays and events in the next days (names and dates only), the first piece of Engram planning your day.</li>
+          <li><strong>Measured on real apps:</strong> on the everyday-task benchmark with a full-size AI model, ATOM went from 26 of 35 tasks (74%) to 31 of 35 (89%) on a full run, and every one of the 35 has now passed at least once.</li>
+        </ul>
+      </div>
+    </article>
     <article class="release" id="v4.0.50">
       <header>
         <h2>4.0.50</h2>
         <p class="when">
-          <span class="status on">Current release</span>
           <span class="caption">27 December 2026</span>
         </p>
       </header>
