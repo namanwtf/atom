@@ -71,10 +71,7 @@ internal object JitAsks {
     }
 
     /** Shared storage beyond Atom's own files: one special access, opened in system settings. */
-    fun allFiles(context: Context) = PermissionAsk(
-        "all_files", "All files access", "ATOM searches your photos, videos, music and documents only when you ask.",
-        settings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")),
-    )
+    fun allFiles(context: Context) = atom.ui.permission.SharedStorage.ask(context)
 
     fun usageAccess(context: Context) = PermissionAsk(
         "usage_access", "Usage access", "ATOM reads screen time and app storage only for the question you asked.",
