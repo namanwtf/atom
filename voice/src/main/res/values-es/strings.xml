@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_voice_assistant_label">ATOM</string>
+    <string name="atom_speech_recognition_label">Reconocimiento de voz de ATOM</string>
+    <string name="atom_voice_title">ATOM</string>
+    <string name="atom_voice_listening">Esperando \"Hey ATOM\"</string>
+    <string name="atom_voice_paused">\"Hey ATOM\" en pausa: %1$s</string>
+    <string name="atom_voice_turn_off">Desactivar</string>
+    <string name="atom_voice_channel_name">Escucha de \"Hey ATOM\"</string>
+    <string name="atom_voice_channel_description">Se muestra mientras ATOM puede oír la palabra de activación.</string>
+</resources>

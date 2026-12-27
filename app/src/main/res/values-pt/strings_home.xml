@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home top bar and model capsule -->
+    <string name="home_not_set">Não definido</string>
+    <string name="home_model_needs_key">%1$s · adicione a chave</string>
+    <string name="home_model_key_unreadable">%1$s · digite a chave de novo</string>
+    <string name="home_model_needs_pack">%1$s · precisa da IA do celular</string>
+    <string name="home_choose_model">Escolher modelo</string>
+    <!-- The capsule on a fresh install, before any AI is set up (the built-in default still has no key). -->
+    <string name="home_choose_ai">Escolha uma IA</string>
+    <string name="home_add_key_cd">Adicionar a chave de API de %1$s</string>
+    <string name="home_open_character">Abrir personagem</string>
+    <string name="home_sign_in_capsule">Entrar em %1$s</string>
+    <string name="home_sign_in_needed">Entre em %1$s em Modelos para usar este modelo</string>
+    <string name="home_close_drawer">Fechar conversas</string>
+    <string name="chat_search_suggestions">Sugestões de pesquisa</string>
+    <string name="menu_auto_read_on">Ativar leitura em voz alta automática</string>
+    <string name="menu_auto_read_off">Desativar leitura em voz alta automática</string>
+
+    <!-- Home suggestions, built from the apps and conversations the user really has -->
+    <string name="home_suggest_open">Abrir %1$s</string>
+    <string name="home_suggest_open_prompt">Abra %1$s</string>
+    <string name="home_suggest_catch_up">Novidades em %1$s</string>
+    <string name="home_suggest_catch_up_prompt">Abra %1$s e me conte o que tem de novo</string>
+    <string name="home_suggest_continue">Continuar: %1$s</string>
+    <string name="home_suggest_continue_prompt">Vamos retomar meu chat anterior \"%1$s\". Qual seria um bom próximo passo?</string>
+    <string name="home_suggest_morning">Resumo da manhã</string>
+    <string name="home_suggest_morning_prompt">Me dê um resumo curto da manhã: a agenda de hoje e as notificações que perdi</string>
+    <string name="home_suggest_evening">Amanhã num relance</string>
+    <string name="home_suggest_evening_prompt">Veja minha agenda de amanhã e me dê um resumo curto</string>
+    <string name="home_suggest_storage">Quanto espaço sobrou?</string>
+    <string name="home_suggest_storage_prompt">Quanto espaço livre tem neste celular, e o que ocupa mais espaço?</string>
+    <string name="home_usage_hint">Deixe o ATOM ver quais apps você mais usa, para sugeri-los aqui.</string>
+    <string name="home_usage_enable">Permitir</string>
+
+    <!-- Home empty state -->
+    <string name="home_try_examples">Digite ou diga qualquer coisa, como \"Coloque um alarme para as 7h\", \"Ligue para a mamãe\" ou \"Como está o tempo hoje?\"</string>
+    <string name="home_brain_title">Primeiro, escolha como o ATOM pensa</string>
+    <string name="home_brain_text">Neste celular: grátis e privado, funciona sem internet, um único download. IA on-line: mais rápida e mais esperta; entre na conta ou adicione uma chave.</string>
+    <string name="home_brain_on_device">Neste celular</string>
+    <string name="home_brain_online">IA on-line</string>
+    <string name="home_quick_working">Preparando o ATOM neste celular… %1$d%%</string>
+    <string name="home_quick_wifi">Aguardando o Wi-Fi para preparar o ATOM neste celular.</string>
+    <string name="home_quick_mobile">Isso precisa de %1$s. Você está usando dados móveis. Usar agora ou esperar o Wi-Fi?</string>
+    <string name="home_quick_use_mobile">Usar dados móveis</string>
+    <string name="home_quick_wait_wifi">Esperar o Wi-Fi</string>
+    <string name="home_quick_failed_network">Sem internet agora. Conecte-se ao Wi-Fi e tente de novo.</string>
+    <string name="home_quick_failed_storage">Seu celular está quase cheio. Libere espaço e tente de novo.</string>
+    <string name="home_quick_failed">Não terminou. Tente de novo.</string>
+    <string name="home_quick_retry">Tentar de novo</string>
+    <string name="home_quick_more">Mais opções</string>
+    <string name="home_story_begins">A história começa aqui</string>
+
+    <!-- Composer -->
+    <string name="composer_hint_character">Diga algo para %1$s…</string>
+    <string name="composer_stop_run">Parar a tarefa em andamento</string>
+    <string name="composer_context_cd">Uso do contexto, abrir estatísticas da sessão</string>
+    <string name="composer_edit_replace">Ao enviar, esta mensagem será substituída</string>
+    <string name="composer_edit_replace_later">Ao enviar, esta mensagem e tudo depois dela serão substituídos</string>
+    <string name="composer_cancel_edit">Cancelar edição</string>
+    <string name="attach_path_hint">caminho absoluto</string>
+
+    <!-- Messages -->
+    <string name="chat_edited">Editada</string>
+    <string name="chat_copy_answer">Copiar resposta</string>
+    <string name="chat_stats_pill">TTFT %1$s · %2$s tok/s</string>
+    <string name="chat_stats_ttft">TTFT %1$s</string>
+    <string name="chat_stats_speed">%1$s tok/s</string>
+    <string name="work_analyzing">Analisando a tarefa</string>
+    <string name="work_step">Trabalhando · etapa %1$d</string>
+    <string name="work_step_tool">Trabalhando · etapa %1$d · %2$s</string>
+    <string name="work_done">Análise concluída</string>
+    <plurals name="work_completed">
+        <item quantity="one">%d etapa concluída</item>
+        <item quantity="many">%d etapas concluídas</item>
+        <item quantity="other">%d etapas concluídas</item>
+    </plurals>
+    <string name="hosted_running">Executando %1$s</string>
+    <string name="hosted_web_search">Pesquisa na web</string>
+    <string name="hosted_file_search">Pesquisa de arquivos</string>
+    <string name="hosted_code_execution">Execução de código</string>
+    <string name="hosted_computer_use">Uso do computador</string>
+    <string name="hosted_image_generation">Criação de imagens</string>
+    <string name="hosted_mcp">Ferramenta MCP</string>
+    <plurals name="work_calls">
+        <item quantity="one">%d chamada</item>
+        <item quantity="many">%d chamadas</item>
+        <item quantity="other">%d chamadas</item>
+    </plurals>
+    <string name="browser_loading">Carregando · %1$d%%</string>
+    <string name="browser_open_current">Abrir o navegador atual</string>
+    <string name="image_view">Ver imagem</string>
+    <string name="image_save">Salvar</string>
+    <string name="image_saved">Salva em Pictures/Atom</string>
+    <string name="image_save_failed">Não foi possível salvar a imagem</string>
+    <string name="image_share">Compartilhar</string>
+    <string name="image_share_failed">Não foi possível compartilhar a imagem</string>
+    <string name="image_continue_editing">Continuar editando</string>
+    <string name="chat_loading">Carregando…</string>
+    <string name="chat_load_failed">Falha ao carregar. Toque para tentar de novo</string>
+
+    <!-- Drawer -->
+    <string name="drawer_empty_hint">Toque no botão de novo chat acima e peça qualquer coisa, como \"Coloque um alarme para as 7h\".</string>
+    <string name="drawer_rename_title">Renomear conversa</string>
+    <string name="drawer_tools">Ferramentas</string>
+    <string name="drawer_skills">Habilidades</string>
+    <string name="drawer_scheduled">Tarefas programadas</string>
+    <string name="drawer_more">Mais</string>
+    <string name="drawer_clear_search">Limpar</string>
+    <string name="drawer_close_search">Fechar pesquisa</string>
+</resources>

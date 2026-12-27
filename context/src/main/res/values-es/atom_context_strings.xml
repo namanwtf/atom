@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_context_listener_label">Historial de notificaciones de ATOM</string>
+    <string name="atom_context_health_rationale">ATOM y tus datos de salud</string>
+    <string name="atom_context_history">Historial de notificaciones</string>
+    <string name="atom_context_history_sub">Últimos 7 días, guardados solo en este teléfono</string>
+</resources>

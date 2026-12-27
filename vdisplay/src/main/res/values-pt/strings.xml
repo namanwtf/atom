@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entry -->
+    <string name="vd_system_title">Root e melhorias do sistema</string>
+    <string name="vd_system_sub">Autorização root e status do framework</string>
+
+    <!-- Status -->
+    <string name="vd_section_status">Status</string>
+    <string name="vd_root">Root</string>
+    <string name="vd_root_granted">Concedido</string>
+    <string name="vd_root_checking">Verificando…</string>
+    <string name="vd_root_unknown">Ainda não verificado</string>
+    <string name="vd_root_not_detected">Não detectado</string>
+    <string name="vd_root_timed_out">O aviso não foi respondido</string>
+    <string name="vd_root_denied">Negado no gerenciador de root</string>
+    <string name="vd_authorize">Autorizar</string>
+    <string name="vd_check_again">Verificar de novo</string>
+    <string name="vd_framework">Conexão com o framework</string>
+    <string name="vd_framework_connected">%1$s %2$s · API %3$d</string>
+    <string name="vd_framework_not_connected">Não conectado</string>
+    <string name="vd_framework_scope">Escopo: %1$s</string>
+    <string name="vd_framework_scope_none">Nenhum escopo ativado ainda</string>
+    <string name="vd_framework_hooked">Processos com os hooks do ATOM: %1$s</string>
+    <string name="vd_framework_hooked_none">Nenhum processo está usando os hooks do ATOM ainda; reinicie esses processos (ou o celular) depois de ativar o escopo.</string>
+    <string name="vd_module_help">Ativação e escopo do módulo</string>
+    <string name="vd_module_help_body">As opções do botão liga/desliga, do assistente, do Circle to Search e de acessibilidade precisam do LSPosed (ou de uma versão compatível com a API moderna 101+). No LSPosed, ative o ATOM como módulo e marque o escopo recomendado: System Framework, System UI, Google e seu launcher. Depois reinicie o celular.\n\nConectado significa que o LSPosed vê o módulo; isso não prova que todos os hooks estão ativos. Os hooks começam depois que os processos do escopo reiniciam, e se uma ROM for diferente do que um hook espera, essa opção simplesmente não terá efeito (isso é registrado uma vez no log do LSPosed). A lista de processos com os hooks do ATOM mostra o que está realmente ativo.</string>
+    <string name="vd_request_scope">Pedir escopo recomendado</string>
+
+    <!-- Assistant -->
+    <string name="vd_section_assistant">Assistente</string>
+    <string name="vd_digital_assistant">App de assistente digital</string>
+    <string name="vd_assistant_atom">ATOM</string>
+    <string name="vd_assistant_other">%1$s</string>
+    <string name="vd_assistant_none">Não definido</string>
+    <string name="vd_power_target">Manter o botão liga/desliga pressionado</string>
+    <string name="vd_power_system">Assistente padrão do sistema</string>
+    <string name="vd_power_gemini">Gemini</string>
+    <string name="vd_power_atom">ATOM</string>
+    <string name="vd_power_sub">HyperOS, ColorOS, MagicOS, One UI, OriginOS, HiOS, XOS e outros celulares Android</string>
+    <string name="vd_auto_assistant">Definir assistente padrão automaticamente</string>
+    <string name="vd_auto_assistant_sub">Mantém a função de assistente na opção do botão liga/desliga se o sistema mudar</string>
+
+    <!-- Circle to Search -->
+    <string name="vd_section_cts">Circle to Search</string>
+    <string name="vd_cts_bar">Tocar e manter pressionada a barra de gestos para iniciar o Circle to Search</string>
+    <string name="vd_cts_bar_sub">Toque e mantenha pressionada a barra de navegação</string>
+    <string name="vd_cts_two_finger">Tocar e manter pressionado com dois dedos para iniciar o Circle to Search</string>
+    <string name="vd_cts_two_finger_sub">Toque e mantenha pressionado em qualquer lugar com dois dedos</string>
+    <string name="vd_google_app">App Google</string>
+    <string name="vd_google_system">Instalado como app do sistema</string>
+    <string name="vd_google_priv">Instalado como app do sistema com privilégios</string>
+    <string name="vd_google_user">Instalado (app de usuário)</string>
+    <string name="vd_google_missing">Não instalado; o Circle to Search precisa dele</string>
+    <string name="vd_google_eligibility">A compatibilidade fica ativa sempre que o módulo está ativo para o app Google.</string>
+
+    <!-- Protection -->
+    <string name="vd_section_protection">Proteção</string>
+    <string name="vd_enforce_a11y">Forçar acessibilidade</string>
+    <string name="vd_enforce_a11y_sub">Reativa o serviço de acessibilidade do ATOM se a ROM o desativar (com tentativas limitadas). Enquanto estiver ativo, desligar o serviço nas configurações do sistema também é desfeito.</string>
+
+    <!-- Background display -->
+    <string name="vd_section_background">Segundo plano</string>
+    <string name="vd_bg_display">Tela virtual em segundo plano</string>
+    <string name="vd_bg_display_sub">Tarefas em outros apps rodam em uma tela oculta, assim a sua fica livre. Funciona com root, ou com Shizuku depois que você mesmo ativar.</string>
+    <string name="vd_bg_active">Em uso agora: %1$dx%2$d</string>
+
+    <string name="vd_lsposed_needed">Precisa do módulo LSPosed</string>
+
+    <!-- Viewfinder & stage -->
+    <string name="vd_viewfinder_label">Segundo plano</string>
+    <string name="vd_viewfinder_open">Abrir a tela em segundo plano</string>
+    <string name="vd_stage_title">Tela em segundo plano</string>
+    <string name="vd_stage_agent">O ATOM está trabalhando aqui</string>
+    <string name="vd_stage_user">Você está no controle</string>
+    <string name="vd_take_over">Assumir</string>
+    <string name="vd_continue">Continuar</string>
+    <string name="vd_fullscreen">Tela cheia</string>
+    <string name="vd_exit_fullscreen">Sair da tela cheia</string>
+    <string name="vd_collapse">Recolher visualização</string>
+    <string name="vd_present">Mostrar na tela principal</string>
+    <string name="vd_back">Voltar</string>
+    <string name="vd_waiting_frame">Aguardando a primeira imagem…</string>
+    <string name="vd_display_unavailable">Tela indisponível</string>
+
+    <!-- System enhancements page: what root and the framework add (information only) -->
+    <string name="vd_section_root_caps">Recursos com root</string>
+    <string name="vd_cap_apps">Gerenciamento de apps e do sistema</string>
+    <string name="vd_cap_apps_sub">Congelar, descongelar e forçar a parada de apps, mudar configurações protegidas e ler logs do sistema</string>
+    <string name="vd_cap_data">Dados e arquivos protegidos</string>
+    <string name="vd_cap_data_sub">Senhas de Wi-Fi salvas, histórico da área de transferência do teclado e acesso somente leitura aos arquivos privados de outros apps</string>
+    <string name="vd_cap_linux">Melhorias de Linux e terminal</string>
+    <string name="vd_cap_linux_sub">Modo root (chroot) para o ambiente Linux, comandos de shell root e a tela virtual em segundo plano</string>
+    <string name="vd_section_assist_caps">Assistente do sistema e melhorias</string>
+    <string name="vd_cap_cts">Gemini e Circle to Search</string>
+    <string name="vd_cap_cts_sub">Com o framework: escolha o que o botão liga/desliga abre e inicie o Circle to Search pela barra de gestos ou com dois dedos</string>
+    <string name="vd_cap_a11y">Proteção da acessibilidade</string>
+    <string name="vd_cap_a11y_sub">Com o framework: mantém o serviço de acessibilidade do ATOM ligado quando o sistema o desliga</string>
+    <string name="vd_settings_hint">As chaves do botão liga/desliga, do Circle to Search, da proteção da acessibilidade e da tela em segundo plano ficam na página Configurações.</string>
+    <string name="vd_assistant_open_failed">Não foi possível abrir as configurações do assistente padrão</string>
+</resources>

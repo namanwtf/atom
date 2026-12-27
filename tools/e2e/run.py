@@ -4042,6 +4042,45 @@ def s_hindi(res):
     res.check(app_alive(), "app alive")
 
 
+def s_languages(res):
+    """lg. ATOM in Spanish and Portuguese, no model: for each, with the app's language set (as Android's per-app
+    language page does), Settings > Advanced shows that language's own words, read from the shipped translation, and
+    setting it back brings English back."""
+    import xml.etree.ElementTree as ET
+    here = os.path.dirname(os.path.abspath(__file__))
+    res_dir = os.path.join(here, "..", "..", "app", "src", "main", "res")
+
+    def words(folder):
+        root = ET.parse(os.path.join(res_dir, folder, "strings_settings.xml")).getroot()
+        return {e.get("name"): "".join(e.itertext()).strip() for e in root if e.tag == "string"}
+
+    english = words("values")
+    keys = ["adv_title", "adv_auto", "adv_section_model", "adv_section_time", "adv_section_learned"]
+    try:
+        for tag in ("es", "pt"):
+            want = words(f"values-{tag}")
+            sh(f"cmd locale set-app-locales {PKG} --locales {tag}")
+            time.sleep(2)
+            res.check(tag in sh(f"cmd locale get-app-locales {PKG}"), f"Android has {tag} for ATOM")
+            launch("settings-advanced", wait=5)
+            shown = " | ".join(on_screen())
+            shot(f"e2e_{res.key}_{tag}")
+            found = [k for k in keys if want.get(k) and want[k] != english.get(k) and want[k] in shown]
+            res.notes.append(f"{tag}: " + ", ".join(want.get(k, "?") for k in found)[:200])
+            res.check(len(found) >= 2, f"Settings > Advanced is in {tag} ({len(found)} of {len(keys)} known lines)")
+            res.check(app_alive(), f"app alive in {tag}")
+            sh("input keyevent KEYCODE_HOME")
+            time.sleep(1)
+    finally:
+        sh(f'cmd locale set-app-locales {PKG} --locales ""')
+        time.sleep(2)
+    launch("settings-advanced", wait=5)
+    back = " | ".join(on_screen())
+    res.check(english["adv_title"] in back and english["adv_auto"] in back, "setting it back brings English back")
+    sh("input keyevent KEYCODE_HOME")
+    res.check(app_alive(), "app alive")
+
+
 def s_shizuku_background(res):
     """zs. The hidden background screen without root: Shizuku started from adb and ATOM allowed in Shizuku's own
     dialog, then background_open_app runs Settings on a hidden display, background_look reads it while the main
@@ -4517,6 +4556,7 @@ SCENARIOS = [
     ("r3", "Muscle memory: a request of the same shape runs the learned steps with the new word filled in", s_learned_blank, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("hn", "ATOM in Hindi: Settings in Devanagari, back to English after", s_hindi, True),
+    ("lg", "ATOM in Spanish and Portuguese: Settings in each, back to English after", s_languages, True),
     ("rs", "Shared steps: share a routine, add one after seeing every step, refuse odd steps", s_shared_routine, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
@@ -5916,7 +5956,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
     "ra": 150, "rb": 180, "rc": 150,
     "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,

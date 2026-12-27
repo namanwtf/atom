@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_tasks_title">Tarefas agendadas</string>
+    <string name="automation_tasks_subtitle">Rode o ATOM em um horário definido</string>
+    <string name="automation_rules_title">Automações</string>
+    <string name="automation_rules_subtitle">Descreva uma vez; roda com eventos do celular</string>
+    <string name="automation_channel_results">Resultados de tarefas agendadas</string>
+    <string name="automation_channel_results_desc">Resultados de tarefas agendadas e automações</string>
+    <string name="automation_channel_alerts">Alertas de tarefas agendadas</string>
+    <string name="automation_channel_alerts_desc">Falhas, pausas automáticas e tarefas esperando você desbloquear</string>
+    <string name="automation_channel_listening">Automações aguardando</string>
+    <string name="automation_channel_listening_desc">Aparece enquanto as automações esperam eventos do celular</string>
+
+    <!-- Ready-made routines: each opens the scheduled-task editor filled in; the person only taps Save. -->
+    <string name="routines_section">Rotinas prontas</string>
+    <string name="routines_footer">Cada uma abre já preenchida: confira e toque em Salvar. Você pode mudar o que quiser antes.</string>
+    <string name="routines_empty_title">Nenhuma tarefa agendada ainda</string>
+    <string name="routines_empty_body">Comece com uma rotina pronta. Ela abre já preenchida, então você só precisa tocar em Salvar.</string>
+
+    <string name="routine_morning_title">Resumo da manhã</string>
+    <string name="routine_morning_when">Dias úteis às 7:45</string>
+    <string name="routine_morning_blurb">Agenda, clima e notificações urgentes</string>
+    <string name="routine_morning_prompt">Me dê meu resumo da manhã. 1) Os eventos de hoje na minha agenda, com horários e locais. 2) O clima de hoje onde estou: máxima e mínima, e se tem chuva ou vento que vale a pena saber. 3) Notificações desde ontem à noite que precisam de algo de mim (mensagens de pessoas, entregas, contas, alertas de segurança); pule promoções e atualizações de apps de rotina. Comece pelo que é urgente. No máximo 12 linhas.</string>
+
+    <string name="routine_price_title">Vigiar preço</string>
+    <string name="routine_price_when">Todo dia às 10:00</string>
+    <string name="routine_price_blurb">Avisa quando um preço cai</string>
+    <string name="routine_price_name">Vigiar preço: %1$s</string>
+    <string name="routine_price_prompt">Confira o preço atual de %1$s em %2$s. Use a página da própria loja e leia o preço do item em si, não do frete ou de adicionais. Se não houver um resultado anterior para comparar, responda com o preço atual, a moeda e o link. Se houver, compare: quando o preço estiver menor agora, comece a resposta com \"O preço caiu:\" e informe o preço antigo, o novo e o link. Quando for igual ou maior, ou o preço não for encontrado, responda exatamente %3$s.</string>
+    <string name="routine_price_ask_title">O que o ATOM deve vigiar?</string>
+    <string name="routine_price_ask_summary">O ATOM confere uma vez por dia e só avisa quando o preço cai.</string>
+    <string name="routine_price_what">Item, por exemplo um modelo de fone de ouvido</string>
+    <string name="routine_price_where">Onde: o nome de uma loja ou um link</string>
+    <string name="routine_price_continue">Continuar</string>
+    <string name="routine_cancel">Cancelar</string>
+
+    <string name="routine_cleanup_title">Limpeza semanal do celular</string>
+    <string name="routine_cleanup_when">Domingos às 19:30</string>
+    <string name="routine_cleanup_blurb">Arquivos grandes, apps sem uso e downloads, como relatório</string>
+    <string name="routine_cleanup_prompt">Faça meu relatório semanal de limpeza do celular. É só um relatório: não apague, mova, desinstale nem mude nada, e não ofereça fazer isso nesta execução. Liste: 1) Os maiores arquivos do celular (até 10, com tamanho e pasta). 2) Apps que não abri nos últimos 30 dias, com quanto espaço cada um usa. 3) O que tem em Downloads: quantos arquivos, o tamanho total e os mais antigos. 4) O espaço livre que sobra. Termine com uma lista curta do que eu poderia remover; eu decido e peço para você depois.</string>
+
+    <string name="routine_evening_title">Resumo da noite</string>
+    <string name="routine_evening_when">Todo dia às 20:30</string>
+    <string name="routine_evening_blurb">Notificações perdidas e o primeiro evento de amanhã</string>
+    <string name="routine_evening_prompt">Me dê meu resumo da noite. 1) Notificações de hoje que talvez eu tenha perdido, agrupadas por app, com primeiro as pessoas que me escreveram; pule promoções. 2) O primeiro evento de amanhã na agenda, com horário e local. Seja breve.</string>
+</resources>

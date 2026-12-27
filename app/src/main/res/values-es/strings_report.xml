@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Report a problem: a text file the person previews and shares themselves. -->
+    <string name="report_title">Informar un problema</string>
+    <string name="report_intro">ATOM pone lo que sabe del problema en un archivo de texto: versiones, los pasos y errores de la última tarea, los cierres inesperados recientes y su propio registro. Las claves, los tokens y los datos personales quedan fuera. Revísalo y luego compártelo con quien te esté ayudando. No se envía nada automáticamente.</string>
+    <string name="report_note_label">¿Qué pasó? (opcional)</string>
+    <string name="report_section_include">Incluir</string>
+    <string name="report_include_screenshot">Captura de pantalla</string>
+    <string name="report_include_screenshot_captured">La pantalla desde la que informaste</string>
+    <string name="report_include_screenshot_picked">La imagen que elegiste</string>
+    <string name="report_include_screenshot_none">Elige una imagen, por ejemplo una captura que hayas tomado</string>
+    <string name="report_choose_image">Elegir otra imagen</string>
+    <string name="report_include_conversation">Esta conversación</string>
+    <string name="report_include_conversation_sub">Tus mensajes y las respuestas de ATOM, sin claves ni tokens</string>
+    <string name="report_include_conversation_none">No hay conversación para incluir</string>
+    <string name="report_section_preview">Vista previa</string>
+    <string name="report_preparing">Preparando el informe…</string>
+    <string name="report_failed">No se pudo preparar el informe: %1$s</string>
+    <string name="report_share">Compartir informe</string>
+    <string name="report_share_title">Compartir el informe del problema</string>
+    <string name="report_share_subject">Informe de problema de ATOM %1$s</string>
+    <string name="report_share_failed">Ninguna app puede recibir el informe.</string>
+    <string name="report_screenshot_cd">Captura para adjuntar</string>
+    <!-- The small action under a failed run in the chat. -->
+    <string name="chat_report_problem">Informar un problema</string>
+</resources>

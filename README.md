@@ -170,9 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.48, the current release**
+**4.0.49, the current release**
+
+- **ATOM in Spanish and Portuguese:** ATOM's screens now also come in Spanish (español) and Brazilian Portuguese (português), next to English and Hindi. Pick one in Settings ▸ Language, or on Android's own app language page; on a phone set to one of them, ATOM follows it. Choosing needs Android 13 or newer. Chats still go in whatever language you write.
+
+<details>
+<summary><b>Earlier: 4.0.48</b></summary>
 
 - **ATOM in Hindi:** ATOM's screens can now be in Hindi (हिन्दी). Pick it in Settings ▸ Language, or in Android's own app language page; on a phone set to Hindi, ATOM follows it. Choosing Hindi needs Android 13 or newer; older phones show ATOM in Hindi when the whole phone is set to Hindi. Chats still go in whatever language you write.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.47</b></summary>

@@ -1,3 +1,39 @@
+# ATOM 4.0.49 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.49 brings
+
+- **ATOM in Spanish and Portuguese.** ATOM's screens, from every part of the app, now come in Spanish and in
+  Portuguese (2,405 lines each). Pick either in Settings ▸ Language or on Android's own app language page; on a phone
+  set to one of them, ATOM follows the phone.
+- The Language list now offers Follow system, English, हिन्दी, Español and Português, each named in its own language.
+- A checker went through every line in both languages: the same names as English, every %1$s-style blank kept,
+  plurals and lists complete, nothing that breaks the file. It found 0 problems in 2,405 lines for each.
+- A new phone test (lg) switches ATOM to Spanish, then Portuguese, checks Advanced settings show that language, then
+  switches back and checks English returns.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 6f58728, 27 Dec 03:01 to 03:12 UTC | passed |
+| lg, hn and st first | 6f58728, 27 Dec 03:02 to 03:20 UTC | all 3 passed (lg in 38 s: "Avanzado", "Avançado") |
+| Full phone tests, group 1 | 6f58728, 27 Dec 03:21 to 05:18 UTC | 23 run: 19 passed, 1 skipped (a, the Linux terminal, as in every run); za, zg, zv failed |
+| Full phone tests, group 2 | 6f58728, 27 Dec 03:21 to 04:17 UTC | 22 passed |
+| Full phone tests, group 3 | 6f58728, 27 Dec 03:21 to 04:36 UTC | 23 passed |
+| za, zg and zv again | 6f58728, 27 Dec 05:20 to 05:56 UTC | all 3 passed (za 527 s, zg 370 s, zv 58 s) |
+
+In all: 68 tests, 67 passed, 1 skipped (a), nothing left failing.
+
+- **za** (a finished task's result stays open), **zg** (a notification offers Deny and Open) and **zv** (a reminder
+  can be marked done): each failed once in group 1 and passed on its own run straight after, on the same code. Group 1
+  ran at under half the usual model speed (9 tok/s reading, against 20 usual), and all three passed in 4.0.47 and
+  4.0.48. 4.0.49 changes only words on screens, and the phone was in English for these tests.
+
+Result: ready
+
 # ATOM 4.0.48 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

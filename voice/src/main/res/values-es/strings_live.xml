@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_title">Live</string>
+    <string name="live_subtitle">Habla mientras ATOM ve tu pantalla y lo hace por ti</string>
+    <string name="live_intro">Habla con ATOM mientras mira tu pantalla y usa tu teléfono, con el modelo que elegiste. Habla cuando quieras, incluso mientras trabaja: agrega algo, cambia de idea o di \"para\". Ve a cualquier app: ATOM sigue escuchando y sabe en qué app estás. Una sesión termina a los 10 minutos.</string>
+    <string name="live_privacy">Live funciona con todos los modelos que admite ATOM: DeepSeek, Kimi, OpenRouter, un modelo en tu teléfono, Gemini, OpenAI y los demás. ATOM te oye con su propio reconocimiento de voz, mira la pantalla cuando lo necesita y responde en voz alta. Con una clave de Gemini u OpenAI también puede hablar en tiempo real: tu voz y tu pantalla se envían a ese proveedor con tu propia clave. Con la cámara encendida, ATOM envía lo que ve la cámara trasera en lugar de la pantalla, solo mientras la pantalla de Live está abierta. Las apps que bloquean capturas, como las de bancos, nunca se envían. Los pagos y las contraseñas quedan en tus manos.</string>
+    <string name="live_engine_realtime">Voz en tiempo real</string>
+    <string name="live_engine_chat">El modelo que elegiste</string>
+    <string name="live_start">Iniciar Live</string>
+    <string name="live_camera_on">Mostrar la cámara</string>
+    <string name="live_camera_off">Volver a la pantalla</string>
+    <string name="live_stop">Detener</string>
+    <string name="live_connecting">Conectando…</string>
+    <string name="live_listening">Escuchando</string>
+    <string name="live_talking">Hablando</string>
+    <string name="live_working">Trabajando: %1$s</string>
+    <string name="live_time_left">Quedan %1$d:%2$02d</string>
+    <string name="live_you">Tú</string>
+    <string name="live_atom">ATOM</string>
+    <string name="live_end_stopped">Live terminó.</string>
+    <string name="live_end_time">Live terminó después de 10 minutos.</string>
+    <string name="live_end_quiet">Live terminó tras 2 minutos de silencio, para ahorrar batería.</string>
+    <string name="live_end_no_key">La voz en tiempo real necesita tu clave de API para el modelo elegido.</string>
+    <string name="live_end_no_mic">Live necesita el micrófono. Permítelo e inténtalo de nuevo.</string>
+    <string name="live_end_no_model">Esta clave de Gemini no puede usar un modelo de voz en vivo.</string>
+    <string name="live_end_failed">Live se detuvo: %1$s</string>
+    <string name="live_open_settings">Ajustes de voz</string>
+    <string name="live_notification_title">ATOM Live</string>
+    <string name="live_notification_text">Escuchando y mirando la pantalla</string>
+    <string name="live_pal_hint">ATOM Live. Toca para silenciar o activar el sonido, mantén pulsado para detener, arrastra para mover.</string>
+    <string name="live_muted">Silenciado: toca el sol para activar el sonido</string>
+</resources>

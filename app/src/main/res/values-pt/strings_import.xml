@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One-time import from the previous Atom app (docs/IMPORT.md). -->
+    <string name="import_summary">Importado do ATOM anterior: %1$s, %2$s (%3$s, %4$s).</string>
+    <plurals name="import_conversations">
+        <item quantity="one">%d conversa</item>
+        <item quantity="many">%d conversas</item>
+        <item quantity="other">%d conversas</item>
+    </plurals>
+    <plurals name="import_providers">
+        <item quantity="one">%d provedor</item>
+        <item quantity="many">%d provedores</item>
+        <item quantity="other">%d provedores</item>
+    </plurals>
+    <plurals name="import_keys">
+        <item quantity="one">%d chave de API</item>
+        <item quantity="many">%d chaves de API</item>
+        <item quantity="other">%d chaves de API</item>
+    </plurals>
+    <plurals name="import_sign_ins">
+        <item quantity="one">%d login</item>
+        <item quantity="many">%d logins</item>
+        <item quantity="other">%d logins</item>
+    </plurals>
+    <string name="import_selection">Seu modelo padrão foi trazido.</string>
+    <string name="import_memory">Sua memória de longo prazo foi trazida.</string>
+    <string name="import_memory_failed">Desta vez não foi possível trazer sua memória anterior. O ATOM tenta de novo na próxima vez que abrir; a memória antiga fica guardada até lá.</string>
+    <string name="import_memory_too_large">Sua memória anterior é grande demais para juntar. Encurte a memória do ATOM em Memória, e o ATOM vai tentar de novo.</string>
+    <string name="import_sign_in_again">Entre de novo: %1$s.</string>
+    <plurals name="import_failed_providers">
+        <item quantity="one">Não foi possível ler %d provedor; importar de novo tenta outra vez.</item>
+        <item quantity="many">Não foi possível ler %d provedores; importar de novo tenta outra vez.</item>
+        <item quantity="other">Não foi possível ler %d provedores; importar de novo tenta outra vez.</item>
+    </plurals>
+    <plurals name="import_failed_conversations">
+        <item quantity="one">Não foi possível ler %d conversa; importar de novo tenta outra vez.</item>
+        <item quantity="many">Não foi possível ler %d conversas; importar de novo tenta outra vez.</item>
+        <item quantity="other">Não foi possível ler %d conversas; importar de novo tenta outra vez.</item>
+    </plurals>
+    <plurals name="import_failed_sign_ins">
+        <item quantity="one">Desta vez não foi possível ler %d login; importar de novo tenta outra vez.</item>
+        <item quantity="many">Desta vez não foi possível ler %d logins; importar de novo tenta outra vez.</item>
+        <item quantity="other">Desta vez não foi possível ler %d logins; importar de novo tenta outra vez.</item>
+    </plurals>
+    <plurals name="import_without_tool_details">
+        <item quantity="one">%d conversa manteve só prévias curtas de algumas etapas de ferramentas.</item>
+        <item quantity="many">%d conversas mantiveram só prévias curtas de algumas etapas de ferramentas.</item>
+        <item quantity="other">%d conversas mantiveram só prévias curtas de algumas etapas de ferramentas.</item>
+    </plurals>
+    <plurals name="import_truncated">
+        <item quantity="one">%d mensagem muito longa foi encurtada.</item>
+        <item quantity="many">%d mensagens muito longas foram encurtadas.</item>
+        <item quantity="other">%d mensagens muito longas foram encurtadas.</item>
+    </plurals>
+    <plurals name="import_damaged">
+        <item quantity="one">%d mensagem danificada foi importada vazia.</item>
+        <item quantity="many">%d mensagens danificadas foram importadas vazias.</item>
+        <item quantity="other">%d mensagens danificadas foram importadas vazias.</item>
+    </plurals>
+    <plurals name="import_images_skipped">
+        <item quantity="one">Não foi possível manter %d imagem, que aparece como [imagem].</item>
+        <item quantity="many">Não foi possível manter %d imagens, que aparecem como [imagem].</item>
+        <item quantity="other">Não foi possível manter %d imagens, que aparecem como [imagem].</item>
+    </plurals>
+    <plurals name="import_characters">
+        <item quantity="one">%d chat com personagem foi importado como chat normal.</item>
+        <item quantity="many">%d chats com personagem foram importados como chats normais.</item>
+        <item quantity="other">%d chats com personagem foram importados como chats normais.</item>
+    </plurals>
+    <string name="import_not_included">Não importado: servidores MCP, habilidades, tarefas programadas e outras configurações. Os arquivos do app antigo ficam por 7 dias depois de uma importação que trouxe tudo, e depois são removidos junto com esses itens (antes, em Configurações, Backup de dados).</string>
+    <string name="import_nothing">Nenhum dado do ATOM anterior foi encontrado neste celular.</string>
+    <string name="import_error">A importação parou antes da hora (%1$s). O que foi importado fica guardado; ela continua na próxima vez que abrir ou quando você importar de novo.</string>
+    <string name="import_error_space">não há espaço livre para uma cópia temporária</string>
+    <string name="import_busy">Já tem uma importação em andamento.</string>
+    <string name="import_notice_interrupted">Interrompido</string>
+    <string name="import_notice_retry">A solicitação ao modelo foi repetida</string>
+    <string name="import_notice_compaction">Mensagens anteriores foram resumidas aqui</string>
+    <string name="import_notice_detail">%1$s: %2$s</string>
+</resources>

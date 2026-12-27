@@ -137,7 +137,7 @@
     <string name="language_title">Language</string>
     <string name="language_follow_system">Follow system</string>
     <string name="language_follow_system_sub">English</string>
-    <string name="language_note">ATOM is available in English. More languages will appear here as translations are added.</string>
+    <string name="language_note">ATOM\'s screens come in English, Hindi, Spanish and Portuguese. Chats work in any language you write.</string>
 
     <!-- About -->
     <string name="about_title">About</string>

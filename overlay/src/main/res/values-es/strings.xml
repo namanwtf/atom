@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entry -->
+    <string name="overlay_entry_title">Asistente flotante</string>
+    <string name="overlay_entry_subtitle">Burbuja, controles de ejecución y asistente superpuesto</string>
+    <string name="overlay_settings_title">Asistente flotante</string>
+
+    <string name="overlay_section_bubble">Burbuja</string>
+    <string name="overlay_bubble_switch">Burbuja flotante</string>
+    <string name="overlay_bubble_hint">Tócala para abrir un mini chat. Mantén presionada la burbuja para ver acciones.</string>
+    <string name="overlay_bubble_needs_permission">Activada, pero oculta: ATOM no tiene permiso para mostrarse sobre otras apps. Toca para permitirlo.</string>
+    <string name="overlay_permission">Mostrar sobre otras apps</string>
+    <string name="overlay_permission_granted">Permitido</string>
+    <string name="overlay_permission_missing">No permitido. Se necesita para la burbuja y la cápsula de ejecución.</string>
+    <string name="overlay_reset_position">Restablecer posición</string>
+    <string name="overlay_reset_position_hint">Vuelve a poner la burbuja en el borde derecho</string>
+
+    <string name="overlay_section_running">Mientras ATOM usa la pantalla</string>
+    <string name="overlay_edge_glow">Brillo en el borde</string>
+    <string name="overlay_edge_glow_hint">Una luz fina alrededor de la pantalla mientras ATOM la maneja</string>
+    <string name="overlay_tap_pointer">Mostrar dónde toca ATOM</string>
+    <string name="overlay_tap_pointer_hint">Una pequeña luz se mueve a cada botón antes de que ATOM lo toque, con una línea sobre lo que está haciendo</string>
+    <string name="overlay_capsule">Cápsula de ejecución</string>
+    <string name="overlay_capsule_accessibility">Se muestra mediante el servicio de accesibilidad de ATOM. Tócala para pausar, guiar o detener.</string>
+    <string name="overlay_capsule_overlay">Se muestra sobre otras apps. Tócala para pausar, guiar o detener.</string>
+    <string name="overlay_capsule_missing">Permite mostrar sobre otras apps o activa el servicio de accesibilidad de ATOM para ver los controles de ejecución.</string>
+
+    <string name="overlay_section_assistant">Asistente</string>
+    <string name="overlay_section_overlay">Asistente superpuesto</string>
+    <string name="overlay_reasoning">Nivel de razonamiento</string>
+    <string name="overlay_reasoning_hint">Cuánto piensa el asistente; se ajusta con su modelo</string>
+    <string name="overlay_default_assistant">Asistente predeterminado</string>
+    <string name="overlay_default_assistant_hint">Mantén presionado el botón de encendido o usa el gesto de asistente para llamar a ATOM sobre cualquier app</string>
+    <string name="overlay_assistant_atom">ATOM</string>
+    <string name="overlay_assistant_other">Otra app</string>
+    <string name="overlay_assistant_none">Sin configurar</string>
+    <string name="overlay_assistant_other_or_none">No es ATOM</string>
+    <string name="overlay_assistant_model">Modelo del asistente</string>
+    <string name="overlay_assistant_model_hint">Modelo y razonamiento del asistente superpuesto</string>
+    <string name="overlay_chips">Sugerencias rápidas</string>
+    <string name="overlay_chips_hint">Resumir pantalla, Explicar esta página, Sacar datos clave</string>
+    <string name="overlay_auto_speak">Leer respuestas en voz alta</string>
+    <string name="overlay_auto_speak_hint">Respuestas finales a preguntas por voz, mientras el asistente está abierto. Es el mismo interruptor que en Ajustes → Voz.</string>
+    <string name="overlay_auto_speak_unavailable">Necesita una voz para leer en voz alta (Ajustes → Voz)</string>
+    <string name="overlay_screen_context_title">Contexto de la pantalla</string>
+    <string name="overlay_screen_context_hint">ATOM lee la pantalla solo en el momento en que lo llamas. Para esto, activa «Usar texto de la pantalla» y «Usar captura de pantalla» en los ajustes del asistente del sistema.</string>
+
+    <!-- Bubble -->
+    <string name="overlay_bubble_description">Burbuja de ATOM. Toca para chatear, mantén presionado para ver acciones.</string>
+    <string name="overlay_hide">Ocultar</string>
+    <string name="overlay_open_chat">Abrir chat</string>
+    <string name="overlay_talk">Hablar</string>
+    <string name="overlay_dismiss_target">Suelta aquí para ocultar la burbuja</string>
+    <string name="overlay_bubble_off">Burbuja desactivada. Vuelve a activarla en Ajustes → Asistente flotante.</string>
+    <string name="overlay_status_with_hint">%1$s · mantén presionada la burbuja para ver acciones</string>
+
+    <!-- Mini chat -->
+    <string name="overlay_title">ATOM</string>
+    <string name="overlay_new_chat">Nuevo chat</string>
+    <string name="overlay_open_app">Abrir en ATOM</string>
+    <string name="overlay_close">Cerrar</string>
+    <string name="overlay_no_model">Sin modelo</string>
+    <string name="overlay_empty_title">Pregúntale lo que quieras a ATOM</string>
+    <string name="overlay_empty_hint">Escribe una respuesta, busca algo o dame una tarea.</string>
+    <string name="overlay_composer_hint">Pregúntale a ATOM…</string>
+    <string name="overlay_send">Enviar</string>
+    <string name="overlay_stop">Detener</string>
+    <string name="overlay_mic">Dictar</string>
+    <string name="overlay_listening">Escuchando…</string>
+    <string name="overlay_thinking">Pensando…</string>
+    <string name="overlay_not_ready">ATOM todavía se está iniciando. Inténtalo de nuevo en un momento.</string>
+    <string name="overlay_failed">ATOM no pudo terminar esto.</string>
+    <string name="overlay_stopped">Detenido.</string>
+    <plurals name="overlay_steps">
+        <item quantity="one">%d paso</item>
+        <item quantity="many">%d pasos</item>
+        <item quantity="other">%d pasos</item>
+    </plurals>
+    <string name="overlay_approval_title">ATOM quiere</string>
+    <string name="overlay_allow">Permitir</string>
+    <string name="overlay_deny">Rechazar</string>
+
+    <!-- Run capsule -->
+    <string name="overlay_phase_starting">Iniciando</string>
+    <string name="overlay_phase_working">Trabajando</string>
+    <string name="overlay_phase_reasoning">Razonando</string>
+    <string name="overlay_phase_answering">Generando respuesta</string>
+    <string name="overlay_phase_stopping">Deteniendo</string>
+    <string name="overlay_phase_continuing">Continuando</string>
+    <string name="overlay_input_received">Se recibieron más indicaciones. Continuando</string>
+    <string name="overlay_finishing_up">Terminando. Agrega indicaciones cuando aparezca el resultado</string>
+    <string name="overlay_input_unsupported">Aquí no se pueden agregar más indicaciones</string>
+    <string name="overlay_capsule_cd">%1$s. Toca para ver los controles</string>
+    <string name="overlay_phase_paused">En pausa</string>
+    <string name="overlay_phase_waiting_control">Esperando la pantalla</string>
+    <string name="overlay_phase_waiting_unlock">Esperando que se desbloquee la pantalla</string>
+    <string name="overlay_phase_approval">Necesita tu aprobación</string>
+    <string name="overlay_paused_detail">Tienes el control. Reanuda cuando quieras.</string>
+    <string name="overlay_queued">En cola para el siguiente paso: %d</string>
+    <string name="overlay_collapse">Contraer</string>
+    <string name="overlay_pause">Pausar</string>
+    <string name="overlay_resume">Reanudar</string>
+    <string name="overlay_add_input">Agregar indicación</string>
+    <string name="overlay_reply">Escribir</string>
+    <string name="overlay_steer_hint">Agrega instrucciones; ATOM sigue con la tarea actual</string>
+    <string name="overlay_result_ready">Resultado listo</string>
+    <string name="overlay_result_failed">La solicitud falló</string>
+    <!-- The task-level check of a run that acted on the phone. -->
+    <string name="overlay_result_verified">Verificado</string>
+    <string name="overlay_result_not_verified">Sin verificar</string>
+    <string name="overlay_result_check_failed">Falló</string>
+    <string name="overlay_result_ready_locked">Resultado listo</string>
+    <string name="overlay_unlock_to_answer">Desbloquea para responder</string>
+    <string name="overlay_open_screen">Abrir pantalla</string>
+    <string name="overlay_cancel">Cancelar</string>
+    <string name="overlay_open_atom">Abrir ATOM</string>
+    <string name="overlay_done">Listo</string>
+
+    <!-- Assistant overlay -->
+    <string name="overlay_chip_summarize">Resumir pantalla</string>
+    <string name="overlay_chip_summarize_prompt">Resume lo que hay en mi pantalla.</string>
+    <string name="overlay_chip_explain">Explicar esta página</string>
+    <string name="overlay_chip_explain_prompt">Explícame esta página.</string>
+    <string name="overlay_chip_extract">Sacar datos clave</string>
+    <string name="overlay_chip_extract_prompt">Saca la información clave de esta pantalla.</string>
+    <string name="overlay_assistant_hint">Escribe a ATOM…</string>
+    <string name="overlay_assistant_hold_hint">Suelta para enviar, desliza para cancelar</string>
+    <string name="overlay_tap_to_speak">Toca para hablar</string>
+    <string name="overlay_finish_and_send">Terminar de grabar y enviar</string>
+    <string name="overlay_recognizing">Reconociendo…</string>
+    <string name="overlay_release_to_cancel">Suelta para cancelar</string>
+    <string name="overlay_working_hint">Trabajando en ello…</string>
+    <string name="overlay_use_keyboard">Mejor escribir</string>
+    <string name="overlay_pull_to_open">Desliza hacia arriba para abrir ATOM</string>
+    <string name="overlay_release_to_open">Suelta para abrir ATOM</string>
+    <string name="overlay_screen_context">%1$s · pantalla de %2$s</string>
+    <string name="overlay_screen_context_off">Contexto de pantalla desactivado · toca para incluirlo</string>
+    <string name="overlay_this_screen">Esta pantalla</string>
+    <string name="overlay_drop_context">No enviar la pantalla</string>
+    <string name="overlay_read_aloud">Leer en voz alta</string>
+    <string name="overlay_stop_reading">Dejar de leer</string>
+    <string name="overlay_copy">Copiar</string>
+
+    <!-- Voice -->
+    <string name="overlay_voice_settings">Ajustes de voz</string>
+    <string name="overlay_voice_not_set_up">La entrada de voz aún no está configurada.</string>
+    <string name="overlay_voice_no_permission">ATOM necesita permiso para usar el micrófono y poder escuchar.</string>
+    <string name="overlay_voice_no_recognizer">No hay reconocimiento de voz en este dispositivo.</string>
+    <string name="overlay_voice_no_match">No te entendí.</string>
+    <string name="overlay_voice_network">El reconocimiento de voz necesita conexión.</string>
+    <string name="overlay_voice_failed">El reconocimiento de voz se detuvo.</string>
+
+    <!-- "Hey ATOM" overlay -->
+    <string name="hey_atom_listening">Escuchando…</string>
+    <string name="hey_atom_listening_hint">Di lo que ATOM debe hacer</string>
+    <string name="hey_atom_got_it">Entendido</string>
+    <string name="hey_atom_working">ATOM está en ello</string>
+    <string name="hey_atom_done">Listo</string>
+    <string name="hey_atom_done_empty">Terminado.</string>
+    <string name="hey_atom_failed">No se pudo terminar</string>
+    <string name="hey_atom_open_hint">Toca para abrir en ATOM</string>
+    <string name="hey_atom_missed_title">No te entendí.</string>
+    <string name="hey_atom_missed_hint">Di «Hey ATOM» para intentarlo de nuevo.</string>
+    <string name="hey_atom_opening">Continuando en ATOM…</string>
+    <string name="hey_atom_cancel">Cancelar</string>
+    <string name="hey_atom_stop">Detener</string>
+    <string name="hey_atom_close">Cerrar</string>
+    <string name="hey_atom_open_full">Abrir en ATOM</string>
+    <string name="hey_atom_typing">Escribe lo que necesitas</string>
+    <string name="hey_atom_type_hint">Escribe a ATOM</string>
+    <string name="hey_atom_speak">Mejor hablar</string>
+    <string name="hey_atom_screen_chip">Usando lo que hay en pantalla</string>
+    <string name="hey_atom_screen_chip_app">Usando lo que hay en pantalla · %1$s</string>
+    <string name="hey_atom_screen_chip_off">Sin usar la pantalla</string>
+    <string name="hey_atom_new_chat">Nuevo chat</string>
+    <string name="hey_atom_new_chat_cd">Continuando tu último chat con ATOM. Toca para iniciar un chat nuevo.</string>
+    <string name="hey_atom_screen_chip_cd_on">Usando lo que hay en pantalla. Toca para dejarla fuera de esta solicitud.</string>
+    <string name="hey_atom_screen_chip_cd_off">Sin usar la pantalla. Toca para incluirla en esta solicitud.</string>
+    <string name="hey_atom_screen_note">ATOM usó lo que había en pantalla para esta solicitud</string>
+    <string name="hey_atom_screen_note_app">ATOM usó lo que había en pantalla en %1$s para esta solicitud</string>
+</resources>
