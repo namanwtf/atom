@@ -170,9 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.47, the current release**
+**4.0.48, the current release**
+
+- **ATOM in Hindi:** ATOM's screens can now be in Hindi (हिन्दी). Pick it in Settings ▸ Language, or in Android's own app language page; on a phone set to Hindi, ATOM follows it. Choosing Hindi needs Android 13 or newer; older phones show ATOM in Hindi when the whole phone is set to Hindi. Chats still go in whatever language you write.
+
+<details>
+<summary><b>Earlier: 4.0.47</b></summary>
 
 - **Share a routine with a friend:** steps ATOM learned for a task (Settings ▸ Advanced ▸ Learned steps) now have a Share button. It sends the steps as a normal message. When someone shares one with you, share that message to ATOM, or copy it and tap "Add a shared routine". ATOM shows every step first and adds nothing until you tap Add. Shared steps only guide ATOM: it still reads your screen and checks each step, never replays them blindly, and it refuses any step it would never write itself.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.46</b></summary>
