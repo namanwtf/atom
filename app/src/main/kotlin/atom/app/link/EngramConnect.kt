@@ -142,16 +142,17 @@ internal object EngramConnect {
      * Tied to Engram's signing key, so another app with Engram's name is never "connected".
      */
     fun connected(context: Context): Boolean {
-        val cert = LinkCallers.certificate(context.packageManager, EngramMemory.PACKAGE) ?: return false
-        if (LinkCallers.PINNED[EngramMemory.PACKAGE]?.contains(cert) != true) return false
+        val engram = EngramMemory.pkg(context)
+        val cert = LinkCallers.certificate(context.packageManager, engram) ?: return false
+        if (LinkCallers.pins(context)[engram]?.contains(cert) != true) return false
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return prefs.getString(CONNECTED_KEY, null) == cert ||
-            LinkCallers.decided(context).any { (key, allowed) -> allowed && key == "${EngramMemory.PACKAGE}:$cert" }
+            LinkCallers.decided(context).any { (key, allowed) -> allowed && key == "$engram:$cert" }
     }
 
     /** True when the person refused Engram in ATOM, or turned it off later under "Apps that use ATOM's AI". */
     fun declined(context: Context): Boolean =
-        LinkCallers.decided(context).any { (key, allowed) -> !allowed && key.startsWith(EngramMemory.PACKAGE + ":") }
+        LinkCallers.decided(context).any { (key, allowed) -> !allowed && key.startsWith(EngramMemory.pkg(context) + ":") }
 
     /** Connecting outlives the screen that started it: Engram's approval screen can take a while. */
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
@@ -167,7 +168,8 @@ internal object EngramConnect {
     private suspend fun connect(context: Context) {
         if (current.value is State.Working) return
         val app = context.applicationContext
-        val cert = LinkCallers.certificate(app.packageManager, EngramMemory.PACKAGE)
+        val engram = EngramMemory.pkg(app)
+        val cert = LinkCallers.certificate(app.packageManager, engram)
         if (EngramClient.find(app) == null || cert == null) {
             current.value = State.Failed(Problem.NoAnswer)
             return
@@ -175,7 +177,7 @@ internal object EngramConnect {
         current.value = State.Working
         val result = runCatching {
             connect(object : Steps {
-                override fun allowInAtom() = LinkCallers.decide(app, EngramMemory.PACKAGE, cert, allowed = true)
+                override fun allowInAtom() = LinkCallers.decide(app, engram, cert, allowed = true)
                 override suspend fun probe() = EngramClient.askQuietly(app) { id -> EngramMemory.search(id, "ATOM", 1, null, emptyList(), null) }
                 override suspend fun approve(action: String, dataClass: String) = EngramApproveActivity.ask(app, action, dataClass, APPROVAL_MS)
             })
@@ -188,7 +190,7 @@ internal object EngramConnect {
 
     /** Opens Engram itself, to unlock it or to turn ATOM on again under its Privacy screen. */
     fun openEngram(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(EngramMemory.PACKAGE) ?: return
+        val launch = context.packageManager.getLaunchIntentForPackage(EngramMemory.pkg(context)) ?: return
         runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         // Coming back, the person taps Connect again; the trouble line stays until then.
     }

@@ -44,10 +44,11 @@ internal object EngramClient {
     /** Engram's Link service, or null when Engram is not installed or is not the real Engram (another key). */
     fun find(context: Context): ComponentName? {
         val pm = context.packageManager
-        val intent = Intent(EngramMemory.ACTION_LINK).setPackage(EngramMemory.PACKAGE)
+        val engram = EngramMemory.pkg(context)
+        val intent = Intent(EngramMemory.ACTION_LINK).setPackage(engram)
         val service = runCatching { pm.queryIntentServices(intent, 0) }.getOrNull()?.firstOrNull()?.serviceInfo ?: return null
         val cert = LinkCallers.certificate(pm, service.packageName) ?: return null
-        if (LinkCallers.PINNED[EngramMemory.PACKAGE]?.contains(cert) != true) return null
+        if (LinkCallers.pins(context)[engram]?.contains(cert) != true) return null
         return ComponentName(service.packageName, service.name)
     }
 

@@ -14,6 +14,10 @@ on:
         description: "core: ATOM's own scenarios. apps: tasks in open-source apps installed for the run (never blocks a release)."
         required: false
         default: "core"
+      engram:
+        description: "release: Engram's published app. debug: Engram's debug build, built here from its main branch (the joint test)."
+        required: false
+        default: "release"
   schedule:
     - cron: "41 3 * * 1" # Mondays
   pull_request:
@@ -185,12 +189,29 @@ jobs:
       # Since 0.7.1 a release holds one APK per processor type plus a universal one: the x86_64 one when there is one
       # (the test phone's type), otherwise the universal one (engram-<version>.apk).
       - name: Engram
+        if: inputs.engram != 'debug'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download --repo namanwtf/engram --pattern 'engram-*-x86_64.apk' --output "$RUNNER_TEMP/engram.apk" ||
             gh release download --repo namanwtf/engram --pattern 'engram-[0-9]*[0-9].apk' --output "$RUNNER_TEMP/engram.apk"
+
+      # The joint test: Engram's debug build from its main branch, built on this machine so it is signed with the same
+      # debug key as ATOM's; each app's debug build trusts the other's only with that key (release builds never do).
+      - name: Engram debug build
+        if: inputs.engram == 'debug'
+        uses: actions/checkout@v7
+        with:
+          repository: namanwtf/engram
+          path: engram-src
+      - name: Build Engram debug
+        if: inputs.engram == 'debug'
+        working-directory: engram-src
+        run: |
+          ./gradlew :app:assembleDebug -Pengram.x86_64=true --no-daemon --stacktrace
+          cp app/build/x86_64/outputs/apk/debug/app-x86_64-debug.apk "$RUNNER_TEMP/engram.apk"
+          echo "E2E_ENGRAM_PKG=io.github.namanwtf.engram.debug" >> "$GITHUB_ENV"
 
       # Open-source apps for the real-app suite (E2E_SUITE=apps, or its scenarios by key): each project's latest
       # published APK, the F-Droid-style build when there are several. Without them those scenarios are skipped.

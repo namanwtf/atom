@@ -22,6 +22,20 @@ import java.time.format.DateTimeFormatter
  */
 internal object EngramMemory {
     const val PACKAGE = "io.github.namanwtf.engram"
+    /** Engram's own debug build (its applicationIdSuffix ".debug"). Only a debug build of ATOM ever talks to it. */
+    const val DEBUG_PACKAGE = "io.github.namanwtf.engram.debug"
+
+    /**
+     * The Engram this ATOM talks to. A release build: always the published Engram. A debug build: Engram's debug build
+     * when only that one is installed, as in the joint CI test that builds both apps on one machine (see
+     * [LinkCallers.pins] for how its key is checked).
+     */
+    fun pkg(context: android.content.Context): String {
+        if (!LinkCallers.debugBuild(context)) return PACKAGE
+        val pm = context.packageManager
+        fun has(p: String) = runCatching { pm.getPackageInfo(p, 0) }.isSuccess
+        return if (!has(PACKAGE) && has(DEBUG_PACKAGE)) DEBUG_PACKAGE else PACKAGE
+    }
     const val ACTION_LINK = "io.github.namanwtf.cosmos.action.LINK"
     const val EXTRA_DATA_CLASS = "dataClass"
 

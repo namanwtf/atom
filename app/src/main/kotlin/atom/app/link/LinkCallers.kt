@@ -23,6 +23,24 @@ internal object LinkCallers {
         "io.github.namanwtf.engram" to setOf("018FCE92EF291FA6B6E2F71EEF83868C16BB8CEBAB48089DCFB0FB5F38719858"),
     )
 
+    /** A debug build of ATOM (never a release build: the flag is fixed when the APK is built and signed). */
+    fun debugBuild(context: Context): Boolean =
+        (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    @Volatile private var debugPins: Map<String, Set<String>>? = null
+
+    /**
+     * [PINNED], and in a debug build only: Engram's debug build, pinned to this build's own key. Debug builds of the
+     * suite are signed with the machine's debug key, so on the CI machine that builds both apps they share one key,
+     * and an Engram debug build with any other key is still refused. A release build uses [PINNED] alone.
+     */
+    fun pins(context: Context): Map<String, Set<String>> {
+        if (!debugBuild(context)) return PINNED
+        debugPins?.let { return it }
+        val own = certificate(context.packageManager, context.packageName) ?: return PINNED
+        return (PINNED + (EngramMemory.DEBUG_PACKAGE to setOf(own))).also { debugPins = it }
+    }
+
     @Serializable
     data class Pending(val pkg: String, val cert: String, val label: String, val at: Long)
 
@@ -69,13 +87,13 @@ internal object LinkCallers {
     fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02X".format(it) }
 
     /** True for an app that carries a pinned package name without that app's key: it is not the real app. */
-    fun impostor(c: Caller): Boolean = PINNED[c.pkg]?.let { c.cert !in it } == true
+    fun impostor(context: Context, c: Caller): Boolean = pins(context)[c.pkg]?.let { c.cert !in it } == true
 
-    fun pinned(c: Caller): Boolean = PINNED[c.pkg]?.contains(c.cert) == true
+    fun pinned(context: Context, c: Caller): Boolean = pins(context)[c.pkg]?.contains(c.cert) == true
 
     /** Throws the contract's refusal unless the person allowed [c]; an undecided caller is remembered for the question. */
     fun check(context: Context, c: Caller?) {
-        if (c == null || impostor(c)) throw CosmosAi.notAllowed()
+        if (c == null || impostor(context, c)) throw CosmosAi.notAllowed()
         val p = prefs(context)
         when (p.getString("decision:" + c.key, null)) {
             "allowed" -> return

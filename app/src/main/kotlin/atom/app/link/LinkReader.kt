@@ -99,7 +99,7 @@ internal class LinkReader(private val app: Context, private val caller: LinkCall
 
     /** The caller's Link service, only in the caller's own package and only while it carries the caller's pinned key. */
     private fun component(): ComponentName? {
-        if (!LinkCallers.pinned(caller)) return null
+        if (!LinkCallers.pinned(app, caller)) return null
         val pm = app.packageManager
         val intent = Intent(EngramMemory.ACTION_LINK).setPackage(caller.pkg)
         val service = runCatching { pm.queryIntentServices(intent, 0) }.getOrNull()?.firstOrNull()?.serviceInfo ?: return null

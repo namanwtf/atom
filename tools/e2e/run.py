@@ -4278,7 +4278,8 @@ def s_cosmos_ai(res):
     call("cosmos_self", json.dumps({"op": "clear"}))
 
 
-ENGRAM_PKG = "io.github.namanwtf.engram"
+# The published Engram, or Engram's debug build when the workflow built it on this machine (input engram=debug).
+ENGRAM_PKG = os.environ.get("E2E_ENGRAM_PKG", "").strip() or "io.github.namanwtf.engram"
 
 
 def engram_tool(name, args):
@@ -4372,7 +4373,8 @@ def s_engram_birthday(res):
 
 
 def s_engram_link(res):
-    """eg. ATOM and Engram on one phone, with Engram's published app: without Engram ATOM offers no Engram tools; with
+    """eg. ATOM and Engram on one phone, with Engram's published app (or its debug build, built with ATOM's on this
+    machine so both carry the same debug key): without Engram ATOM offers no Engram tools; with
     it installed (not set up yet) ATOM finds it, checks its signing key, binds it and asks, and Engram's answer that it
     is locked comes back in plain words. Proves discovery, the key check, the link and the answer format end to end."""
     apk = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "engram.apk")
