@@ -41,11 +41,11 @@ class CosmosLinkService : Service() {
                     version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
                     allowed = { LinkCallers.check(app, caller) },
                     // The worker calls (agent.*) are for the apps of the suite only, known by their pinned key.
-                    agent = caller?.takeIf { LinkCallers.pinned(it) }?.let { AgentLinkHost.worker(app, it.pkg, backend) },
-                    suite = { if (caller == null || !LinkCallers.pinned(caller)) throw CosmosAi.notAllowed() },
+                    agent = caller?.takeIf { LinkCallers.pinned(app, it) }?.let { AgentLinkHost.worker(app, it.pkg, backend) },
+                    suite = { if (caller == null || !LinkCallers.pinned(app, caller)) throw CosmosAi.notAllowed() },
                     log = { s -> caller?.let { LinkCallers.record(app, it.pkg, s) } },
                     // Reading pictures (ai.read_text) fetches the file from the caller's own service: suite apps only.
-                    reader = caller?.takeIf { LinkCallers.pinned(it) }?.let { LinkReader(app, it) },
+                    reader = caller?.takeIf { LinkCallers.pinned(app, it) }?.let { LinkReader(app, it) },
                 )
             }
         }

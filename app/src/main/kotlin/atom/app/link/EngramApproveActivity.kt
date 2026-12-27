@@ -21,7 +21,7 @@ class EngramApproveActivity : Activity() {
             done(false)
             return
         }
-        val ask = Intent(action).setPackage(EngramMemory.PACKAGE)
+        val ask = Intent(action).setPackage(EngramMemory.pkg(this))
         intent.getStringExtra(EngramMemory.EXTRA_DATA_CLASS)?.let { ask.putExtra(EngramMemory.EXTRA_DATA_CLASS, it) }
         if (runCatching { startActivityForResult(ask, REQUEST) }.isFailure) done(false)
     }

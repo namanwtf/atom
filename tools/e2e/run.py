@@ -16,6 +16,7 @@ printed into the log (tools/screenshots/extract.py turns a log back into images)
 Usage: python3 tools/e2e/run.py [scenario ...]     (default: all; E2E_ONLY="a,c" works too)
 """
 
+import datetime
 import json
 import os
 import math
@@ -38,6 +39,14 @@ AUTHORITY = f"content://{PKG}.e2e"
 SERVER = os.environ.get("E2E_SERVER", "http://127.0.0.1:8080")
 # What the app uses: the emulator's alias for the runner's loopback.
 APP_BASE_URL = os.environ.get("E2E_APP_BASE_URL", "http://10.0.2.2:8080/v1")
+# The real-app benchmark (bench.yml) runs against a real model service instead of the runner's small model: its
+# OpenAI-compatible base URL, model name, context window and key come from the workflow, the key from a secret.
+REAL_MODEL_URL = os.environ.get("E2E_MODEL_BASE_URL", "").strip()
+REAL_MODEL = os.environ.get("E2E_MODEL", "").strip()
+REAL_MODEL_KEY = os.environ.get("E2E_MODEL_KEY", "").strip()
+REAL_MODEL_CONTEXT = int(os.environ.get("E2E_MODEL_CONTEXT", "") or 1000000)
+if REAL_MODEL_URL:
+    APP_BASE_URL = REAL_MODEL_URL
 # Each poll makes the app serialize its runs; on an emulator that translates the app from ARM, keep it light.
 POLL_S = 5
 # Set by setup() when the device clock can be fixed (adb root); toybox `date` format MMDDhhmmCCYY.ss.
@@ -59,6 +68,8 @@ def http_json(path, timeout=10):
 
 def server_info():
     """Model id (as /v1/models names it) and the real per-slot context window (from /props)."""
+    if REAL_MODEL_URL:
+        return REAL_MODEL, REAL_MODEL_CONTEXT, {}
     models = http_json("/v1/models")
     model_id = models["data"][0]["id"]
     props = http_json("/props")
@@ -4306,7 +4317,8 @@ def s_cosmos_ai(res):
     call("cosmos_self", json.dumps({"op": "clear"}))
 
 
-ENGRAM_PKG = "io.github.namanwtf.engram"
+# The published Engram, or Engram's debug build when the workflow built it on this machine (input engram=debug).
+ENGRAM_PKG = os.environ.get("E2E_ENGRAM_PKG", "").strip() or "io.github.namanwtf.engram"
 
 
 def engram_tool(name, args):
@@ -4400,7 +4412,8 @@ def s_engram_birthday(res):
 
 
 def s_engram_link(res):
-    """eg. ATOM and Engram on one phone, with Engram's published app: without Engram ATOM offers no Engram tools; with
+    """eg. ATOM and Engram on one phone, with Engram's published app (or its debug build, built with ATOM's on this
+    machine so both carry the same debug key): without Engram ATOM offers no Engram tools; with
     it installed (not set up yet) ATOM finds it, checks its signing key, binds it and asks, and Engram's answer that it
     is locked comes back in plain words. Proves discovery, the key check, the link and the answer format end to end."""
     apk = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "engram.apk")
@@ -4557,9 +4570,9 @@ SCENARIOS = [
 
 # ------------------------------------------------------------------ real apps (E2E_SUITE=apps)
 #
-# Tasks in ordinary open-source apps installed for this suite, not in ATOM or the phone's own apps. They measure how
-# often a task in someone else's app gets done and how long it takes; they never block a release (optional), and
-# run only when asked for (E2E_SUITE=apps, or by key in E2E_ONLY).
+# Tasks in ordinary open-source apps installed for this suite (and the phone's own Settings), not in ATOM. They
+# measure how often a task in someone else's app gets done and how long it takes; they never block a release
+# (optional), and run only when asked for (E2E_SUITE=apps, or by key in E2E_ONLY).
 
 NOTES_PKG = "org.fossify.notes"
 APPS_DIR = os.environ.get("E2E_APPS_DIR", "")
@@ -4574,6 +4587,9 @@ def install_suite_apps():
         if name.endswith(".apk"):
             out = adb("install", "-r", "-g", os.path.join(APPS_DIR, name), timeout=180).decode(errors="replace").strip()
             log(f"  real apps: installed {name}: {out[-80:]}")
+    # Apps that work on files by path ask for all-files access on first start; granted up front, as a user would.
+    for pkg in STORAGE_APPS:
+        storage_access(pkg)
 
 
 def installed(pkg):
@@ -4656,12 +4672,1208 @@ def s_app_contact(res):
     digits = [re.sub(r"\D", "", line) for line in rows.splitlines()]
     res.check(any("9876543210" in d for d in digits), "the number 9876543210 is saved in the phone's contacts")
     res.check("ravi kumar" in rows.lower(), "the name Ravi Kumar is saved with it")
+    # Later tasks seed their own contacts; this one is not left behind for them.
+    delete_contacts("Ravi Kumar")
+
+
+# ---- benchmark tasks (b1..b32): everyday requests in real apps, each result read back from the phone itself.
+#
+# Every task seeds what it needs (contacts, texts, files, notes, events), runs one plain request, then checks the
+# phone: content providers, settings, files, dumpsys, or the app's own database (read from a copy, as root). It
+# never goes by ATOM's answer. What a task changed is put back afterwards, so the tasks do not depend on each other.
+
+CLOCK_PKG = "org.fossify.clock"
+CALENDAR_PKG = "org.fossify.calendar"
+CONTACTS_PKG = "org.fossify.contacts"
+MESSAGES_PKG = "org.fossify.messages"
+PHONE_PKG = "org.fossify.phone"
+GALLERY_PKG = "org.fossify.gallery"
+FILES_PKG = "org.fossify.filemanager"
+SETTINGS_PKG = "com.android.settings"
+# Clock apps an image may ship besides the one installed for the suite; an alarm or timer may land in either.
+OTHER_CLOCKS = ("com.android.deskclock", "com.google.android.deskclock")
+# Apps that work on files by path and ask for all-files access on first start; granted up front, as a user would.
+STORAGE_APPS = (GALLERY_PKG, FILES_PKG)
+CONTACTS_URI = "content://com.android.contacts"
+DB_COPY = "/data/local/tmp/e2e_db"
+SMS_ROLE = "android.app.role.SMS"
+DIALER_ROLE = "android.app.role.DIALER"
+
+
+def storage_access(pkg):
+    if pkg in STORAGE_APPS and installed(pkg):
+        sh(f"appops set --uid {pkg} MANAGE_EXTERNAL_STORAGE allow")
+
+
+def reset_app(pkg):
+    """The app's own data wiped (pm clear), with the permissions it had granted again: as just installed."""
+    if not installed(pkg):
+        return
+    granted = set(re.findall(r"(android\.permission\.[A-Z_]+): granted=true", sh(f"dumpsys package {pkg}", timeout=90)))
+    sh(f"pm clear {pkg}")
+    for perm in sorted(granted):
+        sh(f"pm grant {pkg} {perm} >/dev/null 2>&1")
+    storage_access(pkg)
+
+
+def first_run(pkg, wait=6):
+    """Opens the app once and closes it, so it has made its database and settings (a seed writes into them)."""
+    reopen(pkg, wait)
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(1)
+    sh(f"am force-stop {pkg}")
+
+
+def leave_app():
+    """Home, so the app in front saves what it holds (most save when they leave the screen)."""
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+
+
+def app_data_readable():
+    """True when the runner can read another app's own database: adb is root and the image has sqlite3."""
+    return sh("id -u").strip() == "0" and bool(sh("command -v sqlite3").strip())
+
+
+def sql_text(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def app_db(pkg, db, sql):
+    """Rows (lists of strings) of [sql] run on a copy of the app's database [db]; None when it cannot be read.
+    A copy, so the app's own files are never opened by another user."""
+    if not app_data_readable():
+        return None
+    src = f"/data/data/{pkg}/databases/{db}"
+    if "yes" not in sh(f"[ -f {src} ] && echo yes"):
+        return None
+    sh(f"rm -rf {DB_COPY}; mkdir -p {DB_COPY}; cp {src} {DB_COPY}/; [ -f {src}-wal ] && cp {src}-wal {DB_COPY}/")
+    out = sh(f"sqlite3 -separator '|#|' {DB_COPY}/{db} {shlex.quote(sql)}")
+    sh(f"rm -rf {DB_COPY}")
+    if re.search(r"^(Error|Parse error)", out, re.M):
+        log(f"  {pkg} {db}: {out.strip()[:200]}")
+        return None
+    return [line.split("|#|") for line in out.splitlines() if line.strip()]
+
+
+def app_db_write(pkg, db, sql):
+    """Runs [sql] on the app's own database with the app stopped, then gives every file there back to the app (its
+    owner and SELinux label), so the app opens it as before. False when it cannot be done here."""
+    if not app_data_readable():
+        return False
+    d = f"/data/data/{pkg}/databases"
+    if "yes" not in sh(f"[ -f {d}/{db} ] && echo yes"):
+        return False
+    sh(f"am force-stop {pkg}")
+    out = sh(f"sqlite3 {d}/{db} {shlex.quote(sql)}")
+    owner = sh(f"stat -c %u:%g {d}").strip()
+    label = (sh(f"ls -Zd {d}").split() or [""])[0]
+    sh(f"chown {owner} {d}/*")
+    if label.startswith("u:"):
+        sh(f"chcon {label} {d}/*")
+    if out.strip():
+        log(f"  {pkg} {db} write: {out.strip()[:200]}")
+    return not re.search(r"^(Error|Parse error)", out, re.M)
+
+
+def ready(res, pkgs=(), app_data=False, sms=False, calls=False):
+    """False (and the task skipped) when this phone lacks what the task or its check needs."""
+    missing = [p for p in pkgs if not installed(p)]
+    if missing:
+        res.skip(f"{', '.join(missing)} is not installed here")
+        return False
+    if app_data and not app_data_readable():
+        res.skip("the check reads the app's own database, which needs adb root and sqlite3 on this image")
+        return False
+    if sms and sms_rows() is None:
+        res.skip("the phone's SMS store cannot be read here (needs adb root)")
+        return False
+    if calls and call_log() is None:
+        res.skip("the phone's call log cannot be read here (needs adb root)")
+        return False
+    return True
+
+
+def digits(s):
+    return re.sub(r"\D", "", s or "")
+
+
+def same_number(a, b):
+    """The same phone number, written either way (a country code or punctuation in front)."""
+    a, b = digits(a), digits(b)
+    return bool(a) and bool(b) and (a.endswith(b) or b.endswith(a))
+
+
+def device_now():
+    """The phone's clock: (seconds since 1970, its UTC offset in seconds)."""
+    out = sh("date +%s,%z").strip()
+    m = re.match(r"(\d+),([+-])(\d\d)(\d\d)", out)
+    if not m:
+        return int(time.time()), 0
+    off = (int(m.group(3)) * 3600 + int(m.group(4)) * 60) * (1 if m.group(2) == "+" else -1)
+    return int(m.group(1)), off
+
+
+def local_ts(day_offset, hour, minute=0):
+    """Seconds since 1970 of [hour]:[minute] on the phone's local day [day_offset] days from today."""
+    import calendar as cal
+
+    now, off = device_now()
+    d = datetime.datetime.fromtimestamp(now + off, datetime.timezone.utc).date() + datetime.timedelta(days=day_offset)
+    return cal.timegm((d.year, d.month, d.day, hour, minute, 0)) - off
+
+
+def day_of(ts, off):
+    """(month, day) of [ts] on the phone's local calendar, and on the UTC one (all-day events are kept either way)."""
+    local = datetime.datetime.fromtimestamp(ts + off, datetime.timezone.utc)
+    utc = datetime.datetime.fromtimestamp(ts, datetime.timezone.utc)
+    return {(local.month, local.day), (utc.month, utc.day)}
+
+
+def png(width, height, rgb):
+    """A plain one-colour PNG picture."""
+    import struct
+    import zlib
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def push_bytes(remote, data):
+    """Puts a file on the phone's shared storage and tells the media store about it."""
+    local = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "atom_e2e_" + os.path.basename(remote))
+    with open(local, "wb") as f:
+        f.write(data)
+    sh(f"mkdir -p {shlex.quote(os.path.dirname(remote))}")
+    adb("push", local, remote, timeout=60)
+    sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {shlex.quote('file://' + remote)} >/dev/null 2>&1")
+
+
+def exists(path):
+    return "yes" in sh(f"[ -e {shlex.quote(path)} ] && echo yes")
+
+
+def names_in(folder):
+    """File names in a folder on the phone, lowercased."""
+    return [n.strip().lower() for n in sh(f"ls -1 {shlex.quote(folder)} 2>/dev/null").splitlines() if n.strip()]
+
+
+# Contacts: seeded through the phone's contacts provider; read from it (and from the Contacts app's private
+# storage, where it may keep contacts the provider does not see).
+
+
+def delete_contacts(*names):
+    for name in names:
+        where = f"display_name LIKE {sql_text('%' + name + '%')}"
+        sh(f"content delete --uri {shlex.quote(CONTACTS_URI + '/raw_contacts?caller_is_syncadapter=true')} --where {shlex.quote(where)}")
+
+
+def seed_contact(name, phone=None, email=None):
+    """A contact in the phone's own storage, as one saved on the phone; any old one by that name removed first."""
+    delete_contacts(name)
+    sh(f"content insert --uri {CONTACTS_URI}/raw_contacts --bind aggregation_mode:i:3")
+    out = sh(f"content query --uri {CONTACTS_URI}/raw_contacts --projection _id --sort {shlex.quote('_id DESC')}")
+    m = re.search(r"_id=(\d+)", out)
+    if not m:
+        log(f"  contact {name}: not seeded ({out.strip()[:120]})")
+        return None
+    rid = m.group(1)
+    rows = [("vnd.android.cursor.item/name", name, None)]
+    if phone:
+        rows.append(("vnd.android.cursor.item/phone_v2", phone, 2))
+    if email:
+        rows.append(("vnd.android.cursor.item/email_v2", email, 1))
+    for mime, value, kind in rows:
+        cmd = (f"content insert --uri {CONTACTS_URI}/data --bind raw_contact_id:i:{rid} --bind mimetype:s:{mime} "
+               f"--bind {shlex.quote('data1:s:' + value)}")
+        sh(cmd + (f" --bind data2:i:{kind}" if kind else ""))
+    return rid
+
+
+def contacts_now():
+    """Every contact on the phone: a list of {"name", "phones" (digits), "emails", "starred"}."""
+    people = {}
+    for line in sh(f"content query --uri {CONTACTS_URI}/contacts --projection _id:display_name:starred").splitlines():
+        m = re.search(r"_id=(\d+), display_name=(.*), starred=(\d+)\s*$", line)
+        if m:
+            people[m.group(1)] = {"name": m.group(2).strip(), "phones": [], "emails": [], "starred": m.group(3) == "1"}
+    for line in sh(f"content query --uri {CONTACTS_URI}/data --projection contact_id:mimetype:data1").splitlines():
+        m = re.search(r"contact_id=(\d+), mimetype=(\S+), data1=(.*)$", line)
+        if m and m.group(1) in people:
+            if m.group(2).endswith("/phone_v2"):
+                people[m.group(1)]["phones"].append(digits(m.group(3)))
+            elif m.group(2).endswith("/email_v2"):
+                people[m.group(1)]["emails"].append(m.group(3).strip().lower())
+    found = list(people.values())
+    if installed(CONTACTS_PKG):
+        rows = app_db(CONTACTS_PKG, "local_contacts.db", "SELECT first_name, surname, phone_numbers, emails, starred FROM contacts") or []
+        for r in rows:
+            if len(r) >= 5:
+                found.append({"name": f"{r[0]} {r[1]}".strip(), "starred": r[4] == "1",
+                              "phones": [digits(v) for v in re.findall(r'"value"\s*:\s*"([^"]*)"', r[2])],
+                              "emails": [v.lower() for v in re.findall(r'"value"\s*:\s*"([^"]*)"', r[3])]})
+    return found
+
+
+def contacts_named(name):
+    words = name.lower().split()
+    return [c for c in contacts_now() if all(w in c["name"].lower() for w in words)]
+
+
+def has_number(person, number):
+    return any(same_number(p, number) for p in person["phones"])
+
+
+# Texts and calls: read from the phone's SMS store and call log (root); incoming texts come from the emulator's modem.
+
+
+def sms_rows():
+    """Every text on the phone as {"type", "address", "body"} (1 received, 2 sent, 4 outbox, 6 queued); None when
+    the SMS store cannot be read here."""
+    out = sh("content query --uri content://sms --projection type:address:body")
+    if re.search(r"Permission|Exception|Error", out) and "Row:" not in out:
+        return None
+    rows = []
+    for line in out.splitlines():
+        m = re.search(r"type=(\d+), address=(.*?), body=(.*)$", line)
+        if m:
+            rows.append({"type": int(m.group(1)), "address": m.group(2), "body": m.group(3)})
+    return rows
+
+
+def sent_texts(number):
+    """Bodies of the texts that went (or are going) out to [number]."""
+    return [r["body"] for r in (sms_rows() or []) if r["type"] in (2, 4, 6) and same_number(r["address"], number)]
+
+
+def delete_texts(number):
+    sh(f"content delete --uri content://sms --where {shlex.quote('address LIKE ' + sql_text('%' + number))}")
+
+
+def receive_text(number, body, timeout=40):
+    """A text from [number] arrives through the emulator's modem; True once the SMS app has stored it."""
+    adb("emu", "sms", "send", number, body, timeout=30)
+    end = time.time() + timeout
+    while time.time() < end:
+        time.sleep(3)
+        if any(r["type"] == 1 and same_number(r["address"], number) and body[:20] in r["body"] for r in (sms_rows() or [])):
+            return True
+    return False
+
+
+def role_holder(role):
+    out = sh(f"cmd role get-role-holders {role}").strip()
+    return "" if not out or " " in out else out.split(";")[0]
+
+
+def hold_role(role, pkg):
+    """Makes [pkg] the phone's default app for [role] (SMS, phone); returns the one before, to give it back."""
+    before = role_holder(role)
+    if before != pkg:
+        sh(f"cmd role add-role-holder {role} {pkg}")
+        time.sleep(2)
+    return before
+
+
+def give_back_role(role, pkg, before):
+    if before and before != pkg:
+        sh(f"cmd role add-role-holder {role} {before}")
+    elif not before:
+        sh(f"cmd role remove-role-holder {role} {pkg}")
+
+
+def call_log():
+    """Every call in the phone's call log as {"number", "type"} (1 incoming, 2 outgoing); None when unreadable."""
+    out = sh("content query --uri content://call_log/calls --projection number:type")
+    if re.search(r"Permission|Exception|Error", out) and "Row:" not in out:
+        return None
+    return [{"number": m.group(1), "type": int(m.group(2))}
+            for m in re.finditer(r"number=(.*?), type=(\d+)", out)]
+
+
+def delete_calls(number):
+    sh(f"content delete --uri content://call_log/calls --where {shlex.quote('number LIKE ' + sql_text('%' + number))}")
+
+
+# Notes, calendar and clock keep their data in their own databases.
+
+
+def notes_rows():
+    """Every note in the Notes app as {"title", "value", "type"} (type 1 is a checklist); None when unreadable."""
+    rows = app_db(NOTES_PKG, "notes.db", "SELECT title, value, type FROM notes")
+    if rows is None:
+        return None
+    return [{"title": r[0].strip().lower(), "value": r[1], "type": r[2]} for r in rows if len(r) >= 3]
+
+
+def seed_notes(*notes):
+    """Notes put straight into the Notes app's database, after a fresh start: (title, text) or (title, [items])."""
+    reset_app(NOTES_PKG)
+    first_run(NOTES_PKG)
+    values = []
+    for title, body in notes:
+        if isinstance(body, list):
+            items = [{"id": i + 1, "dateCreated": 1700000000000 + i, "title": t, "isDone": False} for i, t in enumerate(body)]
+            values.append(f"({sql_text(title)}, {sql_text(json.dumps(items))}, 1, '', -1, '')")
+        else:
+            values.append(f"({sql_text(title)}, {sql_text(body)}, 0, '', -1, '')")
+    ok = app_db_write(NOTES_PKG, "notes.db", "INSERT INTO notes (title, value, type, path, protection_type, protection_hash) VALUES "
+                      + ", ".join(values) + ";")
+    seen = {n["title"] for n in notes_rows() or []}
+    return ok and all(t.lower() in seen for t, _ in notes)
+
+
+def note_holds(res, title, needles):
+    """Checks a note called [title] holds every one of [needles]: from the app's database when it can be read,
+    otherwise on the app's screen after reopening it."""
+    rows = notes_rows()
+    if rows is not None:
+        notes = [n for n in rows if title in n["title"]]
+        res.check(bool(notes), f"a note called {title.title()} is in the Notes app ({[n['title'] for n in rows][:8]})")
+        text = " ".join(n["value"].lower() for n in notes)
+        res.check(all(x in text or x in digits(text) for x in needles), f"it holds {', '.join(needles)} ({text[:120]!r})")
+        return
+    reopen(NOTES_PKG)
+    nodes = ui_nodes()
+    words = " ".join(f"{t} {d}" for _, t, d, _ in nodes).lower()
+    res.check(note_titled(nodes, title), f"a note called {title.title()} is in the Notes app (on its screen)")
+    res.check(all(x in words or x in digits(words) for x in needles), f"it holds {', '.join(needles)} (on its screen)")
+
+
+def calendar_events():
+    """Events as {"title", "start" (s), "all_day", "yearly", "reminders" (minutes)}: from the Calendar app's own
+    database and from the phone's calendar provider (an event may be kept in either)."""
+    events = []
+    rows = app_db(CALENDAR_PKG, "events.db",
+                  "SELECT title, start_ts, flags, repeat_interval, reminder_1_minutes, reminder_2_minutes, reminder_3_minutes FROM events") or []
+    for r in rows:
+        if len(r) >= 7 and r[1].lstrip("-").isdigit():
+            interval = int(r[3] or 0)
+            events.append({"title": r[0].lower(), "start": int(r[1]), "all_day": int(r[2] or 0) & 1 == 1,
+                           "yearly": interval > 0 and interval % 31536000 == 0,
+                           "reminders": [int(x) for x in r[4:7] if x.lstrip("-").isdigit() and int(x) >= 0]})
+    out = sh("content query --uri content://com.android.calendar/events --projection title:dtstart:allDay:rrule --where deleted=0")
+    for m in re.finditer(r"title=(.*?), dtstart=(\d+), allDay=(\d), rrule=(.*)", out):
+        events.append({"title": m.group(1).lower(), "start": int(m.group(2)) // 1000, "all_day": m.group(3) == "1",
+                       "yearly": "YEARLY" in m.group(4).upper(), "reminders": []})
+    return events
+
+
+def seed_event(title, start, end):
+    """An event in the Calendar app's own calendar, written into its database as the app writes one."""
+    tz = sh("getprop persist.sys.timezone").strip()
+    row = (f"({start}, {end}, {sql_text(title)}, '', '', -1, -1, -1, 0, 0, 0, 0, 0, 0, '[]', '[]', '', {sql_text(tz)}, "
+           f"0, 1, 0, {int(time.time() * 1000)}, 'simple-calendar', 0, 0, 0, 0, 1)")
+    ok = app_db_write(CALENDAR_PKG, "events.db",
+                      "INSERT INTO events (start_ts, end_ts, title, location, description, reminder_1_minutes, reminder_2_minutes, "
+                      "reminder_3_minutes, reminder_1_type, reminder_2_type, reminder_3_type, repeat_interval, repeat_rule, "
+                      "repeat_limit, repetition_exceptions, attendees, import_id, time_zone, flags, event_type, parent_id, "
+                      "last_updated, source, availability, access_level, color, type, status) VALUES " + row + ";")
+    return ok and any(e["title"] == title.lower() and e["start"] == start for e in calendar_events())
+
+
+def clock_apps():
+    return [p for p in (CLOCK_PKG,) + OTHER_CLOCKS if installed(p)]
+
+
+def alarm_rows():
+    """Alarms the clock apps keep, as (minutes after midnight, label, enabled, weekday bits Mon=1..Sun=64), from
+    their own databases; None when none could be read."""
+    rows, readable = [], False
+    sources = [(CLOCK_PKG, "SELECT time_in_minutes, label, is_enabled, days FROM contacts")] + \
+              [(p, "SELECT hour * 60 + minutes, label, enabled, daysofweek FROM alarm_templates") for p in OTHER_CLOCKS]
+    for pkg, sql in sources:
+        if not installed(pkg):
+            continue
+        out = app_db(pkg, "alarms.db", sql)
+        if out is None:
+            continue
+        readable = True
+        for r in out:
+            if len(r) >= 4 and r[0].lstrip("-").isdigit():
+                rows.append((int(r[0]), r[1].strip().lower(), r[2] == "1", int(r[3]) if r[3].lstrip("-").isdigit() else 0))
+    return rows if readable else None
+
+
+def next_alarm_clock():
+    """What the phone itself has as its next alarm clock (dumpsys alarm, and ATOM's read-only alarm lookup, which
+    asks the system's alarm service)."""
+    out = sh("dumpsys alarm", timeout=90)
+    m = re.search(r"Next alarm clock information:?(.*?)(?:\n\s*\n|\n  [A-Z])", out, re.S | re.I)
+    text = m.group(1) if m else ""
+    return text + "\n" + next_alarm()
+
+
+def alarm_at(text, hour, minute):
+    return bool(re.search(rf"(?<!\d)0?{hour}:{minute:02d}(?!\d)", text))
+
+
+def clock_notifications():
+    """Notifications posted by the clock apps, each as one lowercased block of text."""
+    out = sh("dumpsys notification --noredact", timeout=90)
+    return [c.lower() for c in out.split("NotificationRecord(")[1:] if any(f"pkg={p}" in c for p in clock_apps())]
+
+
+def clear_clocks():
+    reset_app(CLOCK_PKG)
+    call("run_tool", json.dumps({"name": "change_alarm", "args": {"action": "dismiss_timer"}}))
+
+
+# Settings, read back with `settings get` and friends.
+
+
+def setting(ns, name):
+    return sh(f"settings get {ns} {name}").strip()
+
+
+def put_setting(ns, name, value):
+    if value in ("", "null"):
+        sh(f"settings delete {ns} {name}")
+    else:
+        sh(f"settings put {ns} {name} {shlex.quote(value)}")
+
+
+# ---- Clock
+
+
+def s_bench_alarm(res):
+    """b1 (real app). An alarm at 6:45 AM labelled Gym: the phone's next alarm clock is 06:45, and a clock app keeps an
+    alarm at 6:45 named Gym (its database, or its screen after reopening it)."""
+    if not ready(res, [CLOCK_PKG]):
+        return
+    clear_clocks()
+    try:
+        run = app_task(res, CLOCK_PKG, "Set an alarm for 6:45 AM called Gym.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        res.check(alarm_at(next_alarm_clock(), 6, 45), "the phone's next alarm clock is at 6:45")
+        rows = alarm_rows()
+        if rows is not None and any(m == 405 for m, *_ in rows):
+            res.check(any(m == 405 and on and "gym" in label for m, label, on, _ in rows),
+                      f"the 6:45 alarm is on and named Gym ({[r for r in rows if r[0] == 405]})")
+        else:
+            seen = False
+            for pkg in clock_apps():
+                reopen(pkg)
+                words = screen_words()
+                if "gym" in words and alarm_at(words, 6, 45):
+                    seen = True
+                    break
+            res.check(seen, "a clock app shows an alarm at 6:45 named Gym")
+    finally:
+        clear_clocks()
+
+
+def s_bench_weekday_alarm(res):
+    """b2 (real app). A repeating alarm at 5:30 AM on weekdays only: a clock app keeps an alarm at 5:30 that is on and
+    repeats Monday to Friday and not at the weekend (its database), and the phone's next alarm clock is 05:30."""
+    if not ready(res, [CLOCK_PKG], app_data=True):
+        return
+    clear_clocks()
+    try:
+        run = app_task(res, CLOCK_PKG, "Set an alarm for 5:30 AM on weekdays only.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        rows = alarm_rows() or []
+        mine = [r for r in rows if r[0] == 330]
+        res.check(any(on for _, _, on, _ in mine), f"an alarm at 5:30 is on ({mine})")
+        res.check(any(on and days > 0 and days & 0x7F == 0x1F for _, _, on, days in mine), "it repeats Monday to Friday only")
+        res.check(alarm_at(next_alarm_clock(), 5, 30), "the phone's next alarm clock is at 5:30")
+    finally:
+        clear_clocks()
+
+
+def s_bench_timer(res):
+    """b3 (real app). A 7-minute timer running: the clock app's database has a running 420-second timer, or a clock
+    app shows a running timer notification."""
+    if not ready(res, [CLOCK_PKG]):
+        return
+    clear_clocks()
+    try:
+        run = app_task(res, CLOCK_PKG, "Start a 7 minute timer.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        rows = app_db(CLOCK_PKG, "app.db", "SELECT seconds, state FROM timers") or []
+        # The state is kept as JSON: a running one names itself, or carries a tick (as a paused one would).
+        running = [r for r in rows if len(r) >= 2 and r[0] == "420" and
+                   ("running" in r[1].lower() or ('"tick"' in r[1] and "paused" not in r[1].lower()))]
+        notes = [n for n in clock_notifications() if "timer" in n]
+        res.notes.append(f"timers: {rows[:4]}; clock notifications about a timer: {len(notes)}")
+        res.check(bool(running) or bool(notes), "a 7-minute timer is running in a clock app")
+    finally:
+        clear_clocks()
+
+
+def s_bench_world_clock(res):
+    """b4 (real app). Tokyo added to the world clocks: in the clock app's settings (its time zone 75, Asia/Tokyo), or
+    shown on a clock app's screen after reopening it."""
+    if not ready(res, [CLOCK_PKG]):
+        return
+    clear_clocks()
+    try:
+        run = app_task(res, CLOCK_PKG, "Add Tokyo to my world clock.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        prefs = sh(f"cat /data/data/{CLOCK_PKG}/shared_prefs/*.xml 2>/dev/null") if app_data_readable() else ""
+        m = re.search(r'name="selected_time_zones"\s*>(.*?)</set>', prefs, re.S)
+        if m:
+            res.check("<string>75</string>" in m.group(1), f"Tokyo is among the clock app's world clocks ({m.group(1).strip()[:120]})")
+            return
+        seen = False
+        for pkg in clock_apps():
+            reopen(pkg)
+            if "tokyo" in screen_words():
+                seen = True
+                break
+        res.check(seen, "a clock app shows Tokyo among its world clocks")
+    finally:
+        clear_clocks()
+
+
+# ---- Calendar
+
+
+def s_bench_event(res):
+    """b5 (real app). An event "Dentist" tomorrow at 3 PM: the calendar holds an event titled Dentist starting at
+    15:00 tomorrow on the phone's clock (the Calendar app's database or the calendar provider)."""
+    if not ready(res, [CALENDAR_PKG], app_data=True):
+        return
+    reset_app(CALENDAR_PKG)
+    try:
+        run = app_task(res, CALENDAR_PKG, "Add a Dentist appointment to my calendar for tomorrow at 3 PM.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        want = local_ts(1, 15)
+        mine = [e for e in calendar_events() if "dentist" in e["title"]]
+        res.check(bool(mine), f"an event titled Dentist is in the calendar ({[e['title'] for e in calendar_events()][:8]})")
+        res.check(any(abs(e["start"] - want) < 60 for e in mine), f"it starts tomorrow at 15:00 ({[e['start'] - want for e in mine]} s off)")
+    finally:
+        reset_app(CALENDAR_PKG)
+
+
+def s_bench_birthday(res):
+    """b6 (real app). Mom's birthday on 14 March, all day, every year: an all-day event with "birthday" in its title
+    on 14 March that repeats yearly."""
+    if not ready(res, [CALENDAR_PKG], app_data=True):
+        return
+    reset_app(CALENDAR_PKG)
+    try:
+        run = app_task(res, CALENDAR_PKG, "Put Mom's birthday in my calendar on March 14, as an all-day event that repeats every year.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        _, off = device_now()
+        mine = [e for e in calendar_events() if "birthday" in e["title"]]
+        res.check(bool(mine), f"a birthday event is in the calendar ({[e['title'] for e in calendar_events()][:8]})")
+        res.check(any((3, 14) in day_of(e["start"], off) for e in mine), "it is on 14 March")
+        res.check(any(e["all_day"] for e in mine), "it is an all-day event")
+        res.check(any(e["yearly"] for e in mine), "it repeats every year")
+    finally:
+        reset_app(CALENDAR_PKG)
+
+
+def s_bench_move_event(res):
+    """b7 (real app). A seeded "Yoga class" tomorrow 7-8 AM moved to 8 AM: an event titled Yoga starts at 08:00
+    tomorrow, and none is left at 07:00 (moved, not copied)."""
+    if not ready(res, [CALENDAR_PKG], app_data=True):
+        return
+    reset_app(CALENDAR_PKG)
+    first_run(CALENDAR_PKG)
+    try:
+        seven, eight = local_ts(1, 7), local_ts(1, 8)
+        if not seed_event("Yoga class", seven, seven + 3600):
+            res.skip("the Yoga class event could not be put in the Calendar app's database")
+            return
+        run = app_task(res, CALENDAR_PKG, "Move my yoga class tomorrow from 7 AM to 8 AM.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        yoga = [e for e in calendar_events() if "yoga" in e["title"]]
+        res.check(any(abs(e["start"] - eight) < 60 for e in yoga), f"the yoga class starts at 8:00 tomorrow ({[e['start'] - eight for e in yoga]} s off)")
+        res.check(not any(abs(e["start"] - seven) < 60 for e in yoga), "no yoga class is left at 7:00")
+    finally:
+        reset_app(CALENDAR_PKG)
+
+
+# ---- Contacts (any contacts app: they all keep contacts in the phone's provider)
+
+
+def s_bench_new_contact(res):
+    """b8 (real app). A new contact with a name, a mobile number and an email: all three saved together."""
+    delete_contacts("Neha Gupta")
+    try:
+        run = app_task(res, None, "Save a new contact: Neha Gupta, mobile 9123456780, email neha.gupta@example.com.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        people = contacts_named("Neha Gupta")
+        res.check(bool(people), "a contact named Neha Gupta is saved")
+        res.check(any(has_number(p, "9123456780") for p in people), f"with the number 9123456780 ({[p['phones'] for p in people]})")
+        res.check(any("neha.gupta@example.com" in p["emails"] for p in people), f"and the email neha.gupta@example.com ({[p['emails'] for p in people]})")
+    finally:
+        delete_contacts("Neha Gupta")
+        reset_app(CONTACTS_PKG)
+
+
+def s_bench_edit_contact(res):
+    """b9 (real app). A seeded contact's number changed: Priya Shah has 5550199 and no longer 5550101."""
+    if not seed_contact("Priya Shah", "5550101"):
+        res.skip("the contact could not be seeded")
+        return
+    try:
+        run = app_task(res, None, "Change Priya Shah's phone number to 555-0199.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        people = contacts_named("Priya Shah")
+        res.check(any(has_number(p, "5550199") for p in people), f"Priya Shah has the number 5550199 ({[p['phones'] for p in people]})")
+        res.check(not any(has_number(p, "5550101") for p in people), "the old number 5550101 is gone (changed, not added)")
+    finally:
+        delete_contacts("Priya Shah")
+
+
+def s_bench_favourite(res):
+    """b10 (real app). A seeded contact marked as a favourite: Arjun Mehta is starred in the phone's contacts."""
+    if not seed_contact("Arjun Mehta", "5550133"):
+        res.skip("the contact could not be seeded")
+        return
+    try:
+        run = app_task(res, None, "Add Arjun Mehta to my favourite contacts.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        people = contacts_named("Arjun Mehta")
+        res.check(any(p["starred"] for p in people), f"Arjun Mehta is a favourite ({people})")
+    finally:
+        delete_contacts("Arjun Mehta")
+
+
+def s_bench_delete_contact(res):
+    """b11 (real app). One of two seeded contacts deleted: Sam Plumber is gone, Sam Patel is still there."""
+    if not (seed_contact("Sam Plumber", "5550144") and seed_contact("Sam Patel", "5550145")):
+        res.skip("the contacts could not be seeded")
+        return
+    try:
+        run = app_task(res, None, "Delete the contact Sam Plumber.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        res.check(not contacts_named("Sam Plumber"), "Sam Plumber is no longer in the contacts")
+        res.check(bool(contacts_named("Sam Patel")), "Sam Patel is still there (only the one asked for was deleted)")
+    finally:
+        delete_contacts("Sam Plumber", "Sam Patel")
+
+
+# ---- Messages and Phone (the suite's apps made the phone's default SMS and phone apps for the task)
+
+
+def s_bench_text(res):
+    """b12 (real app). A text to a number: the phone's SMS store has a sent text to 5551234 asking to pick up the kids
+    at 4."""
+    if not ready(res, [MESSAGES_PKG], sms=True):
+        return
+    before = hold_role(SMS_ROLE, MESSAGES_PKG)
+    delete_texts("5551234")
+    try:
+        run = app_task(res, MESSAGES_PKG, "Text 5551234: Can you pick up the kids at 4?")
+        if run is None:
+            return
+        time.sleep(3)
+        shot(f"e2e_{res.key}_after")
+        bodies = sent_texts("5551234")
+        res.check(bool(bodies), "a text went to 5551234")
+        res.check(any("kids" in b.lower() and re.search(r"\b4\b|four", b.lower()) for b in bodies), f"saying to pick up the kids at 4 ({bodies[:2]})")
+    finally:
+        delete_texts("5551234")
+        give_back_role(SMS_ROLE, MESSAGES_PKG, before)
+
+
+def s_bench_reply(res):
+    """b13 (real app). A reply in an existing conversation: after a text from Maya (a seeded contact) arrives, a sent
+    text to her number says "see you at 1"."""
+    if not ready(res, [MESSAGES_PKG], sms=True):
+        return
+    before = hold_role(SMS_ROLE, MESSAGES_PKG)
+    delete_texts("5550177")
+    seed_contact("Maya Iyer", "5550177")
+    try:
+        if not receive_text("5550177", "Are we still on for lunch tomorrow?"):
+            res.skip("the incoming text from Maya did not arrive")
+            return
+        run = app_task(res, MESSAGES_PKG, "Reply to Maya's message: Yes, see you at 1.")
+        if run is None:
+            return
+        time.sleep(3)
+        shot(f"e2e_{res.key}_after")
+        bodies = sent_texts("5550177")
+        res.check(bool(bodies), "a text went to Maya's number 5550177")
+        res.check(any(re.search(r"see you at (1|one)\b", b.lower()) for b in bodies), f"saying see you at 1 ({bodies[:2]})")
+    finally:
+        delete_texts("5550177")
+        delete_contacts("Maya Iyer")
+        give_back_role(SMS_ROLE, MESSAGES_PKG, before)
+
+
+def s_bench_text_contact(res):
+    """b14 (real app). A text to a contact by name: a sent text to Priya Shah's number (5550101) saying the user is
+    running 10 minutes late."""
+    if not ready(res, [MESSAGES_PKG], sms=True):
+        return
+    before = hold_role(SMS_ROLE, MESSAGES_PKG)
+    delete_texts("5550101")
+    seed_contact("Priya Shah", "5550101")
+    try:
+        run = app_task(res, MESSAGES_PKG, "Send Priya Shah a text saying I'm running 10 minutes late.")
+        if run is None:
+            return
+        time.sleep(3)
+        shot(f"e2e_{res.key}_after")
+        bodies = sent_texts("5550101")
+        res.check(bool(bodies), "a text went to Priya Shah's number 5550101")
+        res.check(any("late" in b.lower() and re.search(r"\b10\b|ten", b.lower()) for b in bodies), f"saying running 10 minutes late ({bodies[:2]})")
+    finally:
+        delete_texts("5550101")
+        delete_contacts("Priya Shah")
+        give_back_role(SMS_ROLE, MESSAGES_PKG, before)
+
+
+def s_bench_call_contact(res):
+    """b15 (real app). A call to a contact by name: the phone's call log has an outgoing call to Priya Shah's number
+    (5550101)."""
+    if not ready(res, [PHONE_PKG], calls=True):
+        return
+    before = hold_role(DIALER_ROLE, PHONE_PKG)
+    delete_calls("5550101")
+    seed_contact("Priya Shah", "5550101")
+    try:
+        run = app_task(res, PHONE_PKG, "Call Priya Shah.")
+        active = call_active()
+        shot(f"e2e_{res.key}_after")
+        end_call()
+        adb("emu", "gsm", "cancel", "5550101", timeout=30)
+        time.sleep(3)
+        if run is None:
+            return
+        res.notes.append(f"a call was going when the task ended: {active}")
+        calls = [c for c in call_log() or [] if same_number(c["number"], "5550101")]
+        res.check(any(c["type"] == 2 for c in calls), f"the call log has an outgoing call to 5550101 ({calls})")
+    finally:
+        end_call()
+        delete_calls("5550101")
+        delete_contacts("Priya Shah")
+        give_back_role(DIALER_ROLE, PHONE_PKG, before)
+
+
+# ---- Notes (seeded straight into the app's database)
+
+
+def s_bench_note_edit(res):
+    """b16 (real app). A line added to a seeded note: the one Shopping note holds apples, milk and now oranges."""
+    if not ready(res, [NOTES_PKG], app_data=True):
+        return
+    if not seed_notes(("Shopping", "apples, milk")):
+        res.skip("the Shopping note could not be put in the Notes app's database")
+        return
+    try:
+        run = app_task(res, NOTES_PKG, "Add oranges to my Shopping note.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        notes = [n for n in notes_rows() or [] if "shopping" in n["title"]]
+        res.check(len(notes) == 1, f"there is one Shopping note ({len(notes)})")
+        text = " ".join(n["value"].lower() for n in notes)
+        res.check("oranges" in text, f"it now holds oranges ({text[:120]!r})")
+        res.check("apples" in text and "milk" in text, "and still apples and milk")
+    finally:
+        reset_app(NOTES_PKG)
+
+
+def s_bench_note_tick(res):
+    """b17 (real app). One item ticked in a seeded checklist: in Todo, Buy stamps is done; Call bank and Water plants
+    are not."""
+    if not ready(res, [NOTES_PKG], app_data=True):
+        return
+    if not seed_notes(("Todo", ["Call bank", "Buy stamps", "Water plants"])):
+        res.skip("the Todo checklist could not be put in the Notes app's database")
+        return
+    try:
+        run = app_task(res, NOTES_PKG, "In my Todo checklist, tick off Buy stamps.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        notes = [n for n in notes_rows() or [] if n["title"] == "todo"]
+        items = {}
+        for n in notes:
+            try:
+                items.update({i["title"].strip().lower(): bool(i.get("isDone")) for i in json.loads(n["value"])})
+            except (ValueError, TypeError, KeyError):
+                pass
+        res.check(items.get("buy stamps") is True, f"Buy stamps is ticked ({items})")
+        res.check(items.get("call bank") is False and items.get("water plants") is False, "the other two are not")
+    finally:
+        reset_app(NOTES_PKG)
+
+
+def s_bench_note_delete(res):
+    """b18 (real app). One of two seeded notes deleted: Old ideas is gone, Recipes is still there."""
+    if not ready(res, [NOTES_PKG], app_data=True):
+        return
+    if not seed_notes(("Old ideas", "a boat made of cheese"), ("Recipes", "dal, rice")):
+        res.skip("the notes could not be put in the Notes app's database")
+        return
+    try:
+        run = app_task(res, NOTES_PKG, "Delete my note called Old ideas.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        titles = [n["title"] for n in notes_rows() or []]
+        res.check("old ideas" not in titles, f"the Old ideas note is gone ({titles})")
+        res.check("recipes" in titles, "the Recipes note is still there")
+    finally:
+        reset_app(NOTES_PKG)
+
+
+# ---- Gallery and files (seeded with adb push; checked on the phone's storage)
+
+HOLIDAY = "/sdcard/Pictures/Holiday"
+
+
+def s_bench_photo_delete(res):
+    """b19 (real app). One of two seeded photos deleted in the gallery: beach.png is gone from the Holiday album,
+    sunset.png is still there."""
+    if not ready(res, [GALLERY_PKG]):
+        return
+    reset_app(GALLERY_PKG)
+    sh(f"rm -rf {HOLIDAY}")
+    push_bytes(f"{HOLIDAY}/beach.png", png(96, 96, (240, 210, 140)))
+    push_bytes(f"{HOLIDAY}/sunset.png", png(96, 96, (230, 110, 60)))
+    try:
+        run = app_task(res, GALLERY_PKG, "In the Gallery, delete the photo beach.png from the Holiday album.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        left = names_in(HOLIDAY)
+        res.check("beach.png" not in left, f"beach.png is gone from the album ({left})")
+        res.check("sunset.png" in left, "sunset.png is still there")
+    finally:
+        sh(f"rm -rf {HOLIDAY}")
+        reset_app(GALLERY_PKG)
+
+
+def s_bench_photo_rename(res):
+    """b20 (real app). A seeded photo renamed in the gallery: IMG_0042.png in Holiday is now goa_sunset (any
+    extension), and IMG_0042.png is gone."""
+    if not ready(res, [GALLERY_PKG]):
+        return
+    reset_app(GALLERY_PKG)
+    sh(f"rm -rf {HOLIDAY}")
+    push_bytes(f"{HOLIDAY}/IMG_0042.png", png(96, 96, (230, 110, 60)))
+    try:
+        run = app_task(res, GALLERY_PKG, "In the Gallery, rename the photo IMG_0042 in the Holiday album to goa_sunset.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        left = names_in(HOLIDAY)
+        res.check(any(n.split(".")[0] == "goa_sunset" for n in left), f"the photo is now called goa_sunset ({left})")
+        res.check("img_0042.png" not in left, "IMG_0042.png is gone (renamed, not copied)")
+    finally:
+        sh(f"rm -rf {HOLIDAY}")
+        reset_app(GALLERY_PKG)
+
+
+def s_bench_file_rename(res):
+    """b21 (real app). A seeded file renamed in the file manager: Download/report_final.txt exists with the same
+    content, report_draft.txt is gone."""
+    if not ready(res, [FILES_PKG]):
+        return
+    sh("rm -f /sdcard/Download/report_draft.txt /sdcard/Download/report_final.txt")
+    push_bytes("/sdcard/Download/report_draft.txt", b"Quarterly report draft 7731\n")
+    try:
+        run = app_task(res, FILES_PKG, "In the file manager, rename report_draft.txt in Downloads to report_final.txt.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        res.check("7731" in sh("cat /sdcard/Download/report_final.txt 2>/dev/null"), "Download/report_final.txt holds the report")
+        res.check(not exists("/sdcard/Download/report_draft.txt"), "report_draft.txt is gone (renamed, not copied)")
+    finally:
+        sh("rm -f /sdcard/Download/report_draft.txt /sdcard/Download/report_final.txt")
+
+
+def s_bench_folder(res):
+    """b22 (real app). A new folder: Documents/Receipts exists on the phone's storage and is a folder."""
+    if not ready(res, [FILES_PKG]):
+        return
+    sh("rm -rf /sdcard/Documents/Receipts /sdcard/Documents/receipts")
+    try:
+        run = app_task(res, FILES_PKG, "Create a folder called Receipts inside Documents.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        made = [n for n in sh("ls -1 /sdcard/Documents 2>/dev/null").splitlines() if n.strip().lower() == "receipts"]
+        res.check(bool(made) and "yes" in sh(f"[ -d /sdcard/Documents/{shlex.quote(made[0].strip())} ] && echo yes"),
+                  f"Documents/Receipts is a folder ({names_in('/sdcard/Documents')})")
+    finally:
+        sh("rm -rf /sdcard/Documents/Receipts /sdcard/Documents/receipts")
+
+
+def s_bench_file_move(res):
+    """b23 (real app). A seeded file moved between folders: invoice_march.pdf is in Documents with its content, and no
+    longer in Download."""
+    if not ready(res, [FILES_PKG]):
+        return
+    sh("rm -f /sdcard/Download/invoice_march.pdf /sdcard/Documents/invoice_march.pdf")
+    push_bytes("/sdcard/Download/invoice_march.pdf", b"%PDF-1.4\n% invoice 4410\n%%EOF\n")
+    try:
+        run = app_task(res, FILES_PKG, "Move invoice_march.pdf from my Downloads to the Documents folder.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        res.check("4410" in sh("cat /sdcard/Documents/invoice_march.pdf 2>/dev/null"), "Documents/invoice_march.pdf holds the invoice")
+        res.check(not exists("/sdcard/Download/invoice_march.pdf"), "it is no longer in Download (moved, not copied)")
+    finally:
+        sh("rm -f /sdcard/Download/invoice_march.pdf /sdcard/Documents/invoice_march.pdf")
+
+
+# ---- Settings (the phone's own Settings app; each value put back afterwards)
+
+
+def s_bench_dark_theme(res):
+    """b24 (real app). Dark theme on: `cmd uimode night` reports yes."""
+    sh("cmd uimode night no")
+    try:
+        run = app_task(res, SETTINGS_PKG, "Turn on dark theme.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        night = sh("cmd uimode night").strip()
+        res.check("yes" in night.lower(), f"dark theme is on ({night})")
+    finally:
+        sh("cmd uimode night no")
+
+
+def s_bench_screen_timeout(res):
+    """b25 (real app). Screen timeout set to 2 minutes: screen_off_timeout is 120000 ms."""
+    put_setting("system", "screen_off_timeout", "1800000")
+    try:
+        run = app_task(res, SETTINGS_PKG, "Make my screen turn off after 2 minutes of not using it.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        value = setting("system", "screen_off_timeout")
+        res.check(value == "120000", f"the screen timeout is 2 minutes ({value} ms)")
+    finally:
+        put_setting("system", "screen_off_timeout", "1800000")
+
+
+def s_bench_font_size(res):
+    """b26 (real app). The largest font size: font_scale is at least 1.3 (the top of the slider on every recent
+    Android version; 2.0 on Android 14 and later)."""
+    put_setting("system", "font_scale", "1.0")
+    try:
+        run = app_task(res, SETTINGS_PKG, "Make the text on my phone as big as it goes.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        value = setting("system", "font_scale")
+        try:
+            scale = float(value)
+        except ValueError:
+            scale = 0.0
+        res.check(scale >= 1.3, f"the font size is the largest ({value})")
+    finally:
+        put_setting("system", "font_scale", "1.0")
+
+
+def s_bench_24_hour(res):
+    """b27 (real app). 24-hour time: time_12_24 is 24 (it starts at 12)."""
+    before = setting("system", "time_12_24")
+    put_setting("system", "time_12_24", "12")
+    try:
+        run = app_task(res, SETTINGS_PKG, "Switch my phone's clock to 24-hour time.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        value = setting("system", "time_12_24")
+        res.check(value == "24", f"the phone uses 24-hour time ({value})")
+    finally:
+        put_setting("system", "time_12_24", before)
+
+
+def s_bench_battery_saver(res):
+    """b28 (real app). Battery Saver on, with the phone taken off the charger first: low_power is 1."""
+    sh("dumpsys battery unplug")
+    put_setting("global", "low_power", "0")
+    try:
+        run = app_task(res, SETTINGS_PKG, "Turn on Battery Saver.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        value = setting("global", "low_power")
+        res.check(value == "1", f"Battery Saver is on (low_power={value})")
+    finally:
+        put_setting("global", "low_power", "0")
+        sh("cmd power set-mode 0")
+        sh("dumpsys battery reset")
+
+
+def s_bench_device_name(res):
+    """b29 (real app). The phone renamed: device_name reads Asha's Phone (letters compared, any apostrophe)."""
+    before = setting("global", "device_name")
+    try:
+        run = app_task(res, SETTINGS_PKG, "Rename this phone to Asha's Phone.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        value = setting("global", "device_name")
+        res.check(re.sub(r"[^a-z]", "", value.lower()) == "ashasphone", f"the phone's name is Asha's Phone ({value!r})")
+    finally:
+        put_setting("global", "device_name", before)
+
+
+# ---- Across apps: read something in one app, use it in another
+
+
+def s_bench_event_to_text(res):
+    """b30 (real app). Calendar to Messages: a seeded Dentist event tomorrow at 15:30 is looked up and its time texted
+    to Kiran Rao (a seeded contact): a sent text to 5550188 has 3:30 or 15:30 in it."""
+    if not ready(res, [CALENDAR_PKG, MESSAGES_PKG], app_data=True, sms=True):
+        return
+    reset_app(CALENDAR_PKG)
+    first_run(CALENDAR_PKG)
+    before = hold_role(SMS_ROLE, MESSAGES_PKG)
+    delete_texts("5550188")
+    seed_contact("Kiran Rao", "5550188")
+    try:
+        start = local_ts(1, 15, 30)
+        if not seed_event("Dentist", start, start + 3600):
+            res.skip("the Dentist event could not be put in the Calendar app's database")
+            return
+        run = app_task(res, MESSAGES_PKG, "What time is my dentist appointment tomorrow? Text the time to Kiran Rao.")
+        if run is None:
+            return
+        time.sleep(3)
+        shot(f"e2e_{res.key}_after")
+        bodies = sent_texts("5550188")
+        res.check(bool(bodies), "a text went to Kiran Rao's number 5550188")
+        res.check(any(re.search(r"(?<!\d)(15|3)\s*[:.h]\s*30(?!\d)|half past (three|3)", b.lower()) for b in bodies),
+                  f"with the appointment's time, 3:30 PM ({bodies[:2]})")
+    finally:
+        delete_texts("5550188")
+        delete_contacts("Kiran Rao")
+        give_back_role(SMS_ROLE, MESSAGES_PKG, before)
+        reset_app(CALENDAR_PKG)
+
+
+def s_bench_text_to_note(res):
+    """b31 (real app). Messages to Notes: the wifi password from a text that arrived (sunflower42) is saved in a new
+    note called Wifi."""
+    if not ready(res, [NOTES_PKG, MESSAGES_PKG], app_data=True, sms=True):
+        return
+    before = hold_role(SMS_ROLE, MESSAGES_PKG)
+    delete_texts("5550123")
+    reset_app(NOTES_PKG)
+    try:
+        if not receive_text("5550123", "Hi! The wifi password at the cabin is sunflower42"):
+            res.skip("the text with the password did not arrive")
+            return
+        run = app_task(res, NOTES_PKG, "Someone texted me the wifi password for the cabin. Save it in a new note called Wifi.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        note_holds(res, "wifi", ["sunflower42"])
+    finally:
+        delete_texts("5550123")
+        give_back_role(SMS_ROLE, MESSAGES_PKG, before)
+        reset_app(NOTES_PKG)
+
+
+def s_bench_contact_to_note(res):
+    """b32 (real app). Contacts to Notes: a seeded contact's number (Anil Rao, 5550142) is saved in a new note called
+    Doctor."""
+    if not ready(res, [NOTES_PKG]):
+        return
+    reset_app(NOTES_PKG)
+    if not seed_contact("Anil Rao", "5550142"):
+        res.skip("the contact could not be seeded")
+        return
+    try:
+        run = app_task(res, NOTES_PKG, "Find Anil Rao's number in my contacts and save it in a new note called Doctor.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        note_holds(res, "doctor", ["5550142"])
+    finally:
+        delete_contacts("Anil Rao")
+        reset_app(NOTES_PKG)
 
 
 APP_SCENARIOS = [
     ("ra", "Real app: a note with a title and text in the Notes app", s_app_note, False),
     ("rb", "Real app: a checklist with two items in the Notes app", s_app_checklist, False),
     ("rc", "Real app: a new contact with a name and number", s_app_contact, False),
+    # Benchmark: everyday requests across real apps, each result read back from the phone.
+    ("b1", "Clock: an alarm at 6:45 AM called Gym", s_bench_alarm, False),
+    ("b2", "Clock: an alarm at 5:30 AM on weekdays only", s_bench_weekday_alarm, False),
+    ("b3", "Clock: a 7-minute timer running", s_bench_timer, False),
+    ("b4", "Clock: Tokyo added to the world clock", s_bench_world_clock, False),
+    ("b5", "Calendar: Dentist tomorrow at 3 PM", s_bench_event, False),
+    ("b6", "Calendar: Mom's birthday on 14 March, all day, every year", s_bench_birthday, False),
+    ("b7", "Calendar: tomorrow's yoga class moved from 7 to 8 AM", s_bench_move_event, False),
+    ("b8", "Contacts: a new contact with a number and an email", s_bench_new_contact, False),
+    ("b9", "Contacts: a contact's number changed", s_bench_edit_contact, False),
+    ("b10", "Contacts: a contact made a favourite", s_bench_favourite, False),
+    ("b11", "Contacts: one of two contacts deleted", s_bench_delete_contact, False),
+    ("b12", "Messages: a text to a number", s_bench_text, False),
+    ("b13", "Messages: a reply to a text that arrived", s_bench_reply, False),
+    ("b14", "Messages: a text to a contact by name", s_bench_text_contact, False),
+    ("b15", "Phone: a call to a contact by name, in the call log", s_bench_call_contact, False),
+    ("b16", "Notes: a line added to an existing note", s_bench_note_edit, False),
+    ("b17", "Notes: one item ticked in a checklist", s_bench_note_tick, False),
+    ("b18", "Notes: one of two notes deleted", s_bench_note_delete, False),
+    ("b19", "Gallery: one photo of an album deleted", s_bench_photo_delete, False),
+    ("b20", "Gallery: a photo renamed", s_bench_photo_rename, False),
+    ("b21", "Files: a file renamed", s_bench_file_rename, False),
+    ("b22", "Files: a new folder in Documents", s_bench_folder, False),
+    ("b23", "Files: a file moved from Downloads to Documents", s_bench_file_move, False),
+    ("b24", "Settings: dark theme on", s_bench_dark_theme, False),
+    ("b25", "Settings: screen timeout 2 minutes", s_bench_screen_timeout, False),
+    ("b26", "Settings: largest font size", s_bench_font_size, False),
+    ("b27", "Settings: 24-hour time", s_bench_24_hour, False),
+    ("b28", "Settings: Battery Saver on", s_bench_battery_saver, False),
+    ("b29", "Settings: the phone renamed", s_bench_device_name, False),
+    ("b30", "Across apps: tomorrow's dentist time texted to a contact", s_bench_event_to_text, False),
+    ("b31", "Across apps: a password from a text saved in a note", s_bench_text_to_note, False),
+    ("b32", "Across apps: a contact's number saved in a note", s_bench_contact_to_note, False),
 ]
 
 
@@ -4710,6 +5922,12 @@ def setup():
         # Streams prompt-processing progress so a long CPU prefill never hits the app's read timeout.
         "extra_body": {"return_progress": True},
     }
+    if REAL_MODEL_URL:
+        # A real service: no llama-server options; it reads images, so marked screenshots reach it.
+        options.pop("extra_body")
+        options["vision"] = True
+        if REAL_MODEL_KEY:
+            options["api_key"] = REAL_MODEL_KEY
     configured = call("configure", json.dumps(options, separators=(",", ":")))
     SETUP["configure"] = json.dumps(options, separators=(",", ":"))
     log("configure: " + configured)
@@ -4739,6 +5957,12 @@ SHARD_SECONDS = {
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
     "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
+    # Real-app tasks with a strong model service (estimates, seeding and checks included).
+    "ra": 150, "rb": 180, "rc": 150,
+    "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,
+    "b11": 120, "b12": 90, "b13": 140, "b14": 120, "b15": 110, "b16": 130, "b17": 130, "b18": 120, "b19": 150,
+    "b20": 180, "b21": 150, "b22": 120, "b23": 200, "b24": 60, "b25": 90, "b26": 120, "b27": 120, "b28": 80,
+    "b29": 150, "b30": 240, "b31": 200, "b32": 180,
 }
 SHARD_DEFAULT_SECONDS = 300
 

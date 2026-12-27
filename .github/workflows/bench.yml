@@ -1,0 +1,152 @@
+# Real-app benchmark: everyday tasks in real apps on an emulator, run by ATOM with a real model service (the kind a
+# user picks), not the runner's small test model. It measures how often ATOM finishes a task and checks each result
+# on the phone itself. The model key comes from a repository secret (GEMINI_API_KEY or OPENAI_API_KEY); this workflow
+# runs only when started by hand or on its schedule, never for pull requests, so no outside change can read the key.
+# The release tests (e2e.yml) stay key-free.
+name: Bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "gemini or openai (the matching secret must be set)"
+        required: false
+        default: "gemini"
+      model:
+        description: "Model name at that provider. Empty: gemini-flash-latest or gpt-5-mini."
+        required: false
+        default: ""
+      only:
+        description: "Task keys to run, comma-separated. Empty runs every real-app task."
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 4 * * 3" # Wednesdays
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # First, so a missing key or a refused model fails in seconds instead of after the build.
+      - name: Check the model service
+        env:
+          PROVIDER: ${{ inputs.provider || 'gemini' }}
+          MODEL_IN: ${{ inputs.model }}
+          GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          case "$PROVIDER" in
+            gemini) url="https://generativelanguage.googleapis.com/v1beta/openai"; key="$GEMINI_KEY"; model="${MODEL_IN:-gemini-flash-latest}" ;;
+            openai) url="https://api.openai.com/v1"; key="$OPENAI_KEY"; model="${MODEL_IN:-gpt-5-mini}" ;;
+            *) echo "::error::provider must be gemini or openai"; exit 1 ;;
+          esac
+          if [ -z "$key" ]; then
+            echo "::error::No key: add the repository secret for $PROVIDER (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "::add-mask::$key"
+          {
+            echo "E2E_MODEL_BASE_URL=$url"
+            echo "E2E_MODEL=$model"
+            echo "E2E_MODEL_KEY=$key"
+          } >> "$GITHUB_ENV"
+          # One tool-calling request, so a wrong model name or a refused key shows here.
+          curl -fsS "$url/chat/completions" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d '{
+            "model": "'"$model"'",
+            "messages": [{"role": "user", "content": "What is the weather in Paris?"}],
+            "tools": [{"type": "function", "function": {"name": "get_weather", "description": "Weather for a city",
+              "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}}]
+          }' | jq -c '.model, .choices[0].message.tool_calls, .usage'
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install NDK and CMake
+        run: sdkmanager --install "ndk;30.0.16248370" "cmake;4.1.2"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build debug APKs
+        run: ./gradlew :app:assembleDebug :ondevice-pack:assembleDebug --stacktrace
+
+      - name: Free memory for the emulator
+        run: |
+          ./gradlew --stop || true
+          pkill -f KotlinCompileDaemon || true
+          free -m
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pillow
+        run: pip install --quiet pillow
+
+      # Open-source apps the tasks use: each project's latest published APK, the F-Droid-style build when there are
+      # several. A task whose app is missing is reported as skipped, not as a failure.
+      - name: Open-source apps
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apps"
+          for repo in FossifyOrg/Notes FossifyOrg/Contacts FossifyOrg/Calendar FossifyOrg/Clock FossifyOrg/Gallery FossifyOrg/File-Manager FossifyOrg/Messages FossifyOrg/Phone; do
+            name=$(gh api "repos/$repo/releases/latest" --jq '[.assets[].name | select(endswith(".apk"))] | ((map(select(test("foss"; "i"))) + .) | .[0]) // empty')
+            if [ -n "$name" ]; then
+              gh release download --repo "$repo" --pattern "$name" --dir "$RUNNER_TEMP/apps" && echo "$repo: $name"
+            else
+              echo "::warning::$repo has no APK in its latest release"
+            fi
+          done
+          ls -la "$RUNNER_TEMP/apps"
+
+      - name: Run the tasks
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_ONLY: ${{ inputs.only }}
+          E2E_SUITE: apps
+          E2E_APPS_DIR: ${{ runner.temp }}/apps
+          E2E_SHARD: ${{ matrix.shard }}/3
+          E2E_BUDGET_MIN: "110"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          disable-animations: false
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: |
+            adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+            python3 tools/screenshots/install_pack.py ondevice-pack/build/outputs/apk/debug/ondevice-pack-debug.apk
+            python3 tools/e2e/run.py
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench-${{ matrix.shard }}
+          path: e2e-shots/
+          retention-days: 14

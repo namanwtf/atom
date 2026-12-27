@@ -196,7 +196,7 @@ internal object EngramMemoryLink : MemoryLink {
     override fun linked(): Boolean = app?.let { EngramClient.find(it) != null } ?: false
 
     override fun open(context: Context): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(EngramMemory.PACKAGE) ?: return false
+        val intent = context.packageManager.getLaunchIntentForPackage(EngramMemory.pkg(context)) ?: return false
         return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 

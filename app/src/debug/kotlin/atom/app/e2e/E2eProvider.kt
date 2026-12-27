@@ -71,13 +71,16 @@ class E2eProvider : ContentProvider() {
                 val name = options.optString("name").ifBlank { PROVIDER_NAME }
                 // Merged into every request body (e.g. llama-server's {"return_progress":true}).
                 val extraBody = options.optJSONObject("extra_body")?.toString().orEmpty()
+                // A real model service for the real-app benchmark (bench.yml): its key, and whether it reads images.
+                val apiKey = options.optString("api_key").ifBlank { null }
+                val vision = options.optBoolean("vision", false)
                 val models = listOf(
                     ModelConfig(
                         id = model,
                         displayName = model,
                         contextWindow = window,
                         reasoningMode = ReasoningMode.Off,
-                        detected = DetectedCapabilities(contextWindow = window, vision = false),
+                        detected = DetectedCapabilities(contextWindow = window, vision = vision),
                     ),
                 )
                 val existing = graph.providers.get(PROVIDER_ID)
@@ -106,13 +109,13 @@ class E2eProvider : ContentProvider() {
                     }
                     PROVIDER_ID
                 }
-                graph.vault.setApiKey(id, null)
+                graph.vault.setApiKey(id, apiKey)
                 graph.settings.setSelection(EngineSelection.Cloud(id, model))
                 graph.settings.setOnboarded()
                 graph.settings.setReasoningByDefault(false)
                 // Titles are a second model call per chat; on a CPU-only test server they only slow the run down.
                 if (options.has("titles")) graph.settings.setAutoTitles(options.optBoolean("titles"))
-                "configured provider=$id model=$model window=$window base=$baseUrl"
+                "configured provider=$id model=$model window=$window base=$baseUrl key=${apiKey != null} vision=$vision"
             }
             // No AI chosen, as on a new install; "configure" chooses the test model again.
             "selection_clear" -> runBlocking(Dispatchers.IO) {

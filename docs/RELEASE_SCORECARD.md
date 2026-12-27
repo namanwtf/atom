@@ -1,3 +1,39 @@
+# ATOM 4.0.50 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.50 brings
+
+- **A benchmark of everyday tasks in real apps.** A new test run (bench.yml) gives ATOM 35 everyday jobs in 8 real
+  open-source apps: alarms and timers, calendar events, contacts, texts and calls, notes, gallery, files, phone
+  settings, and a few that cross apps. Each result is checked in the app's own data, not in ATOM's answer. It runs by
+  hand or every Wednesday, with a full-size AI model whose key is kept as a GitHub secret and hidden from the logs.
+- **ATOM and Engram tested together.** The phone tests can build Engram's test version on the same machine
+  (option engram=debug) and run the Engram tests against it. A test version of ATOM trusts Engram's test version
+  only when both carry the same test signing key; the published ATOM is unchanged and still trusts only Engram's
+  published signing key.
+- First joint run (eg and en with Engram's test version, 27 Dec 07:28 to 07:46 UTC): both passed (eg 9 s, en 147 s).
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 4a648ee, 27 Dec 08:53 to 09:01 UTC | passed |
+| Full phone tests, group 1 | 4a648ee, 27 Dec 08:53 to 10:08 UTC | 23 run: 22 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, group 2 | 4a648ee, 27 Dec 08:53 to 09:57 UTC | 23 run: 21 passed; zq and zu failed |
+| Full phone tests, group 3 | 4a648ee, 27 Dec 08:53 to 09:42 UTC | 23 passed |
+| zq and zu again | 4a648ee, 27 Dec 10:08 to 10:22 UTC | both passed (zq 116 s, zu 75 s) |
+
+In all: 69 tests, 68 passed, 1 skipped (a), nothing left failing.
+
+- **zq** (call a number): the small test model picked "send message" instead of the call, on a slow machine
+  (3.5 tok/s writing). **zu** (Today across apps): the day story came back empty and Today did not show in time. Both passed on their
+  own run straight after, on the same code, and both passed in 4.0.49. The change in this release touches only the
+  Engram link in test versions and the test tools.
+
+Result: ready
+
 # ATOM 4.0.49 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

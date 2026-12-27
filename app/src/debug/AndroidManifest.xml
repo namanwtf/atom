@@ -9,6 +9,10 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The screenshot pass sets a busy wallpaper to photograph the "Hey ATOM" glass over it (E2eProvider "wallpaper"). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Engram's own debug build, for the joint CI test that builds both apps on one machine (LinkCallers.pins). -->
+    <queries>
+        <package android:name="io.github.namanwtf.engram.debug" />
+    </queries>
     <application>
         <receiver
             android:name="atom.app.ondevice.DebugPackReceiver"

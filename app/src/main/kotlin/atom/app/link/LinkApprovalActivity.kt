@@ -21,7 +21,7 @@ class LinkApprovalActivity : Activity() {
     }
 
     private fun ask(p: LinkCallers.Pending) {
-        val known = LinkCallers.PINNED[p.pkg]?.contains(p.cert) == true
+        val known = LinkCallers.pins(this)[p.pkg]?.contains(p.cert) == true
         val message = getString(R.string.link_ai_ask_body, p.label) +
             (if (known) "" else "\n\n" + getString(R.string.link_ai_ask_unknown, p.pkg))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
