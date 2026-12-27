@@ -13,6 +13,7 @@ import atom.core.tool.optBoolean
 import atom.core.tool.optInt
 import atom.core.tool.optString
 import atom.core.tool.schema
+import atom.context.notifications.AtomNotificationListener
 import atom.device.control.DeviceEnv
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -93,11 +94,46 @@ internal class ClockTools(context: Context) {
         val label = args.optString("label")
         val i = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         label?.let { i.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+        val asked = System.currentTimeMillis()
         if (!start(i)) return@CtxTool ToolResult.error("No clock app on this phone accepts timers.")
+        // A clock app shows a running timer as an ongoing notification. When one can be watched and none shows up,
+        // the silent start did not take (some clock apps ignore it): open the clock's own timer screen instead and
+        // say so, rather than claiming a timer that is not running.
+        when (timerShowing(asked)) {
+            false -> {
+                val ui = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s).putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                label?.let { ui.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+                if (start(ui) && timerShowing(asked) == true) return@CtxTool remembered(s, label)
+                return@CtxTool ToolResult.ok(
+                    "Asked the clock app for a ${When.duration(s * 1000L)} timer, but no running timer showed up (unconfirmed). " +
+                        "The clock app's timer screen is open: read the screen, and if the timer is not counting down, set " +
+                        "${When.duration(s * 1000L)} there and tap Start.",
+                )
+            }
+            else -> Unit
+        }
+        remembered(s, label)
+    }
+
+    /**
+     * Whether a clock app now shows a running timer: an ongoing notification posted since [since], from any app but
+     * ATOM. Null when ATOM cannot see notifications, so nothing can be said either way.
+     */
+    private suspend fun timerShowing(since: Long): Boolean? {
+        val listener = AtomNotificationListener.instance ?: return null
+        repeat(8) {
+            delay(500)
+            val seen = runCatching { listener.activeNotifications.orEmpty().toList() }.getOrNull() ?: return null
+            if (seen.any { it.packageName != app.packageName && it.isOngoing && it.postTime >= since - 1_000L }) return true
+        }
+        return false
+    }
+
+    private fun remembered(s: Int, label: String?): ToolResult {
         val end = System.currentTimeMillis() + s * 1000L
         val active = timers().filter { it.first > System.currentTimeMillis() } + (end to (label ?: ""))
         prefs.edit().putString("timers", active.joinToString("\n") { "${it.first}|${it.second.replace("\n", " ")}" }).apply()
-        ToolResult.ok("Timer for ${When.duration(s * 1000L)}${label?.let { " \"$it\"" }.orEmpty()} started in the clock app; it ends at ${When.at(end)}.")
+        return ToolResult.ok("Timer for ${When.duration(s * 1000L)}${label?.let { " \"$it\"" }.orEmpty()} started in the clock app; it ends at ${When.at(end)}.")
     }
 
     private fun timers(): List<Pair<Long, String>> = prefs.getString("timers", null).orEmpty().lines().mapNotNull { line ->

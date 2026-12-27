@@ -23,12 +23,13 @@ internal object EngramTools {
     const val GET = "engram_get"
     const val SAVE = "engram_save"
     const val REMEMBER = "engram_remember"
+    const val UPCOMING = "engram_upcoming"
 
     private const val DAY_MS = 86_400_000L
 
     fun create(context: Context): List<Tool> {
         val app = context.applicationContext
-        return listOf(search(app), get(app), save(app), remember(app))
+        return listOf(search(app), get(app), upcoming(app), save(app), remember(app))
     }
 
     private fun tool(spec: ToolSpec, risk: Risk, body: suspend (JsonObject, ToolContext) -> ToolResult): Tool = object : Tool {
@@ -81,6 +82,40 @@ internal object EngramTools {
                 else ToolResult(EngramMemory.describe(item), sensitive = true)
             }
             is EngramMemory.Reply.Failed -> ToolResult(EngramMemory.explain(r), isError = true)
+        }
+    }
+
+    private fun upcoming(app: Context) = tool(
+        ToolSpec(
+            name = UPCOMING,
+            description = "What is coming up for the user, from Engram, their memory: events, and as Engram adds them " +
+                "to-dos, deadlines, trips, bookings and birthdays, soonest first. Use it for questions like 'what do I " +
+                "have this week' or before planning around the user's time.",
+            parameters = schema {
+                integer("days", "How many days ahead from now (default ${EngramMemory.UPCOMING_DEFAULT_DAYS}, " +
+                    "max ${EngramMemory.UPCOMING_MAX_DAYS}).")
+                string("kinds", "Only these kinds, comma separated (event, todo, deadline, trip, booking, birthday).")
+                string("cursor", "The cursor a previous page gave, to read the next page.")
+            },
+        ),
+        Risk.Read,
+    ) { args, _ ->
+        val days = (args.optInt("days") ?: EngramMemory.UPCOMING_DEFAULT_DAYS).coerceIn(1, EngramMemory.UPCOMING_MAX_DAYS)
+        val kinds = args.optString("kinds").orEmpty().split(',').map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && it.length <= 40 }.distinct().take(10)
+        val cursor = args.optString("cursor")?.takeIf { it.isNotBlank() }
+        val from = System.currentTimeMillis()
+        val to = from + days * DAY_MS
+        when (val r = EngramClient.ask(app) {
+            EngramMemory.upcoming(it, from, to, kinds, EngramMemory.UPCOMING_DEFAULT_LIMIT, cursor)
+        }) {
+            is EngramMemory.Reply.Ok -> ToolResult(EngramMemory.describe(EngramMemory.signals(r.result), days), sensitive = true)
+            is EngramMemory.Reply.Failed ->
+                if (EngramMemory.notOffered(r)) {
+                    ToolResult("This Engram cannot list what is coming up yet; use $SEARCH with kinds=event instead.", isError = true)
+                } else {
+                    ToolResult(EngramMemory.explain(r), isError = true)
+                }
         }
     }
 

@@ -24,7 +24,8 @@ object EngramFeature : AtomFeature {
             "posts, documents, messages, people) and what earlier tasks did, on this phone and their other devices. ATOM " +
             "is the agent that acts on it. When a request needs something the user saved, saw or did before, call " +
             "${EngramTools.SEARCH} with a few key words, then ${EngramTools.GET} for one item; ask only for what the " +
-            "request needs. To keep a note or text the user asks to save for later, use ${EngramTools.SAVE}; for a short " +
+            "request needs. For what is coming up (this week's events, plans, what the user has on), call " +
+            "${EngramTools.UPCOMING}. To keep a note or text the user asks to save for later, use ${EngramTools.SAVE}; for a short " +
             "fact about the user, use ${EngramTools.REMEMBER}."
         val profile = EngramContext.profileHint(EngramContext.profile(context)) ?: return base
         return base + "\n\n" + profile

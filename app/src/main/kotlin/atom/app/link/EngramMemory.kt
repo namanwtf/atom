@@ -116,6 +116,85 @@ internal object EngramMemory {
             dueAt?.let { put("dueAt", it) }
         })
 
+    /** What is coming up in `[from, to)` (Engram's `memory.upcoming`, spec 3.6): one page of signals, soonest first. */
+    fun upcoming(id: Int, from: Long, to: Long, kinds: List<String>, limit: Int, cursor: String?): String =
+        call(id, "memory.upcoming", buildJsonObject {
+            put("from", from)
+            put("to", to.coerceAtMost(from + UPCOMING_MAX_DAYS * 86_400_000L))
+            if (kinds.isNotEmpty()) put("kinds", buildJsonArray { kinds.forEach { add(JsonPrimitive(it)) } })
+            put("limit", limit.coerceIn(1, UPCOMING_MAX_LIMIT))
+            cursor?.let { put("cursor", it) }
+        })
+
+    /** One thing coming up, as Engram's Signal (spec 2.4) carries it; only what ATOM shows the model. */
+    data class Signal(
+        val id: String,
+        val kind: String,
+        val title: String,
+        val at: Long,
+        val endAt: Long?,
+        val allDay: Boolean,
+        val people: List<String>,
+        val place: String?,
+        val noteId: String?,
+        val source: String?,
+    )
+
+    data class Signals(val signals: List<Signal>, val nextCursor: String?)
+
+    fun signals(result: JsonObject): Signals = Signals(
+        signals = (result["signals"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::signal) },
+        nextCursor = result.str("nextCursor")?.takeIf { it.isNotEmpty() },
+    )
+
+    fun signal(o: JsonObject): Signal? {
+        val id = o.str("id")?.takeIf { it.isNotBlank() } ?: return null
+        val at = (o["at"] as? JsonPrimitive)?.longOrNull ?: return null
+        return Signal(
+            id = id.take(40),
+            kind = o.str("kind")?.take(40)?.ifBlank { null } ?: "reminder",
+            title = o.str("title")?.replace(Regex("\\s+"), " ")?.trim()?.take(120).orEmpty(),
+            at = at,
+            endAt = (o["endAt"] as? JsonPrimitive)?.longOrNull,
+            allDay = (o["allDay"] as? JsonPrimitive)?.content == "true",
+            // Names only: a phone or email in a signal stays with Engram, so the model never gets a number to use from it.
+            people = (o["people"] as? JsonArray).orEmpty().mapNotNull { p ->
+                ((p as? JsonObject)?.str("name") ?: (p as? JsonPrimitive)?.takeIf { it.isString }?.content)
+                    ?.trim()?.takeIf { it.isNotEmpty() }?.take(60)
+            }.take(10),
+            place = o.str("place")?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+            noteId = o.str("noteId")?.takeIf { it.isNotBlank() },
+            source = o.str("source")?.take(20),
+        )
+    }
+
+    /** What is coming up as the model sees it: one line per signal, framed as data like every Engram read. */
+    fun describe(s: Signals, days: Int, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (s.signals.isEmpty()) return "Engram has nothing coming up in the next $days day(s) that ATOM may read."
+        val body = s.signals.joinToString("\n") { g ->
+            buildString {
+                append("[").append(g.id).append(" | ").append(g.kind)
+                g.source?.let { append(" | from ").append(it) }
+                append("] ")
+                append(if (g.allDay) DAY.format(Instant.ofEpochMilli(g.at).atZone(zone)) + " (all day)" else time(g.at, zone))
+                if (!g.allDay) g.endAt?.takeIf { it > g.at }?.let { append(" to ").append(time(it, zone)) }
+                if (g.title.isNotEmpty()) append(" ").append(g.title)
+                if (g.people.isNotEmpty()) append(" · people: ").append(g.people.joinToString())
+                g.place?.let { append(" · place: ").append(it) }
+                g.noteId?.let { append(" · note ").append(it) }
+            }
+        }
+        return OutsideText.frame(SOURCE, body, NOTE) + "\n" + buildString {
+            append("${s.signals.size} coming up, soonest first. engram_get with a note id reads that note whole.")
+            s.nextCursor?.let { append(" More: call engram_upcoming again with cursor=\"").append(it).append("\" and the same days.") }
+        }
+    }
+
+    const val UPCOMING_MAX_DAYS = 31
+    const val UPCOMING_DEFAULT_DAYS = 7
+    const val UPCOMING_DEFAULT_LIMIT = 20
+    const val UPCOMING_MAX_LIMIT = 50
+
     /** The few lines of the person's profile Engram allows ATOM (step 6 of Engram's plan). */
     fun profile(id: Int): String = call(id, "memory.profile", buildJsonObject {})
 
@@ -345,6 +424,7 @@ internal object EngramMemory {
     }
 
     private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+    private val DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     fun time(ms: Long, zone: ZoneId): String = TIME.format(Instant.ofEpochMilli(ms).atZone(zone))
 
