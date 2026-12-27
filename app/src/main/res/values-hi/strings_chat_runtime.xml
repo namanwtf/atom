@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_stop_reading">पढ़ना रोकें</string>
+    <string name="chat_candidate_previous">पिछला जवाब</string>
+    <string name="chat_candidate_next">अगला जवाब</string>
+    <string name="chat_edit_in_place_title">मैसेज बदलें</string>
+    <string name="chat_edit_in_place_text">मैसेज उसी जगह बदल जाएगा। बाद की बातचीत जैसी है वैसी रहेगी।</string>
+    <string name="action_save_edit">सेव करें</string>
+    <plurals name="chat_subagents_chip">
+        <item quantity="one">%d सब-एजेंट</item>
+        <item quantity="other">%d सब-एजेंट</item>
+    </plurals>
+    <string name="chat_subagents_title">सब-एजेंट</string>
+    <string name="chat_subagents_empty">इस काम में कोई सब-एजेंट नहीं चला।</string>
+    <string name="subagent_status_running">चल रहा है</string>
+    <string name="subagent_status_done">पूरा हुआ</string>
+    <string name="subagent_status_partial">कुछ हिस्सा पूरा</string>
+    <string name="subagent_status_failed">नहीं हो सका</string>
+    <string name="subagent_status_cancelled">रद्द हुआ</string>
+    <string name="subagent_steps">%1$d स्टेप · %2$s अंदर · %3$s बाहर</string>
+    <string name="subagent_prompt">काम</string>
+    <string name="subagent_result">नतीजा</string>
+</resources>

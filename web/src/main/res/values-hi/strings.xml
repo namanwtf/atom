@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_entry_search">वेब सर्च और पढ़ना</string>
+    <string name="web_entry_search_sub">सर्च और पेज पढ़ने वाली सर्विस</string>
+    <string name="web_entry_images">AI इमेज बनाना</string>
+    <string name="web_entry_images_sub">इमेज मॉडल, कुंजियाँ और डिफ़ॉल्ट</string>
+    <string name="web_entry_gallery">बनाई गई इमेज</string>
+    <string name="web_entry_gallery_sub">अपनी इमेज देखें, सेव करें और शेयर करें</string>
+    <string name="web_entry_browser">ब्राउज़र</string>
+    <string name="web_entry_browser_sub">एजेंट के साइन-इन के साथ ब्राउज़ करें</string>
+    <string name="web_entry_sites">साइट</string>
+    <string name="web_entry_sites_sub">ATOM की आपके लिए बनाई वेबसाइटें, लाइव प्रीव्यू के साथ</string>
+</resources>

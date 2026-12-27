@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_title">समस्या बताएं</string>
+    <string name="report_intro">ATOM समस्या के बारे में जो जानता है, उसे एक टेक्स्ट फ़ाइल में डालता है: वर्ज़न, पिछले काम के स्टेप और गलतियां, हाल के क्रैश और उसका अपना लॉग। की, टोकन और निजी डेटा शामिल नहीं होते। इसे एक बार देख लें, फिर जो आपकी मदद कर रहा है उसके साथ शेयर करें। अपने आप कुछ नहीं भेजा जाता।</string>
+    <string name="report_note_label">क्या हुआ? (ज़रूरी नहीं)</string>
+    <string name="report_section_include">शामिल करें</string>
+    <string name="report_include_screenshot">स्क्रीनशॉट</string>
+    <string name="report_include_screenshot_captured">वह स्क्रीन जहां से आपने बताया</string>
+    <string name="report_include_screenshot_picked">आपकी चुनी तस्वीर</string>
+    <string name="report_include_screenshot_none">कोई तस्वीर चुनें, जैसे आपका लिया हुआ स्क्रीनशॉट</string>
+    <string name="report_choose_image">दूसरी तस्वीर चुनें</string>
+    <string name="report_include_conversation">यह बातचीत</string>
+    <string name="report_include_conversation_sub">आपके मैसेज और ATOM के जवाब, keys और टोकन हटाकर</string>
+    <string name="report_include_conversation_none">शामिल करने को कोई बातचीत नहीं</string>
+    <string name="report_section_preview">झलक</string>
+    <string name="report_preparing">रिपोर्ट तैयार हो रही है…</string>
+    <string name="report_failed">रिपोर्ट तैयार नहीं हो सकी: %1$s</string>
+    <string name="report_share">रिपोर्ट शेयर करें</string>
+    <string name="report_share_title">समस्या की रिपोर्ट शेयर करें</string>
+    <string name="report_share_subject">ATOM %1$s समस्या रिपोर्ट</string>
+    <string name="report_share_failed">कोई भी ऐप रिपोर्ट नहीं ले सकता।</string>
+    <string name="report_screenshot_cd">जोड़ने के लिए स्क्रीनशॉट</string>
+    <string name="chat_report_problem">समस्या बताएं</string>
+</resources>
