@@ -28,7 +28,7 @@ plus a small AI model running on the same machine), never on a personal computer
 In all: 69 tests, 68 passed, 1 skipped (a), nothing left failing.
 
 - **zq** (call a number): the small test model picked "send message" instead of the call, on a slow machine
-  (3.5 tok/s writing). **zu** (Today across apps): the model wrote an empty day story in time. Both passed on their
+  (3.5 tok/s writing). **zu** (Today across apps): the day story came back empty and Today did not show in time. Both passed on their
   own run straight after, on the same code, and both passed in 4.0.49. The change in this release touches only the
   Engram link in test versions and the test tools.
 
