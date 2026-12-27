@@ -1,6 +1,6 @@
 # Real-app benchmark: everyday tasks in real apps on an emulator, run by ATOM with a real model service (the kind a
 # user picks), not the runner's small test model. It measures how often ATOM finishes a task and checks each result
-# on the phone itself. The model key comes from a repository secret (GEMINI_API_KEY or OPENAI_API_KEY); this workflow
+# on the phone itself. The model key comes from a repository secret (DEEPSEEK_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY); this workflow
 # runs only when started by hand or on its schedule, never for pull requests, so no outside change can read the key.
 # The release tests (e2e.yml) stay key-free.
 name: Bench
@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       provider:
-        description: "gemini or openai (the matching secret must be set)"
+        description: "deepseek, gemini or openai. Empty: the first of these whose secret is set."
         required: false
-        default: "gemini"
+        default: ""
       model:
-        description: "Model name at that provider. Empty: gemini-flash-latest or gpt-5-mini."
+        description: "Model name at that provider. Empty: deepseek-chat, gemini-flash-latest or gpt-5-mini."
         required: false
         default: ""
       only:
@@ -46,25 +46,40 @@ jobs:
       # First, so a missing key or a refused model fails in seconds instead of after the build.
       - name: Check the model service
         env:
-          PROVIDER: ${{ inputs.provider || 'gemini' }}
+          PROVIDER: ${{ inputs.provider }}
           MODEL_IN: ${{ inputs.model }}
+          DEEPSEEK_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
+          if [ -z "$PROVIDER" ]; then
+            if [ -n "$DEEPSEEK_KEY" ]; then PROVIDER=deepseek
+            elif [ -n "$GEMINI_KEY" ]; then PROVIDER=gemini
+            elif [ -n "$OPENAI_KEY" ]; then PROVIDER=openai
+            else
+              echo "::error::No key: add DEEPSEEK_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY as a repository secret (Settings > Secrets and variables > Actions)."
+              exit 1
+            fi
+          fi
+          vision=1; context=1000000
           case "$PROVIDER" in
+            deepseek) url="https://api.deepseek.com/v1"; key="$DEEPSEEK_KEY"; model="${MODEL_IN:-deepseek-chat}"; vision=0; context=128000 ;;
             gemini) url="https://generativelanguage.googleapis.com/v1beta/openai"; key="$GEMINI_KEY"; model="${MODEL_IN:-gemini-flash-latest}" ;;
             openai) url="https://api.openai.com/v1"; key="$OPENAI_KEY"; model="${MODEL_IN:-gpt-5-mini}" ;;
-            *) echo "::error::provider must be gemini or openai"; exit 1 ;;
+            *) echo "::error::provider must be deepseek, gemini or openai"; exit 1 ;;
           esac
           if [ -z "$key" ]; then
             echo "::error::No key: add the repository secret for $PROVIDER (Settings > Secrets and variables > Actions)."
             exit 1
           fi
           echo "::add-mask::$key"
+          echo "Model service: $PROVIDER, $model (reads images: $vision)"
           {
             echo "E2E_MODEL_BASE_URL=$url"
             echo "E2E_MODEL=$model"
             echo "E2E_MODEL_KEY=$key"
+            echo "E2E_MODEL_VISION=$vision"
+            echo "E2E_MODEL_CONTEXT=$context"
           } >> "$GITHUB_ENV"
           # One tool-calling request, so a wrong model name or a refused key shows here.
           curl -fsS "$url/chat/completions" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d '{

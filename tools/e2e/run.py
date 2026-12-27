@@ -45,6 +45,8 @@ REAL_MODEL_URL = os.environ.get("E2E_MODEL_BASE_URL", "").strip()
 REAL_MODEL = os.environ.get("E2E_MODEL", "").strip()
 REAL_MODEL_KEY = os.environ.get("E2E_MODEL_KEY", "").strip()
 REAL_MODEL_CONTEXT = int(os.environ.get("E2E_MODEL_CONTEXT", "") or 1000000)
+# Whether the real service reads images (marked screenshots); DeepSeek's chat models read text only.
+REAL_MODEL_VISION = os.environ.get("E2E_MODEL_VISION", "1").strip() != "0"
 if REAL_MODEL_URL:
     APP_BASE_URL = REAL_MODEL_URL
 # Each poll makes the app serialize its runs; on an emulator that translates the app from ARM, keep it light.
@@ -5923,9 +5925,9 @@ def setup():
         "extra_body": {"return_progress": True},
     }
     if REAL_MODEL_URL:
-        # A real service: no llama-server options; it reads images, so marked screenshots reach it.
+        # A real service: no llama-server options; marked screenshots reach it when it reads images.
         options.pop("extra_body")
-        options["vision"] = True
+        options["vision"] = REAL_MODEL_VISION
         if REAL_MODEL_KEY:
             options["api_key"] = REAL_MODEL_KEY
     configured = call("configure", json.dumps(options, separators=(",", ":")))
