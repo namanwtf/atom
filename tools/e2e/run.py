@@ -342,6 +342,20 @@ class Watch:
         self.run = None
         self.seen_calls = 0
         self.mid_shot = False
+        # When the step now running first showed no result, and whether ATOM's threads were dumped for a stuck step.
+        self.step_since = None
+        self.stacks_dumped = False
+
+    def stuck_stacks(self, tool):
+        """Once per run: ATOM's Java stacks while a step hangs (debuggerd -j; needs adb root), the main thread and any
+        thread in ATOM's own code, so a 60 s step timeout shows where it was stuck."""
+        self.stacks_dumped = True
+        out = sh(f"debuggerd -j $(pidof {PKG}) 2>&1", timeout=60)
+        blocks = [b for b in re.split(r"\n\s*\n", out) if '"main"' in b or "atom." in b]
+        print(f"=====STUCK STACKS ({tool}, {len(blocks)} threads)=====")
+        print("\n\n".join(blocks)[:30000] or out[:3000])
+        print("=====END=====")
+        sys.stdout.flush()
 
     def poll(self):
         s = state()
@@ -355,6 +369,11 @@ class Watch:
         while self.seen_calls < len(calls):
             c = calls[self.seen_calls]
             if c.get("result") is None and run["active"]:
+                key = (self.seen_calls, c["name"])
+                if self.step_since is None or self.step_since[0] != key:
+                    self.step_since = (key, time.time())
+                elif not self.stacks_dumped and time.time() - self.step_since[1] > 40:
+                    self.stuck_stacks(c["name"])
                 break
             res = (c.get("result") or "(no result)").replace("\n", " ")[:200]
             log(f"  tool {c['name']} {c.get('args', '')[:160]} -> {'ERROR ' if c.get('isError') else ''}{res}")
