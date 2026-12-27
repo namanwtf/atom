@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Agent runtime and chat. -->
+    <string name="share_target_label">ATOM</string>
+    <string name="process_text_label">ATOM से पूछें</string>
+
+    <!-- Runs -->
+    <string name="run_interrupted">रुक गया। पूरे हुए कदम वापस लाए गए, कुछ भी दोबारा नहीं चलाया गया।</string>
+    <string name="run_stopped">रोका गया</string>
+    <!-- The task-level check after a run that acted on the phone: status, then one line of evidence. -->
+    <string name="run_verified">जांचा गया · %1$s</string>
+    <string name="run_not_verified">जांचा नहीं गया · %1$s</string>
+    <string name="run_check_failed">नहीं हुआ · %1$s</string>
+    <string name="run_failed">रनटाइम फ़ेल हुआ</string>
+    <string name="run_chat_unreadable">यह चैट अभी खुल नहीं पा रही, इसलिए इसमें कुछ नहीं जोड़ा गया। थोड़ी देर में फिर कोशिश करें।</string>
+    <string name="run_no_text">काम पूरा हुआ, पर कोई टेक्स्ट जवाब नहीं आया।</string>
+    <string name="run_save_failed">बातचीत सेव नहीं हो पाई। कृपया फिर कोशिश करें।</string>
+    <string name="run_regenerate_interrupted">दोबारा बनाना बीच में रुक गया। पुराना जवाब रखा गया है।</string>
+    <string name="run_compaction_stopped">कॉन्टेक्स्ट छोटा करना रोका गया। पूरा कॉन्टेक्स्ट रखा गया है।</string>
+    <string name="run_step_limit">कदमों की सीमा पर पहुंचकर, पूरा होने से पहले रुक गया।</string>
+    <string name="run_stuck">रुक गया, क्योंकि आखिरी कदम बिना नए नतीजे के दोहराए जा रहे थे।</string>
+    <string name="run_step_limit_banner">इस काम के कदमों की सीमा पूरी हो गई। जहां रुका था वहां से आगे बढ़ने के लिए जारी रखें।</string>
+    <string name="run_stuck_banner">काम रुक गया क्योंकि वह गोल-गोल घूम रहा था। यहां से फिर कोशिश करने के लिए जारी रखें।</string>
+    <string name="run_output_limit">जवाब पूरा होने से पहले मॉडल की जगह खत्म हो गई।</string>
+    <string name="run_output_limit_banner">जवाब पूरा होने से पहले मॉडल की जगह खत्म हो गई, ATOM के जल्दी खत्म करने को कहने के बाद भी। बाकी जवाब के लिए जारी रखें।</string>
+    <string name="run_continue">जारी रखें</string>
+    <!-- Sent as the user's message when they tap Continue after a run stopped at its step limit. -->
+    <string name="run_continue_prompt">जहां रुके थे वहीं से आगे बढ़ो।</string>
+    <string name="run_model_gone">%1$s अब उपलब्ध नहीं है, इसलिए यह बातचीत %2$s इस्तेमाल करती है।</string>
+    <string name="run_small_model_agent">ध्यान दें: यह फ़ोन पर चलने वाला बहुत छोटा मॉडल है। छोटे मॉडल अक्सर कई कदम वाले काम, जैसे ब्राउज़र चलाना या फ़ोन चलाना, नहीं कर पाते और याद से जवाब दे देते हैं। ऐसे कामों के लिए बड़ा मॉडल चुनें।</string>
+    <string name="run_tiny_model_task">ध्यान दें: फ़ोन पर चलने वाला यह मॉडल बहुत छोटा है। यह चैट कर सकता है और एक कदम वाले काम कर सकता है, जैसे अलार्म, टाइमर और क्विक सेटिंग्स, पर ऐसा काम नहीं। ब्राउज़िंग या ऐप चलाने के लिए बड़ा मॉडल चुनें, जैसे Gemma 4 E2B, सेटिंग्स &gt; LLM प्रोवाइडर &gt; फ़ोन पर चलने वाले मॉडल में।</string>
+    <string name="run_window_unknown">इस मॉडल की कॉन्टेक्स्ट विंडो पता नहीं है, इसलिए कॉन्टेक्स्ट अपने-आप छोटा नहीं होगा।</string>
+    <string name="run_compaction_failed">कॉन्टेक्स्ट छोटा नहीं हो सका: %1$s</string>
+    <string name="run_pause">रोकें</string>
+    <string name="run_resume">फिर शुरू</string>
+    <string name="run_paused">रुका हुआ</string>
+    <string name="run_paused_hint">रुका हुआ है। फ़ोन अब आपके हाथ में है।</string>
+    <string name="run_waiting_control">फ़ोन कंट्रोल का इंतज़ार</string>
+    <string name="run_waiting_unlock">स्क्रीन अनलॉक होने का इंतज़ार</string>
+    <string name="notif_open_to_review">देखने के लिए खोलें</string>
+    <string name="run_retrying">मॉडल रिक्वेस्ट %3$d सेकंड में फिर भेजी जाएगी (%2$d में से %1$d)</string>
+    <string name="run_retrying_short">मॉडल रिक्वेस्ट फिर भेज रहे हैं</string>
+    <string name="run_compacting">कॉन्टेक्स्ट छोटा हो रहा है…</string>
+    <string name="run_answering">जवाब दे रहा है</string>
+
+    <!-- Notifications -->
+    <string name="notif_running_tasks">ATOM चल रहा है</string>
+    <plurals name="notif_running_count">
+        <item quantity="one">%d काम चल रहा है। प्रगति देखने के लिए ATOM पर लौटें।</item>
+        <item quantity="other">%d काम चल रहे हैं। प्रगति देखने के लिए ATOM पर लौटें।</item>
+    </plurals>
+    <string name="notif_open">खोलें</string>
+
+    <!-- Composer -->
+    <string name="composer_hint">ATOM से कोई काम करवाएं</string>
+    <string name="composer_hint_running">ATOM काम कर रहा है…</string>
+    <string name="composer_queue">मैसेज कतार में डालें</string>
+    <string name="composer_attach">जोड़ें</string>
+    <string name="composer_editing">मैसेज बदल रहे हैं। भेजने पर यह और इसके बाद का सब बदल जाएगा।</string>
+    <string name="queue_title">कतार में</string>
+    <string name="queue_label">कतार में · %1$d</string>
+    <string name="queue_interrupting">रोक रहे हैं</string>
+    <plurals name="queue_images">
+        <item quantity="one">[%d इमेज]</item>
+        <item quantity="other">[%d इमेज]</item>
+    </plurals>
+    <plurals name="queue_files">
+        <item quantity="one">[%d फ़ाइल]</item>
+        <item quantity="other">[%d फ़ाइलें]</item>
+    </plurals>
+    <string name="queue_send_now">अभी भेजें</string>
+    <string name="queue_next_step">अगले कदम पर</string>
+    <string name="queue_after_task">इस काम के बाद</string>
+    <string name="queue_attachments_only">अटैचमेंट</string>
+    <string name="attach_image">इमेज</string>
+    <string name="attach_camera">फ़ोटो लें</string>
+    <string name="attach_camera_name">कैमरा फ़ोटो</string>
+    <string name="attach_no_camera">इस फ़ोन में फ़ोटो लेने वाला कोई कैमरा ऐप नहीं है।</string>
+    <string name="attach_file">फ़ाइल</string>
+    <string name="attach_folder">फ़ोल्डर</string>
+    <string name="attach_path">पाथ डालें</string>
+    <string name="attach_path_title">फ़ाइल का पाथ डालें</string>
+    <string name="attach_path_text">फ़ोन के किसी भी पूरे पाथ पर फ़ाइल और फ़ोल्डर जोड़ सकते हैं</string>
+    <string name="attach_path_add">जोड़ें</string>
+    <string name="attach_path_added">चुना हुआ पाथ जोड़ दिया गया</string>
+    <string name="attach_switched">बातचीत बदल गई, चुना हुआ पाथ नहीं जुड़ा</string>
+    <string name="attach_partial">%1$s चीज़ें जोड़ी गईं, %2$s चीज़ें नहीं जुड़ सकीं</string>
+    <string name="image_reattached">इनपुट में जोड़ दिया। बताएं कि क्या बदलाव चाहिए।</string>
+    <string name="attach_image_limit">एक मैसेज में ज़्यादा से ज़्यादा %1$s इमेज।</string>
+    <string name="attach_too_large">यह इमेज बहुत बड़ी है (ज़्यादा से ज़्यादा 20 MB)।</string>
+    <string name="attach_unreadable">यह चीज़ पढ़ी नहीं जा सकी।</string>
+    <string name="attach_folder_unsupported">सिर्फ़ इस फ़ोन की स्टोरेज वाले फ़ोल्डर ही जोड़े जा सकते हैं।</string>
+    <string name="attach_some_failed">शेयर की गई %1$s चीज़ें पढ़ी नहीं जा सकीं।</string>
+
+    <!-- Reasoning -->
+    <string name="reasoning_think">सोचें</string>
+    <string name="reasoning_deep">Deep Think</string>
+    <string name="reasoning_deep_with">Deep Think · %1$s</string>
+    <string name="reasoning_fixed_default">डिफ़ॉल्ट</string>
+    <string name="reasoning_effort">सोचने का स्तर</string>
+    <string name="effort_off">बंद</string>
+    <string name="effort_default">डिफ़ॉल्ट</string>
+    <string name="effort_low">कम</string>
+    <string name="effort_medium">मध्यम</string>
+    <string name="effort_high">ज़्यादा</string>
+    <string name="effort_xhigh">बहुत ज़्यादा</string>
+    <string name="effort_max">सबसे ज़्यादा</string>
+    <string name="reasoning_live">सोच रहा है…</string>
+    <plurals name="reasoning_done">
+        <item quantity="one">सोचना पूरा · %d सेकंड</item>
+        <item quantity="other">सोचना पूरा · %d सेकंड</item>
+    </plurals>
+    <string name="reasoning_done_plain">सोचना पूरा</string>
+
+    <!-- Transcript -->
+    <string name="chat_empty_title">मैं आपकी क्या मदद करूं?</string>
+    <string name="chat_suggest_screen">मेरी स्क्रीन पर क्या है?</string>
+    <string name="chat_suggest_screen_prompt">स्क्रीनशॉट लो और आसान शब्दों में बताओ कि मेरी स्क्रीन पर क्या है</string>
+    <string name="chat_suggest_web">आज की बड़ी खबरें</string>
+    <string name="chat_suggest_web_prompt">ATOM के अपने एजेंट ब्राउज़र में (बाहर का कोई ब्राउज़र ऐप नहीं), आज की बड़ी टेक्नोलॉजी खबरें खोजो और उनका सार बताओ</string>
+    <string name="chat_suggest_memory">क्या मेरा फ़ोन धीमा है?</string>
+    <string name="chat_suggest_memory_prompt">क्या मेरा फ़ोन अभी धीमा चल रहा है? /proc/meminfo और /proc/pressure/ (PSI) पढ़ो, फिर आसान शब्दों में बताओ कि मेमोरी कितनी व्यस्त है और क्या करने से फ़ायदा होगा</string>
+    <string name="chat_configure_model">पहले चुनें कि ATOM कैसे सोचे: इसी फ़ोन पर मुफ़्त, या ऑनलाइन AI से।</string>
+    <plurals name="timeline_thought">
+        <item quantity="one">एक बार सोचा</item>
+        <item quantity="other">%d बार सोचा</item>
+    </plurals>
+    <plurals name="timeline_calls">
+        <item quantity="one">%d टूल कॉल</item>
+        <item quantity="other">%d टूल कॉल</item>
+    </plurals>
+    <string name="timeline_failed">%1$d फ़ेल</string>
+    <string name="timeline_working">काम चल रहा है</string>
+    <string name="step_command">कमांड</string>
+    <string name="step_copy_command">कमांड कॉपी करें</string>
+    <string name="step_unknown">नतीजा पता नहीं</string>
+    <string name="chat_back_to_bottom">नीचे जाएं</string>
+    <string name="chat_load_older">पुराने मैसेज दिखाएं</string>
+    <string name="chat_steered">चल रहे काम को भेजा गया</string>
+    <string name="chat_compacted">कॉन्टेक्स्ट छोटा किया गया · सार देखने के लिए टैप करें</string>
+    <string name="chat_message_actions">मैसेज के विकल्प</string>
+    <string name="chat_copy">कॉपी</string>
+    <string name="chat_copied">कॉपी हो गया</string>
+    <string name="chat_edit">बदलें</string>
+    <string name="chat_regenerate">दोबारा बनाएं</string>
+    <string name="chat_regenerate_title">यह जवाब दोबारा बनाएं?</string>
+    <plurals name="chat_regenerate_text">
+        <item quantity="one">बाद का %d टर्न डिलीट हो जाएगा।</item>
+        <item quantity="other">बाद के %d टर्न डिलीट हो जाएंगे।</item>
+    </plurals>
+    <string name="chat_branch">नई बातचीत में अलग करें</string>
+    <string name="chat_branch_suffix">शाखा</string>
+    <string name="chat_read_aloud">पढ़कर सुनाएं</string>
+    <string name="chat_delete_turn">डिलीट</string>
+    <string name="chat_delete_message_title">मैसेज डिलीट करें?</string>
+    <string name="chat_delete_message_text">यह मैसेज डिलीट हो जाएगा।</string>
+    <plurals name="chat_delete_message_later">
+        <item quantity="one">यह मैसेज और बाद का %d टर्न डिलीट हो जाएगा।</item>
+        <item quantity="other">यह मैसेज और बाद के %d टर्न डिलीट हो जाएंगे।</item>
+    </plurals>
+
+    <!-- Markdown -->
+    <string name="md_code">कोड</string>
+    <string name="md_copy">कॉपी</string>
+    <string name="md_copied">कॉपी हो गया</string>
+    <string name="md_note">नोट</string>
+    <string name="md_tip">टिप</string>
+    <string name="md_important">ज़रूरी</string>
+    <string name="md_warning">चेतावनी</string>
+    <string name="md_caution">सावधान</string>
+
+    <!-- Drawer -->
+    <string name="drawer_pinned">पिन किए गए</string>
+    <string name="drawer_today">आज</string>
+    <string name="drawer_yesterday">कल</string>
+    <string name="drawer_search">बातचीत खोजें</string>
+    <string name="drawer_no_matches">कोई मिलती बातचीत नहीं</string>
+    <string name="drawer_reasoning">ATOM सोच रहा है</string>
+    <string name="drawer_using_tool">%1$s इस्तेमाल कर रहा है</string>
+    <string name="drawer_pin">पिन करें</string>
+    <string name="drawer_unpin">पिन हटाएं</string>
+    <string name="drawer_rename">नाम बदलें</string>
+    <string name="drawer_rename_hint">बातचीत का नाम</string>
+    <string name="drawer_export">Markdown में एक्सपोर्ट करें</string>
+    <string name="drawer_stop_and_delete">काम रोकें और डिलीट करें</string>
+    <string name="drawer_stop_and_delete_text">यहां एक काम चल रहा है। पहले उसे रोककर उसके नतीजे सेव किए जाएंगे; अगर सेव नहीं हुआ, तो बातचीत रखी जाएगी।</string>
+    <string name="drawer_characters">कैरेक्टर</string>
+    <string name="drawer_permissions">ATOM से ज़्यादा काम करवाएं</string>
+    <string name="drawer_permissions_attention">अनुमतियां देखनी हैं</string>
+    <string name="delete_save_failed">काम के नतीजे सेव नहीं हो सके, इसलिए बातचीत रखी गई।</string>
+    <string name="export_done">बातचीत एक्सपोर्ट हो गई</string>
+    <string name="export_failed">बातचीत एक्सपोर्ट नहीं हो सकी</string>
+
+    <!-- Top bar and stats -->
+    <string name="menu_open_terminal">टर्मिनल खोलें</string>
+    <string name="menu_open_browser">ब्राउज़र खोलें</string>
+    <string name="menu_compact">कॉन्टेक्स्ट छोटा करें</string>
+    <string name="menu_stats">सेशन के आंकड़े</string>
+    <string name="context_ring_cd">कॉन्टेक्स्ट %1$d%% भरा</string>
+    <string name="compact_done">कॉन्टेक्स्ट छोटा हुआ: %1$d मैसेज का सार बनाया।</string>
+    <string name="compact_nothing">अभी छोटा करने को कुछ नहीं है।</string>
+    <string name="compact_busy">काम खत्म होने दें, फिर छोटा करें।</string>
+    <string name="compact_failed">छोटा नहीं हो सका: %1$s</string>
+    <string name="stats_title">सेशन के आंकड़े</string>
+    <string name="stats_context">कॉन्टेक्स्ट</string>
+    <string name="stats_context_value">%2$s में से %1$s (%3$d%%)</string>
+    <string name="stats_autocompact_on" formatted="false">विंडो के करीब 85% पर अपने-आप छोटा होता है।</string>
+    <string name="stats_autocompact_unknown">विंडो पता नहीं: कॉन्टेक्स्ट अपने-आप छोटा नहीं होगा।</string>
+    <string name="stats_turns">टर्न</string>
+    <string name="stats_steps">कदम</string>
+    <string name="stats_model_time">मॉडल का समय</string>
+    <string name="stats_tool_time">टूल का समय</string>
+    <string name="stats_tool_value">%1$s · %2$d कॉल · %3$d फ़ेल</string>
+    <string name="stats_ttft">पहले टोकन तक औसत समय</string>
+    <string name="stats_speed">आउटपुट स्पीड</string>
+    <string name="stats_tokens">टोकन</string>
+    <string name="stats_cost">अनुमानित खर्च</string>
+    <string name="stats_cost_value">लिस्ट कीमत पर %1$s</string>
+    <string name="stats_cost_partial">लिस्ट कीमत पर %1$s; %2$d रिक्वेस्ट नहीं गिनी गईं (कीमत पता नहीं, या खर्च मीटर से पहले की)</string>
+    <string name="stats_cache">प्रॉम्प्ट कैश</string>
+    <string name="stats_cache_value">%1$s पढ़ा · %2$s लिखा · %3$d%% हिट</string>
+    <string name="stats_cache_none">जानकारी नहीं मिली</string>
+    <string name="stats_cache_misses">कैश मिस</string>
+    <string name="stats_cache_misses_value">%2$d में से %1$d रिक्वेस्ट</string>
+    <string name="stats_subagents">सबएजेंट</string>
+    <string name="stats_subagents_value">%1$d रन · %2$d टूल कॉल · %3$s</string>
+    <string name="stats_compactions">छोटा करना</string>
+    <string name="stats_compactions_value">%1$d · %2$s टोकन खर्च</string>
+    <string name="stats_payback">छोटा करने का फ़ायदा</string>
+    <string name="stats_payback_value">करीब %1$s रिक्वेस्ट के बाद</string>
+</resources>

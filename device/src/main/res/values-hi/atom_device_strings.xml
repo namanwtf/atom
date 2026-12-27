@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_device_accessibility_label">ATOM एजेंट</string>
+    <string name="atom_device_accessibility_summary">आपके दिए काम के दौरान ATOM को स्क्रीन देखने और चलाने देता है।</string>
+    <string name="atom_device_accessibility_description">ATOM स्क्रीन पर जो है उसे पढ़ता है और आपके लिए टैप, टाइप और स्क्रॉल करता है, सिर्फ़ तब जब वह आपका शुरू किया काम कर रहा हो। जब कोई काम नहीं चल रहा, तब उसे स्क्रीन की कोई जानकारी नहीं मिलती। पासवर्ड वाले खाने कभी नहीं पढ़े जाते। स्क्रीन की जानकारी सिर्फ़ उसी AI मॉडल को जाती है जिसे आपने ATOM में चुना है, इसी फ़ोन पर या क्लाउड में।</string>
+
+    <string name="atom_device_permissions">अनुमतियाँ</string>
+    <string name="atom_device_permissions_sub">ATOM के पास कौन-सी पहुँच है, और किस पर ध्यान देना है</string>
+    <string name="atom_device_tool_list">टूल लिस्ट</string>
+    <string name="atom_device_tool_list_sub">मुख्य स्विच और हर टूल को क्या चाहिए</string>
+    <string name="atom_device_changes">बदलावों का इतिहास</string>
+    <string name="atom_device_changes_sub">ATOM का किया हर बदलाव, एक टैप में वापस लेने के साथ</string>
+    <string name="atom_device_power">पावर टूल</string>
+    <string name="atom_device_app_rules">ऐप के नियम</string>
+    <string name="atom_device_app_rules_sub">वे ऐप जिन्हें ATOM कभी नहीं छूता, और जिनमें वह पहले पूछता है</string>
+    <string name="atom_device_power_sub">फ़ायरवॉल, चार्ज लिमिट, रिफ़्रेश रेट, बैटरी की खपत, GPS स्पूफ़िंग</string>
+</resources>

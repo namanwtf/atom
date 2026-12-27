@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_empty_headline">मैं कैसे मदद करूं?</string>
+    <string name="chat_cd_more">और विकल्प</string>
+    <string name="chat_recent">हाल के</string>
+</resources>

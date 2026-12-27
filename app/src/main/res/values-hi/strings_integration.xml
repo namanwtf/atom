@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_part_conversations">बातचीत</string>
+    <string name="backup_part_providers">मॉडल प्रोवाइडर और API key</string>
+    <string name="backup_part_settings">ऐप सेटिंग्स</string>
+    <string name="backup_part_memory">मेमोरी (MEMORY.md)</string>
+    <string name="backup_part_characters">कैरेक्टर</string>
+    <string name="backup_part_voice">बोलने की सेटिंग्स</string>
+    <string name="backup_invalid_section">फ़ाइल का यह हिस्सा खराब है।</string>
+    <string name="backup_unsupported_version">यह हिस्सा ATOM के नए वर्ज़न से बना है।</string>
+</resources>

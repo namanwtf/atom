@@ -1,3 +1,41 @@
+# ATOM 4.0.48 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.48 brings
+
+- **ATOM in Hindi.** ATOM's screens, from every part of the app, now come in Hindi (2,405 lines). Hindi can be picked
+  in Settings ▸ Language or on Android's own app language page (Android 13 and newer); on a phone set to Hindi, ATOM
+  follows the phone.
+- The Language list now offers only languages that ship: Follow system, English and हिन्दी.
+- Names stay as they are (ATOM, Engram, Gemini and the like), and so do words people use as they are, such as API key.
+- A checker went through every Hindi line: the same names as English, every %1$s-style blank kept, plurals and lists
+  complete, nothing that breaks the file. It found 0 problems in 2,405 lines.
+- A new phone test (hn) switches ATOM to Hindi, checks Settings and Advanced show Hindi, then switches back and checks
+  English returns.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | ad1d1ec, 26 Dec 21:24 to 21:31 UTC | passed |
+| hn, rs and zy first | ad1d1ec, 26 Dec 21:24 to 21:42 UTC | all 3 passed (hn in 29 s) |
+| Full phone tests, group 1 | ad1d1ec, 26 Dec 22:58 to 27 Dec 00:21 UTC | 22 run: 21 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, group 2 | ad1d1ec, 26 Dec 23:05 to 27 Dec 00:11 UTC | 22 passed |
+| Full phone tests, group 3 | ad1d1ec, 26 Dec 23:14 to 27 Dec 00:33 UTC | 24 run: 23 passed; st failed |
+| st, and the optional ra, rb, rc that group 3 had not reached | ad1d1ec, 27 Dec 00:34 to 01:04 UTC | st passed in 43 s; ra, rb, rc failed |
+
+In all: 71 tests, 67 passed, 1 skipped (a), 3 optional tests failed (ra, rb, rc), nothing required left failing.
+The release branch is 4.0.47 with these Hindi commits on top; the code is the same as ad1d1ec.
+
+- **st** (no AI chosen yet: the home chat offers On this phone and Online AI): once, the home chat showed only
+  "ATOM" when the test read it. It passed on its own run, and it passed in the 4.0.47 run. The phone was in English.
+- **ra, rb, rc** (a note, a checklist and a contact in real apps; optional, never block a release): the small test
+  model guessed element ids that were not on the screen, as recorded before. 4.0.48 changes only words on screens.
+
+Result: ready
+
 # ATOM 4.0.47 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
