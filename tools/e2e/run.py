@@ -389,7 +389,8 @@ class Watch:
                     return run
             if not self.mid_shot and time.time() - start > 150:
                 self.mid_shot = True
-                shot(f"{name}_mid")
+                # A picture only: a UI dump (uiautomator) would switch ATOM's accessibility service off mid-task.
+                capture.shot_only(f"{name}_mid")
             time.sleep(POLL_S)
         log(f"  timed out after {timeout}s")
         if self.run and self.run["active"] and until is None:
