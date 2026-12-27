@@ -4630,6 +4630,8 @@ def s_app_contact(res):
     digits = [re.sub(r"\D", "", line) for line in rows.splitlines()]
     res.check(any("9876543210" in d for d in digits), "the number 9876543210 is saved in the phone's contacts")
     res.check("ravi kumar" in rows.lower(), "the name Ravi Kumar is saved with it")
+    # Later tasks seed their own contacts; this one is not left behind for them.
+    delete_contacts("Ravi Kumar")
 
 
 # ---- benchmark tasks (b1..b32): everyday requests in real apps, each result read back from the phone itself.
@@ -4831,7 +4833,7 @@ def delete_contacts(*names):
 def seed_contact(name, phone=None, email=None):
     """A contact in the phone's own storage, as one saved on the phone; any old one by that name removed first."""
     delete_contacts(name)
-    sh(f"content insert --uri {CONTACTS_URI}/raw_contacts --bind aggregation_mode:i:0")
+    sh(f"content insert --uri {CONTACTS_URI}/raw_contacts --bind aggregation_mode:i:3")
     out = sh(f"content query --uri {CONTACTS_URI}/raw_contacts --projection _id --sort {shlex.quote('_id DESC')}")
     m = re.search(r"_id=(\d+)", out)
     if not m:
@@ -5447,7 +5449,7 @@ def s_bench_note_edit(res):
     """b16 (real app). A line added to a seeded note: the one Shopping note holds apples, milk and now oranges."""
     if not ready(res, [NOTES_PKG], app_data=True):
         return
-    if not seed_notes(("Shopping", "apples\nmilk")):
+    if not seed_notes(("Shopping", "apples, milk")):
         res.skip("the Shopping note could not be put in the Notes app's database")
         return
     try:
