@@ -133,7 +133,7 @@ internal class ClockTools(context: Context) {
         val end = System.currentTimeMillis() + s * 1000L
         val active = timers().filter { it.first > System.currentTimeMillis() } + (end to (label ?: ""))
         prefs.edit().putString("timers", active.joinToString("\n") { "${it.first}|${it.second.replace("\n", " ")}" }).apply()
-        ToolResult.ok("Timer for ${When.duration(s * 1000L)}${label?.let { " \"$it\"" }.orEmpty()} started in the clock app; it ends at ${When.at(end)}.")
+        return ToolResult.ok("Timer for ${When.duration(s * 1000L)}${label?.let { " \"$it\"" }.orEmpty()} started in the clock app; it ends at ${When.at(end)}.")
     }
 
     private fun timers(): List<Pair<Long, String>> = prefs.getString("timers", null).orEmpty().lines().mapNotNull { line ->
