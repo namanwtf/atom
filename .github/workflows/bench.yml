@@ -143,6 +143,7 @@ jobs:
           E2E_ONLY: ${{ inputs.only }}
           E2E_SUITE: apps
           E2E_APPS_DIR: ${{ runner.temp }}/apps
+          E2E_ONE_APP_EACH: "1"
           E2E_SHARD: ${{ matrix.shard }}/3
           E2E_BUDGET_MIN: "110"
         with:

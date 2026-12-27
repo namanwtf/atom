@@ -102,7 +102,7 @@ internal class CalendarTools(context: Context) {
         guarded {
             needRead()
             val rows = withContext(Dispatchers.IO) { calendarRows() }
-            if (rows.isEmpty()) ToolResult.ok("No calendars on this phone.") else ToolResult.ok(rows.joinToString("\n") { it.second })
+            if (rows.isEmpty()) ToolResult.ok("No calendars on this phone. $noAccountCalendar") else ToolResult.ok(rows.joinToString("\n") { it.second })
         }
     }
 
@@ -125,6 +125,15 @@ internal class CalendarTools(context: Context) {
             }
             out
         }.orEmpty()
+
+    /** Said whenever the phone has no account calendar: the events may still be in a calendar app's own storage. */
+    private val noAccountCalendar =
+        "This phone has no account calendar ATOM can read, but a calendar app may keep events in its own storage: " +
+            "open the calendar app and read its screen to find, check or change them there."
+
+    private fun hasAnyCalendar(): Boolean = runCatching {
+        cr.query(CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID), null, null, null)?.use { it.count > 0 } ?: false
+    }.getOrDefault(true)
 
     private fun hasWritableCalendar(): Boolean = runCatching {
         cr.query(
@@ -202,7 +211,9 @@ internal class CalendarTools(context: Context) {
                     offset, limit,
                 ) { c -> instanceLine(c) }
             }
-            ToolResult.sensitive(slice.render("events") { it })
+            val page = slice.render("events") { it }
+            val none = withContext(Dispatchers.IO) { !hasAnyCalendar() }
+            ToolResult.sensitive(if (none) "$page\n$noAccountCalendar" else page)
         }
     }
 

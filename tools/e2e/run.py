@@ -4592,6 +4592,23 @@ def install_suite_apps():
     # Apps that work on files by path ask for all-files access on first start; granted up front, as a user would.
     for pkg in STORAGE_APPS:
         storage_access(pkg)
+    if os.environ.get("E2E_ONE_APP_EACH", "") == "1":
+        one_app_each()
+
+
+# The emulator image ships Google's Clock and Calendar next to the open-source ones the tasks check. A phone has one
+# of each, so for the benchmark the extra ones are switched off: what ATOM opens, and where the clock's and the
+# calendar's own intents go, is then the app the task reads back.
+DUPLICATE_APPS = ("com.google.android.deskclock", "com.android.deskclock", "com.google.android.calendar")
+
+
+def one_app_each():
+    for pkg in DUPLICATE_APPS:
+        if installed(pkg):
+            out = sh(f"pm disable-user --user 0 {pkg}").strip()
+            log(f"  real apps: one app each, {pkg}: {out[-60:]}")
+    # Moving or finding the user's files needs all-files access, which a user asking for it would allow.
+    sh(f"appops set --uid {PKG} MANAGE_EXTERNAL_STORAGE allow")
 
 
 def installed(pkg):
