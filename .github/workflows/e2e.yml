@@ -195,13 +195,13 @@ jobs:
       # Open-source apps for the real-app suite (E2E_SUITE=apps, or its scenarios by key): each project's latest
       # published APK, the F-Droid-style build when there are several. Without them those scenarios are skipped.
       - name: Open-source apps
-        if: inputs.suite == 'apps' || contains(inputs.only, 'r')
+        if: inputs.suite == 'apps' || contains(inputs.only, 'r') || contains(inputs.only, 'b')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/apps"
-          for repo in FossifyOrg/Notes FossifyOrg/Contacts; do
+          for repo in FossifyOrg/Notes FossifyOrg/Contacts FossifyOrg/Calendar FossifyOrg/Clock FossifyOrg/Gallery FossifyOrg/File-Manager FossifyOrg/Messages FossifyOrg/Phone; do
             name=$(gh api "repos/$repo/releases/latest" --jq '[.assets[].name | select(endswith(".apk"))] | ((map(select(test("foss"; "i"))) + .) | .[0]) // empty')
             if [ -n "$name" ]; then
               gh release download --repo "$repo" --pattern "$name" --dir "$RUNNER_TEMP/apps" && echo "$repo: $name"
