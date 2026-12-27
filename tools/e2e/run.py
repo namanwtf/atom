@@ -38,6 +38,14 @@ AUTHORITY = f"content://{PKG}.e2e"
 SERVER = os.environ.get("E2E_SERVER", "http://127.0.0.1:8080")
 # What the app uses: the emulator's alias for the runner's loopback.
 APP_BASE_URL = os.environ.get("E2E_APP_BASE_URL", "http://10.0.2.2:8080/v1")
+# The real-app benchmark (bench.yml) runs against a real model service instead of the runner's small model: its
+# OpenAI-compatible base URL, model name, context window and key come from the workflow, the key from a secret.
+REAL_MODEL_URL = os.environ.get("E2E_MODEL_BASE_URL", "").strip()
+REAL_MODEL = os.environ.get("E2E_MODEL", "").strip()
+REAL_MODEL_KEY = os.environ.get("E2E_MODEL_KEY", "").strip()
+REAL_MODEL_CONTEXT = int(os.environ.get("E2E_MODEL_CONTEXT", "") or 1000000)
+if REAL_MODEL_URL:
+    APP_BASE_URL = REAL_MODEL_URL
 # Each poll makes the app serialize its runs; on an emulator that translates the app from ARM, keep it light.
 POLL_S = 5
 # Set by setup() when the device clock can be fixed (adb root); toybox `date` format MMDDhhmmCCYY.ss.
@@ -59,6 +67,8 @@ def http_json(path, timeout=10):
 
 def server_info():
     """Model id (as /v1/models names it) and the real per-slot context window (from /props)."""
+    if REAL_MODEL_URL:
+        return REAL_MODEL, REAL_MODEL_CONTEXT, {}
     models = http_json("/v1/models")
     model_id = models["data"][0]["id"]
     props = http_json("/props")
@@ -4670,6 +4680,12 @@ def setup():
         # Streams prompt-processing progress so a long CPU prefill never hits the app's read timeout.
         "extra_body": {"return_progress": True},
     }
+    if REAL_MODEL_URL:
+        # A real service: no llama-server options; it reads images, so marked screenshots reach it.
+        options.pop("extra_body")
+        options["vision"] = True
+        if REAL_MODEL_KEY:
+            options["api_key"] = REAL_MODEL_KEY
     configured = call("configure", json.dumps(options, separators=(",", ":")))
     SETUP["configure"] = json.dumps(options, separators=(",", ":"))
     log("configure: " + configured)
