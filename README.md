@@ -170,9 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.46, the current release**
+**4.0.47, the current release**
+
+- **Share a routine with a friend:** steps ATOM learned for a task (Settings ▸ Advanced ▸ Learned steps) now have a Share button. It sends the steps as a normal message. When someone shares one with you, share that message to ATOM, or copy it and tap "Add a shared routine". ATOM shows every step first and adds nothing until you tap Add. Shared steps only guide ATOM: it still reads your screen and checks each step, never replays them blindly, and it refuses any step it would never write itself.
+
+<details>
+<summary><b>Earlier: 4.0.46</b></summary>
 
 - **One tap to read Engram's pictures:** once Engram is connected, "Make ATOM do more" shows "Read text in Engram's pictures" under it. One Turn on gets everything ATOM needs to read the text in Engram's screenshots and photos on your phone, instead of two downloads in two places.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.45</b></summary>

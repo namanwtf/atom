@@ -1,11 +1,16 @@
 package atom.app.ui.settings
 
+import android.content.ClipboardManager
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.PanTool
@@ -31,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import atom.app.R
 import atom.app.agent.LearnedSteps
+import atom.app.agent.RoutineInstallActivity
+import atom.app.agent.RoutineShare
 import atom.app.data.AppSettings
 import atom.core.agent.LimitOverrides
 import atom.ui.components.ArrowRow
@@ -171,8 +178,23 @@ private fun LearnedStepsRow() {
                 summary = stringResource(R.string.adv_learned_item, r.apps.joinToString(", "), r.steps.joinToString(" → ")).let {
                     // Steps that failed last time are dropped if they fail again; the user sees which ones.
                     if (r.misses > 0) stringResource(R.string.adv_learned_missed, it) else it
-                },
+                }.let { if (r.shared) stringResource(R.string.adv_learned_shared, it) else it },
                 end = {
+                    val intro = stringResource(R.string.routine_share_intro, RoutineShare.request(r), r.apps.joinToString(", "))
+                    IconButton(
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, RoutineShare.message(r, intro))
+                            runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        },
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Share,
+                            stringResource(R.string.adv_learned_share),
+                            Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        )
+                    }
                     IconButton(
                         onClick = {
                             scope.launch {
@@ -194,6 +216,21 @@ private fun LearnedStepsRow() {
                 },
             )
         }
+        // A routine someone sent: read from the clipboard on this tap only, then every step is shown before it is added.
+        ArrowRow(
+            title = stringResource(R.string.adv_learned_add),
+            summary = stringResource(R.string.adv_learned_add_sub),
+            onClick = {
+                val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                if (RoutineShare.carries(text)) {
+                    RoutineInstallActivity.start(context, text)
+                } else {
+                    Toast.makeText(context, R.string.routine_share_unreadable, Toast.LENGTH_LONG).show()
+                }
+            },
+            icon = Icons.Rounded.Add,
+        )
         ArrowRow(
             title = stringResource(R.string.adv_learned_clear),
             summary = when (n) {

@@ -76,6 +76,13 @@ class ShareReceiverActivity : Activity() {
             share.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.takeIf { it.isNotBlank() },
         ).joinToString("\n")
         val type = share.type.orEmpty()
+        // A routine someone shared (its message ends in ATOM's routine line): every step is shown before it is added,
+        // and nothing goes to the chat.
+        if (uris.isEmpty() && atom.app.agent.RoutineShare.carries(text)) {
+            atom.app.agent.RoutineInstallActivity.start(this, text)
+            finish()
+            return
+        }
         // Grants on shared URIs last only as long as this activity, so read them before it finishes.
         graph.appScope.launch {
             val attachments = ArrayList<Attachment>()

@@ -117,6 +117,12 @@
         </service>
 
         <activity
+            android:name=".agent.RoutineInstallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name=".link.LinkApprovalActivity"
             android:exported="true"
             android:excludeFromRecents="true"

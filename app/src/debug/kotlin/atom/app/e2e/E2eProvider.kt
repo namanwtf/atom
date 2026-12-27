@@ -410,6 +410,11 @@ class E2eProvider : ContentProvider() {
                 }
                 "seeded"
             }
+            // The line a shared routine's message ends in, for the newest kept routine ("routine_share").
+            "routine_share" -> atom.app.agent.LearnedSteps.all(ctx).firstOrNull()?.let { r ->
+                atom.app.agent.RoutineShare.message(r, "e2e").lineSequence().last { it.startsWith(atom.app.agent.RoutineShare.MARK) }
+            } ?: "none"
+            "learned_shared" -> atom.app.agent.LearnedSteps.all(ctx).count { it.shared }.toString()
             // Forgets every learned routine, so a scenario starts without hints another one left.
             "learned_clear" -> {
                 atom.app.agent.LearnedSteps.clear(ctx)
