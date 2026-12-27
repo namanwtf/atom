@@ -13,6 +13,7 @@ import atom.core.tool.optInt
 import atom.core.tool.optString
 import atom.core.tool.schema
 import atom.core.tool.string
+import atom.ui.permission.SharedStorage
 import atom.web.BaseTool
 import atom.web.PrivilegedFiles
 import atom.web.PrivilegedScope
@@ -60,11 +61,32 @@ internal class FileScopes(context: Context, private val priv: () -> PrivilegedFi
 
     fun isShared(path: String): Boolean = path.startsWith("/storage/") || path.startsWith("/sdcard")
 
+    /** A note for a listing or search of shared storage that Android filters (see [SharedStorage]), or "". */
+    fun sharedNote(fs: Fs, path: String, what: String): String =
+        if (fs is LocalFs && isShared(path)) SharedStorage.note(app, what) else ""
+
+    /**
+     * For a relative path that is not in the workspace but names one of the phone's shared folders ("Download",
+     * "Documents/x.pdf"): where that folder really is, so the next call does not go looking in the workspace again.
+     */
+    fun missingHint(args: JsonObject, fs: Fs, key: String = "path"): String {
+        val raw = args.optString(key)?.trim().orEmpty()
+        if (fs !is LocalFs || raw.isEmpty() || raw.startsWith("/") || raw.startsWith("~")) return ""
+        val top = raw.substringBefore('/')
+        val shared = SHARED_FOLDERS.firstOrNull { it.equals(top, ignoreCase = true) }
+            ?: "Download".takeIf { top.equals("Downloads", ignoreCase = true) }
+            ?: return ""
+        return " Relative paths are in ATOM's workspace; the phone's $shared folder is /sdcard/$shared${raw.removePrefix(top)}."
+    }
+
     fun isAppPrivate(path: String): Boolean = path.startsWith(app.filesDir.parent ?: app.filesDir.path) || path.startsWith(app.cacheDir.path)
 
     /** Why writing [path] with [fs] must ask whatever else allows it ([WriteGuard]), or null. */
     fun guarded(fs: Fs, path: String): String? = WriteGuard.reason(fs.label, path, app.filesDir.path, app.noBackupFilesDir.path)
 }
+
+/** The phone's standard shared folders, which a relative path most often means. */
+private val SHARED_FOLDERS = listOf("Download", "Documents", "DCIM", "Pictures", "Movies", "Music", "Recordings", "Podcasts", "Alarms", "Ringtones", "Notifications", "Audiobooks")
 
 internal object FileTools {
     private const val MAX_READ = 4 * 1024 * 1024
@@ -202,7 +224,9 @@ internal object FileTools {
         override suspend fun exec(args: JsonObject, ctx: ToolContext): ToolResult {
             val fs = s.fs(args)
             val path = s.path(args, fs)
-            val e = fs.stat(path) ?: return ToolResult.ok("$path does not exist (scope ${fs.label}).")
+            val e = fs.stat(path) ?: return ToolResult.ok(
+                "$path does not exist (scope ${fs.label})." + s.missingHint(args, fs) + s.sharedNote(fs, path, "Seeing other apps' files"),
+            )
             val kind = when {
                 e.isLink -> "symbolic link"
                 e.isDir -> "directory"
@@ -233,10 +257,11 @@ internal object FileTools {
         override suspend fun exec(args: JsonObject, ctx: ToolContext): ToolResult {
             val fs = s.fs(args)
             val path = s.path(args, fs, default = if (fs is LocalFs) s.workspace.path else "/")
-            val entries = runCatching { fs.list(path) }.getOrElse { return ToolResult.error(deniedHint(it, fs)) }
+            val entries = runCatching { fs.list(path) }.getOrElse { return ToolResult.error(deniedHint(it, fs) + s.missingHint(args, fs)) }
                 .filter { args.optBoolean("show_hidden") == true || !it.name.startsWith(".") }
                 .sortedWith(compareBy<FileEntry> { !it.isDir }.thenBy { it.name.lowercase() })
-            if (entries.isEmpty()) return ToolResult.ok("$path is empty.")
+            val note = s.sharedNote(fs, path, "Listing other apps' files in $path")
+            if (entries.isEmpty()) return ToolResult.ok("$path is empty.$note")
             val offset = (args.optInt("offset") ?: 0).coerceAtLeast(0)
             val limit = (args.optInt("limit") ?: 200).coerceIn(1, 1000)
             val page = entries.drop(offset).take(limit)
@@ -247,7 +272,7 @@ internal object FileTools {
                 sb.append("  ").append(date(e.modified)).append('\n')
             }
             if (offset + page.size < entries.size) sb.append("[Showing ${offset + 1}–${offset + page.size} of ${entries.size}. Continue with offset=${offset + page.size}.]")
-            return ToolResult.ok(sb.toString().trimEnd())
+            return ToolResult.ok(sb.toString().trimEnd() + note)
         }
     }
 
@@ -267,14 +292,15 @@ internal object FileTools {
             val root = s.path(args, fs, "root", default = if (fs is LocalFs) s.workspace.path else "/")
             val match = Glob.matcher(args.string("pattern"))
             val limit = (args.optInt("limit") ?: 200).coerceIn(1, 2000)
-            val all = runCatching { fs.files(root, 24, 50_000) }.getOrElse { return ToolResult.error(deniedHint(it, fs)) }
+            val all = runCatching { fs.files(root, 24, 50_000) }.getOrElse { return ToolResult.error(deniedHint(it, fs) + s.missingHint(args, fs, "root")) }
             val hits = all.filter(match)
-            if (hits.isEmpty()) return ToolResult.ok("No files under $root match ${args.string("pattern")}.")
+            val note = s.sharedNote(fs, root, "Finding other apps' files under $root")
+            if (hits.isEmpty()) return ToolResult.ok("No files under $root match ${args.string("pattern")}.$note")
             val sb = StringBuilder("${hits.size} match${if (hits.size == 1) "" else "es"} under $root:\n")
             hits.take(limit).forEach { sb.append(it).append('\n') }
             if (hits.size > limit) sb.append("[${hits.size - limit} more; narrow the pattern.]")
             if (all.size >= 50_000) sb.append("\n[Stopped after scanning 50000 files.]")
-            return ToolResult.ok(sb.toString().trimEnd())
+            return ToolResult.ok(sb.toString().trimEnd() + note)
         }
     }
 

@@ -27,6 +27,7 @@ import atom.linux.term.SessionMode
 import atom.linux.term.SessionOwner
 import atom.linux.term.SimpleBlock
 import atom.linux.term.TerminalSessions
+import atom.ui.permission.SharedStorage
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -194,6 +195,9 @@ private class RunTool(private val app: Context) : Tool, PerCallRisk {
             if (r.stdout.isNotBlank()) append("\nstdout:\n").append(LinuxTools.cap(r.stdout.trimEnd(), stdoutMax))
             if (r.stderr.isNotBlank()) append("\nstderr:\n").append(LinuxTools.cap(r.stderr.trimEnd(), ctx.limits.terminalStderrChars))
             if (r.stdout.isBlank() && r.stderr.isBlank()) append(" (no output)")
+            // Without All files access, Android leaves other apps' files out of what ATOM's shell sees in shared
+            // storage: an empty `ls` or `find` there is not proof that nothing is there. Root sees everything.
+            if (env != ShellEnv.Root && SharedStorage.mentions(command)) append(SharedStorage.note(app, "Seeing other apps' files in shared storage"))
         }
         return ToolResult(body, isError = r.exitCode != 0)
     }
