@@ -1,7 +1,7 @@
 name: Computer app packages
 
-# ATOM's computer app with its own Java inside, so nothing else needs installing: a .dmg for Macs with Apple chips,
-# a .deb for Debian and Ubuntu, and a zip for Windows with ATOM.exe in a folder (no installer, so no admin rights are
+# ATOM's computer app with its own Java inside, so nothing else needs installing: a .dmg for Macs with Apple chips
+# and one for Intel Macs, a .deb for Debian and Ubuntu, and a zip for Windows with ATOM.exe in a folder (no installer, so no admin rights are
 # needed). jpackage builds each on its own system. Each package keeps only its own system's drawing library, and the
 # packaged app's self-test (the window drawn off-screen, the link port opened) must pass before anything is kept.
 #
@@ -31,6 +31,8 @@ jobs:
             kind: linux
           - os: macos-latest
             kind: mac
+          - os: macos-15-intel
+            kind: mac-intel
           - os: windows-latest
             kind: windows
     runs-on: ${{ matrix.os }}
@@ -68,6 +70,7 @@ jobs:
           case "$KIND" in
             linux) keep="linux-x64" ;;
             mac) keep="macos-arm64" ;;
+            mac-intel) keep="macos-x64" ;;
             windows) keep="windows-x64" ;;
           esac
           # Only this system's part of the drawing library: skiko-awt-runtime-all carries the native library for
@@ -114,13 +117,14 @@ jobs:
                 --linux-app-category utils --icon desktop/packaging/atom.png --dest out
               cp out/*.deb "dist/atom-desktop-$VERSION-linux-x64.deb"
               ;;
-            mac)
+            mac|mac-intel)
               jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.icns \
                 --mac-package-identifier io.github.namanwtf.atom.desktop --dest out
               out/ATOM.app/Contents/MacOS/ATOM selftest
               jpackage --type dmg --app-image out/ATOM.app --name ATOM --app-version "$VERSION" --vendor ATOM \
                 --dest out
-              cp out/*.dmg "dist/atom-desktop-$VERSION-mac-apple.dmg"
+              if [ "$KIND" = mac ]; then name=mac-apple; else name=mac-intel; fi
+              cp out/*.dmg "dist/atom-desktop-$VERSION-$name.dmg"
               ;;
             windows)
               # ATOM.exe opens the window. atom-desktop.exe is the same app in a console, for the commands (pair,
