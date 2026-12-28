@@ -196,17 +196,26 @@ class E2eProvider : ContentProvider() {
                 val tool = atom.app.feature.Features.all.flatMap { f -> runCatching { f.tools(ctx) }.getOrDefault(emptyList()) }
                     .firstOrNull { it.spec.name == name }
                     ?: atom.device.DeviceTools.create(ctx, graph.shell()).firstOrNull { it.spec.name == name }
+                    // The linked computer's tools (computer_*), while one is connected.
+                    ?: atom.app.linked.LinkedService.computerTools().firstOrNull { it.spec.name == name }
                 if (tool == null) {
                     "no tool $name"
                 } else {
                     val args = kotlinx.serialization.json.Json.parseToJsonElement(spec.optJSONObject("args")?.toString() ?: "{}")
                         as kotlinx.serialization.json.JsonObject
+                    // "confirm": false answers No to any question the call asks; each question is listed after the result.
+                    val yes = spec.optBoolean("confirm", true)
+                    val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
                     val toolCtx = object : atom.core.tool.ToolContext {
                         override val taskId: String = "e2e-" + System.currentTimeMillis()
-                        override suspend fun confirm(action: String): Boolean = true
+                        override suspend fun confirm(action: String): Boolean {
+                            asked += action
+                            return yes
+                        }
                     }
                     val r = tool.run(args, toolCtx)
-                    (if (r.isError) "error: " else "ok: ") + r.text.take(if (name == "read_screen") 3_000 else 600)
+                    (if (r.isError) "error: " else "ok: ") + r.text.take(if (name == "read_screen") 3_000 else 600) +
+                        asked.joinToString("") { "\n[asked: $it]" }
                 }
             }
             // ATOM's AI for other apps (Cosmos Link), driven through the real bound service: --arg '{"op": "clear"}'
