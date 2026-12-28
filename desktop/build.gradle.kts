@@ -27,6 +27,8 @@ dependencies {
     implementation(project(":llm:cloud"))
     implementation(libs.zxing.core)
     implementation(libs.bouncycastle.pkix)
+    implementation(libs.jmdns)
+    runtimeOnly(libs.slf4j.nop)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -7,6 +7,8 @@ okhttp = "5.5.1"
 camerax = "1.4.2"
 zxing = "3.5.3"
 bouncycastle = "1.79"
+jmdns = "3.6.5"
+slf4j = "2.0.7"
 coreKtx = "1.19.1"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
@@ -20,6 +22,8 @@ haze = "2.1.0"
 miuix = "0.9.5-rc01"
 
 [libraries]
+jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
