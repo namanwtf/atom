@@ -26,6 +26,8 @@ class WindowModel(
     private val scope: CoroutineScope,
     /** What the phone may use on this computer; null hides the switches (a window without its own settings). */
     private val sharingStore: SharingStore? = null,
+    /** This computer's own tools for its chat (files, opening, terminal); asked about in the window first. */
+    private val ownTools: () -> List<Tool> = { emptyList() },
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
@@ -150,7 +152,8 @@ class WindowModel(
         q.answer.complete(yes)
     }
 
-    private fun chatFor(ai: DesktopAi): Chat = chat ?: makeChat(ai, ::phoneTools, _state.value.connected.firstOrNull() ?: "phone").also { chat = it }
+    private fun chatFor(ai: DesktopAi): Chat =
+        chat ?: makeChat(ai, { ownTools() + phoneTools() }, _state.value.connected.firstOrNull() ?: "phone").also { chat = it }
 
     private var tools: List<Tool> = emptyList()
     private var toolsFrom: Any? = null

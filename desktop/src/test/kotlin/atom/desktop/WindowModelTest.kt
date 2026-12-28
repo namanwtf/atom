@@ -118,4 +118,39 @@ class WindowModelTest {
             hub.stop()
         }
     }
+
+    @Test
+    fun theWindowChatUsesThisComputersOwnToolsAndAsksInTheWindow() = runBlocking {
+        val home = File(dir, "pc")
+        val book = PhoneBook(File(home, "phones.json"))
+        val hub = Hub(DesktopKey.load(home), book, "Desk", 0)
+        val docs = File(dir, "Documents").apply { mkdirs() }
+        File(docs, "plan.txt").writeText("ship 4.0.56")
+        val own = ComputerTools({ Sharing(files = true, changeFiles = true, terminal = true) }, listOf(docs), { }, "Desk", local = true)
+        try {
+            val model = WindowModel(home, book, hub, scope, null, own::offered) { _, tools, _ ->
+                WindowModel.Chat { _, ctx, onStep ->
+                    val list = tools()
+                    val read = list.first { it.spec.name == "computer_file_read" }
+                    onStep(read.spec.name)
+                    val text = read.run(kotlinx.serialization.json.buildJsonObject { put("path", "Documents/plan.txt") }, ctx).text
+                    val run = list.first { it.spec.name == "computer_run" }
+                    val asked = ctx.confirm(assertNotNull(run.approvalRequest(kotlinx.serialization.json.buildJsonObject { put("command", "ls") })).action)
+                    "${list.map { it.spec.name }} $text asked=$asked " + read.spec.description.substringBefore(":")
+                }
+            }
+            assertNull(model.saveAi("deepseek", "", "sk-test"))
+            model.send("what is the plan?")
+            val q = withTimeout(10_000) { model.state.first { it.question != null } }
+            assertEquals("Run in the terminal: ls", q.question!!.action)
+            model.answer(false)
+            val done = withTimeout(10_000) { model.state.first { !it.working && it.lines.lastOrNull()?.who == WindowModel.Who.Atom } }
+            val answer = done.lines.last().text
+            assertTrue("ship 4.0.56 asked=false" in answer, answer)
+            assertTrue("computer_files_list" in answer && "computer_run" in answer, answer)
+            assertTrue(answer.endsWith("Read a file on this computer (Desk)"), answer)
+        } finally {
+            hub.stop()
+        }
+    }
 }
