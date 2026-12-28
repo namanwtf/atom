@@ -13,6 +13,13 @@ object E2eLinked {
         return "ok"
     }
 
+    /** Forgets every computer and turns Linked devices off, with the groups back at their defaults. */
+    fun clear(context: Context): String {
+        LinkedStore.update(context.applicationContext) { LinkedState() }
+        LinkedService.sync(context)
+        return "cleared"
+    }
+
     fun state(context: Context): String {
         val s = LinkedStore.get(context.applicationContext)
         val st = LinkedService.states.value

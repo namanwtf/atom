@@ -319,6 +319,7 @@ class E2eProvider : ContentProvider() {
                 atom.app.linked.E2eLinked.allow(ctx, group, on)
             }
             "linked_state" -> atom.app.linked.E2eLinked.state(ctx)
+            "linked_clear" -> atom.app.linked.E2eLinked.clear(ctx)
             // Fault injection for the verify-and-recover checks: the next N tap attempts are reported as made but
             // not delivered (--arg N; 0 turns it off). See atom.device.screen.ActionFaults.
             // App rules: "app_rule" --arg "package|label|never|ask|off" sets or clears one rule; "app_hidden" prints the

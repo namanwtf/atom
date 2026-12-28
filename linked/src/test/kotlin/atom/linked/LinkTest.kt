@@ -79,18 +79,24 @@ class LinkTest {
         val known: CopyOnWriteArrayList<LinkedDevice>,
         val peers: CopyOnWriteArrayList<LinkPeer>,
         val fingerprint: ByteArray,
+        /** For each connection in [peers]: whether it was a pairing connection. */
+        val kinds: CopyOnWriteArrayList<Boolean>,
     )
 
     private fun computer(tools: List<Tool>): Computer {
         val ks = newKey("computer")
         val known = CopyOnWriteArrayList<LinkedDevice>()
         val peers = CopyOnWriteArrayList<LinkPeer>()
+        val kinds = CopyOnWriteArrayList<Boolean>()
         val listener = LinkListener(
             ks, "Test computer", { known }, { tools },
-            onPeer = { peer, _ -> peers += peer },
+            onPeer = { peer, _, pairing ->
+                peers += peer
+                kinds += pairing
+            },
             onPaired = { known += it },
         ).start(InetAddress.getLoopbackAddress())
-        return Computer(listener, known, peers, fingerprint(ks))
+        return Computer(listener, known, peers, fingerprint(ks), kinds)
     }
 
     @Test
@@ -147,6 +153,9 @@ class LinkTest {
             val again = LinkDialer.connect("127.0.0.1", pc.listener.port, computerDevice, phoneKs, "Test phone", { emptyList() })
             assertEquals("echo: ok", again.remoteTools("pc_").single().run(buildJsonObject { put("text", "ok") }, Ctx(true)).text)
             again.close()
+            withTimeout(5_000) { while (pc.kinds.size < 2) delay(20) }
+            assertEquals(listOf(true, false), pc.kinds.toList())
+            withTimeout(5_000) { pc.peers.last().awaitClose() }
 
             // Another phone, with no code showing: refused during the handshake or right after it.
             val stranger = newKey("stranger")

@@ -22,7 +22,8 @@ data class LinkedDevice(val name: String, val fingerprint: ByteArray) {
 
 /**
  * The listening end, on the computer (docs/V5.md): accepts devices it is linked with and, while a pairing code is
- * showing ([openPairing]), one new device that proves that code's secret. Each connection becomes a [LinkPeer].
+ * showing ([openPairing]), one new device that proves that code's secret. Each connection becomes a [LinkPeer]; a
+ * pairing connection (`pairing` true in [onPeer]) only proves the code and is closed by the phone right after.
  *
  * @param known the devices already linked; read on every handshake, so a removed device is refused at once.
  * @param onPaired a new device proved the code; save it (the code is then used up).
@@ -32,7 +33,7 @@ class LinkListener(
     private val deviceName: String,
     private val known: () -> List<LinkedDevice>,
     private val tools: () -> List<Tool>,
-    private val onPeer: (LinkPeer, fingerprint: ByteArray) -> Unit,
+    private val onPeer: (LinkPeer, fingerprint: ByteArray, pairing: Boolean) -> Unit,
     private val onPaired: (LinkedDevice) -> Unit,
     private val random: SecureRandom = SecureRandom(),
 ) {
@@ -95,7 +96,7 @@ class LinkListener(
             },
         )
         peer.start()
-        onPeer(peer, fp)
+        onPeer(peer, fp, code != null)
     }
 
     /**

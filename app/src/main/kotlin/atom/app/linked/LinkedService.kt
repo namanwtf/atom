@@ -61,7 +61,6 @@ class LinkedService : Service() {
     /** Bumped when the network comes back or the service is started again: every waiting loop tries at once. */
     private val wake = MutableStateFlow(0L)
     private var network: ConnectivityManager.NetworkCallback? = null
-    private var base: List<Tool>? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -151,13 +150,16 @@ class LinkedService : Service() {
         }
     }
 
-    /** What [computerName] may use now: the groups allowed in Settings, read on every call. */
+    /**
+     * What [computerName] may use on this connection: gathered as a run gathers them (TaskRunner.buildTools), the
+     * phone's own tools and each feature's, without those switched off in the Tool list; then only the groups allowed
+     * in Settings > Linked devices, read again on every call.
+     */
     private suspend fun offered(computerName: String): () -> List<Tool> {
-        val tools = base ?: run {
-            val shell = graph.shell()
-            val all = DeviceTools.create(this, shell) + PhoneTaskTool(this) { computerName }
-            RunTools.wrap(all, confirmAct = false).also { base = it }
-        }
+        val shell = graph.shell()
+        val features = atom.app.feature.Features.all.flatMap { f -> runCatching { f.tools(this) }.getOrDefault(emptyList()) }
+        val phone = (DeviceTools.create(this, shell) + features).filterNot { it.spec.name == PhoneTaskTool.NAME } + PhoneTaskTool(this) { computerName }
+        val tools = RunTools.wrap(phone.distinctBy { it.spec.name }, confirmAct = false)
         return { PhoneOffer.select(tools, LinkedStore.get(this).allowed) }
     }
 
@@ -212,7 +214,7 @@ class LinkedService : Service() {
         const val PING_MS = 10 * 60_000L
         private const val PING_TIMEOUT_MS = 20_000L
         private const val FIRST_GAP_MS = 15_000L
-        const val MAX_GAP_MS = 30 * 60_000L
+        const val MAX_GAP_MS = 5 * 60_000L
 
         private val status = MutableStateFlow<Map<String, Status>>(emptyMap())
 

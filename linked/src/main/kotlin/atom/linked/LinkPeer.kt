@@ -80,6 +80,11 @@ class LinkPeer(
     var closed = false
         private set
 
+    private val ended = CompletableDeferred<String>()
+
+    /** Waits until the link closes and returns why. */
+    suspend fun awaitClose(): String = ended.await()
+
     /** The other device's name, from its initialize request or answer. */
     @Volatile
     var peerName: String? = null
@@ -97,6 +102,7 @@ class LinkPeer(
         pending.clear()
         runCatching { input.close() }
         runCatching { output.close() }
+        ended.complete(reason)
         onClose(reason)
         scope.cancel()
     }
