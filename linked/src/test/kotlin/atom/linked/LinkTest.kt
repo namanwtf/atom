@@ -1,4 +1,4 @@
-package atom.link
+package atom.linked
 
 import atom.core.io.deleteTreeNoFollow
 import atom.core.llm.ToolSpec

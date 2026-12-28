@@ -1,4 +1,4 @@
-package atom.link
+package atom.linked
 
 import java.net.Socket
 import java.security.KeyStore
