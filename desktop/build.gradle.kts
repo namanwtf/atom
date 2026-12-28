@@ -34,20 +34,27 @@ dependencies {
     implementation(libs.compose.desktop.common)
     implementation(libs.compose.desktop.material3)
     implementation(libs.kotlinx.coroutines.swing)
-    runtimeOnly(libs.compose.desktop.linux.x64)
-    runtimeOnly(libs.compose.desktop.macos.arm64)
-    runtimeOnly(libs.compose.desktop.macos.x64)
-    runtimeOnly(libs.compose.desktop.windows.x64)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-// Two Compose artifacts are published under the same jar file name; the start script names it once, so one copy
-// is enough in lib/.
-tasks.named<Zip>("distZip") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
-tasks.named<Tar>("distTar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
-tasks.named<Sync>("installDist") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
+// Compose for Desktop publishes small redirect jars (org.jetbrains.compose.*) under the same file names as the
+// androidx jars that hold the classes, and lib/ is one flat folder. Keep the real jar and leave the redirect out;
+// two real jars with one name stop the build instead of losing one of them.
+distributions.named("main") {
+    // A local value, not a script property: the configuration cache cannot keep references to the script.
+    val runtimeJars: FileCollection = configurations.runtimeClasspath.get()
+    contents {
+        eachFile {
+            val same = runtimeJars.files.filter { it.name == file.name }
+            if (same.size > 1 && file != same.maxBy { it.length() }) {
+                check(file.length() < 64 * 1024) { "${file.name}: two different jars have this name" }
+                exclude()
+            }
+        }
+    }
+}
 
 // The window test prints its pictures (WindowRenderTest).
 tasks.named<Test>("test") { testLogging { showStandardStreams = true } }

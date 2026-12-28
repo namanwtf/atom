@@ -1,3 +1,45 @@
+# ATOM 4.0.55 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
+
+## What 4.0.55 brings
+
+- **The computer window opens.** In 4.0.54 the window could not start from the zip: the window library publishes
+  small redirect files under the same names as the files that hold its code, and the zip kept a redirect. The
+  commands (`pair`, `chat`, `mcp`) worked. Now the real files are kept, and two different files with one name stop
+  the build. CI and every release now unzip the computer app and run its self-test (the window drawn off-screen, a
+  key made, the link port opened) before anything is published. The unit tests had passed because they run from
+  the build's own folders, where both files sit apart.
+- **Packages with Java inside, nothing else to install.** Each release now also gets, a few minutes after it is
+  published: a .dmg for Macs with Apple chips, a .deb for Debian and Ubuntu, and a Windows zip with ATOM.exe (the
+  window) and atom-desktop.exe (the commands). Each is built on its own system and keeps only its own system's
+  drawing library, and the packaged app's self-test must pass before it is added. They are not signed by Apple or
+  Microsoft yet, so the first start asks to confirm (Mac: System Settings > Privacy & Security > Open Anyway;
+  Windows: More info > Run anyway).
+- **The window shows the ATOM coin** as its icon.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| The published 4.0.54 zip, checked by hand | v4.0.54 | `runtime-desktop-1.13.0.jar` in lib/ is the 4,925-byte redirect, not the window's runtime |
+| Packages, first try | test branch, 28 Dec 10:03 to 10:06 UTC | failed: the check looked for the drawing library under a wrong file name |
+| Packages | test branch, 28 Dec 10:12 UTC | Linux: the packaged app failed its self-test (class androidx.compose.runtime.Composer missing, the same fault as the 4.0.54 zip); Windows: no Java command in the package to run it |
+| Packages | 01793fe, 28 Dec 10:22 UTC | failed: the new jar rule broke Gradle's configuration cache (fixed in fb74974) |
+| Build, unit tests, repo rules and the new zip self-test (CI) | fb74974, 28 Dec 10:30 to 10:43 UTC | passed |
+| Packages | fb74974, 28 Dec 10:31 UTC | Linux passed (self-test passed, .deb 90.5 MB); Windows still had no Java command (fixed in 45070c4 with a console launcher) |
+| Packages | 45070c4, 28 Dec 10:41 to 10:45 UTC | Linux passed 10:41 to 10:43, Windows passed 10:41 to 10:45 (self-test passed, zip 103 MB); Mac not started: GitHub had no Apple-chip Mac free ("not acquired by Runner", capacity) |
+| Mac package, retried | 45070c4, queued from 28 Dec 10:57 UTC | still waiting for a free Apple-chip Mac at the time of release |
+
+- The Mac package has not run yet only because GitHub had no Mac machine free. It is gated like the others: the
+  release adds the .dmg only if the packaged app's self-test passes on a Mac. If it does not appear, the Mac part of
+  the release run is re-run.
+- The phone app is unchanged since 4.0.54, whose full checks are below.
+- The packages carry a full Java. Trimming it to what ATOM uses would roughly halve them; that comes later, once the
+  self-test also covers a call to an AI provider.
+
+Result: ready
+
 # ATOM 4.0.54 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

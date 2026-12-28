@@ -1,0 +1,153 @@
+name: Computer app packages
+
+# ATOM's computer app with its own Java inside, so nothing else needs installing: a .dmg for Macs with Apple chips,
+# a .deb for Debian and Ubuntu, and a zip for Windows with ATOM.exe in a folder (no installer, so no admin rights are
+# needed). jpackage builds each on its own system. Each package keeps only its own system's drawing library, and the
+# packaged app's self-test (the window drawn off-screen, the link port opened) must pass before anything is kept.
+#
+# The release workflow calls this after a release is published, and the packages are added to that release. A push
+# to a test/desktop-* branch builds them as workflow artifacts only.
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      sha:
+        required: true
+        type: string
+  push:
+    branches: ["test/desktop-*"]
+
+permissions: {}
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            kind: linux
+          - os: macos-latest
+            kind: mac
+          - os: windows-latest
+            kind: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build the app's files
+        run: ./gradlew :desktop:installDist --stacktrace
+
+      - name: Package
+        env:
+          VERSION: ${{ inputs.version || '4.0.0' }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          lib="$RUNNER_TEMP/lib"
+          rm -rf "$lib" out dist
+          mkdir -p dist out
+          cp -R desktop/build/install/atom-desktop/lib "$lib"
+          case "$KIND" in
+            linux) keep="linux-x64" ;;
+            mac) keep="macos-arm64" ;;
+            windows) keep="windows-x64" ;;
+          esac
+          # Only this system's part of the drawing library: skiko-awt-runtime-all carries the native library for
+          # every system (about 15 MB each), and each package needs one.
+          skiko=""
+          for f in "$lib"/skiko-awt-runtime-all-*.jar; do [ -f "$f" ] && skiko="$f"; done
+          test -n "$skiko" || { echo "::error::skiko-awt-runtime-all was not found in lib/"; ls "$lib"; exit 1; }
+          py=$(command -v python3 || command -v python)
+          "$py" - "$skiko" "$keep" <<'PY'
+          import os, sys, zipfile
+          path, keep = sys.argv[1], sys.argv[2]
+          tmp, kept = path + ".tmp", []
+          with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+              for item in src.infolist():
+                  native = item.filename.startswith(("libskiko-", "skiko-"))
+                  if native and keep not in item.filename:
+                      continue
+                  if native:
+                      kept.append(item.filename)
+                  dst.writestr(item, src.read(item.filename))
+          os.replace(tmp, path)
+          print("kept", kept)
+          if len(kept) != 2:
+              sys.exit("expected the %s library and its checksum" % keep)
+          PY
+          # The app's own jar: desktop.jar or desktop-<version>.jar, not Compose's desktop-jvm-*.jar.
+          jar=""
+          for f in "$lib"/desktop*.jar; do
+            n=$(basename "$f")
+            if [[ "$n" =~ ^desktop(-[0-9].*)?\.jar$ ]]; then jar="$n"; fi
+          done
+          test -n "$jar" || { echo "::error::The app's jar was not found in lib/"; exit 1; }
+          common=(--name ATOM --app-version "$VERSION" --vendor ATOM
+            --description "ATOM on your computer, linked with ATOM on your phone"
+            --input "$lib" --main-jar "$jar" --main-class atom.desktop.MainKt
+            --java-options "-Dfile.encoding=UTF-8")
+          case "$KIND" in
+            linux)
+              jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.png --dest out
+              out/ATOM/bin/ATOM selftest
+              jpackage --type deb --app-image out/ATOM --name ATOM --app-version "$VERSION" --vendor ATOM \
+                --description "ATOM on your computer, linked with ATOM on your phone" \
+                --linux-package-name atom-desktop --linux-shortcut --linux-menu-group Utility \
+                --linux-app-category utils --icon desktop/packaging/atom.png --dest out
+              cp out/*.deb "dist/atom-desktop-$VERSION-linux-x64.deb"
+              ;;
+            mac)
+              jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.icns \
+                --mac-package-identifier io.github.namanwtf.atom.desktop --dest out
+              out/ATOM.app/Contents/MacOS/ATOM selftest
+              jpackage --type dmg --app-image out/ATOM.app --name ATOM --app-version "$VERSION" --vendor ATOM \
+                --dest out
+              cp out/*.dmg "dist/atom-desktop-$VERSION-mac-apple.dmg"
+              ;;
+            windows)
+              # ATOM.exe opens the window. atom-desktop.exe is the same app in a console, for the commands (pair,
+              # chat, mcp) and for the self-test, since a window app gives no output to check.
+              printf 'win-console=true\n' > "$RUNNER_TEMP/console.properties"
+              jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.ico \
+                --add-launcher atom-desktop="$RUNNER_TEMP/console.properties" --dest out
+              out/ATOM/atom-desktop.exe selftest
+              (cd out && 7z a -tzip "../dist/atom-desktop-$VERSION-windows-x64.zip" ATOM >/dev/null)
+              ;;
+          esac
+          cd dist
+          for f in *; do
+            if command -v sha256sum >/dev/null; then sha256sum "$f" > "$f.sha256"; else shasum -a 256 "$f" > "$f.sha256"; fi
+          done
+          ls -l
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.version == ''
+        with:
+          name: atom-desktop-${{ matrix.kind }}
+          path: dist/
+          retention-days: 7
+
+      - name: Add to the release
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release upload "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --clobber

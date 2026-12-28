@@ -24,10 +24,6 @@ miuix = "0.9.5-rc01"
 
 [libraries]
 compose-desktop-common = { module = "org.jetbrains.compose.desktop:desktop-jvm", version.ref = "composeDesktop" }
-compose-desktop-linux-x64 = { module = "org.jetbrains.compose.desktop:desktop-jvm-linux-x64", version.ref = "composeDesktop" }
-compose-desktop-macos-arm64 = { module = "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64", version.ref = "composeDesktop" }
-compose-desktop-macos-x64 = { module = "org.jetbrains.compose.desktop:desktop-jvm-macos-x64", version.ref = "composeDesktop" }
-compose-desktop-windows-x64 = { module = "org.jetbrains.compose.desktop:desktop-jvm-windows-x64", version.ref = "composeDesktop" }
 compose-desktop-material3 = { module = "org.jetbrains.compose.material3:material3-desktop", version.ref = "composeDesktop" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
