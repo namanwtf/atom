@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
@@ -48,6 +49,9 @@ class Hub(private val key: LinkKey, private val book: PhoneBook, val name: Strin
     private val announcer: Announcer? = if (announce) localAddress()?.let { Announcer.start(it, listener.port, key.fingerprint) } else null
 
     val fingerprint: ByteArray get() = key.fingerprint
+
+    /** The phones connected right now, by key fingerprint (hex). */
+    val live: StateFlow<Map<String, LinkPeer>> get() = connected
 
     /** A linked phone's connection, kept until it closes. A pairing connection only proves the code and is not kept. */
     private fun track(peer: LinkPeer, fp: ByteArray) {

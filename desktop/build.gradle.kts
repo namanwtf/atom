@@ -1,10 +1,12 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// ATOM on a computer (docs/V5.md, step 3). For now a command-line tool: pair a phone by its QR code and use the
-// phone's tools; the window app grows from here.
+// ATOM on a computer (docs/V5.md, step 3): a window (Compose for Desktop) and a command-line tool. Pair a phone by
+// its QR code, chat with ATOM using the phone's tools, or serve them to other AI apps over MCP. One zip for Linux,
+// macOS (Apple and Intel chips) and Windows: the drawing library's native part for each is included.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlin.compose)
     application
 }
 
@@ -29,6 +31,13 @@ dependencies {
     implementation(libs.bouncycastle.pkix)
     implementation(libs.jmdns)
     runtimeOnly(libs.slf4j.nop)
+    implementation(libs.compose.desktop.common)
+    implementation(libs.compose.desktop.material3)
+    implementation(libs.kotlinx.coroutines.swing)
+    runtimeOnly(libs.compose.desktop.linux.x64)
+    runtimeOnly(libs.compose.desktop.macos.arm64)
+    runtimeOnly(libs.compose.desktop.macos.x64)
+    runtimeOnly(libs.compose.desktop.windows.x64)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

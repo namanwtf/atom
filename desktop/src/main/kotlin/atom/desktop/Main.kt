@@ -11,6 +11,7 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """ATOM on this computer, linked with ATOM on your phone.
 
+  atom-desktop                                           Open ATOM's window (or: atom-desktop window).
   atom-desktop pair [--host ADDRESS] [--code-out FILE]   Show a QR code; scan it in ATOM on the phone:
                                                          Settings > Linked devices > Pair a computer.
   atom-desktop serve                                     Wait for your phone, then type a tool and its
@@ -45,6 +46,16 @@ fun main(argv: Array<String>) {
         "mcp" -> runBlocking { mcp(args, home, book) }
         "ai" -> chooseAi(args, home)
         "chat" -> runBlocking { chat(args, home, book) }
+        "window", null -> {
+            if (args.command == null && java.awt.GraphicsEnvironment.isHeadless()) {
+                println(USAGE)
+                return
+            }
+            if (java.awt.GraphicsEnvironment.isHeadless()) fail("This computer has no screen for a window; use the commands below.\n$USAGE")
+            val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
+            val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
+            runWindow(home, book, hub)
+        }
         else -> {
             println(USAGE)
             if (args.command != null && args.command !in setOf("help", "--help", "-h")) exitProcess(2)
