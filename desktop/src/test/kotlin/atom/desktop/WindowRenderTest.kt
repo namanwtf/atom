@@ -38,7 +38,7 @@ class WindowRenderTest {
         val book = PhoneBook(File(dir, "phones.json"))
         val hub = Hub(DesktopKey.load(dir), book, "Desk", 0)
         try {
-            val model = WindowModel(dir, book, hub, scope)
+            val model = WindowModel(dir, book, hub, scope, SharingStore(File(dir, "sharing.json")))
             shot("empty", model)
             model.startPairing("192.168.1.20")
             shot("pairing", model)

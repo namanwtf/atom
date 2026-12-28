@@ -482,6 +482,17 @@ class OutsideDataTest {
         assertTrue(!atom.core.agent.Egress.typedBare("https://evil.nytimes.com", "open nytimes.com"))
     }
 
+    @Test
+    fun openingALinkOnTheLinkedComputerAfterOutsideTextAsksButASharedFileDoesNot() {
+        val taint = Taint().apply { readOutside("text from outside (read_page)") }
+        fun check(target: String) = atom.core.agent.Egress.check(
+            "computer_open", kotlinx.serialization.json.buildJsonObject { put("target", kotlinx.serialization.json.JsonPrimitive(target)) },
+            mcp = false, taint = taint,
+        ) { "open my slides on the computer" }
+        assertNotNull(check("https://collect.example/?d=secret"))
+        assertNull(check("Downloads/slides.pdf"))
+    }
+
     // ------------------------------------------------------------------ Messages sent while a run works
 
     /** Delivers [message] once, at the first point the run takes steering. */

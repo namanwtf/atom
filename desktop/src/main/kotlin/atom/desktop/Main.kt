@@ -60,8 +60,9 @@ fun main(argv: Array<String>) {
             }
             if (java.awt.GraphicsEnvironment.isHeadless()) fail("This computer has no screen for a window; use the commands below.\n$USAGE")
             val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-            val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
-            runWindow(home, book, hub)
+            val sharing = SharingStore(File(home, SHARING_FILE))
+            val hub = openHub(args, home, book, name, sharing)
+            runWindow(home, book, hub, sharing)
         }
         else -> {
             println(USAGE)
@@ -72,7 +73,7 @@ fun main(argv: Array<String>) {
 
 private suspend fun session(args: Args, home: File, book: PhoneBook) {
     val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
+    val hub = openHub(args, home, book, name)
     val waitMs = (args.value("--wait")?.toLong() ?: 300L) * 1000
     val answer = answerer(args)
     try {
@@ -132,7 +133,7 @@ private suspend fun chat(args: Args, home: File, book: PhoneBook) {
     val ai = DesktopAi.load(home) ?: fail("Choose an AI first: atom-desktop ai PROVIDER [MODEL]")
     if (book.all().isEmpty()) fail("No phone linked yet. Run: atom-desktop pair")
     val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
+    val hub = openHub(args, home, book, name)
     val answer = answerer(args)
     try {
         println("Waiting for your phone to connect (Linked devices must be on there)…")
@@ -172,7 +173,7 @@ private suspend fun chat(args: Args, home: File, book: PhoneBook) {
 private fun mcp(args: Args, home: File, book: PhoneBook) {
     if (book.all().isEmpty()) fail("No phone linked yet. Run: atom-desktop pair")
     val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
+    val hub = openHub(args, home, book, name)
     System.err.println("ATOM: waiting for ${book.all().joinToString { it.name }} on port ${hub.port}.")
     try {
         McpStdio(System.`in`.bufferedReader(), System.out, { wait -> hub.phone(timeoutMs = wait)?.second }).run()
@@ -232,6 +233,19 @@ private fun fail(message: String): Nothing {
 }
 
 /** argv: a command, then options (--key value, or a lone flag) and plain words. */
+private const val SHARING_FILE = "sharing.json"
+
+/**
+ * The hub for every command. It offers the linked phone this computer's tools as chosen in the window
+ * ([SHARING_FILE]: opening links is on, files and the terminal are off until switched on there).
+ */
+private fun openHub(args: Args, home: File, book: PhoneBook, name: String, sharing: SharingStore = SharingStore(File(home, SHARING_FILE))): Hub =
+    Hub(
+        DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT,
+        announce = !args.flag("--no-announce"),
+        tools = ComputerTools({ sharing.get() }, computerName = name)::offered,
+    )
+
 private class Args(list: List<String>) {
     val command: String? = list.firstOrNull()
     private val options = mutableListOf<Pair<String, String?>>()

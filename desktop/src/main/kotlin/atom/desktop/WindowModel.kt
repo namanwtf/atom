@@ -24,6 +24,8 @@ class WindowModel(
     private val book: PhoneBook,
     private val hub: Hub,
     private val scope: CoroutineScope,
+    /** What the phone may use on this computer; null hides the switches (a window without its own settings). */
+    private val sharingStore: SharingStore? = null,
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
@@ -50,9 +52,11 @@ class WindowModel(
         val lines: List<Line> = emptyList(),
         val working: Boolean = false,
         val question: Question? = null,
+        /** What the linked phone may use on this computer. */
+        val sharing: Sharing? = null,
     )
 
-    private val _state = MutableStateFlow(State(phones = book.all(), ai = DesktopAi.load(home)))
+    private val _state = MutableStateFlow(State(phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get()))
     val state: StateFlow<State> = _state.asStateFlow()
 
     private var chat: Chat? = null
@@ -67,6 +71,15 @@ class WindowModel(
                 _state.update { s -> s.copy(connected = peers.values.filter { !it.closed }.map { it.peerName ?: "Phone" }.distinct()) }
             }
         }
+    }
+
+    /** Saves what the phone may use here; the phone sees the change on its next task. */
+    fun setSharing(s: Sharing) {
+        val store = sharingStore ?: return
+        // Changing files needs seeing them.
+        val fixed = if (!s.files) s.copy(changeFiles = false) else s
+        store.set(fixed)
+        _state.update { it.copy(sharing = fixed) }
     }
 
     /** Shows a new pairing code for [validMs]; the phone list updates once a phone scans it. */

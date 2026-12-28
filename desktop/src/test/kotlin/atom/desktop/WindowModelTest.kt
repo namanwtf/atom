@@ -65,6 +65,25 @@ class WindowModelTest {
     }
 
     @Test
+    fun theSwitchesSaveWhatThePhoneMayUse() {
+        val book = PhoneBook(File(dir, "pc/phones.json"))
+        val hub = Hub(DesktopKey.load(File(dir, "pc")), book, "Desk", 0)
+        try {
+            val store = SharingStore(File(dir, "pc/sharing.json"))
+            val model = WindowModel(File(dir, "pc"), book, hub, scope, store)
+            assertEquals(Sharing(), model.state.value.sharing)
+            model.setSharing(Sharing(files = true, changeFiles = true))
+            assertEquals(Sharing(files = true, changeFiles = true), SharingStore(File(dir, "pc/sharing.json")).get())
+            // Switching files off also stops saving files.
+            model.setSharing(Sharing(files = false, changeFiles = true))
+            assertEquals(Sharing(), model.state.value.sharing)
+            assertEquals(Sharing(), store.get())
+        } finally {
+            hub.stop()
+        }
+    }
+
+    @Test
     fun chatAnswersAndThePhonesQuestionWaitsForTheWindow() = runBlocking {
         val home = File(dir, "pc")
         val book = PhoneBook(File(home, "phones.json"))

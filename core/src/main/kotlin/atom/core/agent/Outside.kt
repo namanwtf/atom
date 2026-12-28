@@ -201,6 +201,8 @@ object Egress {
         "browser_navigate" to "url",
         "browser_download_url" to "url",
         "open_url" to "url",
+        // On the linked computer: a web link, or a file in a shared folder (no address, nothing to check).
+        "computer_open" to "target",
     )
 
     /** Tools whose words leave the phone: a search query, text typed or submitted on a web page. */
@@ -276,6 +278,7 @@ object Egress {
         ADDRESS_ARG[tool]?.let { arg ->
             val address = (args[arg] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
             if (address.isEmpty() || taint.seen(address)) return null
+            if (tool == "computer_open" && "://" !in address) return null
             val words = userWords()
             if (key(address) in addresses(words) || typedBare(address, words)) return null
             return ApprovalRequest(

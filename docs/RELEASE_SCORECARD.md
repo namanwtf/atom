@@ -1,3 +1,44 @@
+# ATOM 4.0.56 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.56 brings
+
+- **Your phone uses your computer.** Once a computer is linked, ATOM on the phone can open a link or a file on the
+  computer, see and read files in its Documents, Downloads and Desktop folders, save files there, and run a
+  terminal command. The computer window has a switch for each, under "What your phone may use here". Only opening
+  links and files is on at first. Seeing files, saving them and the terminal stay off until the user turns them on.
+- **It asks first.** Every terminal command is shown on the phone word for word and runs only after Allow, every
+  time. Replacing a file that is already there asks too. A path that leads outside the three folders, also through
+  a link or "..", is refused. Opening a web address that came from outside text asks first, as on the phone.
+- **A .dmg for Intel Macs** joins the one for Apple chips, the Linux .deb and the Windows zip.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| Packages (Linux, Windows, Apple-chip Mac, Intel Mac) | 080440e, 28 Dec 11:46 to 11:56 UTC | all four passed with the packaged app's self-test |
+| Build, unit tests and repo rules (CI), and the zip self-test | 080440e, 28 Dec 11:47 to 11:55 UTC | passed; failed only the check that this scorecard is written |
+| The computer window, drawn by CI | 080440e | checked by eye: the switches show and the left column scrolls |
+| Full phone tests, group 1 | 080440e, 28 Dec 11:49 to 12:46 UTC | 24 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, group 3 | 080440e, 28 Dec 11:49 to 13:06 UTC | 23 passed, r failed |
+| Full phone tests, group 2 | 080440e, 28 Dec 11:47 to 14:09 UTC | 21 passed; zf and st failed; en not run (the 130-minute budget was used on a machine 2.5 times slower than usual) |
+| Comparison with other assistants | 080440e, 28 Dec 11:47 to 13:56 UTC | passed |
+| Rerun of zf, st, en and r | 080440e, 28 Dec 14:11 to 14:31 UTC | all passed: zf in 123 s, st in 42 s, en in 207 s, r in 279 s |
+
+- **zf** (the notification for a finished background task) ran for 1226 s on the slow machine, where the model
+  read 5 tokens a second, and the task was stopped before it finished. **st** ran right after it on the same
+  machine and did not find the two choices on the home chat. **en** never started because the time ran out. All three passed on the rerun.
+- **r** (Hey ATOM): the wake word, the screen read (Clock, 968 characters) and the live words all passed; only the
+  hand-off of the finished sentence was missed once. It passed on the rerun. 4.0.56 does not touch Hey ATOM.
+- The new tools reach the phone only while a computer is linked and connected. With none, the phone's tool list is
+  the same as in 4.0.55; none of the failed tests uses a linked computer.
+- The phone tests do not link a computer yet. The new tools were tested end to end over a real link between two
+  programs in the unit tests: the phone asked "On Desk: Run in the terminal: ...", No blocked it, Yes ran it.
+
+Result: ready
+
 # ATOM 4.0.55 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
