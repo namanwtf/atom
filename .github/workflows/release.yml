@@ -213,6 +213,10 @@ jobs:
           unzip -Z1 "dist/atom-desktop-$VERSION.zip" > "$RUNNER_TEMP/desktop-files.txt"
           grep -q '/bin/atom-desktop$' "$RUNNER_TEMP/desktop-files.txt"
           grep -q '/bin/atom-desktop.bat$' "$RUNNER_TEMP/desktop-files.txt"
+          # The app as shipped must start and draw its window (off-screen) before it is published.
+          rm -rf "$RUNNER_TEMP/desktop-zip" && mkdir -p "$RUNNER_TEMP/desktop-zip"
+          unzip -q "dist/atom-desktop-$VERSION.zip" -d "$RUNNER_TEMP/desktop-zip"
+          "$RUNNER_TEMP"/desktop-zip/*/bin/atom-desktop selftest
 
       - name: Sign and verify
         if: steps.plan.outputs.skip == 'false'

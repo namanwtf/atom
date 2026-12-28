@@ -140,6 +140,17 @@ jobs:
       - name: Build release APKs (unsigned)
         run: ./gradlew :app:assembleRelease :ondevice-pack:assembleRelease :desktop:distZip --stacktrace
 
+      # The computer app as shipped: unzip it and run its self-test with the start script, so the window's
+      # libraries are proven to be in lib/ (unit tests use the build's own paths and cannot see that).
+      - name: Computer app self-test from the zip
+        run: |
+          set -euo pipefail
+          zip=$(find desktop/build/distributions -maxdepth 1 -name 'atom-desktop*.zip' | head -n 1)
+          test -n "$zip"
+          rm -rf "$RUNNER_TEMP/desktop-zip" && mkdir -p "$RUNNER_TEMP/desktop-zip"
+          unzip -q "$zip" -d "$RUNNER_TEMP/desktop-zip"
+          "$RUNNER_TEMP"/desktop-zip/*/bin/atom-desktop selftest
+
       # The end-to-end test hook (app/src/debug, docs/TESTING.md) must exist in debug builds and never in a release.
       - name: Debug-only hooks stay out of release
         run: |
