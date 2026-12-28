@@ -3,6 +3,11 @@
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
 plus a small AI model running on the same machine), never on a personal computer.
 
+Correction, 28 Dec: the benchmark has 32 tasks. Earlier counts here, in the README and on the site said 35 because
+they also counted the 3 warm-up checks (one per test machine). Recounted from the same runs: 4.0.51 passed 31 of 32
+(97%); the 4.0.50 code passed 25 of 32 (78%) on its first full run and 30 of 32 (94%) on its second. The numbers below
+are the corrected ones.
+
 ## What 4.0.52 brings
 
 - **Rename and move files directly.** A new tool, file_move, renames or moves a file or folder in one step, with no
@@ -17,7 +22,7 @@ plus a small AI model running on the same machine), never on a personal computer
 - **Calls start even with two phone apps.** When a second app can also make calls (another dialer, for example),
   Android asked "Complete action using" and the call waited on that question. phone_call now starts the call through
   Android's own call service, the way the phone app does, and the dial pad opens in the default phone app.
-- **Measured on real apps.** 4.0.51 passed 34 of the 35 everyday tasks (97%) in one full run with a full-size AI
+- **Measured on real apps.** 4.0.51 passed 31 of the 32 everyday tasks (97%) in one full run with a full-size AI
   model. The one miss was renaming a file; on this code it passes in 23 seconds, using file_move.
 
 ## Checks on the release branch
@@ -46,7 +51,7 @@ Two real-app tasks with the small test model, ra and rb, did not pass; that suit
   "Calls start even with two phone apps"), and zq passed with the second phone app still installed.
 - **ra and rb** (a new note in the Fossify Notes app) are real-app tasks run with the small test model on the test
   machine. That model wrote 1.9 to 2.0 tokens a second and kept tapping the note's title box instead of typing in
-  it. The same Notes tasks passed with a full-size model in the 4.0.51 benchmark (34 of 35), and nothing in this
+  it. The same Notes tasks passed with a full-size model in the 4.0.51 benchmark (31 of 32), and nothing in this
   release touches notes.
 - Group 2 stopping at its 2-hour limit was the test machine's speed (one test alone took 1433 s).
 
@@ -71,9 +76,9 @@ plus a small AI model running on the same machine), never on a personal computer
 - **Calendar without an account.** On a phone whose calendar keeps events only in the app, ATOM opens the app's
   new-event screen with the date, time, all-day and repeat already filled in, so only Save is left.
 - **A timer counts as started only when the clock app shows it.**
-- **The benchmark** (35 everyday jobs in 8 real apps) now runs with DeepSeek, one app at a time, with all-files access
-  for the file tasks. Results on this code: 26 of 35 (74%) on the first run, 31 of 35 (89%) on the second full run,
-  and every one of the 35 has now passed at least once.
+- **The benchmark** (32 everyday jobs in 8 real apps) now runs with DeepSeek, one app at a time, with all-files access
+  for the file tasks. Results on this code: 25 of 32 (78%) on the first run, 30 of 32 (94%) on the second full run,
+  and every one of the 32 has now passed at least once.
 - Test tools: the mid-task snapshot is a picture only (the old one switched ATOM's phone control off), and a step
   stuck for 40 seconds saves what ATOM was doing, which is how the freeze above was found.
 
@@ -108,7 +113,7 @@ plus a small AI model running on the same machine), never on a personal computer
 
 ## What 4.0.50 brings
 
-- **A benchmark of everyday tasks in real apps.** A new test run (bench.yml) gives ATOM 35 everyday jobs in 8 real
+- **A benchmark of everyday tasks in real apps.** A new test run (bench.yml) gives ATOM 32 everyday jobs in 8 real
   open-source apps: alarms and timers, calendar events, contacts, texts and calls, notes, gallery, files, phone
   settings, and a few that cross apps. Each result is checked in the app's own data, not in ATOM's answer. It runs by
   hand or every Wednesday, with a full-size AI model whose key is kept as a GitHub secret and hidden from the logs.
