@@ -170,7 +170,14 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.55, the current release**
+**4.0.56, the current release**
+
+<img src="docs/assets/desktop-window-sharing.png" width="70%" alt="ATOM's window on a computer, with 'What your phone may use here': Open links and files (on), See files in Documents, Downloads and Desktop (off), Run terminal commands, asks on the phone every time (off).">
+
+- **Your phone uses your computer:** with the phone linked, ask ATOM on the phone to "open the slides from Downloads on my computer", "what's in my Documents/Taxes folder", or "run git status in my project on the computer". The computer's window decides what the phone may use: opening links and files is on; seeing files in Documents, Downloads and Desktop, saving files there, and the terminal are off until you switch them on. Every terminal command and every file replacement is asked about on the phone first, and nothing outside those folders can be reached.
+- **Intel Macs get a package too:** `atom-desktop-<version>-mac-intel.dmg`, next to `mac-apple.dmg` for Apple chips.
+
+**4.0.55**
 
 <img src="docs/assets/desktop-window.png" width="70%" alt="ATOM's window on a computer: the left side shows 'Your phone' with a QR code to scan in ATOM on the phone, and the right side is the chat, with 'Choose an AI, then ask anything. ATOM uses your phone when it needs to.'">
 
