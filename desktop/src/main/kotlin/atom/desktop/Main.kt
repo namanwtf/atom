@@ -15,6 +15,9 @@ private const val USAGE = """ATOM on this computer, linked with ATOM on your pho
                                                          Settings > Linked devices > Pair a computer.
   atom-desktop serve                                     Wait for your phone, then type a tool and its
                                                          arguments, e.g. notifications_current {}
+  atom-desktop ai PROVIDER [MODEL]                       Choose the AI for chat (e.g. deepseek, openai, anthropic,
+                                                         gemini) and type its key; kept on this computer only.
+  atom-desktop chat                                      Talk to ATOM here; it uses your phone's tools.
   atom-desktop mcp                                       Serve the phone's tools to an AI app on this computer
                                                          (MCP on stdio). Add it to the app as a command.
   atom-desktop phones                                    The phones linked with this computer.
@@ -39,6 +42,8 @@ fun main(argv: Array<String>) {
         }
         "pair", "serve" -> runBlocking { session(args, home, book) }
         "mcp" -> runBlocking { mcp(args, home, book) }
+        "ai" -> chooseAi(args, home)
+        "chat" -> runBlocking { chat(args, home, book) }
         else -> {
             println(USAGE)
             if (args.command != null && args.command !in setOf("help", "--help", "-h")) exitProcess(2)
@@ -88,6 +93,57 @@ private suspend fun session(args: Args, home: File, book: PhoneBook) {
             }
         }
         peer.close("done")
+    } finally {
+        hub.stop()
+    }
+}
+
+private fun chooseAi(args: Args, home: File) {
+    val id = args.positional.getOrNull(0) ?: fail("Say which AI: atom-desktop ai PROVIDER [MODEL]. Providers: " + atom.llm.cloud.Providers.all.joinToString(", ") { it.id })
+    val provider = atom.llm.cloud.Providers.byId(id) ?: fail("ATOM does not know $id. Providers: " + atom.llm.cloud.Providers.all.joinToString(", ") { it.id })
+    val model = args.positional.getOrNull(1) ?: provider.defaultModel
+    val key = System.console()?.readPassword("Key for ${provider.displayName} (not shown): ")?.let { String(it) }
+        ?: run { print("Key for ${provider.displayName}: "); Console.line() }
+    if (key.isNullOrBlank()) fail("No key given; nothing changed.")
+    DesktopAi.save(home, DesktopAi(provider.id, model, key.trim()))
+    println("Chat will use ${provider.displayName}, model $model. The key stays in ${home.absolutePath} only.")
+}
+
+private suspend fun chat(args: Args, home: File, book: PhoneBook) {
+    val ai = DesktopAi.load(home) ?: fail("Choose an AI first: atom-desktop ai PROVIDER [MODEL]")
+    if (book.all().isEmpty()) fail("No phone linked yet. Run: atom-desktop pair")
+    val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
+    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT)
+    val answer = answerer(args)
+    try {
+        println("Waiting for your phone to connect (Linked devices must be on there)…")
+        val first = hub.phone(timeoutMs = (args.value("--wait")?.toLong() ?: 120L) * 1000)
+        println(if (first != null) "Connected to ${first.first}. Type your message; quit to stop." else "The phone is not connected; chat works, without the phone's tools.")
+        var peer = first?.second
+        var tools: List<Tool> = peer?.remoteTools("").orEmpty()
+        val chat = DesktopChat(ai.engine(), ai.model, {
+            if (peer?.closed != false) {
+                peer = hub.phone(timeoutMs = 2_000)?.second
+                tools = peer?.remoteTools("").orEmpty()
+            }
+            tools
+        }, first?.first ?: "phone", name)
+        val ctx = object : atom.core.tool.ToolContext {
+            override val taskId = "desktop-chat"
+            override suspend fun confirm(action: String): Boolean = answer(action)
+        }
+        val runs = args.values("--say")
+        val inputs = if (runs.isNotEmpty()) runs.iterator() else generateSequence { print("\nyou> "); Console.line() }.iterator()
+        while (inputs.hasNext()) {
+            val line = inputs.next().trim()
+            if (line.isEmpty()) continue
+            if (line == "quit" || line == "exit") break
+            print("atom> ")
+            val reply = chat.send(line, ctx, onText = { print(it); System.out.flush() }, onStep = { println("\n  [on the phone: $it]") })
+            println()
+            if (runs.isNotEmpty()) println("ANSWER ${reply.replace("\n", " / ")}")
+        }
+        peer?.close("done")
     } finally {
         hub.stop()
     }

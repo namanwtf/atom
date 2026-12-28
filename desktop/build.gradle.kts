@@ -24,6 +24,7 @@ application {
 
 dependencies {
     implementation(project(":linked"))
+    implementation(project(":llm:cloud"))
     implementation(libs.zxing.core)
     implementation(libs.bouncycastle.pkix)
 
