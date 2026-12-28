@@ -173,8 +173,8 @@ object ToolCatalog {
                 Needs.Nothing, emptySet(), 92,
             ),
             ToolGroupInfo(
-                "files", "Files", "List, read, write, edit and search files in the workspace and shared storage.",
-                listOf("file_list", "file_read", "file_write", "file_edit", "file_find", "file_grep", "file_info"),
+                "files", "Files", "List, read, write, edit, rename, move and search files in the workspace and shared storage.",
+                listOf("file_list", "file_read", "file_write", "file_edit", "file_move", "file_find", "file_grep", "file_info"),
                 Needs.Nothing, emptySet(), 94,
             ),
         )

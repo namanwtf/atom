@@ -1,3 +1,57 @@
+# ATOM 4.0.52 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.52 brings
+
+- **Rename and move files directly.** A new tool, file_move, renames or moves a file or folder in one step, with no
+  file manager. It never overwrites a file that is already there, asks first before touching protected places, and
+  checks the file is in its new place before it says done. Before this, a rename depended on long-pressing in the
+  Files app, which some phones ignore.
+- **Honest about hidden files.** Without all-files access, Android hides other apps' files, so a folder such as
+  Downloads can look empty when it is not. ATOM now says so, asks once for the access, and understands that
+  "Download" or "Documents" means the phone's own folder.
+- **The terminal helps while Linux installs.** Plain commands such as ls, cp, mv and find on /sdcard now point to
+  Android's own tools, so they work before Linux has finished installing.
+- **Calls start even with two phone apps.** When a second app can also make calls (another dialer, for example),
+  Android asked "Complete action using" and the call waited on that question. phone_call now starts the call through
+  Android's own call service, the way the phone app does, and the dial pad opens in the default phone app.
+- **Measured on real apps.** 4.0.51 passed 34 of the 35 everyday tasks (97%) in one full run with a full-size AI
+  model. The one miss was renaming a file; on this code it passes in 23 seconds, using file_move.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | 00aaed0, 27 Dec 18:56 to 19:03 UTC | passed |
+| Full phone tests, group 1 | 00aaed0, 27 Dec 18:56 to 20:06 UTC | 23 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, group 3 | 00aaed0, 27 Dec 18:56 to 20:03 UTC | 24 passed |
+| Full phone tests, group 2 | 00aaed0, 27 Dec 18:56 to 20:56 UTC | stopped at the 2-hour limit on a slow machine: 16 passed, zh failed, 10 not reached |
+| Build, unit tests and repo rules (CI) | fc5d1c6, 27 Dec 20:55 to 21:07 UTC | passed |
+| Benchmark: rename (b21) and shared folders (b23) | fc5d1c6, 27 Dec 20:55 to 21:03 UTC | both passed (b21 23 s, b23 18 s) |
+| zh, the 10 not reached, and the file tests | fc5d1c6, 27 Dec 20:57 to 22:37 UTC | 12 of 15 passed (zh 849 s); ra, rb and zq failed |
+| ra, rb and zq again | fc5d1c6, 27 Dec 22:38 to 23:13 UTC | zq failed the same way; the cause was found (below). ra and rb were stopped when the next run started |
+| Build, unit tests and repo rules (CI) | f0a4572, 27 Dec 23:13 to 23:21 UTC | passed |
+| zq, ra and rb on the call fix | f0a4572, 27 Dec 23:13 to 28 Dec 00:23 UTC | zq passed in 119 s with a second phone app installed; ra and rb failed |
+| Benchmark: a call to a contact by name (b15) | f0a4572, 28 Dec 00:25 to 00:37 UTC | passed in 66 s, with the benchmark's second phone app installed |
+
+In all: every core phone test passed on this code or the code just before it, except a (skipped, as in every run).
+Two real-app tasks with the small test model, ra and rb, did not pass; that suite never blocks a release.
+
+- **zh** (a message typed while ATOM works waits, then runs) failed in group 2 and passed on its own run, as in 4.0.51.
+- **zq** (start a phone call) failed twice on fc5d1c6. Both times Android asked "Complete action using: Phone, Dialer,
+  Phone Calls" because the run had installed a second phone app (Fossify Phone, for the real-app tasks), and the call
+  waited on that question. A real phone with two phone apps would do the same, so this was fixed in the app (f0a4572,
+  "Calls start even with two phone apps"), and zq passed with the second phone app still installed.
+- **ra and rb** (a new note in the Fossify Notes app) are real-app tasks run with the small test model on the test
+  machine. That model wrote 1.9 to 2.0 tokens a second and kept tapping the note's title box instead of typing in
+  it. The same Notes tasks passed with a full-size model in the 4.0.51 benchmark (34 of 35), and nothing in this
+  release touches notes.
+- Group 2 stopping at its 2-hour limit was the test machine's speed (one test alone took 1433 s).
+
+Result: ready
+
 # ATOM 4.0.51 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

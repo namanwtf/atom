@@ -105,6 +105,27 @@ class FileOpsTest {
     }
 
     @Test
+    fun localFsMoveRenamesAndNeverOverwrites() = runTest {
+        val root = kotlin.io.path.createTempDirectory("webmove").toFile()
+        try {
+            val fs = LocalFs()
+            File(root, "report_draft.txt").writeText("draft")
+            File(root, "keep.txt").writeText("keep")
+            fs.move(File(root, "report_draft.txt").path, File(root, "report_final.txt").path)
+            assertFalse(File(root, "report_draft.txt").exists())
+            assertEquals("draft", File(root, "report_final.txt").readText())
+            val clash = runCatching { fs.move(File(root, "report_final.txt").path, File(root, "keep.txt").path) }
+            assertTrue(clash.isFailure)
+            assertEquals("keep", File(root, "keep.txt").readText())
+            assertEquals("draft", File(root, "report_final.txt").readText())
+            fs.move(File(root, "keep.txt").path, File(root, "sub/dir/keep.txt").path)
+            assertEquals("keep", File(root, "sub/dir/keep.txt").readText())
+        } finally {
+            root.deleteTreeNoFollow()
+        }
+    }
+
+    @Test
     fun shellQuoting() {
         assertEquals("'it'\\''s here'", ShellFs.q("it's here"))
     }

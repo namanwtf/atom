@@ -35,6 +35,9 @@ interface Fs {
     suspend fun files(root: String, maxDepth: Int, limit: Int): List<String>
 
     suspend fun grep(root: String, text: String, ignoreCase: Boolean, limit: Int): List<GrepHit>
+
+    /** Moves or renames [from] to [to], which must not exist; the folder [to] goes in is created as needed. */
+    suspend fun move(from: String, to: String)
 }
 
 class LocalFs : Fs {
@@ -69,6 +72,14 @@ class LocalFs : Fs {
         val f = File(path)
         f.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("Cannot create folder ${it.path}") }
         FileOutputStream(f, append).use { it.write(bytes) }
+    }
+
+    override suspend fun move(from: String, to: String) = withContext(Dispatchers.IO) {
+        val target = File(to)
+        target.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("Cannot create folder ${it.path}") }
+        // Files.move without REPLACE_EXISTING never overwrites; across volumes it copies, then deletes the original.
+        java.nio.file.Files.move(File(from).toPath(), target.toPath())
+        Unit
     }
 
     override suspend fun files(root: String, maxDepth: Int, limit: Int): List<String> = withContext(Dispatchers.IO) {
@@ -139,6 +150,14 @@ class ShellFs(private val priv: PrivilegedFiles, private val scope: PrivilegedSc
         val mk = if (dir.isNotEmpty()) "mkdir -p ${q(dir)} && " else ""
         val r = sh("${mk}cat ${if (append) ">>" else ">"} ${q(path)}", bytes, 60_000)
         if (!r.ok) throw IOException(r.stderr.trim().ifBlank { "Cannot write $path" })
+    }
+
+    override suspend fun move(from: String, to: String) {
+        val dir = to.substringBeforeLast('/', "")
+        val mk = if (dir.isNotEmpty()) "mkdir -p ${q(dir)} && " else ""
+        // The check and the move are one shell line, so nothing at the target is overwritten.
+        val r = sh("[ -e ${q(to)} ] && { echo '$to already exists' >&2; exit 1; }; ${mk}mv -- ${q(from)} ${q(to)}", timeout = 120_000)
+        if (!r.ok) throw IOException(r.stderr.trim().ifBlank { "Cannot move $from" })
     }
 
     override suspend fun files(root: String, maxDepth: Int, limit: Int): List<String> {
