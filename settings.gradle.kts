@@ -19,6 +19,7 @@ rootProject.name = "atom"
 include(
     ":core",
     ":llm:cloud",
+    ":link",
     ":engine:litert",
     ":engine:llamacpp",
     ":device",
