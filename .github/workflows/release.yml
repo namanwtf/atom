@@ -192,7 +192,23 @@ jobs:
       # fingerprint (a later app keeps the pack while the pack's code is unchanged).
       - name: Build release APKs
         if: steps.plan.outputs.skip == 'false'
-        run: ./gradlew :app:assembleRelease :ondevice-pack:assembleRelease --stacktrace
+        run: ./gradlew :app:assembleRelease :ondevice-pack:assembleRelease :desktop:distZip --stacktrace
+
+      # ATOM for computers (Linked devices), the command-line app: a zip that runs wherever Java 17 or newer does.
+      - name: Package the computer app
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          zip=$(find desktop/build/distributions -maxdepth 1 -name 'atom-desktop*.zip' | head -n 1)
+          test -n "$zip"
+          cp "$zip" "dist/atom-desktop-$VERSION.zip"
+          (cd dist && sha256sum "atom-desktop-$VERSION.zip" > "atom-desktop-$VERSION.zip.sha256")
+          unzip -Z1 "dist/atom-desktop-$VERSION.zip" > "$RUNNER_TEMP/desktop-files.txt"
+          grep -q '/bin/atom-desktop$' "$RUNNER_TEMP/desktop-files.txt"
+          grep -q '/bin/atom-desktop.bat$' "$RUNNER_TEMP/desktop-files.txt"
 
       - name: Sign and verify
         if: steps.plan.outputs.skip == 'false'
@@ -286,6 +302,10 @@ jobs:
             echo "Offline models and \"Hey ATOM\" are an optional on-device AI pack. You do not download it here: ATOM"
             echo "fetches and checks it itself when you tap Download in Settings > LLM providers > On-device models."
             echo
+            echo "For a computer (Linked devices): \`atom-desktop-$VERSION.zip\`, which needs Java 17 or newer. Unzip it and run"
+            echo "\`bin/atom-desktop pair\` (\`bin\\atom-desktop.bat pair\` on Windows), then scan the code in ATOM on the phone:"
+            echo "Settings > Linked devices > Pair a computer. SHA-256 \`$(cut -d' ' -f1 "dist/atom-desktop-$VERSION.zip.sha256")\`"
+            echo
             # Read back by the next release; keep it the last line, alone.
             echo "versionCode $CODE"
           } > "$RUNNER_TEMP/notes.md"
@@ -304,9 +324,11 @@ jobs:
             echo "::notice::main moved to $tip while $SHA was building; the run for the new tip releases it. Nothing was published."
             exit 0
           fi
-          # The main release carries only the app, so the downloads page shows just atom-<version>.apk and its sum.
+          # The main release carries the app and the computer app, each with its sum; the phone's updater takes
+          # atom-<version>.apk by its exact name.
           gh release create "v$VERSION" \
             "dist/atom-$VERSION.apk" "dist/atom-$VERSION.apk.sha256" \
+            "dist/atom-desktop-$VERSION.zip" "dist/atom-desktop-$VERSION.zip.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SHA" \
             --title "ATOM $VERSION" \
