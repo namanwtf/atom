@@ -42,8 +42,9 @@ dependencies {
 // Compose for Desktop publishes small redirect jars (org.jetbrains.compose.*) under the same file names as the
 // androidx jars that hold the classes, and lib/ is one flat folder. Keep the real jar and leave the redirect out;
 // two real jars with one name stop the build instead of losing one of them.
-val runtimeJars: FileCollection = configurations.runtimeClasspath.get()
 distributions.named("main") {
+    // A local value, not a script property: the configuration cache cannot keep references to the script.
+    val runtimeJars: FileCollection = configurations.runtimeClasspath.get()
     contents {
         eachFile {
             val same = runtimeJars.files.filter { it.name == file.name }
