@@ -311,7 +311,7 @@ jobs:
             echo "fetches and checks it itself when you tap Download in Settings > LLM providers > On-device models."
             echo
             echo "For a computer (Linked devices), with Java inside, added a few minutes after this release:"
-            echo "\`atom-desktop-$VERSION-mac-apple.dmg\` (Macs with Apple chips), \`atom-desktop-$VERSION-windows-x64.zip\` (unzip,"
+            echo "\`atom-desktop-$VERSION-mac-apple.dmg\` (Macs with Apple chips), \`atom-desktop-$VERSION-mac-intel.dmg\` (Intel Macs), \`atom-desktop-$VERSION-windows-x64.zip\` (unzip,"
             echo "then open ATOM.exe in the ATOM folder) and \`atom-desktop-$VERSION-linux-x64.deb\` (Debian, Ubuntu). Each has its"
             echo "\`.sha256\`. They are not signed by Apple or Microsoft yet, so the first start asks to confirm: on a Mac, System Settings >"
             echo "Privacy & Security > Open Anyway; on Windows, More info > Run anyway. Open ATOM, press Pair a phone, and scan the"
