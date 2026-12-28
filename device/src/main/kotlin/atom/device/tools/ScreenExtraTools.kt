@@ -21,6 +21,7 @@ import atom.device.Accessibility
 import atom.device.apps.AppResolver
 import atom.device.control.ControlError
 import atom.device.control.DeviceEnv
+import atom.device.screen.ScreenGate
 import atom.device.screen.UiController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,7 +51,7 @@ internal class ScreenExtraTools(private val context: Context) {
         risk = Risk.Act,
         parameters = schema { string("key", "Which key.", required = true, enum = keys) },
         usesPhoneUi = true,
-    ) { args, _ ->
+    ) { args, ctx ->
         val key = args.string("key").lowercase()
         val am = app.getSystemService(AudioManager::class.java)
         when (key) {
@@ -93,6 +94,8 @@ internal class ScreenExtraTools(private val context: Context) {
                 )
                 delay(600)
                 val isOn = pm?.isInteractive == true
+                // Turned off by this task: its next screen step turns the screen back on instead of waiting for the user.
+                if (wasOn && !isOn) ScreenGate.offByTask(ctx.taskId) else if (isOn) ScreenGate.offByTask(null)
                 ToolResult.ok("Screen: ${if (wasOn) "on" else "off"} → ${if (isOn) "on" else "off"} (${if (isOn != wasOn) "verified" else "unconfirmed"}).")
             }
             "power_menu", "screenshot" -> {
