@@ -18,7 +18,6 @@ import java.io.File
 import java.net.InetAddress
 import java.nio.file.Files
 import java.security.KeyStore
-import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -39,7 +38,7 @@ class LinkTest {
     }
 
     /** A self-signed EC key in a PKCS12 store, made by the JDK's keytool the way a computer would. */
-    private fun keyStore(name: String): KeyStore {
+    private fun newKey(name: String): LinkKey {
         val f = File(dir, "$name.p12")
         val keytool = File(System.getProperty("java.home"), "bin/keytool").path
         val p = ProcessBuilder(
@@ -49,10 +48,11 @@ class LinkTest {
         ).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
         assertEquals(0, p.waitFor(), out)
-        return KeyStore.getInstance("PKCS12").apply { f.inputStream().use { load(it, pass) } }
+        val ks = KeyStore.getInstance("PKCS12").apply { f.inputStream().use { load(it, pass) } }
+        return assertNotNull(LinkKey.of(ks, "atom", pass))
     }
 
-    private fun fingerprint(ks: KeyStore): ByteArray = Fingerprints.of(ks.getCertificate("atom") as X509Certificate)
+    private fun fingerprint(key: LinkKey): ByteArray = key.fingerprint
 
     private class FakeTool(
         name: String,
@@ -82,11 +82,11 @@ class LinkTest {
     )
 
     private fun computer(tools: List<Tool>): Computer {
-        val ks = keyStore("computer")
+        val ks = newKey("computer")
         val known = CopyOnWriteArrayList<LinkedDevice>()
         val peers = CopyOnWriteArrayList<LinkPeer>()
         val listener = LinkListener(
-            ks, pass, "Test computer", { known }, { tools },
+            ks, "Test computer", { known }, { tools },
             onPeer = { peer, _ -> peers += peer },
             onPaired = { known += it },
         ).start(InetAddress.getLoopbackAddress())
@@ -109,10 +109,10 @@ class LinkTest {
     fun phonePairsThenEachSideUsesTheOthersTools() = runBlocking {
         val pc = computer(listOf(echo))
         try {
-            val phoneKs = keyStore("phone")
-            val code = pc.listener.openPairing("127.0.0.1", pc.fingerprint)
+            val phoneKs = newKey("phone")
+            val code = pc.listener.openPairing("127.0.0.1")
             val phoneTool = FakeTool("notifications") { _, _ -> ToolResult.ok("2 new texts") }
-            val phone = LinkDialer.pair(PairingCode.parse(code.encode())!!, phoneKs, pass, "Test phone", { listOf(phoneTool) })
+            val phone = LinkDialer.pair(PairingCode.parse(code.encode())!!, phoneKs, "Test phone", { listOf(phoneTool) })
             assertEquals("Test computer", phone.peerName)
             assertEquals(1, pc.known.size)
             assertTrue(Fingerprints.same(fingerprint(phoneKs), pc.known.single().fingerprint))
@@ -139,19 +139,19 @@ class LinkTest {
     fun aLinkedPhoneReconnectsWithoutACodeAndAnUnknownOneIsRefused() = runBlocking {
         val pc = computer(listOf(echo))
         try {
-            val phoneKs = keyStore("phone")
-            val code = pc.listener.openPairing("127.0.0.1", pc.fingerprint)
-            LinkDialer.pair(code, phoneKs, pass, "Test phone", { emptyList() }).close()
+            val phoneKs = newKey("phone")
+            val code = pc.listener.openPairing("127.0.0.1")
+            LinkDialer.pair(code, phoneKs, "Test phone", { emptyList() }).close()
             val computerDevice = LinkedDevice("Test computer", pc.fingerprint)
 
-            val again = LinkDialer.connect("127.0.0.1", pc.listener.port, computerDevice, phoneKs, pass, "Test phone", { emptyList() })
+            val again = LinkDialer.connect("127.0.0.1", pc.listener.port, computerDevice, phoneKs, "Test phone", { emptyList() })
             assertEquals("echo: ok", again.remoteTools("pc_").single().run(buildJsonObject { put("text", "ok") }, Ctx(true)).text)
             again.close()
 
             // Another phone, with no code showing: refused during the handshake or right after it.
-            val stranger = keyStore("stranger")
+            val stranger = newKey("stranger")
             val refused = runCatching {
-                LinkDialer.connect("127.0.0.1", pc.listener.port, computerDevice, stranger, pass, "Stranger", { emptyList() })
+                LinkDialer.connect("127.0.0.1", pc.listener.port, computerDevice, stranger, "Stranger", { emptyList() })
             }
             assertTrue(refused.isFailure)
             assertEquals(1, pc.known.size)
@@ -164,9 +164,9 @@ class LinkTest {
     fun aWrongSecretIsRefusedAndNothingIsSaved() = runBlocking {
         val pc = computer(listOf(echo))
         try {
-            val code = pc.listener.openPairing("127.0.0.1", pc.fingerprint)
+            val code = pc.listener.openPairing("127.0.0.1")
             val wrong = code.copy(secret = PairingCode.newSecret())
-            assertFailsWith<LinkException> { LinkDialer.pair(wrong, keyStore("phone"), pass, "Test phone", { emptyList() }) }
+            assertFailsWith<LinkException> { LinkDialer.pair(wrong, newKey("phone"), "Test phone", { emptyList() }) }
             assertTrue(pc.known.isEmpty())
         } finally {
             pc.listener.stop()
@@ -177,9 +177,9 @@ class LinkTest {
     fun thePhoneRefusesAComputerWhoseKeyIsNotTheOneInTheCode() = runBlocking {
         val pc = computer(listOf(echo))
         try {
-            val code = pc.listener.openPairing("127.0.0.1", pc.fingerprint)
-            val forged = code.copy(fingerprint = fingerprint(keyStore("impostor")))
-            assertFailsWith<LinkException> { LinkDialer.pair(forged, keyStore("phone"), pass, "Test phone", { emptyList() }) }
+            val code = pc.listener.openPairing("127.0.0.1")
+            val forged = code.copy(fingerprint = fingerprint(newKey("impostor")))
+            assertFailsWith<LinkException> { LinkDialer.pair(forged, newKey("phone"), "Test phone", { emptyList() }) }
             assertTrue(pc.known.isEmpty())
         } finally {
             pc.listener.stop()
@@ -187,25 +187,50 @@ class LinkTest {
     }
 
     @Test
-    fun aToolsQuestionGoesToTheDeviceThatCalledIt() = runBlocking {
-        val asked = CompletableDeferred<Boolean>()
-        val guarded = FakeTool("delete_file", Risk.Sensitive) { _, ctx ->
-            val ok = ctx.confirm("Delete report.txt on Test computer?")
-            asked.complete(ok)
-            if (ok) ToolResult.ok("deleted") else ToolResult.error("The user said no.")
+    fun theActingDeviceAsksOnTheCallersScreenBeforeARiskyCall() = runBlocking {
+        val ran = CopyOnWriteArrayList<String>()
+        val guarded = FakeTool("delete_file", Risk.Sensitive) { _, _ ->
+            ran += "delete"
+            ToolResult.ok("deleted")
         }
         val pc = computer(listOf(guarded))
         try {
-            val phone = LinkDialer.pair(pc.listener.openPairing("127.0.0.1", pc.fingerprint), keyStore("phone"), pass, "Test phone", { emptyList() })
+            val phone = LinkDialer.pair(pc.listener.openPairing("127.0.0.1"), newKey("phone"), "Test phone", { emptyList() })
             val tool = phone.remoteTools("pc_").single()
             assertEquals(Risk.Sensitive, tool.risk)
+            // The computer asks, so the phone's own runtime must not ask a second time.
+            assertEquals(Risk.Act, tool.riskFor(JsonObject(emptyMap())))
             val no = Ctx(false)
             val r = tool.run(JsonObject(emptyMap()), no)
             assertTrue(r.isError)
-            assertEquals(listOf("Delete report.txt on Test computer?"), no.asked)
-            assertFalse(asked.await())
+            assertEquals(1, no.asked.size)
+            assertTrue(no.asked.single().startsWith("On Test computer: delete_file"), no.asked.single())
+            assertTrue(ran.isEmpty())
             val yes = Ctx(true)
             assertEquals("deleted", tool.run(JsonObject(emptyMap()), yes).text)
+            assertEquals(1, yes.asked.size)
+            assertEquals(listOf("delete"), ran)
+            phone.close()
+        } finally {
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun aToolsOwnQuestionAlsoGoesToTheCaller() = runBlocking {
+        val asked = CompletableDeferred<Boolean>()
+        val askingTool = FakeTool("open_file", Risk.Act) { _, ctx ->
+            val ok = ctx.confirm("Open report.txt?")
+            asked.complete(ok)
+            if (ok) ToolResult.ok("opened") else ToolResult.error("The user said no.")
+        }
+        val pc = computer(listOf(askingTool))
+        try {
+            val phone = LinkDialer.pair(pc.listener.openPairing("127.0.0.1"), newKey("phone"), "Test phone", { emptyList() })
+            val no = Ctx(false)
+            assertTrue(phone.remoteTools("pc_").single().run(JsonObject(emptyMap()), no).isError)
+            assertEquals(listOf("Open report.txt?"), no.asked)
+            assertFalse(asked.await())
             phone.close()
         } finally {
             pc.listener.stop()

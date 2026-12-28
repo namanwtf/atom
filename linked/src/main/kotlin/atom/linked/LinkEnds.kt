@@ -9,7 +9,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.security.KeyStore
 import java.security.SecureRandom
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
@@ -29,8 +28,7 @@ data class LinkedDevice(val name: String, val fingerprint: ByteArray) {
  * @param onPaired a new device proved the code; save it (the code is then used up).
  */
 class LinkListener(
-    private val keyStore: KeyStore,
-    private val password: CharArray?,
+    private val key: LinkKey,
     private val deviceName: String,
     private val known: () -> List<LinkedDevice>,
     private val tools: () -> List<Tool>,
@@ -53,7 +51,7 @@ class LinkListener(
 
     /** Starts listening on [bind] (all interfaces by default) and [port] (any free one when 0). */
     fun start(bind: InetAddress? = null, port: Int = 0): LinkListener {
-        val ctx = PinnedTls.context(keyStore, password, PinnedTls.Trust.pairing({ known().map { it.fingerprint } }, ::pairingOpen))
+        val ctx = PinnedTls.context(key, PinnedTls.Trust.pairing({ known().map { it.fingerprint } }, ::pairingOpen))
         val s = PinnedTls.configure(ctx.serverSocketFactory.createServerSocket() as SSLServerSocket)
         s.reuseAddress = true
         s.bind(InetSocketAddress(bind, port))
@@ -102,13 +100,13 @@ class LinkListener(
 
     /**
      * A new pairing code for [host] (this computer's address on the network), good for [validMs]; any earlier code
-     * stops working. [fingerprint] is this computer's certificate fingerprint.
+     * stops working.
      */
-    fun openPairing(host: String, fingerprint: ByteArray, validMs: Long = PAIRING_MS): PairingCode {
+    fun openPairing(host: String, validMs: Long = PAIRING_MS): PairingCode {
         val s = PairingCode.newSecret(random)
         secret = s
         secretUntil = System.currentTimeMillis() + validMs
-        return PairingCode(host, port, s, fingerprint, deviceName)
+        return PairingCode(host, port, s, key.fingerprint, deviceName)
     }
 
     fun closePairing() {
@@ -131,8 +129,8 @@ object LinkDialer {
     const val CONNECT_TIMEOUT_MS = 10_000
 
     /** Connects to the computer in [code], trusting only the key the code names, and proves its secret. */
-    suspend fun pair(code: PairingCode, keyStore: KeyStore, password: CharArray?, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer {
-        val peer = open(code.host, code.port, PinnedTls.Trust.only(code.fingerprint), keyStore, password, deviceName, tools, onClose)
+    suspend fun pair(code: PairingCode, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer {
+        val peer = open(code.host, code.port, PinnedTls.Trust.only(code.fingerprint), key, deviceName, tools, onClose)
         try {
             peer.pair(code.secret)
             peer.initialize()
@@ -144,8 +142,8 @@ object LinkDialer {
     }
 
     /** Connects to [host]:[port] and accepts only [device]'s key. */
-    suspend fun connect(host: String, port: Int, device: LinkedDevice, keyStore: KeyStore, password: CharArray?, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer {
-        val peer = open(host, port, PinnedTls.Trust.only(device.fingerprint), keyStore, password, deviceName, tools, onClose)
+    suspend fun connect(host: String, port: Int, device: LinkedDevice, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer {
+        val peer = open(host, port, PinnedTls.Trust.only(device.fingerprint), key, deviceName, tools, onClose)
         try {
             peer.initialize()
         } catch (e: Exception) {
@@ -155,9 +153,9 @@ object LinkDialer {
         return peer
     }
 
-    private suspend fun open(host: String, port: Int, trust: PinnedTls.Trust, keyStore: KeyStore, password: CharArray?, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit): LinkPeer =
+    private suspend fun open(host: String, port: Int, trust: PinnedTls.Trust, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit): LinkPeer =
         withContext(Dispatchers.IO) {
-            val ctx = PinnedTls.context(keyStore, password, trust)
+            val ctx = PinnedTls.context(key, trust)
             val socket = PinnedTls.configure(ctx.socketFactory.createSocket() as SSLSocket)
             try {
                 socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)

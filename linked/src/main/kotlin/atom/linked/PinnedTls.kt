@@ -1,10 +1,8 @@
 package atom.linked
 
 import java.net.Socket
-import java.security.KeyStore
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLServerSocket
@@ -36,11 +34,9 @@ object PinnedTls {
         }
     }
 
-    /** An SSLContext presenting the key [alias] in [keyStore] and trusting peers by [trust]. */
-    fun context(keyStore: KeyStore, password: CharArray?, trust: Trust): SSLContext {
-        val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, password) }
-        return SSLContext.getInstance(PROTOCOL).apply { init(kmf.keyManagers, arrayOf(PinningTrustManager(trust)), null) }
-    }
+    /** An SSLContext presenting [key] and trusting peers by [trust]. */
+    fun context(key: LinkKey, trust: Trust): SSLContext =
+        SSLContext.getInstance(PROTOCOL).apply { init(key.managers(), arrayOf(PinningTrustManager(trust)), null) }
 
     /** Requires the client's certificate and TLS 1.3 only. */
     fun configure(server: SSLServerSocket): SSLServerSocket = server.apply {

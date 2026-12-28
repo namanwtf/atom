@@ -315,6 +315,13 @@ class LinkPeer(
                 }.getOrDefault(false)
             }
         }
+        // The device that acts asks before a risky call, whatever the caller did: the question still goes to the
+        // device the user is on, and saying no (or no answer) means the call does not run.
+        if (tool.riskFor(args) == Risk.Sensitive) {
+            tool.refuseBeforeApproval(args)?.let { return errorResult(it) }
+            val what = tool.approvalText(args) ?: tool.approvalRequest(args)?.action ?: "${tool.spec.name} $args"
+            if (!ctx.confirm("On $deviceName: $what")) return errorResult("The user said no on ${peerName ?: "the other device"}.")
+        }
         val r = withTimeout(tool.timeoutMs ?: DEFAULT_TIMEOUT_MS) { tool.run(args, ctx) }
         return buildJsonObject {
             put("content", buildJsonArray {
@@ -329,6 +336,12 @@ class LinkPeer(
                 r.outcome?.let { put(META_OUTCOME, it.name) }
             })
         }
+    }
+
+    private fun errorResult(text: String): JsonObject = buildJsonObject {
+        put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", text) }) })
+        put("isError", true)
+        put("_meta", buildJsonObject { put(META_SENSITIVE, false) })
     }
 
     private class NoSuchMethod(method: String) : Exception("Unknown method $method")
@@ -366,7 +379,7 @@ class LinkPeer(
     }
 }
 
-/** A tool of the linked device, run there. */
+/** A tool of the linked device, run there. [risk] is what it declares, for listings; see [riskFor]. */
 private class RemoteTool(
     private val peer: LinkPeer,
     private val remoteName: String,
@@ -374,6 +387,9 @@ private class RemoteTool(
     override val risk: Risk,
 ) : Tool {
     override val timeoutMs: Long = LinkPeer.DEFAULT_TIMEOUT_MS
+
+    // The other device asks before its own risky calls (on this device's screen), so this side must not ask again.
+    override fun riskFor(args: JsonObject): Risk = if (risk == Risk.Sensitive) Risk.Act else risk
 
     override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult = try {
         peer.callTool(remoteName, args, ctx, timeoutMs)
