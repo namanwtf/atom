@@ -24,7 +24,7 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 
 /** This computer's end: listens for its phones, pairs new ones and keeps the live connections. */
-class Hub(private val key: LinkKey, private val book: PhoneBook, val name: String, port: Int) {
+class Hub(private val key: LinkKey, private val book: PhoneBook, val name: String, port: Int, announce: Boolean = false) {
     private val connected = MutableStateFlow<Map<String, LinkPeer>>(emptyMap())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -44,6 +44,8 @@ class Hub(private val key: LinkKey, private val book: PhoneBook, val name: Strin
     ).start(port = port)
 
     val port: Int get() = listener.port
+
+    private val announcer: Announcer? = if (announce) localAddress()?.let { Announcer.start(it, listener.port, key.fingerprint) } else null
 
     val fingerprint: ByteArray get() = key.fingerprint
 
@@ -72,6 +74,7 @@ class Hub(private val key: LinkKey, private val book: PhoneBook, val name: Strin
     private fun matches(p: LinkPeer, name: String?): Boolean = !p.closed && (name == null || p.peerName == name)
 
     fun stop() {
+        announcer?.close()
         listener.stop()
         scope.cancel()
     }

@@ -23,7 +23,8 @@ private const val USAGE = """ATOM on this computer, linked with ATOM on your pho
   atom-desktop phones                                    The phones linked with this computer.
   atom-desktop forget NAME                               Unlink a phone.
 
-  Options for pair and serve: --port N (default 47110), --wait SECONDS, --run "TOOL {json}" (run and quit,
+  Options for pair, serve, chat and mcp: --port N (default 47110), --no-announce (do not tell phones on this network
+  where this computer is), --wait SECONDS, --run "TOOL {json}" (run and quit,
   more than once allowed), --yes or --no (answer the phone's questions without asking).
   ATOM keeps its key and the linked phones in ATOM_DESKTOP_HOME, or in your user folder."""
 
@@ -53,7 +54,7 @@ fun main(argv: Array<String>) {
 
 private suspend fun session(args: Args, home: File, book: PhoneBook) {
     val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT)
+    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
     val waitMs = (args.value("--wait")?.toLong() ?: 300L) * 1000
     val answer = answerer(args)
     try {
@@ -113,7 +114,7 @@ private suspend fun chat(args: Args, home: File, book: PhoneBook) {
     val ai = DesktopAi.load(home) ?: fail("Choose an AI first: atom-desktop ai PROVIDER [MODEL]")
     if (book.all().isEmpty()) fail("No phone linked yet. Run: atom-desktop pair")
     val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT)
+    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
     val answer = answerer(args)
     try {
         println("Waiting for your phone to connect (Linked devices must be on there)…")
@@ -153,7 +154,7 @@ private suspend fun chat(args: Args, home: File, book: PhoneBook) {
 private fun mcp(args: Args, home: File, book: PhoneBook) {
     if (book.all().isEmpty()) fail("No phone linked yet. Run: atom-desktop pair")
     val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
-    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT)
+    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT, announce = !args.flag("--no-announce"))
     System.err.println("ATOM: waiting for ${book.all().joinToString { it.name }} on port ${hub.port}.")
     try {
         McpStdio(System.`in`.bufferedReader(), System.out, { wait -> hub.phone(timeoutMs = wait)?.second }).run()
@@ -238,7 +239,7 @@ private class Args(list: List<String>) {
     fun flag(k: String): Boolean = options.any { it.first == k }
 
     companion object {
-        val FLAGS = setOf("--yes", "--no")
+        val FLAGS = setOf("--yes", "--no", "--no-announce")
     }
 }
 
