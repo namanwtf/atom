@@ -6221,7 +6221,8 @@ def main():
     # The real-app suite runs on its own (E2E_SUITE=apps), or its scenarios by key; the warm-up comes first either way.
     app_keys = {s[0] for s in APP_SCENARIOS}
     apps = os.environ.get("E2E_SUITE", "").strip().lower() == "apps" or bool(only & app_keys)
-    pool = ([s for s in SCENARIOS if s[0] == "0"] + APP_SCENARIOS) if os.environ.get("E2E_SUITE", "").strip().lower() == "apps" \
+    # With the suite, phone scenarios named in E2E_ONLY come too (for example lm on the Bench's real model service).
+    pool = ([s for s in SCENARIOS if s[0] == "0" or s[0] in only] + APP_SCENARIOS) if os.environ.get("E2E_SUITE", "").strip().lower() == "apps" \
         else SCENARIOS + ([s for s in APP_SCENARIOS if s[0] in only] if apps else [])
     mine = shard_keys([s[0] for s in pool], os.environ.get("E2E_SHARD", "").strip())
     setup()
