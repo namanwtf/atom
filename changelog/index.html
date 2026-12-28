@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.52 renames and moves files directly and starts calls even with two phone apps, after 31 of 32 everyday real-app tasks on 4.0.51; 4.0.51 ends one-minute freezes in slow apps.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.53 links your phone with your computer by one QR code, private and with no server, and brings ATOM for computers; 4.0.52 renames and moves files directly and starts calls even with two phone apps.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.52 renames and moves files directly and starts calls even with two phone apps, after 31 of 32 everyday real-app tasks on 4.0.51; 4.0.51 ends one-minute freezes in slow apps.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.53 links your phone with your computer by one QR code, private and with no server, and brings ATOM for computers; 4.0.52 renames and moves files directly and starts calls even with two phone apps.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.52 renames and moves files directly and starts calls even with two phone apps, after 31 of 32 everyday real-app tasks on 4.0.51; 4.0.51 ends one-minute freezes in slow apps.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.53 links your phone with your computer by one QR code, private and with no server, and brings ATOM for computers; 4.0.52 renames and moves files directly and starts calls even with two phone apps.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -61,11 +61,28 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.53">
+      <header>
+        <h2>4.0.53</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">28 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>Linked devices, the first step to ATOM on your computer:</strong> pair your phone with a computer by scanning one QR code (Settings &gt; Linked devices). The computer can read the phone’s notifications and use simple settings such as volume, alarms and Do Not Disturb. Texts, calls, contacts, calendar and whole phone tasks stay off until you switch them on.</li>
+          <li><strong>Private by design:</strong> no account and no server in the middle. The phone and the computer talk directly over your own network, encrypted, and each accepts only the other’s key from the pairing. Before anything risky, the phone’s question shows on the computer, and nothing happens unless you say yes.</li>
+          <li><strong>Battery first:</strong> the link runs only while its switch is on, with a notification to turn it off. One check every 10 minutes; a computer that was off is found again within 5 minutes.</li>
+          <li><strong>ATOM for computers:</strong> each release now includes <code>atom-desktop-&lt;version&gt;.zip</code> (Java 17 or newer). <code>atom-desktop pair</code> shows the code, <code>chat</code> lets you talk to ATOM on the computer with your own AI provider and key using the phone’s tools, and <code>mcp</code> lets other AI apps on your computer use your phone, with the same questions before risky steps.</li>
+          <li><strong>No more waiting on a dark screen:</strong> when the AI pressed the power button by mistake in the middle of a task, the task waited up to ten minutes for someone to turn the screen on. Now that task turns the screen back on by itself. A phone with a lock still shows its lock screen and waits for you.</li>
+        </ul>
+      </div>
+    </article>
     <article class="release" id="v4.0.52">
       <header>
         <h2>4.0.52</h2>
         <p class="when">
-          <span class="status on">Current release</span>
           <span class="caption">28 December 2026</span>
         </p>
       </header>
