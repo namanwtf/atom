@@ -123,9 +123,12 @@ jobs:
               cp out/*.dmg "dist/atom-desktop-$VERSION-mac-apple.dmg"
               ;;
             windows)
-              jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.ico --dest out
-              # ATOM.exe has no console, so the self-test runs on the same Java and files with java.exe.
-              out/ATOM/runtime/bin/java.exe -cp "out/ATOM/app/*" atom.desktop.MainKt selftest
+              # ATOM.exe opens the window. atom-desktop.exe is the same app in a console, for the commands (pair,
+              # chat, mcp) and for the self-test, since a window app gives no output to check.
+              printf 'win-console=true\n' > "$RUNNER_TEMP/console.properties"
+              jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.ico \
+                --add-launcher atom-desktop="$RUNNER_TEMP/console.properties" --dest out
+              out/ATOM/atom-desktop.exe selftest
               (cd out && 7z a -tzip "../dist/atom-desktop-$VERSION-windows-x64.zip" ATOM >/dev/null)
               ;;
           esac
