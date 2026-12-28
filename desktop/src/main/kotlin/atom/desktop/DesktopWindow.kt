@@ -42,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import atom.core.io.deleteTreeNoFollow
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -66,6 +70,44 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import java.io.File
 
+/** The ATOM coin, for the window and the task bar. */
+private fun appIcon(): Painter? = runCatching {
+    val bytes = object {}.javaClass.getResourceAsStream("/atom-icon.png")!!.use { it.readBytes() }
+    BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
+}.getOrNull()
+
+/**
+ * Draws the window off-screen and opens the link port on a free port, then closes both: proof that this copy (and
+ * the Java it runs on) has everything the window and the link need. Throws when something is missing.
+ */
+fun selfTest() {
+    val dir = java.nio.file.Files.createTempDirectory("atom-selftest").toFile()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    try {
+        check(appIcon() != null) { "the app icon did not load" }
+        val book = PhoneBook(File(dir, "phones.json"))
+        val hub = Hub(DesktopKey.load(dir), book, "Self-test", 0)
+        try {
+            val model = WindowModel(dir, book, hub, scope)
+            model.startPairing("127.0.0.1")
+            val scene = androidx.compose.ui.ImageComposeScene(640, 480) {
+                MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { AtomWindow(model) } }
+            }
+            try {
+                val png = scene.render().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
+                check(png != null && png.size > 1000) { "the window drew nothing" }
+            } finally {
+                scene.close()
+            }
+        } finally {
+            hub.stop()
+        }
+    } finally {
+        scope.cancel()
+        dir.deleteTreeNoFollow()
+    }
+}
+
 /** Opens ATOM's window on this computer and returns when it is closed. */
 fun runWindow(home: File, book: PhoneBook, hub: Hub) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -75,6 +117,7 @@ fun runWindow(home: File, book: PhoneBook, hub: Hub) {
             Window(
                 onCloseRequest = ::exitApplication,
                 title = "ATOM",
+                icon = remember { appIcon() },
                 state = rememberWindowState(size = DpSize(980.dp, 680.dp)),
             ) {
                 MaterialTheme(colorScheme = darkColorScheme()) {

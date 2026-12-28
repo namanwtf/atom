@@ -46,6 +46,13 @@ fun main(argv: Array<String>) {
         "mcp" -> runBlocking { mcp(args, home, book) }
         "ai" -> chooseAi(args, home)
         "chat" -> runBlocking { chat(args, home, book) }
+        // Not in the usage text: the packaging run checks with it that a packaged app, with its own Java inside,
+        // can draw the window and open the link port.
+        "selftest" -> {
+            selfTest()
+            println("ATOM self-test passed")
+            exitProcess(0)
+        }
         "window", null -> {
             if (args.command == null && java.awt.GraphicsEnvironment.isHeadless()) {
                 println(USAGE)
