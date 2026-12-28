@@ -59,6 +59,13 @@ class ToolGroupsTest {
     }
 
     @Test
+    fun theLinkedComputersToolsAreSentWithoutLoadingAGroup() {
+        for (name in listOf("computer_files_list", "computer_file_read", "computer_file_write", "computer_open", "computer_run")) {
+            assertEquals(emptySet(), ToolGroups.groupsOf(name), name)
+        }
+    }
+
+    @Test
     fun unknownToolsStayInTheCoreSet() {
         assertEquals(emptySet(), ToolGroups.groupsOf("brand_new_tool"))
     }

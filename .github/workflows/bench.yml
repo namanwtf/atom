@@ -17,7 +17,7 @@ on:
         required: false
         default: ""
       only:
-        description: "Task keys to run, comma-separated. Empty runs every real-app task."
+        description: "Task keys to run, comma-separated (real-app tasks, or phone scenarios such as lm). Empty runs every real-app task."
         required: false
         default: ""
   schedule:
@@ -102,7 +102,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Build debug APKs
-        run: ./gradlew :app:assembleDebug :ondevice-pack:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug :ondevice-pack:assembleDebug :desktop:installDist --stacktrace
 
       - name: Free memory for the emulator
         run: |

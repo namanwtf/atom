@@ -1754,7 +1754,13 @@ def tap_calls(run):
 
 def run_tool(name, args=None):
     """One of the app's tools run directly through the debug hook, without a model; its whole result text."""
-    spec = json.dumps({"name": name, "args": args or {}}, separators=(",", ":"))
+    return run_tool_spec({"name": name, "args": args or {}})
+
+
+def run_tool_spec(spec):
+    """run_tool with the hook's whole spec: name, args and "confirm" (the answer to any question the call asks,
+    default yes; each question asked is listed after the result as "[asked: ...]")."""
+    spec = json.dumps(spec, separators=(",", ":"))
     out = sh(f"content call --uri {AUTHORITY} --method run_tool --arg {shlex.quote(spec)}", timeout=120).strip()
     m = re.search(r"result=(.*)}]\s*$", out, re.S)
     return (m.group(1) if m else out).strip()
@@ -4273,12 +4279,126 @@ def link_dialog(action):
 DESKTOP = os.path.normpath(os.path.join(HERE, "..", "..", "desktop", "build", "install", "atom-desktop", "bin", "atom-desktop"))
 
 
-def desktop(home, *args, wait=240):
-    """Runs ATOM's computer app (the command-line one, built on this test machine) and returns (process, output file)."""
+def desktop(home, *args, wait=240, keep_open=False):
+    """Runs ATOM's computer app (the command-line one, built on this test machine) and returns (process, output file).
+    With [keep_open] its input stays open, so after connecting it waits at its prompt until "quit" is written."""
     out = os.path.join(home, f"out-{len(os.listdir(home))}.txt")
     env = dict(os.environ, ATOM_DESKTOP_HOME=home)
-    p = subprocess.Popen([DESKTOP, *args, "--wait", str(wait)], stdout=open(out, "w"), stderr=subprocess.STDOUT, env=env)
+    p = subprocess.Popen([DESKTOP, *args, "--wait", str(wait)], stdout=open(out, "w"), stderr=subprocess.STDOUT, env=env,
+                         stdin=subprocess.PIPE if keep_open else subprocess.DEVNULL, text=True)
     return p, out
+
+
+def wait_for_text(path, text, seconds):
+    end = time.time() + PACE.scale(seconds)
+    while time.time() < end:
+        if os.path.exists(path) and text in open(path).read():
+            return True
+        time.sleep(1)
+    return False
+
+
+class LinkedComputer:
+    """ATOM's computer app on this test machine, paired with the phone and connected, sharing what [sharing] says
+    (the computer window's switches), with one file holding a made-up word in its Documents folder."""
+
+    def __init__(self, res, sharing):
+        import tempfile, secrets
+        self.res, self.p, self.out = res, None, None
+        self.home = tempfile.mkdtemp(prefix="atom-desktop-")
+        with open(os.path.join(self.home, "sharing.json"), "w") as f:
+            json.dump(sharing, f)
+        self.word = "lantern" + secrets.token_hex(3)
+        docs = os.path.expanduser("~/Documents")
+        os.makedirs(docs, exist_ok=True)
+        self.name = f"atom-e2e-{secrets.token_hex(3)}.txt"
+        self.file = os.path.join(docs, self.name)
+        with open(self.file, "w") as f:
+            f.write(f"The word for today is {self.word}.\n")
+
+    def __enter__(self):
+        res = self.res
+        if not res.check(os.path.exists(DESKTOP), f"the computer app was built ({DESKTOP})"):
+            return None
+        call("linked_clear")
+        code_file = os.path.join(self.home, "code.txt")
+        self.p, self.out = desktop(self.home, "pair", "--host", "10.0.2.2", "--code-out", code_file, "--no",
+                                   wait=600, keep_open=True)
+        if not res.check(wait_for_text(code_file, "atom-link:1?", 90), "the computer app showed a pairing code"):
+            res.notes.append(open(self.out).read()[-1500:])
+            return None
+        paired = call("linked_pair", open(code_file).read().strip())
+        if not res.check(paired.startswith("paired"), f"the phone paired with the computer ({paired})"):
+            return None
+        if not res.check(wait_for_text(self.out, "Connected to", 120), "the phone connected to the computer"):
+            res.notes.append(open(self.out).read()[-1500:])
+            return None
+        return self
+
+    def __exit__(self, *exc):
+        if self.p is not None:
+            try:
+                self.p.stdin.write("quit\n")
+                self.p.stdin.flush()
+                self.p.wait(timeout=30)
+            except Exception:
+                self.p.kill()
+        if self.out and os.path.exists(self.out):
+            self.res.notes.append("computer app: " + open(self.out).read()[-800:])
+        call("linked_clear")
+        if os.path.exists(self.file):
+            os.remove(self.file)
+        return False
+
+
+def s_linked_computer(res):
+    """lc. The phone uses the linked computer (v5 step 5), on the real link with the real computer app: it lists and
+    reads a file in the computer's Documents, the terminal runs a command only after the phone said yes (the question
+    shows the command), a path outside the shared folders is refused, and a tool switched off in the computer's
+    window is not offered."""
+    sharing = {"files": True, "changeFiles": False, "open": False, "terminal": True}
+    with LinkedComputer(res, sharing) as pc:
+        if pc is None:
+            return
+        listed = run_tool("computer_files_list", {"path": "Documents"})
+        log("  list: " + listed[:300])
+        res.check(listed.startswith("ok") and pc.name in listed, "the phone listed the computer's Documents and saw the file")
+        read = run_tool("computer_file_read", {"path": f"Documents/{pc.name}"})
+        log("  read: " + read[:300])
+        res.check(read.startswith("ok") and pc.word in read, "the phone read the file on the computer")
+        res.check("[asked:" not in read, "reading a shared file did not ask")
+        outside = run_tool("computer_file_read", {"path": "/etc/hostname"})
+        log("  outside: " + outside[:300])
+        res.check(outside.startswith("error") and "not in a folder" in outside, "a file outside the shared folders is refused")
+        cmd = f"echo atom-{pc.word}"
+        spec = {"name": "computer_run", "args": {"command": cmd}, "confirm": False}
+        no = run_tool_spec(spec)
+        log("  terminal, no: " + no[:300])
+        res.check(no.startswith("error") and f"atom-{pc.word}" not in no.split("[asked:")[0],
+                  "the terminal command did not run after No")
+        res.check(f"Run in the terminal: {cmd}" in no, "the phone was asked, with the command word for word")
+        spec["confirm"] = True
+        yes = run_tool_spec(spec)
+        log("  terminal, yes: " + yes[:300])
+        res.check(yes.startswith("ok") and f"atom-{pc.word}" in yes and "(exit code 0)" in yes,
+                  "after Yes the command ran on the computer and its output came back")
+        off = run_tool("computer_file_write", {"path": "Documents/new.txt", "text": "x"})
+        res.check(off.startswith("no tool"), f"saving files, switched off in the computer's window, is not offered ({off[:80]})")
+        off = run_tool("computer_open", {"target": "https://example.com"})
+        res.check(off.startswith("no tool"), f"opening, switched off, is not offered ({off[:80]})")
+
+
+def s_linked_computer_task(res):
+    """lm. A plain request on the phone uses the linked computer: the model turns on the computer tools, reads a file
+    in the computer's Documents and answers with the word in it."""
+    with LinkedComputer(res, {"files": True, "changeFiles": False, "open": False, "terminal": False}) as pc:
+        if pc is None:
+            return
+        run = agent_task(res, f"On my linked computer, read the file {pc.name} in Documents and tell me the word for today.", 900)
+        if run is None:
+            return
+        res.check("computer_file_read" in res.tools, "the task read the file through the computer tools")
+        res.check(pc.word in answer(run), "the answer has the word from the computer's file")
 
 
 def s_linked_devices(res):
@@ -4651,6 +4771,9 @@ SCENARIOS = [
     ("st", "No AI chosen yet: the home chat offers On this phone and Online AI, and Online AI says what to do", s_start_here, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
     ("ld", "Linked devices: a computer pairs by its code, reads notifications, is refused what is off, comes back after a restart", s_linked_devices, True),
+    ("lc", "The phone uses the linked computer: lists and reads its files, runs a terminal command only after Yes, refused outside its folders and what is off", s_linked_computer, True),
+    # Optional: depends on the small model choosing the computer tools.
+    ("lm", "A plain request on the phone reads a file on the linked computer and answers with what it says", s_linked_computer_task, False),
     ("en", "Engram's birthday nudge: a short wish prepared, sent exactly as shown on one tap, the same task on a second tap", s_engram_birthday, True),
     ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
@@ -6062,7 +6185,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
     "ra": 150, "rb": 180, "rc": 150,
     "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,
@@ -6098,7 +6221,8 @@ def main():
     # The real-app suite runs on its own (E2E_SUITE=apps), or its scenarios by key; the warm-up comes first either way.
     app_keys = {s[0] for s in APP_SCENARIOS}
     apps = os.environ.get("E2E_SUITE", "").strip().lower() == "apps" or bool(only & app_keys)
-    pool = ([s for s in SCENARIOS if s[0] == "0"] + APP_SCENARIOS) if os.environ.get("E2E_SUITE", "").strip().lower() == "apps" \
+    # With the suite, phone scenarios named in E2E_ONLY come too (for example lm on the Bench's real model service).
+    pool = ([s for s in SCENARIOS if s[0] == "0" or s[0] in only] + APP_SCENARIOS) if os.environ.get("E2E_SUITE", "").strip().lower() == "apps" \
         else SCENARIOS + ([s for s in APP_SCENARIOS if s[0] in only] if apps else [])
     mine = shard_keys([s[0] for s in pool], os.environ.get("E2E_SHARD", "").strip())
     setup()

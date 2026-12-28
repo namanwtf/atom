@@ -1024,7 +1024,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // prompt the model already read; anything removed or changed is taken fresh (StableHints).
                 val hints = stableHints.forRun(
                     id,
-                    Features.all.mapNotNull { f -> runCatching { f.promptHint(app) }.getOrNull()?.let { f.id to it } },
+                    Features.all.mapNotNull { f -> runCatching { f.promptHint(app) }.getOrNull()?.let { f.id to it } } +
+                        if (tools.any { t -> t.spec.name.startsWith("computer_") }) listOf("linked" to linkedComputerHint) else emptyList(),
                 )
                 val loadout = ToolFamilies.loadout(
                     tools = tools,
@@ -1283,6 +1284,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             }
         }
 
+        /**
+         * In the system prompt only while a linked computer is connected: a small model asked about a file "on my
+         * computer" otherwise reached for the phone's own file tools.
+         */
+        private val linkedComputerHint = "Linked computer: the user's computer is connected. For anything on it (" +
+            "\"my computer\", \"my laptop\", \"my PC\", \"my Mac\", its Documents, Downloads or Desktop) use the computer_* tools " +
+            "directly; file_*, shell and terminal tools work on this phone only."
+
         private suspend fun buildTools(confirmAct: Boolean, shell: atom.device.ShellExecutor): List<Tool> {
             val origin = java.util.IdentityHashMap<Tool, ToolOrigin>()
             fun Tool.from(feature: String) { toolFeature.putIfAbsent(spec.name, feature) }
@@ -1296,7 +1305,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 atom.app.linked.LinkedService.computerTools().onEach { origin[it] = ToolOrigin.Other; it.from("linked") }
             val caps = request.capabilities
             val base = if (caps == null) gathered else CapabilityTools.filter(gathered, caps) { t -> familyOf(t, origin[t] ?: ToolOrigin.Other) }
-            val wrapped = RunTools.wrap(base, confirmAct)
+            val wrapped = RunTools.wrap(atom.app.linked.ComputerFirst.wrap(base), confirmAct)
             val runScoped = listOf(HistorySearch.tool { ModelHistory.searchable(stored.toList()) }, releaseTool())
                 .let { list -> if (caps == null) list else CapabilityTools.filter(list, caps) { familyOf(it, ToolOrigin.Other) } }
             return (runScoped + wrapped).distinctBy { it.spec.name }.onEach { riskOf[it.spec.name] = it.risk; toolOf[it.spec.name] = it }

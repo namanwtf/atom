@@ -83,12 +83,20 @@ class DesktopChat(
 
     private fun prompt(offered: List<Tool>): String = buildString {
         append("You are ATOM, the user's assistant, running on their computer ($computerName) and linked to their phone ($phoneName). ")
-        append("Your tools run on the phone. Use them when the user asks about the phone or wants something done on it; ")
+        if (offered.any { it.spec.name.startsWith("computer_") }) {
+            append("Tools named computer_ run here on this computer: its files in Documents, Downloads and Desktop, opening ")
+            append("a link or file, and its terminal; the user is asked before a command runs or a file is replaced. ")
+            append("The other tools run on the phone. Use them when the user asks about the phone or wants something done on it; ")
+        } else {
+            append("Your tools run on the phone. Use them when the user asks about the phone or wants something done on it; ")
+        }
         append("otherwise just answer. ")
         if (offered.any { it.spec.name == "phone_task" }) {
             append("For anything that needs the phone's apps, such as texting or calling someone, use phone_task with the user's request in plain words; the phone's own ATOM does it. ")
         }
-        if (offered.isEmpty()) append("The phone offers no tools right now; say so if the user asks for something on the phone. ")
+        if (offered.none { !it.spec.name.startsWith("computer_") }) {
+            append("The phone offers no tools right now; say so if the user asks for something on the phone. ")
+        }
         append("The user chooses on the phone what this computer may use; if a tool is missing, say it can be switched on in ATOM on the phone, Settings > Linked devices. ")
         append("Never claim something was done on the phone unless a tool result says so. Answer briefly, in the user's language.")
     }

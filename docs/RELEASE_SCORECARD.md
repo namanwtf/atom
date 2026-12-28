@@ -1,3 +1,46 @@
+# ATOM 4.0.57 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.57 brings
+
+- **The computer's own chat uses the computer.** In the ATOM window on the computer, the chat can read and save
+  files and run terminal commands on that computer, and it asks in the window first, just like the phone asks on
+  the phone.
+- **The phone finds the computer's files first.** While a computer is linked and connected, its tools are always
+  offered to the AI, the AI is told that "my computer" or "my laptop" means them, and when it looks on the phone
+  by mistake and finds nothing, the error says which tools read the computer.
+- **Tested end to end on a real phone.** The phone tests now link a real computer app to the phone emulator.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| The phone uses a linked computer (lc), five runs while building | fdb36b0 to 058af6f, 28 Dec 14:55 to 16:22 UTC | passed every time, in 16, 18, 19, 17 and 18 s |
+| A plain request reads a file on the computer (lm), small test AI | fdb36b0 to b585b77, 28 Dec 14:55 to 16:12 UTC | failed 4 times: the small AI looked on the phone instead |
+| lm on DeepSeek (the real AI service) | 058af6f, 28 Dec 16:13 to 16:22 UTC | passed in 20 s |
+| Build, unit tests and repo rules (CI), and the computer app's self-test | 3e478bb, 28 Dec 16:24 to 16:33 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | 3e478bb, 28 Dec 16:24 to 17:07 UTC | passed |
+| Comparison with other assistants | 3e478bb, 28 Dec 16:24 to 18:00 UTC | passed |
+| Full phone tests, group 1 | 3e478bb, 28 Dec 16:24 to 18:30 UTC | all 25 passed, lm included (928 s on the small AI) |
+| Full phone tests, group 2 | 3e478bb, 28 Dec 16:24 to 17:54 UTC | 24 passed, 1 skipped (a, the Linux terminal, as in every run); zh failed |
+| Full phone tests, group 3 | 3e478bb, 28 Dec 16:24 to 18:01 UTC | 24 passed; h failed |
+| Rerun of h and zh | 3e478bb, 28 Dec 18:25 to 18:44 UTC | both passed: h in 114 s, zh in 497 s (the third test machine had nothing to run; its emulator lost the app after installing it) |
+
+- **lc** (new, required): the phone lists and reads a file on the linked computer without asking, is refused a
+  file outside the shared folders, runs a terminal command only after Yes (No gives no output), and cannot use
+  what is switched off. It passed in 15 s in the full run.
+- **lm** (new, optional): a plain request, "read the file ... on my linked computer". The small test AI first
+  tried the phone's own file tool, got the new note, then read the computer's file and answered with its word.
+- **zh** (a message typed while ATOM works waits its turn): the message was queued correctly; then the small AI
+  left the test's steps and tried to text someone, so the first task did not end in time (1588 s). It has failed
+  this way before and passed on rerun.
+- **h** (the bubble's mini chat): the bubble showed, the mini chat did not open within 18 s. It failed the same
+  way on 25 Dec and passed on rerun. 4.0.57 does not touch the bubble.
+
+Result: ready
+
 # ATOM 4.0.56 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

@@ -114,7 +114,10 @@ fun selfTest() {
 /** Opens ATOM's window on this computer and returns when it is closed. */
 fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val model = WindowModel(home, book, hub, scope, sharing)
+    // The chat here is the user at this computer: it may use the computer's own files and terminal, asking in the
+    // window before anything risky, whatever the phone is allowed.
+    val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true) }, computerName = hub.name, local = true)
+    val model = WindowModel(home, book, hub, scope, sharing, own::offered)
     try {
         application {
             Window(
