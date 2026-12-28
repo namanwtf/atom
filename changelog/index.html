@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.53 links your phone with your computer by one QR code, private and with no server, and brings ATOM for computers; 4.0.52 renames and moves files directly and starts calls even with two phone apps.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.55 brings ATOM to your computer with nothing else to install: packages for Mac, Windows and Linux, a window with chat and pairing by QR code; 4.0.54 lets the phone find the computer again by itself.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.53 links your phone with your computer by one QR code, private and with no server, and brings ATOM for computers; 4.0.52 renames and moves files directly and starts calls even with two phone apps.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.55 brings ATOM to your computer with nothing else to install: packages for Mac, Windows and Linux, a window with chat and pairing by QR code; 4.0.54 lets the phone find the computer again by itself.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.53 links your phone with your computer by one QR code, private and with no server, and brings ATOM for computers; 4.0.52 renames and moves files directly and starts calls even with two phone apps.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.55 brings ATOM to your computer with nothing else to install: packages for Mac, Windows and Linux, a window with chat and pairing by QR code; 4.0.54 lets the phone find the computer again by itself.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -61,11 +61,41 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.55">
+      <header>
+        <h2>4.0.55</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">28 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <img src="/atom/assets/img/shots/desktop-window-980.webp" width="980" height="680" style="width:100%;height:auto;border-radius:12px;margin-bottom:16px" alt="ATOM’s window on a computer: on the left, Your phone with a QR code to scan in ATOM on the phone; on the right, the chat, with Choose an AI, then ask anything. ATOM uses your phone when it needs to." loading="lazy" decoding="async">
+        <ul>
+          <li><strong>ATOM on your computer, nothing else to install:</strong> each release now has packages with Java inside: <code>atom-desktop-&lt;version&gt;-mac-apple.dmg</code> (Macs with Apple chips), <code>atom-desktop-&lt;version&gt;-windows-x64.zip</code> (unzip, then open <b>ATOM.exe</b> in the ATOM folder) and <code>atom-desktop-&lt;version&gt;-linux-x64.deb</code> (Debian, Ubuntu). Open ATOM, press <b>Pair a phone</b> and scan the code in ATOM on your phone. They are not signed by Apple or Microsoft yet, so the first start asks you to confirm: on a Mac, System Settings &gt; Privacy &amp; Security &gt; <b>Open Anyway</b>; on Windows, More info &gt; <b>Run anyway</b>.</li>
+          <li><strong>The window opens:</strong> in 4.0.54 the window could not start from the zip (the commands worked). Fixed, and every release now starts the computer app and draws its window before it is published.</li>
+          <li><strong>Any other computer with Java 17 or newer</strong> (Intel Macs too) can still use <code>atom-desktop-&lt;version&gt;.zip</code>: unzip it and run <code>bin/atom-desktop</code>.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="release" id="v4.0.54">
+      <header>
+        <h2>4.0.54</h2>
+        <p class="when">
+          <span class="caption">28 December 2026</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>ATOM’s window on your computer</strong> (it opens from 4.0.55 on; in 4.0.54 only the commands worked): unzip <code>atom-desktop-&lt;version&gt;.zip</code> and run <code>bin/atom-desktop</code> (<code>bin\atom-desktop.bat</code> on Windows). Press <b>Pair a phone</b>, scan the code in ATOM on your phone, and chat with ATOM from the computer. It uses the phone when it needs to, and the phone’s questions before anything risky show as <b>Allow</b> or <b>Don’t allow</b>. One zip works on Linux, macOS and Windows (Java 17 or newer).</li>
+          <li><strong>Your phone finds your computer again by itself:</strong> after a new Wi-Fi network or a router restart, the phone looks for the computer on your network for a few seconds and saves its new address. It still checks the computer’s key every time, so no other computer can take its place.</li>
+        </ul>
+      </div>
+    </article>
     <article class="release" id="v4.0.53">
       <header>
         <h2>4.0.53</h2>
         <p class="when">
-          <span class="status on">Current release</span>
           <span class="caption">28 December 2026</span>
         </p>
       </header>
