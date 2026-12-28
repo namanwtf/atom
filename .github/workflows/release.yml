@@ -36,6 +36,10 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.plan.outputs.sha }}
     steps:
       - name: Require signing secrets
         env:
@@ -302,10 +306,16 @@ jobs:
             echo "Offline models and \"Hey ATOM\" are an optional on-device AI pack. You do not download it here: ATOM"
             echo "fetches and checks it itself when you tap Download in Settings > LLM providers > On-device models."
             echo
-            echo "For a computer (Linked devices): \`atom-desktop-$VERSION.zip\`, for Linux, macOS and Windows; it needs Java 17 or"
-            echo "newer. Unzip it and run \`bin/atom-desktop\` (\`bin\\atom-desktop.bat\` on Windows) to open ATOM's window, press"
-            echo "Pair a phone, and scan the code in ATOM on the phone: Settings > Linked devices > Pair a computer."
-            echo "SHA-256 \`$(cut -d' ' -f1 "dist/atom-desktop-$VERSION.zip.sha256")\`"
+            echo "For a computer (Linked devices), with Java inside, added a few minutes after this release:"
+            echo "\`atom-desktop-$VERSION-mac-apple.dmg\` (Macs with Apple chips), \`atom-desktop-$VERSION-windows-x64.zip\` (unzip,"
+            echo "then open ATOM.exe in the ATOM folder) and \`atom-desktop-$VERSION-linux-x64.deb\` (Debian, Ubuntu). Each has its"
+            echo "\`.sha256\`. They are not signed by Apple or Microsoft yet, so the first start asks to confirm: on a Mac, System Settings >"
+            echo "Privacy & Security > Open Anyway; on Windows, More info > Run anyway. Open ATOM, press Pair a phone, and scan the"
+            echo "code in ATOM on the phone: Settings > Linked devices > Pair a computer."
+            echo
+            echo "For any other computer with Java 17 or newer (Intel Macs too): \`atom-desktop-$VERSION.zip\`. Unzip it and run"
+            echo "\`bin/atom-desktop\` (\`bin\\atom-desktop.bat\` on Windows). SHA-256"
+            echo "\`$(cut -d' ' -f1 "dist/atom-desktop-$VERSION.zip.sha256")\`"
             echo
             # Read back by the next release; keep it the last line, alone.
             echo "versionCode $CODE"
@@ -313,6 +323,7 @@ jobs:
           cat "$RUNNER_TEMP/notes.md"
 
       - name: Publish release
+        id: publish
         if: steps.plan.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -364,5 +375,17 @@ jobs:
             exit 1
           fi
 
+          echo "published=true" >> "$GITHUB_OUTPUT"
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,url --jq '"\(.tagName) \(.url)"'
           gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,url --jq '"\(.tagName) \(.url)"'
+
+  # Installers for the computer app with Java inside (desktop-packages.yml), added to the release just published.
+  packages:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+      sha: ${{ needs.release.outputs.sha }}

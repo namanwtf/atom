@@ -34,10 +34,6 @@ dependencies {
     implementation(libs.compose.desktop.common)
     implementation(libs.compose.desktop.material3)
     implementation(libs.kotlinx.coroutines.swing)
-    runtimeOnly(libs.compose.desktop.linux.x64)
-    runtimeOnly(libs.compose.desktop.macos.arm64)
-    runtimeOnly(libs.compose.desktop.macos.x64)
-    runtimeOnly(libs.compose.desktop.windows.x64)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

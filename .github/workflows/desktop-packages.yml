@@ -70,15 +70,29 @@ jobs:
             mac) keep="macos-arm64" ;;
             windows) keep="windows-x64" ;;
           esac
-          # Only this system's drawing library (skiko) and Compose part; the others are for the other packages.
-          for f in "$lib"/*; do
-            n=$(basename "$f")
-            case "$n" in
-              skiko-awt-runtime-*|desktop-jvm-linux-*|desktop-jvm-macos-*|desktop-jvm-windows-*)
-                case "$n" in *"$keep"*) ;; *) rm -f "$f" ;; esac ;;
-            esac
-          done
-          compgen -G "$lib/skiko-awt-runtime-$keep*" >/dev/null || { echo "::error::No drawing library for $keep"; exit 1; }
+          # Only this system's part of the drawing library: skiko-awt-runtime-all carries the native library for
+          # every system (about 15 MB each), and each package needs one.
+          skiko=""
+          for f in "$lib"/skiko-awt-runtime-all-*.jar; do [ -f "$f" ] && skiko="$f"; done
+          test -n "$skiko" || { echo "::error::skiko-awt-runtime-all was not found in lib/"; ls "$lib"; exit 1; }
+          py=$(command -v python3 || command -v python)
+          "$py" - "$skiko" "$keep" <<'PY'
+          import os, sys, zipfile
+          path, keep = sys.argv[1], sys.argv[2]
+          tmp, kept = path + ".tmp", []
+          with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+              for item in src.infolist():
+                  native = item.filename.startswith(("libskiko-", "skiko-"))
+                  if native and keep not in item.filename:
+                      continue
+                  if native:
+                      kept.append(item.filename)
+                  dst.writestr(item, src.read(item.filename))
+          os.replace(tmp, path)
+          print("kept", kept)
+          if len(kept) != 2:
+              sys.exit("expected the %s library and its checksum" % keep)
+          PY
           # The app's own jar: desktop.jar or desktop-<version>.jar, not Compose's desktop-jvm-*.jar.
           jar=""
           for f in "$lib"/desktop*.jar; do
