@@ -365,4 +365,42 @@
     <string name="engram_reading_getting">Getting it ready… %1$d%%</string>
     <string name="engram_reading_ready">On. Engram\'s pictures are read on your phone; nothing is sent anywhere for it.</string>
     <string name="engram_reading_turn_on">Turn on</string>
+
+    <!-- Settings > Linked devices (docs/V5.md) -->
+    <string name="linked_title">Linked devices</string>
+    <string name="linked_row_sub">Use this phone from ATOM on your computer</string>
+    <string name="linked_intro">Pair ATOM on your computer with this phone. The computer can then read this phone\'s notifications, change simple settings and, if you allow it below, ask ATOM here to text, call or use an app. Everything goes straight between your devices, encrypted, with no server in between.</string>
+    <string name="linked_switch">Linked devices</string>
+    <string name="linked_switch_sub">While on, a notification shows and your computers can reach this phone.</string>
+    <string name="linked_pair">Pair a computer</string>
+    <string name="linked_pair_sub">On the computer, open ATOM, choose Pair a phone and scan the QR code it shows.</string>
+    <string name="linked_pairing">Pairing…</string>
+    <string name="linked_paired">Linked with %1$s</string>
+    <string name="linked_pair_failed">Could not pair: %1$s</string>
+    <string name="linked_not_code">That QR code is not an ATOM pairing code.</string>
+    <string name="linked_camera_needed">ATOM needs the camera to scan the code.</string>
+    <string name="linked_scan_title">Point the camera at the QR code on your computer.</string>
+    <string name="linked_cancel">Cancel</string>
+    <string name="linked_section_devices">Your computers</string>
+    <string name="linked_none">No computer linked yet.</string>
+    <string name="linked_state_off">Off</string>
+    <string name="linked_state_connected">Connected</string>
+    <string name="linked_state_connecting">Connecting…</string>
+    <string name="linked_state_offline">Not reachable right now</string>
+    <string name="linked_remove">Remove</string>
+    <string name="linked_section_allow">What your computers may use</string>
+    <string name="linked_allow_notifications">Read notifications</string>
+    <string name="linked_allow_notifications_sub">What arrives on this phone</string>
+    <string name="linked_allow_settings">Simple settings</string>
+    <string name="linked_allow_settings_sub">Volume, Do not disturb, dark mode, alarms, timers and music</string>
+    <string name="linked_allow_personal">Texts, calls, contacts and calendar</string>
+    <string name="linked_allow_personal_sub">Search and read them</string>
+    <string name="linked_allow_tasks">Do tasks on this phone</string>
+    <string name="linked_allow_tasks_sub">Send texts, call and use apps. ATOM here does the work and still stops before paying, deleting or posting.</string>
+    <string name="linked_key">This phone\'s key: %1$s</string>
+    <string name="linked_notif_waiting">Linked devices on</string>
+    <string name="linked_notif_linked">Linked to %1$s</string>
+    <string name="linked_notif_text">Your computers can use this phone as you allowed in Settings.</string>
+    <string name="linked_turn_off">Turn off</string>
+    <string name="linked_channel">Linked devices</string>
 </resources>

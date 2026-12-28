@@ -117,6 +117,13 @@ dependencies {
     implementation(project(":automation"))
     implementation(project(":vdisplay"))
     implementation(project(":xposed"))
+    implementation(project(":linked"))
+    // Settings > Linked devices: the camera and QR reading for "Pair a computer".
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.zxing.core)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

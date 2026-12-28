@@ -351,4 +351,42 @@
     <string name="engram_reading_getting">तैयार हो रहा है… %1$d%%</string>
     <string name="engram_reading_ready">चालू। Engram की तस्वीरें आपके फ़ोन पर ही पढ़ी जाती हैं; इसके लिए कुछ भी कहीं नहीं भेजा जाता।</string>
     <string name="engram_reading_turn_on">चालू करें</string>
+
+    <!-- Settings > Linked devices (docs/V5.md) -->
+    <string name="linked_title">जुड़े डिवाइस</string>
+    <string name="linked_row_sub">अपने कंप्यूटर के ATOM से यह फ़ोन इस्तेमाल करें</string>
+    <string name="linked_intro">अपने कंप्यूटर के ATOM को इस फ़ोन से जोड़ें। फिर कंप्यूटर इस फ़ोन की सूचनाएँ पढ़ सकता है, आसान सेटिंग बदल सकता है और, अगर आप नीचे अनुमति दें, तो यहाँ के ATOM से मैसेज भेजने, कॉल करने या कोई ऐप चलाने को कह सकता है। सब कुछ आपके डिवाइसों के बीच सीधे, एन्क्रिप्ट होकर जाता है, बीच में कोई सर्वर नहीं।</string>
+    <string name="linked_switch">जुड़े डिवाइस</string>
+    <string name="linked_switch_sub">चालू रहने पर एक सूचना दिखती है और आपके कंप्यूटर इस फ़ोन तक पहुँच सकते हैं।</string>
+    <string name="linked_pair">कंप्यूटर जोड़ें</string>
+    <string name="linked_pair_sub">कंप्यूटर पर ATOM खोलें, फ़ोन जोड़ें चुनें और दिखाया गया QR कोड स्कैन करें।</string>
+    <string name="linked_pairing">जोड़ा जा रहा है…</string>
+    <string name="linked_paired">%1$s से जुड़ गया</string>
+    <string name="linked_pair_failed">नहीं जुड़ सका: %1$s</string>
+    <string name="linked_not_code">यह QR कोड ATOM का जोड़ने वाला कोड नहीं है।</string>
+    <string name="linked_camera_needed">कोड स्कैन करने के लिए ATOM को कैमरा चाहिए।</string>
+    <string name="linked_scan_title">कैमरा अपने कंप्यूटर पर दिख रहे QR कोड की ओर करें।</string>
+    <string name="linked_cancel">रद्द करें</string>
+    <string name="linked_section_devices">आपके कंप्यूटर</string>
+    <string name="linked_none">अभी कोई कंप्यूटर नहीं जुड़ा है।</string>
+    <string name="linked_state_off">बंद</string>
+    <string name="linked_state_connected">जुड़ा है</string>
+    <string name="linked_state_connecting">जुड़ रहा है…</string>
+    <string name="linked_state_offline">अभी नहीं मिल रहा</string>
+    <string name="linked_remove">हटाएँ</string>
+    <string name="linked_section_allow">आपके कंप्यूटर क्या इस्तेमाल कर सकते हैं</string>
+    <string name="linked_allow_notifications">सूचनाएँ पढ़ना</string>
+    <string name="linked_allow_notifications_sub">इस फ़ोन पर जो आता है</string>
+    <string name="linked_allow_settings">आसान सेटिंग</string>
+    <string name="linked_allow_settings_sub">आवाज़, परेशान न करें, डार्क मोड, अलार्म, टाइमर और संगीत</string>
+    <string name="linked_allow_personal">मैसेज, कॉल, संपर्क और कैलेंडर</string>
+    <string name="linked_allow_personal_sub">इन्हें खोजना और पढ़ना</string>
+    <string name="linked_allow_tasks">इस फ़ोन पर काम करना</string>
+    <string name="linked_allow_tasks_sub">मैसेज भेजना, कॉल करना और ऐप चलाना। काम यहाँ का ATOM करता है और भुगतान, कुछ मिटाने या पोस्ट करने से पहले अब भी रुकता है।</string>
+    <string name="linked_key">इस फ़ोन की कुंजी: %1$s</string>
+    <string name="linked_notif_waiting">जुड़े डिवाइस चालू</string>
+    <string name="linked_notif_linked">%1$s से जुड़ा है</string>
+    <string name="linked_notif_text">आपके कंप्यूटर इस फ़ोन को वैसे ही इस्तेमाल कर सकते हैं जैसे आपने सेटिंग में अनुमति दी है।</string>
+    <string name="linked_turn_off">बंद करें</string>
+    <string name="linked_channel">जुड़े डिवाइस</string>
 </resources>

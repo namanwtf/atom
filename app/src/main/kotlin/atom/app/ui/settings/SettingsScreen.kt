@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -415,6 +416,12 @@ private fun BuiltInRow(key: String, vm: SettingsViewModel, s: AppSettings, nav: 
             onClick = {
                 context.openOr(Intent(context, atom.app.link.LinkApprovalActivity::class.java).setAction(atom.app.link.LinkApprovalActivity.MANAGE_ACTION))
             },
+        )
+        SettingsRows.LINKED_DEVICES -> ArrowRow(
+            title = stringResource(R.string.linked_title),
+            summary = stringResource(R.string.linked_row_sub),
+            icon = Icons.Rounded.Devices,
+            onClick = { nav.openRoute(atom.app.linked.LINKED_ROUTE) },
         )
         SettingsRows.ADVANCED -> ArrowRow(
             title = stringResource(R.string.adv_title),

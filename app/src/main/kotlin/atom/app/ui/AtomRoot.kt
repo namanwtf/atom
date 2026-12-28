@@ -85,6 +85,9 @@ object Routes {
     /** Settings > Advanced: limits for power users. */
     const val ADVANCED = atom.app.ui.settings.ADVANCED_ROUTE
 
+    /** Settings > Linked devices: this phone used from ATOM on a computer. */
+    const val LINKED = atom.app.linked.LINKED_ROUTE
+
     /** One provider's page in the Models flow, where its key goes ("models-provider/<id>"). */
     const val PROVIDER = "models-provider/"
 }
@@ -274,6 +277,7 @@ fun AtomRoot(settings: AppSettings) {
                     },
                 )
                 Routes.LICENSES -> LicensesScreen(onBack = ::pop)
+                Routes.LINKED -> atom.app.linked.LinkedDevicesScreen(onBack = ::pop)
                 Routes.ADVANCED -> atom.app.ui.settings.AdvancedScreen(
                     vm = graphViewModel { atom.app.ui.settings.SettingsViewModel(context.applicationContext, it) },
                     onBack = ::pop,

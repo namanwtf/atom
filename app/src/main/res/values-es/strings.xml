@@ -365,4 +365,42 @@
     <string name="engram_reading_getting">Preparándolo… %1$d%%</string>
     <string name="engram_reading_ready">Activado. Las imágenes de Engram se leen en tu teléfono; no se envía nada a ningún lado.</string>
     <string name="engram_reading_turn_on">Activar</string>
+
+    <!-- Settings > Linked devices (docs/V5.md) -->
+    <string name="linked_title">Dispositivos vinculados</string>
+    <string name="linked_row_sub">Usa este teléfono desde ATOM en tu ordenador</string>
+    <string name="linked_intro">Vincula ATOM en tu ordenador con este teléfono. Así el ordenador puede leer las notificaciones de este teléfono, cambiar ajustes sencillos y, si lo permites abajo, pedir a ATOM de aquí que envíe mensajes, llame o use una app. Todo va directamente entre tus dispositivos, cifrado, sin ningún servidor en medio.</string>
+    <string name="linked_switch">Dispositivos vinculados</string>
+    <string name="linked_switch_sub">Mientras esté activado, se muestra una notificación y tus ordenadores pueden llegar a este teléfono.</string>
+    <string name="linked_pair">Vincular un ordenador</string>
+    <string name="linked_pair_sub">En el ordenador, abre ATOM, elige Vincular un teléfono y escanea el código QR que muestra.</string>
+    <string name="linked_pairing">Vinculando…</string>
+    <string name="linked_paired">Vinculado con %1$s</string>
+    <string name="linked_pair_failed">No se pudo vincular: %1$s</string>
+    <string name="linked_not_code">Ese código QR no es un código de vinculación de ATOM.</string>
+    <string name="linked_camera_needed">ATOM necesita la cámara para escanear el código.</string>
+    <string name="linked_scan_title">Apunta la cámara al código QR de tu ordenador.</string>
+    <string name="linked_cancel">Cancelar</string>
+    <string name="linked_section_devices">Tus ordenadores</string>
+    <string name="linked_none">Aún no hay ningún ordenador vinculado.</string>
+    <string name="linked_state_off">Desactivado</string>
+    <string name="linked_state_connected">Conectado</string>
+    <string name="linked_state_connecting">Conectando…</string>
+    <string name="linked_state_offline">No disponible ahora</string>
+    <string name="linked_remove">Quitar</string>
+    <string name="linked_section_allow">Lo que pueden usar tus ordenadores</string>
+    <string name="linked_allow_notifications">Leer notificaciones</string>
+    <string name="linked_allow_notifications_sub">Lo que llega a este teléfono</string>
+    <string name="linked_allow_settings">Ajustes sencillos</string>
+    <string name="linked_allow_settings_sub">Volumen, No molestar, modo oscuro, alarmas, temporizadores y música</string>
+    <string name="linked_allow_personal">Mensajes, llamadas, contactos y calendario</string>
+    <string name="linked_allow_personal_sub">Buscarlos y leerlos</string>
+    <string name="linked_allow_tasks">Hacer tareas en este teléfono</string>
+    <string name="linked_allow_tasks_sub">Enviar mensajes, llamar y usar apps. ATOM de aquí hace el trabajo y sigue parando antes de pagar, borrar o publicar.</string>
+    <string name="linked_key">Clave de este teléfono: %1$s</string>
+    <string name="linked_notif_waiting">Dispositivos vinculados activados</string>
+    <string name="linked_notif_linked">Vinculado con %1$s</string>
+    <string name="linked_notif_text">Tus ordenadores pueden usar este teléfono como permitiste en Ajustes.</string>
+    <string name="linked_turn_off">Desactivar</string>
+    <string name="linked_channel">Dispositivos vinculados</string>
 </resources>
