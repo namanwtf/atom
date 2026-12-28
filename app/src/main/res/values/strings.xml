@@ -395,6 +395,8 @@
     <string name="linked_allow_settings_sub">Volume, Do not disturb, dark mode, alarms, timers and music</string>
     <string name="linked_allow_personal">Texts, calls, contacts and calendar</string>
     <string name="linked_allow_personal_sub">Search and read them</string>
+    <string name="linked_allow_memory">What ATOM remembers about you</string>
+    <string name="linked_allow_memory_sub">Read it, and save to it after you say yes</string>
     <string name="linked_allow_tasks">Do tasks on this phone</string>
     <string name="linked_allow_tasks_sub">Send texts, call and use apps. ATOM here does the work and still stops before paying, deleting or posting.</string>
     <string name="linked_key">This phone\'s key: %1$s</string>

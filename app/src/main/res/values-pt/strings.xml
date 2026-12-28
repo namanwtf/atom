@@ -395,6 +395,8 @@
     <string name="linked_allow_settings_sub">Volume, Não perturbe, modo escuro, alarmes, timers e música</string>
     <string name="linked_allow_personal">Mensagens, ligações, contatos e agenda</string>
     <string name="linked_allow_personal_sub">Pesquisar e ler</string>
+    <string name="linked_allow_memory">O que o ATOM lembra sobre você</string>
+    <string name="linked_allow_memory_sub">Ler e salvar nele depois que você disser sim</string>
     <string name="linked_allow_tasks">Fazer tarefas neste telefone</string>
     <string name="linked_allow_tasks_sub">Enviar mensagens, ligar e usar apps. O ATOM daqui faz o trabalho e continua parando antes de pagar, apagar ou publicar.</string>
     <string name="linked_key">Chave deste telefone: %1$s</string>
