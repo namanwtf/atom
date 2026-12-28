@@ -170,12 +170,22 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.54, the current release**
+**4.0.55, the current release**
 
 <img src="docs/assets/desktop-window.png" width="70%" alt="ATOM's window on a computer: the left side shows 'Your phone' with a QR code to scan in ATOM on the phone, and the right side is the chat, with 'Choose an AI, then ask anything. ATOM uses your phone when it needs to.'">
 
+- **ATOM on your computer, nothing else to install:** each release now has packages with Java inside. Download `atom-desktop-<version>-mac-apple.dmg` (Macs with Apple chips), `atom-desktop-<version>-windows-x64.zip` (unzip, then open **ATOM.exe** in the ATOM folder) or `atom-desktop-<version>-linux-x64.deb` (Debian, Ubuntu). Open ATOM, press **Pair a phone**, and scan the code in ATOM on your phone. They are not signed by Apple or Microsoft yet, so the first start asks you to confirm: on a Mac, System Settings > Privacy & Security > **Open Anyway**; on Windows, More info > **Run anyway**.
+- **The window opens:** in 4.0.54 the window could not start from the zip (the commands worked). Fixed, and every release now starts the computer app and draws its window before it is published.
+- **Any other computer with Java 17 or newer** (Intel Macs too) can still use `atom-desktop-<version>.zip`: unzip it and run `bin/atom-desktop`.
+
+<details>
+<summary><b>Earlier: 4.0.54</b></summary>
+
+
 - **ATOM's window on your computer:** unzip `atom-desktop-<version>.zip` and run `bin/atom-desktop` (`bin\atom-desktop.bat` on Windows). Press **Pair a phone**, scan the code in ATOM on your phone, and chat with ATOM from the computer. It uses the phone when it needs to, and the phone's questions before anything risky show as **Allow** or **Don't allow**. One zip works on Linux, macOS and Windows (Java 17 or newer).
 - **Your phone finds your computer again by itself:** after a new Wi-Fi network or a router restart, the phone looks for the computer on your network for a few seconds and saves its new address. It still checks the computer's key every time, so no other computer can take its place.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.53</b></summary>
