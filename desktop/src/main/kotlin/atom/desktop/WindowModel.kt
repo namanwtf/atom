@@ -1,0 +1,173 @@
+package atom.desktop
+
+import atom.core.tool.Tool
+import atom.core.tool.ToolContext
+import atom.linked.Fingerprints
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+
+/**
+ * What the computer app's window shows and does, apart from drawing it: the linked phones and which one is
+ * connected, pairing by QR code, the chat with ATOM (through the user's own AI and the phone's tools), and the
+ * phone's questions before risky steps, which wait for the user's answer in the window.
+ */
+class WindowModel(
+    private val home: File,
+    private val book: PhoneBook,
+    private val hub: Hub,
+    private val scope: CoroutineScope,
+    /** Makes the chat for a chosen AI; tests pass a scripted one. */
+    private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
+        val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
+        Chat { text, ctx, onStep -> c.send(text, ctx, onStep = onStep) }
+    },
+) {
+    fun interface Chat {
+        suspend fun send(text: String, ctx: ToolContext, onStep: (String) -> Unit): String
+    }
+
+    data class Line(val who: Who, val text: String)
+    enum class Who { You, Atom, Step, Note }
+
+    data class Question(val action: String, internal val answer: CompletableDeferred<Boolean>)
+
+    data class State(
+        val phones: List<PhoneBook.Phone> = emptyList(),
+        /** Names of the phones connected now. */
+        val connected: List<String> = emptyList(),
+        /** The pairing code being shown, or null. */
+        val pairingCode: String? = null,
+        val pairingNote: String? = null,
+        val ai: DesktopAi? = null,
+        val lines: List<Line> = emptyList(),
+        val working: Boolean = false,
+        val question: Question? = null,
+    )
+
+    private val _state = MutableStateFlow(State(phones = book.all(), ai = DesktopAi.load(home)))
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private var chat: Chat? = null
+    private var pairing: Job? = null
+
+    val computerName: String get() = hub.name
+    val shortKey: String get() = Fingerprints.short(hub.fingerprint)
+
+    init {
+        scope.launch {
+            hub.live.collect { peers ->
+                _state.update { s -> s.copy(connected = peers.values.filter { !it.closed }.map { it.peerName ?: "Phone" }.distinct()) }
+            }
+        }
+    }
+
+    /** Shows a new pairing code for [validMs]; the phone list updates once a phone scans it. */
+    fun startPairing(host: String? = Hub.localAddress(), validMs: Long = PAIRING_MS) {
+        if (host == null) {
+            _state.update { it.copy(pairingNote = "This computer has no network address. Connect it to the same Wi-Fi as the phone.") }
+            return
+        }
+        pairing?.cancel()
+        val (code, paired) = hub.openPairing(host, validMs)
+        _state.update { it.copy(pairingCode = code.encode(), pairingNote = null) }
+        pairing = scope.launch {
+            val device = withTimeoutOrNull(validMs) { paired.await() }
+            _state.update {
+                it.copy(
+                    pairingCode = null,
+                    phones = book.all(),
+                    pairingNote = if (device != null) "Paired with ${device.name}." else "The code ran out. Make a new one to try again.",
+                )
+            }
+        }
+    }
+
+    fun cancelPairing() {
+        pairing?.cancel()
+        _state.update { it.copy(pairingCode = null, pairingNote = null) }
+    }
+
+    fun forget(name: String) {
+        book.remove(name)
+        _state.update { it.copy(phones = book.all()) }
+    }
+
+    /** Saves the AI for chat; the key stays in ATOM's folder on this computer. */
+    fun saveAi(providerId: String, model: String, key: String): String? {
+        val provider = atom.llm.cloud.Providers.byId(providerId) ?: return "ATOM does not know that AI provider."
+        if (key.isBlank()) return "Paste the key from your AI provider."
+        val ai = DesktopAi(provider.id, model.ifBlank { provider.defaultModel }, key.trim())
+        DesktopAi.save(home, ai)
+        chat = null
+        _state.update { it.copy(ai = ai) }
+        return null
+    }
+
+    /** Sends [text] to ATOM; the answer, and each step on the phone, appear as lines. */
+    fun send(text: String) {
+        val message = text.trim()
+        if (message.isEmpty() || _state.value.working) return
+        val ai = _state.value.ai
+        if (ai == null) {
+            note("Choose an AI first (the AI button), so ATOM can answer here.")
+            return
+        }
+        add(Line(Who.You, message))
+        _state.update { it.copy(working = true) }
+        scope.launch {
+            val reply = runCatching { chatFor(ai).send(message, context) { step -> add(Line(Who.Step, step)) } }
+            reply.onSuccess { add(Line(Who.Atom, it.ifBlank { "(no answer)" })) }
+                .onFailure { add(Line(Who.Note, "ATOM could not answer: ${it.message ?: it::class.simpleName}")) }
+            _state.update { it.copy(working = false) }
+        }
+    }
+
+    /** The user's answer to the phone's question shown in the window. */
+    fun answer(yes: Boolean) {
+        val q = _state.value.question ?: return
+        _state.update { it.copy(question = null) }
+        q.answer.complete(yes)
+    }
+
+    private fun chatFor(ai: DesktopAi): Chat = chat ?: makeChat(ai, ::phoneTools, _state.value.connected.firstOrNull() ?: "phone").also { chat = it }
+
+    private var tools: List<Tool> = emptyList()
+    private var toolsFrom: Any? = null
+
+    private suspend fun phoneTools(): List<Tool> {
+        val peer = hub.phone(timeoutMs = 2_000)?.second ?: return emptyList()
+        if (toolsFrom !== peer) {
+            tools = peer.remoteTools("")
+            toolsFrom = peer
+        }
+        return tools
+    }
+
+    private val context = object : ToolContext {
+        override val taskId = "desktop-window"
+        override suspend fun confirm(action: String): Boolean {
+            val q = Question(action, CompletableDeferred())
+            _state.update { it.copy(question = q) }
+            val yes = withTimeoutOrNull(QUESTION_MS) { q.answer.await() } ?: false
+            _state.update { if (it.question === q) it.copy(question = null) else it }
+            return yes
+        }
+    }
+
+    private fun note(text: String) = add(Line(Who.Note, text))
+
+    private fun add(line: Line) = _state.update { it.copy(lines = it.lines + line) }
+
+    companion object {
+        const val PAIRING_MS = 5 * 60_000L
+        const val QUESTION_MS = 5 * 60_000L
+    }
+}

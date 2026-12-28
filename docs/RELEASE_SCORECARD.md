@@ -1,3 +1,39 @@
+# ATOM 4.0.54 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.54 brings
+
+- **ATOM's window on the computer.** `atom-desktop` alone now opens a window: the linked phone and whether it is
+  connected, a Pair a phone button that shows the QR code, the chat with the user's own AI and the phone's tools,
+  and the phone's questions before risky steps as Allow / Don't allow. The commands (`pair`, `chat`, `mcp`, ...)
+  still work for scripts and for computers without a screen. One zip runs on Linux, macOS (Apple and Intel chips)
+  and Windows; the zip grows from 16.5 MB because it now carries the window's drawing library for each of them.
+- **The phone finds the computer again by itself.** When the computer's address changes (a new Wi-Fi network, a
+  router restart), the phone looks for it on the local network for a few seconds, by the computer's key only, and
+  saves the new address. The key is still checked on every connection, so a different computer cannot take its
+  place. `--no-announce` turns this off on the computer.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | feature branch, 28 Dec 05:40 to 05:52 UTC | passed |
+| Build, unit tests and repo rules (CI) | d5f50ee, 28 Dec 08:54 to 09:06 UTC | passed |
+| Phone test ld (pair with the computer app, reconnect) | d5f50ee, 28 Dec 09:09 to 09:26 UTC | passed |
+| Build, unit tests and repo rules (CI) | c89b2d2, 28 Dec 09:13 to 09:24 UTC | failed: the zip step refused a jar that two window libraries publish under the same name (fixed in 2a3dba1) |
+| Build, unit tests and repo rules (CI) | 2a3dba1, 28 Dec 09:30 to 09:46 UTC | passed |
+| Build, unit tests and repo rules (CI) | 370562e, 28 Dec 09:48 to 09:58 UTC | passed, with a test that draws the window off-screen (empty and while pairing); the pictures were checked by eye |
+
+- The full phone tests ran for 4.0.53 (scorecard below). Since then the phone app changed only in how it looks for
+  a computer whose address changed (d5f50ee); ld covers the link and passed on it. Everything after d5f50ee changed
+  only the computer app, which CI builds and tests.
+- The window tests pair a phone with the window, forget it, answer a chat with a phone step, and hold a phone's
+  question until Allow is pressed.
+
+Result: ready
+
 # ATOM 4.0.53 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

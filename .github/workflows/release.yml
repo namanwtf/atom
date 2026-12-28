@@ -302,9 +302,10 @@ jobs:
             echo "Offline models and \"Hey ATOM\" are an optional on-device AI pack. You do not download it here: ATOM"
             echo "fetches and checks it itself when you tap Download in Settings > LLM providers > On-device models."
             echo
-            echo "For a computer (Linked devices): \`atom-desktop-$VERSION.zip\`, which needs Java 17 or newer. Unzip it and run"
-            echo "\`bin/atom-desktop pair\` (\`bin\\atom-desktop.bat pair\` on Windows), then scan the code in ATOM on the phone:"
-            echo "Settings > Linked devices > Pair a computer. SHA-256 \`$(cut -d' ' -f1 "dist/atom-desktop-$VERSION.zip.sha256")\`"
+            echo "For a computer (Linked devices): \`atom-desktop-$VERSION.zip\`, for Linux, macOS and Windows; it needs Java 17 or"
+            echo "newer. Unzip it and run \`bin/atom-desktop\` (\`bin\\atom-desktop.bat\` on Windows) to open ATOM's window, press"
+            echo "Pair a phone, and scan the code in ATOM on the phone: Settings > Linked devices > Pair a computer."
+            echo "SHA-256 \`$(cut -d' ' -f1 "dist/atom-desktop-$VERSION.zip.sha256")\`"
             echo
             # Read back by the next release; keep it the last line, alone.
             echo "versionCode $CODE"

@@ -170,7 +170,15 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.53, the current release**
+**4.0.54, the current release**
+
+<img src="docs/assets/desktop-window.png" width="70%" alt="ATOM's window on a computer: the left side shows 'Your phone' with a QR code to scan in ATOM on the phone, and the right side is the chat, with 'Choose an AI, then ask anything. ATOM uses your phone when it needs to.'">
+
+- **ATOM's window on your computer:** unzip `atom-desktop-<version>.zip` and run `bin/atom-desktop` (`bin\atom-desktop.bat` on Windows). Press **Pair a phone**, scan the code in ATOM on your phone, and chat with ATOM from the computer. It uses the phone when it needs to, and the phone's questions before anything risky show as **Allow** or **Don't allow**. One zip works on Linux, macOS and Windows (Java 17 or newer).
+- **Your phone finds your computer again by itself:** after a new Wi-Fi network or a router restart, the phone looks for the computer on your network for a few seconds and saves its new address. It still checks the computer's key every time, so no other computer can take its place.
+
+<details>
+<summary><b>Earlier: 4.0.53</b></summary>
 
 - **Linked devices, the first step to ATOM on your computer:** pair your phone with a computer by scanning one QR code (Settings > Linked devices). The computer can then read the phone's notifications and use simple settings such as volume, alarms and Do Not Disturb. Texts, calls, contacts and calendar, and whole phone tasks like "text Maya I'm running late", stay off until you switch them on.
 - **Private by design:** no account and no server in the middle. The phone and the computer talk directly over your own network, encrypted, and each one only accepts the other's key from the pairing. Before anything risky, the phone's question shows on the computer, and nothing happens unless you say yes.
@@ -178,6 +186,8 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **ATOM for computers:** each release now includes `atom-desktop-<version>.zip` (needs Java 17 or newer). `atom-desktop pair` shows the code. `atom-desktop chat` lets you talk to ATOM on the computer with your own AI provider and key, and it uses the phone's tools ("how much battery does my phone have?"). `atom-desktop mcp` lets other AI apps on your computer use your phone through the standard MCP protocol, with the same questions before risky steps.
 - **No more waiting on a dark screen:** when the AI pressed the power button by mistake in the middle of a task, the task waited up to ten minutes for someone to turn the screen back on. Now that same task turns the screen on again by itself. A phone with a lock still shows its lock screen and waits for you.
 - **Tested together:** a new phone test pairs the emulator with the computer app on the test machine. It reads notifications, is refused what is switched off, and reconnects without a new code after a restart.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.52</b></summary>

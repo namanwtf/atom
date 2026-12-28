@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
@@ -24,7 +25,7 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 
 /** This computer's end: listens for its phones, pairs new ones and keeps the live connections. */
-class Hub(private val key: LinkKey, private val book: PhoneBook, val name: String, port: Int) {
+class Hub(private val key: LinkKey, private val book: PhoneBook, val name: String, port: Int, announce: Boolean = false) {
     private val connected = MutableStateFlow<Map<String, LinkPeer>>(emptyMap())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -45,7 +46,12 @@ class Hub(private val key: LinkKey, private val book: PhoneBook, val name: Strin
 
     val port: Int get() = listener.port
 
+    private val announcer: Announcer? = if (announce) localAddress()?.let { Announcer.start(it, listener.port, key.fingerprint) } else null
+
     val fingerprint: ByteArray get() = key.fingerprint
+
+    /** The phones connected right now, by key fingerprint (hex). */
+    val live: StateFlow<Map<String, LinkPeer>> get() = connected
 
     /** A linked phone's connection, kept until it closes. A pairing connection only proves the code and is not kept. */
     private fun track(peer: LinkPeer, fp: ByteArray) {
@@ -72,6 +78,7 @@ class Hub(private val key: LinkKey, private val book: PhoneBook, val name: Strin
     private fun matches(p: LinkPeer, name: String?): Boolean = !p.closed && (name == null || p.peerName == name)
 
     fun stop() {
+        announcer?.close()
         listener.stop()
         scope.cancel()
     }

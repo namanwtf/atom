@@ -142,6 +142,14 @@ class LinkedService : Service() {
                         .onFailure { peer.close("no answer") }
                 }
                 peers.remove(fp)
+            } else {
+                // The saved address did not answer: the computer may have a new one on this network.
+                val moved = LinkedFinder.find(this, fp)?.takeIf { (h, p) -> h != c.host || p != c.port }
+                if (moved != null) {
+                    Log.i(TAG, "${c.name} found at a new address")
+                    LinkedStore.update(this) { st -> st.copy(computers = st.computers.map { if (it.fingerprint == fp) it.copy(host = moved.first, port = moved.second) else it }) }
+                    continue
+                }
             }
             setStatus(fp, Status.Offline)
             val seen = wake.value
