@@ -66,6 +66,7 @@ class McpStdioTest {
         private val fromServer = PipedInputStream(1 shl 16)
         private val serverOut = PrintStream(PipedOutputStream(fromServer), true)
         private val lines = LinkedBlockingQueue<JsonObject>()
+        private val all = java.util.concurrent.CopyOnWriteArrayList<JsonObject>()
         private val writer = PrintStream(toServer, true)
         private val server = Thread { McpStdio(serverIn.bufferedReader(), serverOut, { w -> hub.phone(timeoutMs = w)?.second }).run() }
 
@@ -92,6 +93,7 @@ class McpStdioTest {
                             })
                         })
                     }
+                    all += msg
                     lines += msg
                 }
             }.apply { isDaemon = true }.start()
@@ -111,7 +113,8 @@ class McpStdioTest {
 
         fun call(id: Int, tool: String): JsonObject = send(id, "tools/call", buildJsonObject { put("name", tool); put("arguments", JsonObject(emptyMap())) })["result"]!!.jsonObject
 
-        val seen: List<JsonObject> get() = lines.toList()
+        /** Every message the server sent, answers and questions alike. */
+        val seen: List<JsonObject> get() = all.toList()
 
         override fun close() {
             writer.close()
