@@ -1305,7 +1305,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 atom.app.linked.LinkedService.computerTools().onEach { origin[it] = ToolOrigin.Other; it.from("linked") }
             val caps = request.capabilities
             val base = if (caps == null) gathered else CapabilityTools.filter(gathered, caps) { t -> familyOf(t, origin[t] ?: ToolOrigin.Other) }
-            val wrapped = RunTools.wrap(base, confirmAct)
+            val wrapped = RunTools.wrap(atom.app.linked.ComputerFirst.wrap(base), confirmAct)
             val runScoped = listOf(HistorySearch.tool { ModelHistory.searchable(stored.toList()) }, releaseTool())
                 .let { list -> if (caps == null) list else CapabilityTools.filter(list, caps) { familyOf(it, ToolOrigin.Other) } }
             return (runScoped + wrapped).distinctBy { it.spec.name }.onEach { riskOf[it.spec.name] = it.risk; toolOf[it.spec.name] = it }
