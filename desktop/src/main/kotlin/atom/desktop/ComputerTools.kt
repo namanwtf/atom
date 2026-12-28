@@ -72,7 +72,11 @@ class ComputerTools(
     private val roots: List<File> = defaultRoots(),
     private val opener: (URI) -> Unit = ::openOnDesktop,
     private val computerName: String = "this computer",
+    /** For the computer's own chat (the user is here): the tools say "this computer", not "the linked computer". */
+    private val local: Boolean = false,
 ) {
+    private val here: String get() = if (local) "this computer ($computerName)" else "the linked computer ($computerName)"
+
     /** The tools switched on right now; read again on every list and call. */
     fun offered(): List<Tool> {
         val s = sharing()
@@ -117,12 +121,12 @@ class ComputerTools(
     }
 
     private fun outside(path: String) = ToolResult.error(
-        "$path is not in a folder shared with the phone. Shared folders: ${rootPaths.joinToString { it.first }.ifEmpty { "none" }}.",
+        "$path is not in a folder ATOM may use. Those folders: ${rootPaths.joinToString { it.first }.ifEmpty { "none" }}.",
     )
 
     private val filesList = tool(
         "computer_files_list",
-        "List a folder on the linked computer ($computerName). Without a path, lists the folders shared with the phone " +
+        "List a folder on $here. Without a path, lists the folders ATOM may use " +
             "(Documents, Downloads, Desktop). Paths look like \"Documents/Taxes\".",
         Risk.Read,
         schema { string("path", "Folder to list, e.g. \"Downloads\"; empty for the shared folders") },
@@ -142,7 +146,7 @@ class ComputerTools(
 
     private val fileRead = tool(
         "computer_file_read",
-        "Read a file on the linked computer ($computerName): text files up to 100 KB, or a picture (PNG, JPEG, WebP " +
+        "Read a file on $here: text files up to 100 KB, or a picture (PNG, JPEG, WebP " +
             "up to 4 MB) to look at.",
         Risk.Read,
         schema { string("path", "File to read, e.g. \"Documents/notes.txt\"", required = true) },
@@ -171,7 +175,7 @@ class ComputerTools(
     private val fileWrite = object : Tool {
         override val spec = ToolSpec(
             "computer_file_write",
-            "Write a text file on the linked computer ($computerName), in a shared folder. A file that is already there " +
+            "Write a text file on $here, in a shared folder. A file that is already there " +
                 "is replaced only with overwrite=true, and the user is asked first.",
             schema {
                 string("path", "File to write, e.g. \"Documents/list.txt\"", required = true)
@@ -209,8 +213,8 @@ class ComputerTools(
 
     private val openTool = tool(
         "computer_open",
-        "Open a web link (http or https) in the linked computer's browser, or a file from a shared folder with its " +
-            "default app, so the user sees it on $computerName.",
+        "Open a web link (http or https) in the browser of $here, or a file from a shared folder with its default " +
+            "app, so the user sees it there.",
         Risk.Act,
         schema { string("target", "A link, e.g. \"https://example.com\", or a file, e.g. \"Downloads/slides.pdf\"", required = true) },
     ) { args, _ ->
@@ -231,7 +235,7 @@ class ComputerTools(
     private val terminal = object : Tool {
         override val spec = ToolSpec(
             "computer_run",
-            "Run a command in the terminal of the linked computer ($computerName), in the user's home folder, and get " +
+            "Run a command in the terminal of $here, in the user's home folder, and get " +
                 "its output. ${shellName()}. The user is asked first, every time.",
             schema {
                 string("command", "The command line", required = true)

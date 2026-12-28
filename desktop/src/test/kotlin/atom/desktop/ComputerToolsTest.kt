@@ -93,7 +93,7 @@ class ComputerToolsTest {
         assertEquals("milk, eggs", read.text)
         assertTrue(read.sensitive)
         val out = runTool(t.named("computer_file_read"), args("path" to "Documents/../.ssh/id")) { false }
-        assertTrue(out.isError && "not in a folder shared" in out.text, out.text)
+        assertTrue(out.isError && "not in a folder ATOM may use" in out.text, out.text)
 
         val write = t.named("computer_file_write")
         assertEquals(Risk.Act, write.riskFor(args("path" to "Documents/list.txt", "content" to "a")))
