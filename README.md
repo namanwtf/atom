@@ -170,7 +170,13 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.56, the current release**
+**4.0.57, the current release**
+
+- **The computer's own chat uses the computer:** in ATOM's window on your computer, ask about "my Downloads folder", "open this link" or "run npm test in my project", and ATOM does it on that computer. Before a terminal command, or before replacing a file that is already there, it asks you in the window. The switches under "What your phone may use here" still decide only what your phone may use.
+- **The phone finds the computer's files first:** while a computer is linked and connected, its tools are always offered to the AI on the phone (no extra step to load them), the AI is told that "my computer", "my laptop" or "my Mac" means those tools, and if it looks on the phone by mistake the error says where to look instead.
+- **Tested end to end on a real phone:** each release's phone tests now link the real computer app to the test phone and check that the phone reads a file on the computer, that a terminal command runs only after Yes, and that files outside the shared folders are refused.
+
+**4.0.56**
 
 <img src="docs/assets/desktop-window-sharing.png" width="70%" alt="ATOM's window on a computer, with 'What your phone may use here': Open links and files (on), See files in Documents, Downloads and Desktop (off), Run terminal commands, asks on the phone every time (off).">
 
