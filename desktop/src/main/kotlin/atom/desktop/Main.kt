@@ -15,6 +15,8 @@ private const val USAGE = """ATOM on this computer, linked with ATOM on your pho
                                                          Settings > Linked devices > Pair a computer.
   atom-desktop serve                                     Wait for your phone, then type a tool and its
                                                          arguments, e.g. notifications_current {}
+  atom-desktop mcp                                       Serve the phone's tools to an AI app on this computer
+                                                         (MCP on stdio). Add it to the app as a command.
   atom-desktop phones                                    The phones linked with this computer.
   atom-desktop forget NAME                               Unlink a phone.
 
@@ -36,6 +38,7 @@ fun main(argv: Array<String>) {
             println(if (book.remove(target)) "Unlinked $target." else "No linked phone called $target.")
         }
         "pair", "serve" -> runBlocking { session(args, home, book) }
+        "mcp" -> runBlocking { mcp(args, home, book) }
         else -> {
             println(USAGE)
             if (args.command != null && args.command !in setOf("help", "--help", "-h")) exitProcess(2)
@@ -85,6 +88,19 @@ private suspend fun session(args: Args, home: File, book: PhoneBook) {
             }
         }
         peer.close("done")
+    } finally {
+        hub.stop()
+    }
+}
+
+/** MCP on stdio: standard output carries only the protocol, so everything said to a person goes to standard error. */
+private fun mcp(args: Args, home: File, book: PhoneBook) {
+    if (book.all().isEmpty()) fail("No phone linked yet. Run: atom-desktop pair")
+    val name = args.value("--name") ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.take(64) ?: "Computer"
+    val hub = Hub(DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT)
+    System.err.println("ATOM: waiting for ${book.all().joinToString { it.name }} on port ${hub.port}.")
+    try {
+        McpStdio(System.`in`.bufferedReader(), System.out, { wait -> hub.phone(timeoutMs = wait)?.second }).run()
     } finally {
         hub.stop()
     }
