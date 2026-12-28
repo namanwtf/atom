@@ -28,8 +28,8 @@ plus a small AI model running on the same machine), never on a personal computer
 | Rerun of zf, st, en and r | 080440e, 28 Dec 14:11 to 14:31 UTC | all passed: zf in 123 s, st in 42 s, en in 207 s, r in 279 s |
 
 - **zf** (the notification for a finished background task) ran for 1226 s on the slow machine, where the model
-  read 5 tokens a second, and the task was stopped before it finished. **st** ran right after it, still in the
-  state zf left behind. **en** never started because the time ran out. All three passed on the rerun.
+  read 5 tokens a second, and the task was stopped before it finished. **st** ran right after it on the same
+  machine and did not find the two choices on the home chat. **en** never started because the time ran out. All three passed on the rerun.
 - **r** (Hey ATOM): the wake word, the screen read (Clock, 968 characters) and the live words all passed; only the
   hand-off of the finished sentence was missed once. It passed on the rerun. 4.0.56 does not touch Hey ATOM.
 - The new tools reach the phone only while a computer is linked and connected. With none, the phone's tool list is
