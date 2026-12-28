@@ -308,6 +308,18 @@ class E2eProvider : ContentProvider() {
                 result.putString("json", state().toString())
                 "ok"
             }
+            // Linked devices: "linked_pair" --arg <the atom-link:1?... text a QR code would carry> pairs as a scan
+            // would; "linked_allow" --arg "group|on|off"; "linked_state" prints each computer and how it is linked.
+            "linked_pair" -> runBlocking(Dispatchers.IO) {
+                val code = atom.linked.PairingCode.parse(arg.orEmpty())
+                if (code == null) "not a code" else runCatching { "paired " + atom.app.linked.E2eLinked.pair(ctx, code) }.getOrElse { "failed: ${it.message}" }
+            }
+            "linked_allow" -> {
+                val (group, on) = arg.orEmpty().split('|').let { it.getOrElse(0) { "" } to (it.getOrNull(1) == "on") }
+                atom.app.linked.E2eLinked.allow(ctx, group, on)
+            }
+            "linked_state" -> atom.app.linked.E2eLinked.state(ctx)
+            "linked_clear" -> atom.app.linked.E2eLinked.clear(ctx)
             // Fault injection for the verify-and-recover checks: the next N tap attempts are reported as made but
             // not delivered (--arg N; 0 turns it off). See atom.device.screen.ActionFaults.
             // App rules: "app_rule" --arg "package|label|never|ask|off" sets or clears one rule; "app_hidden" prints the

@@ -170,13 +170,25 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.52, the current release**
+**4.0.53, the current release**
+
+- **Linked devices, the first step to ATOM on your computer:** pair your phone with a computer by scanning one QR code (Settings > Linked devices). The computer can then read the phone's notifications and use simple settings such as volume, alarms and Do Not Disturb. Texts, calls, contacts and calendar, and whole phone tasks like "text Maya I'm running late", stay off until you switch them on.
+- **Private by design:** no account and no server in the middle. The phone and the computer talk directly over your own network, encrypted, and each one only accepts the other's key from the pairing. Before anything risky, the phone's question shows on the computer, and nothing happens unless you say yes.
+- **Battery first:** the link runs only while the switch is on, with a notification you can turn it off from. It sends one check every 10 minutes, and a computer that was off is found again within 5 minutes.
+- **ATOM for computers:** each release now includes `atom-desktop-<version>.zip` (needs Java 17 or newer). `atom-desktop pair` shows the code. `atom-desktop chat` lets you talk to ATOM on the computer with your own AI provider and key, and it uses the phone's tools ("how much battery does my phone have?"). `atom-desktop mcp` lets other AI apps on your computer use your phone through the standard MCP protocol, with the same questions before risky steps.
+- **No more waiting on a dark screen:** when the AI pressed the power button by mistake in the middle of a task, the task waited up to ten minutes for someone to turn the screen back on. Now that same task turns the screen on again by itself. A phone with a lock still shows its lock screen and waits for you.
+- **Tested together:** a new phone test pairs the emulator with the computer app on the test machine. It reads notifications, is refused what is switched off, and reconnects without a new code after a restart.
+
+<details>
+<summary><b>Earlier: 4.0.52</b></summary>
 
 - **Rename and move files directly:** ATOM can now rename or move a file or folder itself, in Downloads, Documents or anywhere on the phone, without opening a file manager. It never overwrites a file that is already there.
 - **Honest about hidden files:** without All files access, Android hides other apps' files, so a folder can look empty when it is not. ATOM now says so, asks once for the access, and understands that "Download" or "Documents" means the phone's own folder.
 - **Calls start even with two phone apps:** when another app can also make calls, Android used to ask which one to use and the call waited on that question. ATOM now starts the call through Android's own call service, the way your phone app does.
 - **The terminal helps while Linux installs:** plain file commands run right away in Android's own shell instead of waiting.
-- **Measured on real apps:** 4.0.51 passed 34 of the 35 everyday tasks (97%) in one full run with a full-size AI model. The one miss, renaming a file, now passes in 23 seconds.
+- **Measured on real apps:** 4.0.51 passed 31 of the 32 everyday tasks (97%) in one full run with a full-size AI model. The one miss, renaming a file, now passes in 23 seconds.
+
+</details>
 
 <details>
 <summary><b>Earlier: 4.0.51</b></summary>
@@ -185,14 +197,14 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **New notes, events and lists are really new:** ATOM taps the app's New, Add or + button and fills in the form, never writes into a note that is already open, and checks the new item is in the app's list before it says it is done.
 - **Calendar without an account:** on a phone whose calendar keeps events only in the app, ATOM opens the app's new-event screen with the date, time, all-day and repeat already filled in, so only Save is left. A timer now counts as started only once the clock app shows it.
 - **Engram tells ATOM what is coming up:** ATOM can ask Engram for the birthdays and events in the next days (names and dates only), the first piece of Engram planning your day.
-- **Measured on real apps:** on the everyday-task benchmark with a full-size AI model, ATOM went from 26 of 35 tasks (74%) to 31 of 35 (89%) on a full run, and every one of the 35 has now passed at least once.
+- **Measured on real apps:** on the everyday-task benchmark with a full-size AI model, ATOM went from 25 of 32 tasks (78%) to 30 of 32 (94%) on a full run, and every one of the 32 has now passed at least once.
 
 </details>
 
 <details>
 <summary><b>Earlier: 4.0.50</b></summary>
 
-- **Tested on everyday tasks in real apps:** a new test set gives ATOM 35 everyday jobs in real open-source apps (alarms, timers, calendar events, contacts, texts, calls, notes, gallery, files and settings) and checks each result in the app itself, not ATOM's own words. It runs by hand or once a week, with a full-size AI model, so ATOM's success rate on real apps can be measured and improved.
+- **Tested on everyday tasks in real apps:** a new test set gives ATOM 32 everyday jobs in real open-source apps (alarms, timers, calendar events, contacts, texts, calls, notes, gallery, files and settings) and checks each result in the app itself, not ATOM's own words. It runs by hand or once a week, with a full-size AI model, so ATOM's success rate on real apps can be measured and improved.
 - **ATOM and Engram tested together:** the phone tests can now build Engram's test version on the same machine and run ATOM against it, so the two apps are checked together on every change. Only test versions trust each other this way; the published apps keep their fixed signing-key check.
 
 </details>

@@ -137,7 +137,7 @@ jobs:
 
       # The app and the on-device AI pack: the "Hey Atom" check needs the pack's wake-word model.
       - name: Build debug APKs
-        run: ./gradlew :app:assembleDebug :ondevice-pack:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug :ondevice-pack:assembleDebug :desktop:installDist --stacktrace
 
       - name: Start the model server
         # Requests that set no temperature (agent tasks) are answered greedily with a fixed seed, so a scenario takes the

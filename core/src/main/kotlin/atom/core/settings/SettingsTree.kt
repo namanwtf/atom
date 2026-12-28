@@ -41,6 +41,8 @@ object SettingsRows {
     const val LICENSES = "row:licenses"
     /** Apps of the suite (Engram) that may use ATOM's AI, and the log of what they asked. */
     const val AI_FOR_APPS = "row:ai_for_apps"
+    /** This phone used from ATOM on a computer (docs/V5.md). */
+    const val LINKED_DEVICES = "row:linked_devices"
 
     fun isRow(key: String): Boolean = key.startsWith("row:")
 
@@ -83,6 +85,8 @@ object SettingsTree {
             "automation/rules",
             // Newer: other apps of the suite (Engram) using ATOM's AI.
             SettingsRows.AI_FOR_APPS,
+            // Newer: ATOM on a computer using this phone.
+            SettingsRows.LINKED_DEVICES,
         ),
         SettingsGroup.Tools to listOf(
             "device/tools",

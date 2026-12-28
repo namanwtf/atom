@@ -138,7 +138,7 @@ jobs:
       # The minified (R8) release variant, unsigned: it has no signingConfig. Signing happens only in release.yml.
       # Building it here shows shrinker and lint-vital problems on the pull request instead of on main.
       - name: Build release APKs (unsigned)
-        run: ./gradlew :app:assembleRelease :ondevice-pack:assembleRelease --stacktrace
+        run: ./gradlew :app:assembleRelease :ondevice-pack:assembleRelease :desktop:distZip --stacktrace
 
       # The end-to-end test hook (app/src/debug, docs/TESTING.md) must exist in debug builds and never in a release.
       - name: Debug-only hooks stay out of release

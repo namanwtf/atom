@@ -1,7 +1,71 @@
+# ATOM 4.0.53 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.53 brings
+
+- **Linked devices, the first step to ATOM on your computer.** Settings > Linked devices pairs the phone with a
+  computer by one QR code. The computer can read the phone's notifications and use simple settings (volume, alarms,
+  Do Not Disturb). Texts, calls, contacts, calendar and whole phone tasks stay off until the user switches them on.
+- **Private by design.** No account and no server in the middle: the phone and the computer talk directly on the
+  user's own network over TLS 1.3, and each accepts only the other's key from the pairing. Before a risky step the
+  phone's question shows on the computer, and nothing happens without a yes.
+- **Battery first.** The link runs only while its switch is on, with a notification to turn it off. One check every
+  10 minutes; a computer that was off is found again within 5 minutes.
+- **ATOM for computers.** Each release now carries `atom-desktop-<version>.zip` (Java 17 or newer) with its
+  checksum. `atom-desktop pair` shows the code, `chat` talks to ATOM on the computer with the user's own AI provider
+  and key using the phone's tools, and `mcp` lets other AI apps on the computer use the phone through MCP, with the
+  same questions before risky steps.
+- **No more waiting on a dark screen.** When the AI pressed the power button by mistake in the middle of a task, the
+  task waited up to 10 minutes for someone to turn the screen on, then ran out of time. Now the same task turns the
+  screen back on by itself, for 10 minutes after it turned it off. A phone with a lock still shows its lock screen
+  and waits for the user.
+
+## Checks on the release branch
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) | fe995a5, 28 Dec 03:14 to 03:32 UTC | passed |
+| Build, unit tests and repo rules (CI) | 1ba7f34, 28 Dec 03:34 to 03:47 UTC | passed |
+| Phone test ld (pair with the computer app) | 1ba7f34, 28 Dec 03:34 to 03:49 UTC | passed in 21 s |
+| Build, unit tests and repo rules (CI) | 1443c6e, 28 Dec 03:54 to 03:58 UTC | failed: a new computer-app test read the wrong list (a test bug, fixed in 9322cbd) |
+| Build, unit tests and repo rules (CI) | 9322cbd, 28 Dec 04:04 to 04:17 UTC | passed |
+| Build, unit tests and repo rules (CI) | 72f8e0b, 28 Dec 04:19 to 04:36 UTC | passed |
+| Full phone tests | 9322cbd, 28 Dec 04:04 to 05:27 UTC | group 1: 23 passed, 1 skipped (a, as in every run), e failed. Groups 2 and 3: 16 passed, u and v failed, then both groups were stopped by mistake when the e re-run was started on the same branch |
+| e again | 9322cbd, 28 Dec 05:26 to 06:01 UTC | passed in 128 s |
+| The 30 tests not finished | 9322cbd, 28 Dec 05:38 to 06:54 UTC | 29 passed (v 416 s, ld 21 s), u failed |
+| u again | 9322cbd, 28 Dec 06:54 to 07:21 UTC | failed the same way |
+| u on the published 4.0.52 | ee77f68, 28 Dec 07:24 to 07:44 UTC | passed in 396 s |
+| Build, unit tests and repo rules (CI) | d74613d, 28 Dec 07:26 to 07:38 UTC | passed |
+| u on the screen fix | d74613d, 28 Dec 07:26 to 08:18 UTC | passed in 444 s (the first try did not start: Maven Central answered "Too Many Requests" while building) |
+
+In all: every core phone test passed on this code, except a (skipped, as in every run).
+
+- **e** (a reminder at a set time) failed once: the small test model said the reminder was set without calling the
+  tool. It passed on its own run in 128 s.
+- **v** (stop, then carry on) failed once after 1304 s on a slow machine and passed in 416 s on the next run.
+- **u** (ATOM killed mid-task, reopened, then asked "Reply with just the word OK.") failed three times the same way.
+  The small model went back to the old task and pressed the power button, so the screen went off, and its next
+  screen step waited for someone to turn the screen on until the test's 8-minute limit. On 4.0.52 the same model
+  took a different third step (a 5-second wait) and passed. This was a real weakness, so it was fixed in the app
+  (d74613d, "No more waiting on a dark screen"). On the fix the model pressed power again; the screen came back on
+  at once, and it answered "OK".
+- The full phone tests ran on 9322cbd. The code after it changed only the computer app (72f8e0b) and the screen fix
+  (d74613d); the screen fix changes nothing while the screen is on, and u covers it.
+- Crashes seen in the logs were only the emulator's arm64 translation (ndk_translation/libproot), as in earlier runs.
+
+Result: ready
+
 # ATOM 4.0.52 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
 plus a small AI model running on the same machine), never on a personal computer.
+
+Correction, 28 Dec: the benchmark has 32 tasks. Earlier counts here, in the README and on the site said 35 because
+they also counted the 3 warm-up checks (one per test machine). Recounted from the same runs: 4.0.51 passed 31 of 32
+(97%); the 4.0.50 code passed 25 of 32 (78%) on its first full run and 30 of 32 (94%) on its second. The numbers below
+are the corrected ones.
 
 ## What 4.0.52 brings
 
@@ -17,7 +81,7 @@ plus a small AI model running on the same machine), never on a personal computer
 - **Calls start even with two phone apps.** When a second app can also make calls (another dialer, for example),
   Android asked "Complete action using" and the call waited on that question. phone_call now starts the call through
   Android's own call service, the way the phone app does, and the dial pad opens in the default phone app.
-- **Measured on real apps.** 4.0.51 passed 34 of the 35 everyday tasks (97%) in one full run with a full-size AI
+- **Measured on real apps.** 4.0.51 passed 31 of the 32 everyday tasks (97%) in one full run with a full-size AI
   model. The one miss was renaming a file; on this code it passes in 23 seconds, using file_move.
 
 ## Checks on the release branch
@@ -46,7 +110,7 @@ Two real-app tasks with the small test model, ra and rb, did not pass; that suit
   "Calls start even with two phone apps"), and zq passed with the second phone app still installed.
 - **ra and rb** (a new note in the Fossify Notes app) are real-app tasks run with the small test model on the test
   machine. That model wrote 1.9 to 2.0 tokens a second and kept tapping the note's title box instead of typing in
-  it. The same Notes tasks passed with a full-size model in the 4.0.51 benchmark (34 of 35), and nothing in this
+  it. The same Notes tasks passed with a full-size model in the 4.0.51 benchmark (31 of 32), and nothing in this
   release touches notes.
 - Group 2 stopping at its 2-hour limit was the test machine's speed (one test alone took 1433 s).
 
@@ -71,9 +135,9 @@ plus a small AI model running on the same machine), never on a personal computer
 - **Calendar without an account.** On a phone whose calendar keeps events only in the app, ATOM opens the app's
   new-event screen with the date, time, all-day and repeat already filled in, so only Save is left.
 - **A timer counts as started only when the clock app shows it.**
-- **The benchmark** (35 everyday jobs in 8 real apps) now runs with DeepSeek, one app at a time, with all-files access
-  for the file tasks. Results on this code: 26 of 35 (74%) on the first run, 31 of 35 (89%) on the second full run,
-  and every one of the 35 has now passed at least once.
+- **The benchmark** (32 everyday jobs in 8 real apps) now runs with DeepSeek, one app at a time, with all-files access
+  for the file tasks. Results on this code: 25 of 32 (78%) on the first run, 30 of 32 (94%) on the second full run,
+  and every one of the 32 has now passed at least once.
 - Test tools: the mid-task snapshot is a picture only (the old one switched ATOM's phone control off), and a step
   stuck for 40 seconds saves what ATOM was doing, which is how the freeze above was found.
 
@@ -108,7 +172,7 @@ plus a small AI model running on the same machine), never on a personal computer
 
 ## What 4.0.50 brings
 
-- **A benchmark of everyday tasks in real apps.** A new test run (bench.yml) gives ATOM 35 everyday jobs in 8 real
+- **A benchmark of everyday tasks in real apps.** A new test run (bench.yml) gives ATOM 32 everyday jobs in 8 real
   open-source apps: alarms and timers, calendar events, contacts, texts and calls, notes, gallery, files, phone
   settings, and a few that cross apps. Each result is checked in the app's own data, not in ATOM's answer. It runs by
   hand or every Wednesday, with a full-size AI model whose key is kept as a GitHub secret and hidden from the logs.

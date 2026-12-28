@@ -4270,6 +4270,69 @@ def link_dialog(action):
     time.sleep(3)
 
 
+DESKTOP = os.path.normpath(os.path.join(HERE, "..", "..", "desktop", "build", "install", "atom-desktop", "bin", "atom-desktop"))
+
+
+def desktop(home, *args, wait=240):
+    """Runs ATOM's computer app (the command-line one, built on this test machine) and returns (process, output file)."""
+    out = os.path.join(home, f"out-{len(os.listdir(home))}.txt")
+    env = dict(os.environ, ATOM_DESKTOP_HOME=home)
+    p = subprocess.Popen([DESKTOP, *args, "--wait", str(wait)], stdout=open(out, "w"), stderr=subprocess.STDOUT, env=env)
+    return p, out
+
+
+def s_linked_devices(res):
+    """ld. Linked devices (v5): ATOM on a computer shows a pairing code; the phone pairs as a scan would and dials back by
+    itself; the computer reads the phone's notifications, a whole phone task is refused while switched off, and after the
+    computer app restarts the phone comes back without a new code."""
+    import tempfile
+    if not res.check(os.path.exists(DESKTOP), f"the computer app was built ({DESKTOP})"):
+        return
+    call("linked_clear")
+    home = tempfile.mkdtemp(prefix="atom-desktop-")
+    code_file = os.path.join(home, "code.txt")
+    t0 = time.time()
+    p, out = desktop(home, "pair", "--host", "10.0.2.2", "--code-out", code_file, "--no",
+                     "--run", "notifications_current {}", "--run", 'phone_task {"request": "say hi"}')
+    for _ in range(90):
+        if os.path.exists(code_file) and os.path.getsize(code_file) > 0:
+            break
+        time.sleep(1)
+    if not res.check(os.path.exists(code_file), "the computer app showed a pairing code"):
+        p.kill()
+        res.notes.append(open(out).read()[-1500:])
+        return
+    code = open(code_file).read().strip()
+    res.check(code.startswith("atom-link:1?"), "the code is an ATOM pairing code")
+    paired = call("linked_pair", code)
+    res.notes.append(f"pair: {paired} ({time.time() - t0:.0f} s from start)")
+    res.check(paired.startswith("paired"), f"the phone paired with the computer ({paired})")
+    try:
+        p.wait(timeout=300)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    text = open(out).read()
+    res.notes.append(text[-1500:])
+    res.notes.append(f"state: {call('linked_state')}")
+    res.check("Connected to" in text, "the phone dialled back by itself after pairing")
+    res.check("RESULT notifications_current OK" in text, "the computer read the phone's notifications")
+    res.check(bool(re.search(r"RESULT phone_task ERROR .*does not offer", text)), "a whole phone task is refused while switched off")
+    res.notes.append(f"first session: {time.time() - t0:.0f} s")
+
+    # The computer app starts again: the phone finds it with the key saved at pairing, no code.
+    t1 = time.time()
+    p2, out2 = desktop(home, "serve", "--no", "--run", "device_status {}")
+    try:
+        p2.wait(timeout=300)
+    except subprocess.TimeoutExpired:
+        p2.kill()
+    text2 = open(out2).read()
+    res.notes.append(text2[-800:])
+    res.check("RESULT device_status OK" in text2, "after a restart of the computer app, the phone came back without a code")
+    res.notes.append(f"reconnect session: {time.time() - t1:.0f} s")
+    call("linked_clear")
+
+
 def s_cosmos_ai(res):
     """ck. ATOM's AI for other apps, through the real service: an app that has not been allowed is asked about in ATOM;
     "Don't allow" refuses it, "Allow" lets it ask a question about a note it sends and get an answer naming the note;
@@ -4587,6 +4650,7 @@ SCENARIOS = [
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
     ("st", "No AI chosen yet: the home chat offers On this phone and Online AI, and Online AI says what to do", s_start_here, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
+    ("ld", "Linked devices: a computer pairs by its code, reads notifications, is refused what is off, comes back after a restart", s_linked_devices, True),
     ("en", "Engram's birthday nudge: a short wish prepared, sent exactly as shown on one tap, the same task on a second tap", s_engram_birthday, True),
     ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
