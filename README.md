@@ -170,7 +170,12 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.57, the current release**
+**4.0.58, the current release**
+
+- **One memory for your phone and your computer:** in ATOM on your phone, Settings > Linked devices has a new switch, "What ATOM remembers about you" (off until you turn it on). With it on, ATOM on your computer reads what your phone remembers, and Engram's notes and facts when Engram is linked, and looks there first when you ask about yourself ("where do I like to sit on trains?"). When it wants to save something there, it shows you the exact words and asks first, every time. A computer can never rewrite or clear your memory.
+- **Smaller computer downloads:** the packages carry only the parts of Java that ATOM uses: the Mac downloads are about 89 and 91 MB (were 111 and 113), Windows about 86 MB (was 103). Before a package is published it must now also link two ATOMs over an encrypted connection and make a secure web request, as well as draw its window.
+
+**4.0.57**
 
 - **The computer's own chat uses the computer:** in ATOM's window on your computer, ask about "my Downloads folder", "open this link" or "run npm test in my project", and ATOM does it on that computer. Before a terminal command, or before replacing a file that is already there, it asks you in the window. The switches under "What your phone may use here" still decide only what your phone may use.
 - **The phone finds the computer's files first:** while a computer is linked and connected, its tools are always offered to the AI on the phone (no extra step to load them), the AI is told that "my computer", "my laptop" or "my Mac" means those tools, and if it looks on the phone by mistake the error says where to look instead.
