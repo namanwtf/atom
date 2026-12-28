@@ -48,3 +48,6 @@ dependencies {
 tasks.named<Zip>("distZip") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
 tasks.named<Tar>("distTar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
 tasks.named<Sync>("installDist") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
+
+// The window test prints its pictures (WindowRenderTest).
+tasks.named<Test>("test") { testLogging { showStandardStreams = true } }

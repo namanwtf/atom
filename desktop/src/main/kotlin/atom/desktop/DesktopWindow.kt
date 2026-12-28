@@ -89,7 +89,7 @@ fun runWindow(home: File, book: PhoneBook, hub: Hub) {
 }
 
 @Composable
-private fun AtomWindow(model: WindowModel) {
+internal fun AtomWindow(model: WindowModel) {
     val s by model.state.collectAsState()
     var showAi by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize()) {
