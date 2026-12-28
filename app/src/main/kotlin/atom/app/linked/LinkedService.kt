@@ -57,7 +57,6 @@ import java.util.concurrent.ConcurrentHashMap
 class LinkedService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loops = ConcurrentHashMap<String, Job>()
-    private val peers = ConcurrentHashMap<String, LinkPeer>()
     /** Bumped when the network comes back or the service is started again: every waiting loop tries at once. */
     private val wake = MutableStateFlow(0L)
     private var network: ConnectivityManager.NetworkCallback? = null
@@ -133,6 +132,7 @@ class LinkedService : Service() {
             }.onFailure { Log.i(TAG, "${c.name} not reached: ${it.message}") }.getOrNull()
             if (peer != null) {
                 peers[fp] = peer
+                connectedAt[fp] = System.currentTimeMillis()
                 gap = FIRST_GAP_MS
                 LinkedStore.update(this) { st -> st.copy(computers = st.computers.map { if (it.fingerprint == fp) it.copy(lastSeen = System.currentTimeMillis()) else it }) }
                 setStatus(fp, Status.Connected)
@@ -141,7 +141,7 @@ class LinkedService : Service() {
                     withTimeoutOrNull(PING_MS) { closed.await() } ?: runCatching { withTimeoutOrNull(PING_TIMEOUT_MS) { peer.ping() } ?: peer.close("no answer") }
                         .onFailure { peer.close("no answer") }
                 }
-                peers.remove(fp)
+                peers.remove(fp, peer)
             } else {
                 // The saved address did not answer: the computer may have a new one on this network.
                 val moved = LinkedFinder.find(this, fp)?.takeIf { (h, p) -> h != c.host || p != c.port }
@@ -225,6 +225,26 @@ class LinkedService : Service() {
         const val MAX_GAP_MS = 5 * 60_000L
 
         private val status = MutableStateFlow<Map<String, Status>>(emptyMap())
+
+        /** The live connection to each linked computer, by fingerprint, and when it was made. */
+        private val peers = ConcurrentHashMap<String, LinkPeer>()
+        private val connectedAt = ConcurrentHashMap<String, Long>()
+
+        /**
+         * The tools of the linked computer this phone connected to last, for a task on this phone (docs/V5.md, step 5):
+         * its files, opening links and files there, and its terminal, as switched on in the computer's window. Empty
+         * when no computer is connected or it does not answer within [COMPUTER_TOOLS_MS]. Risky calls are asked about
+         * on this phone by the computer before they run.
+         */
+        suspend fun computerTools(): List<atom.core.tool.Tool> {
+            val peer = peers.entries.filter { !it.value.closed }.maxByOrNull { connectedAt[it.key] ?: 0L }?.value ?: return emptyList()
+            return runCatching { kotlinx.coroutines.withTimeout(COMPUTER_TOOLS_MS) { peer.remoteTools("") } }
+                .onFailure { Log.i(TAG, "computer tools not listed: ${it.javaClass.simpleName}") }
+                .getOrDefault(emptyList())
+                .filter { it.spec.name.startsWith("computer_") }
+        }
+
+        private const val COMPUTER_TOOLS_MS = 3_000L
 
         /** Each linked computer's state, by fingerprint, for the Settings page. */
         val states: StateFlow<Map<String, Status>> = status.asStateFlow()

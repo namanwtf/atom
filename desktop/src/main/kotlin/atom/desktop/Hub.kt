@@ -25,7 +25,17 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 
 /** This computer's end: listens for its phones, pairs new ones and keeps the live connections. */
-class Hub(private val key: LinkKey, private val book: PhoneBook, val name: String, port: Int, announce: Boolean = false) {
+/**
+ * @param tools what this computer offers the linked phones (ComputerTools), asked again on every list and call.
+ */
+class Hub(
+    private val key: LinkKey,
+    private val book: PhoneBook,
+    val name: String,
+    port: Int,
+    announce: Boolean = false,
+    tools: () -> List<Tool> = { emptyList() },
+) {
     private val connected = MutableStateFlow<Map<String, LinkPeer>>(emptyMap())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -36,7 +46,7 @@ class Hub(private val key: LinkKey, private val book: PhoneBook, val name: Strin
         key = key,
         deviceName = name,
         known = { book.devices() },
-        tools = { emptyList<Tool>() },
+        tools = tools,
         onPeer = { peer, fp, pairing -> if (!pairing) track(peer, fp) },
         onPaired = { d ->
             book.add(d)

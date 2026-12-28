@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -88,7 +91,7 @@ fun selfTest() {
         val book = PhoneBook(File(dir, "phones.json"))
         val hub = Hub(DesktopKey.load(dir), book, "Self-test", 0)
         try {
-            val model = WindowModel(dir, book, hub, scope)
+            val model = WindowModel(dir, book, hub, scope, SharingStore(File(dir, "sharing.json")))
             model.startPairing("127.0.0.1")
             val scene = androidx.compose.ui.ImageComposeScene(640, 480) {
                 MaterialTheme(colorScheme = darkColorScheme()) { Surface(Modifier.fillMaxSize()) { AtomWindow(model) } }
@@ -109,9 +112,9 @@ fun selfTest() {
 }
 
 /** Opens ATOM's window on this computer and returns when it is closed. */
-fun runWindow(home: File, book: PhoneBook, hub: Hub) {
+fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val model = WindowModel(home, book, hub, scope)
+    val model = WindowModel(home, book, hub, scope, sharing)
     try {
         application {
             Window(
@@ -137,6 +140,8 @@ internal fun AtomWindow(model: WindowModel) {
     var showAi by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(300.dp).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          // Everything but the AI button scrolls, so the code and the switches fit a small window.
+          Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("ATOM", fontSize = 28.sp, fontWeight = FontWeight.Light)
             Text("This computer: ${model.computerName}", style = MaterialTheme.typography.bodySmall)
             HorizontalDivider()
@@ -167,7 +172,15 @@ internal fun AtomWindow(model: WindowModel) {
                 OutlinedButton(onClick = { model.cancelPairing() }) { Text("Cancel") }
             }
             s.pairingNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            Spacer(Modifier.weight(1f))
+            s.sharing?.let { sh ->
+                HorizontalDivider()
+                Text("What your phone may use here", fontWeight = FontWeight.SemiBold)
+                Share("Open links and files", sh.open) { model.setSharing(sh.copy(open = it)) }
+                Share("See files in Documents, Downloads and Desktop", sh.files) { model.setSharing(sh.copy(files = it)) }
+                if (sh.files) Share("Save files there", sh.changeFiles) { model.setSharing(sh.copy(changeFiles = it)) }
+                Share("Run terminal commands (asks on the phone every time)", sh.terminal) { model.setSharing(sh.copy(terminal = it)) }
+            }
+          }
             OutlinedButton(onClick = { showAi = true }) {
                 Text(s.ai?.let { "AI: ${it.provider}, ${it.model}" } ?: "Choose an AI")
             }
@@ -184,6 +197,14 @@ internal fun AtomWindow(model: WindowModel) {
             confirmButton = { Button(onClick = { model.answer(true) }) { Text("Allow") } },
             dismissButton = { TextButton(onClick = { model.answer(false) }) { Text("Don't allow") } },
         )
+    }
+}
+
+@Composable
+private fun Share(label: String, on: Boolean, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Switch(checked = on, onCheckedChange = change)
     }
 }
 

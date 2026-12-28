@@ -1291,7 +1291,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 Features.all.flatMap { f ->
                     val o = originOf(f.id)
                     runCatching { f.tools(app) }.getOrDefault(emptyList()).onEach { origin[it] = o; it.from(f.id) }
-                }
+                } +
+                // The linked computer's files, links and terminal, while one is connected (Settings > Linked devices).
+                atom.app.linked.LinkedService.computerTools().onEach { origin[it] = ToolOrigin.Other; it.from("linked") }
             val caps = request.capabilities
             val base = if (caps == null) gathered else CapabilityTools.filter(gathered, caps) { t -> familyOf(t, origin[t] ?: ToolOrigin.Other) }
             val wrapped = RunTools.wrap(base, confirmAct)

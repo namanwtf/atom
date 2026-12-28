@@ -80,6 +80,7 @@ object ToolGroups {
         "subagents" to "hand self-contained tasks to helpers with a fresh context, up to 4 in parallel",
         "automation" to "scheduled tasks and \"when X happens, do Y\" automations",
         "characters" to "list characters",
+        "computer" to "the user's linked computer: its files, open a link or file there, run terminal commands there",
     )
 
     /**
@@ -96,6 +97,7 @@ object ToolGroups {
             name.startsWith("calendar_") -> setOf("calendar")
             name.startsWith("browser_") -> setOf("browser")
             name.startsWith("site_") -> setOf("sites")
+            name.startsWith("computer_") -> setOf("computer")
             else -> emptySet()
         }
     }
