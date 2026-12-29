@@ -381,6 +381,8 @@
     <string name="linked_allow_settings_sub">आवाज़, परेशान न करें, डार्क मोड, अलार्म, टाइमर और संगीत</string>
     <string name="linked_allow_personal">मैसेज, कॉल, संपर्क और कैलेंडर</string>
     <string name="linked_allow_personal_sub">इन्हें खोजना और पढ़ना</string>
+    <string name="linked_allow_memory">ATOM को आपके बारे में जो याद है</string>
+    <string name="linked_allow_memory_sub">उसे पढ़ना, और आपकी हाँ के बाद उसमें सहेजना</string>
     <string name="linked_allow_tasks">इस फ़ोन पर काम करना</string>
     <string name="linked_allow_tasks_sub">मैसेज भेजना, कॉल करना और ऐप चलाना। काम यहाँ का ATOM करता है और भुगतान, कुछ मिटाने या पोस्ट करने से पहले अब भी रुकता है।</string>
     <string name="linked_key">इस फ़ोन की कुंजी: %1$s</string>

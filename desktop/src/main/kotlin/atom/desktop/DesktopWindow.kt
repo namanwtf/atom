@@ -102,12 +102,62 @@ fun selfTest() {
             } finally {
                 scene.close()
             }
+            selfTestLink(dir, hub)
         } finally {
             hub.stop()
         }
+        selfTestHttps()
     } finally {
         scope.cancel()
         dir.deleteTreeNoFollow()
+    }
+}
+
+/**
+ * A phone pairs with [hub] over this computer's own network and calls a tool across the link: the packaged Java must
+ * carry what TLS 1.3 with pinned keys needs, or the package is not published.
+ */
+private fun selfTestLink(dir: File, hub: Hub) = kotlinx.coroutines.runBlocking {
+    val echo = object : atom.core.tool.Tool {
+        override val spec = atom.core.llm.ToolSpec("echo", "Says ok", kotlinx.serialization.json.buildJsonObject { put("type", kotlinx.serialization.json.JsonPrimitive("object")) })
+        override val risk = atom.core.tool.Risk.Read
+        override suspend fun run(args: kotlinx.serialization.json.JsonObject, ctx: atom.core.tool.ToolContext) = atom.core.tool.ToolResult("link ok")
+    }
+    val phoneKey = DesktopKey.load(File(dir, "phone"))
+    val (code, paired) = hub.openPairing("127.0.0.1")
+    atom.linked.LinkDialer.pair(code, phoneKey, "Self-test phone", { listOf(echo) }).close()
+    kotlinx.coroutines.withTimeout(10_000) { paired.await() }
+    val phone = atom.linked.LinkDialer.connect("127.0.0.1", hub.port, atom.linked.LinkedDevice("Self-test", hub.fingerprint), phoneKey, "Self-test phone", { listOf(echo) })
+    try {
+        val peer = checkNotNull(hub.phone(timeoutMs = 10_000)) { "the phone did not connect over the link" }.second
+        val tool = peer.remoteTools("").firstOrNull { it.spec.name == "echo" } ?: error("the phone's tool did not come across the link")
+        val ctx = object : atom.core.tool.ToolContext {
+            override val taskId = "selftest"
+            override suspend fun confirm(action: String) = false
+        }
+        val r = tool.run(kotlinx.serialization.json.JsonObject(emptyMap()), ctx)
+        check(r.text == "link ok") { "a call across the link came back wrong: ${r.text}" }
+    } finally {
+        phone.close()
+    }
+}
+
+/**
+ * A secure web request, as the AI services get, with the packaged Java's own certificates and ciphers. The packaging
+ * run is online; set ATOM_SELFTEST_OFFLINE to skip it elsewhere.
+ */
+private fun selfTestHttps() {
+    if (System.getenv("ATOM_SELFTEST_OFFLINE") != null) return
+    val c = java.net.URI("https://api.github.com/zen").toURL().openConnection() as javax.net.ssl.HttpsURLConnection
+    c.connectTimeout = 15_000
+    c.readTimeout = 15_000
+    c.setRequestProperty("User-Agent", "atom-selftest")
+    try {
+        val code = c.responseCode
+        check(code in 200..499) { "the secure web request failed with $code" }
+        check(c.cipherSuite.isNotEmpty()) { "no cipher for the secure web request" }
+    } finally {
+        c.disconnect()
     }
 }
 

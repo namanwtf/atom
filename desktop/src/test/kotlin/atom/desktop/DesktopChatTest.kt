@@ -99,4 +99,24 @@ class DesktopChatTest {
         assertTrue("sk-test-secret" !in ai.toString())
         assertEquals(ai, DesktopAi.load(dir))
     }
+
+    @Test
+    fun withThePhonesMemoryOfferedThePromptSaysToLookThereFirst() {
+        fun tool(name: String) = object : Tool {
+            override val spec = ToolSpec(name, name, buildJsonObject { put("type", "object") })
+            override val risk = Risk.Read
+            override suspend fun run(args: JsonObject, ctx: ToolContext) = ToolResult("")
+        }
+        val ctx = object : ToolContext {
+            override val taskId = "t"
+            override suspend fun confirm(action: String) = false
+        }
+        fun systemOf(tools: List<Tool>): String {
+            val engine = ScriptedEngine(listOf(listOf(LlmEvent.TextDelta("Ok."), LlmEvent.Finished(FinishReason.Stop))))
+            runBlocking { DesktopChat(engine, "m", { tools }, "Pixel", "Desk").send("Where do I like to sit on planes?", ctx) }
+            return engine.requests.single().messages.first { it.role == Role.System }.toString()
+        }
+        assertTrue(systemOf(listOf(battery, tool("memory_read"), tool("memory_append"))).contains("The user's memory is on the phone"))
+        assertTrue(!systemOf(listOf(battery)).contains("The user's memory is on the phone"))
+    }
 }

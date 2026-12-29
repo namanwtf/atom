@@ -94,6 +94,10 @@ class DesktopChat(
         if (offered.any { it.spec.name == "phone_task" }) {
             append("For anything that needs the phone's apps, such as texting or calling someone, use phone_task with the user's request in plain words; the phone's own ATOM does it. ")
         }
+        if (offered.any { it.spec.name == "memory_read" || it.spec.name == "engram_search" }) {
+            append("The user's memory is on the phone: before answering about the user themselves (their preferences, the people in their life, their plans), ")
+            append("look it up with memory_read or engram_search. When the user tells you something worth keeping, save it with memory_append or engram_remember; the user is asked first. ")
+        }
         if (offered.none { !it.spec.name.startsWith("computer_") }) {
             append("The phone offers no tools right now; say so if the user asks for something on the phone. ")
         }

@@ -104,7 +104,16 @@ jobs:
             if [[ "$n" =~ ^desktop(-[0-9].*)?\.jar$ ]]; then jar="$n"; fi
           done
           test -n "$jar" || { echo "::error::The app's jar was not found in lib/"; exit 1; }
+          # Only the parts of Java the app uses, not the whole of it: what jdeps finds in the app's jars, plus the
+          # modules reached by name at run time (TLS, name lookups, the screen reader bridge). The self-test below
+          # pairs over TLS, makes a secure web request and draws the window, so a missing part stops the package.
+          found=$(jdeps --ignore-missing-deps --print-module-deps --multi-release 21 "$lib"/*.jar 2>/dev/null || true)
+          mods="$found,java.base,java.desktop,java.logging,java.naming,java.net.http,java.prefs,java.sql,java.xml,java.management,java.datatransfer,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.net,jdk.accessibility"
+          mods=$(printf '%s' "$mods" | tr ',' '\n' | grep -E '^[a-z][a-z0-9.]*$' | sort -u | paste -sd, -)
+          echo "Java modules: $mods"
           common=(--name ATOM --app-version "$VERSION" --vendor ATOM
+            --add-modules "$mods"
+            --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress=zip-6"
             --description "ATOM on your computer, linked with ATOM on your phone"
             --input "$lib" --main-jar "$jar" --main-class atom.desktop.MainKt
             --java-options "-Dfile.encoding=UTF-8")
@@ -137,6 +146,7 @@ jobs:
               (cd out && 7z a -tzip "../dist/atom-desktop-$VERSION-windows-x64.zip" ATOM >/dev/null)
               ;;
           esac
+          du -sh out/*/runtime out/*/lib/runtime out/*.app/Contents/runtime 2>/dev/null || true
           cd dist
           for f in *; do
             if command -v sha256sum >/dev/null; then sha256sum "$f" > "$f.sha256"; else shasum -a 256 "$f" > "$f.sha256"; fi

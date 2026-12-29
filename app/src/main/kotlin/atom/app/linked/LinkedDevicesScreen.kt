@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Tune
@@ -186,6 +187,7 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
                         PhoneOffer.Group.SETTINGS -> Triple(R.string.linked_allow_settings, R.string.linked_allow_settings_sub, Icons.Rounded.Tune)
                         PhoneOffer.Group.PERSONAL -> Triple(R.string.linked_allow_personal, R.string.linked_allow_personal_sub, Icons.Rounded.Contacts)
                         PhoneOffer.Group.TASKS -> Triple(R.string.linked_allow_tasks, R.string.linked_allow_tasks_sub, Icons.Rounded.PhoneAndroid)
+                        PhoneOffer.Group.MEMORY -> Triple(R.string.linked_allow_memory, R.string.linked_allow_memory_sub, Icons.Rounded.Psychology)
                     }
                     CheckboxRow(
                         title = stringResource(title),

@@ -1,3 +1,47 @@
+# ATOM 4.0.58 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.58 brings
+
+- **One memory.** A new switch in Linked devices, "What ATOM remembers about you", lets a linked computer read
+  what the phone remembers. Saving to it from the computer asks on the phone first; rewriting or clearing the
+  memory is never offered to the computer. The computer window's chat looks there before answering about you.
+- **Smaller computer downloads.** The packages carry only the parts of Java the app uses: about 89 MB for the
+  Apple-chip Mac (was 111), 91 MB for the Intel Mac (was 113), 86 MB for Windows (was 103), 88 MB for Linux
+  (was 91).
+- **A stronger self-test.** Every computer package now links two copies of ATOM over an encrypted connection on
+  the test machine and makes a secure web request before it is published.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| Build, unit tests and repo rules (CI) on the memory change | a0d29fc6, 28 Dec 19:07 to 19:15 UTC | passed |
+| Linked devices (ld) and the phone using a computer (lc) | a0d29fc6, 28 Dec 19:07 to 19:22 UTC | both passed: ld in 24 s with the new memory checks, lc in 20 s |
+| CI on the smaller packages, with the computer app's new self-test | 5a40ccab, 28 Dec 19:25 to 19:35 UTC | passed |
+| Test build of all four computer packages | 5a40ccab, 28 Dec 19:25 to 19:45 UTC | all four passed their self-test; Java runtime 62 MB Linux, 53 MB Apple-chip Mac, 55 MB Intel Mac |
+| CI on the final code | 648d6280, 28 Dec 19:46 to 19:57 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | 648d6280, 28 Dec 19:46 to 20:31 UTC | passed |
+| Comparison with other assistants | 648d6280, 28 Dec 19:46 to 29 Dec 00:21 UTC | passed (it ran 4.5 hours on a slow machine; recent runs took 1 to 3 hours) |
+| Full phone tests, group 1 | 648d6280, 28 Dec 19:46 to 21:25 UTC | 24 passed; lm (optional) failed |
+| Full phone tests, group 2 | 648d6280, 28 Dec 19:46 to 21:05 UTC | 24 passed, 1 skipped (a, the Linux terminal, as in every run) |
+| Full phone tests, group 3 | 648d6280, 28 Dec 19:46 to 21:12 UTC | 24 passed; zf failed |
+| Rerun of zf | 648d6280, 28 Dec 21:47 to 22:01 UTC | passed in 259 s |
+
+- **ld** (linked devices) now also checks the memory: a fact saved on the phone is read by a real computer app,
+  a save from the computer asks first, and when the answer is No nothing is written.
+- **zf** (the notification for a finished background task): the small test AI started reading the screen and
+  tapping instead of replying, so the task did not finish in time (586 s). It has failed this way before and
+  passed on rerun. 4.0.58 does not touch notifications.
+- **lm** (optional): a plain request to read a file on the linked computer. The small test AI looked on the
+  phone and ran out of time (687 s). It failed the same way 4 times while 4.0.57 was built, and passed for 4.0.57
+  on DeepSeek in 20 s and in the full run in 928 s.
+- Sizes are from the test build; the published packages are measured again after release.
+
+Result: ready
+
 # ATOM 4.0.57 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

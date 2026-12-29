@@ -4404,7 +4404,8 @@ def s_linked_computer_task(res):
 def s_linked_devices(res):
     """ld. Linked devices (v5): ATOM on a computer shows a pairing code; the phone pairs as a scan would and dials back by
     itself; the computer reads the phone's notifications, a whole phone task is refused while switched off, and after the
-    computer app restarts the phone comes back without a new code."""
+    computer app restarts the phone comes back without a new code; with memory switched on, the computer reads the
+    phone's memory, and a save from it asks first."""
     import tempfile
     if not res.check(os.path.exists(DESKTOP), f"the computer app was built ({DESKTOP})"):
         return
@@ -4439,16 +4440,30 @@ def s_linked_devices(res):
     res.check(bool(re.search(r"RESULT phone_task ERROR .*does not offer", text)), "a whole phone task is refused while switched off")
     res.notes.append(f"first session: {time.time() - t0:.0f} s")
 
+    # One memory: with "What ATOM remembers about you" switched on, the computer reads the phone's memory, and a save
+    # from the computer asks first (answered No here, so nothing is written).
+    word = "seat" + os.urandom(3).hex()
+    fact = f"- Likes the window seat on trains ({word})"
+    call("linked_allow", "memory|on")
+    seeded = run_tool("memory_append", {"text": fact})
+    res.check("Saved" in seeded, f"a fact was saved to the phone's memory ({seeded[:120]})")
+
     # The computer app starts again: the phone finds it with the key saved at pairing, no code.
     t1 = time.time()
-    p2, out2 = desktop(home, "serve", "--no", "--run", "device_status {}")
+    p2, out2 = desktop(home, "serve", "--no", "--run", "device_status {}", "--run", "memory_read {}",
+                       "--run", 'memory_append {"text": "- Hates mornings"}')
     try:
         p2.wait(timeout=300)
     except subprocess.TimeoutExpired:
         p2.kill()
     text2 = open(out2).read()
-    res.notes.append(text2[-800:])
+    res.notes.append(text2[-1500:])
     res.check("RESULT device_status OK" in text2, "after a restart of the computer app, the phone came back without a code")
+    res.check(bool(re.search(r"RESULT memory_read OK .*" + word, text2)), "the computer read the phone's memory")
+    res.check(bool(re.search(r"RESULT memory_append ERROR .*said no", text2)), "a save from the computer asked first and No wrote nothing")
+    after = run_tool("memory_read", {})
+    res.check("Hates mornings" not in after, "the memory has nothing the computer was refused")
+    run_tool("memory_update", {"old_text": fact, "new_text": ""})
     res.notes.append(f"reconnect session: {time.time() - t1:.0f} s")
     call("linked_clear")
 
