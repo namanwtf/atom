@@ -99,6 +99,7 @@ internal object UiController {
         lastPassword = false
         TapTargets.clear()
         WrongItem.reset()
+        NewItem.reset()
     }
 
     /** Used for key-event fallbacks when the accessibility API cannot submit. */
