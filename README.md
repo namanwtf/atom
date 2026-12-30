@@ -170,7 +170,13 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.58, the current release**
+**4.0.59, the current release**
+
+- **Tasks finish sooner:** when ATOM keeps looking at screens it has already seen, it is told to finish and say what it found. In our real-app tests the five slowest Notes tasks now take 97 to 157 seconds (were 204 to 490).
+- **The right item is deleted:** if a delete question on screen names something other than what you asked for, ATOM cancels and opens the one you named before asking you.
+- **Nothing is typed over by mistake:** when ATOM types into a field that already had text, it is told what was there, so it can put it back.
+
+**4.0.58**
 
 - **One memory for your phone and your computer:** in ATOM on your phone, Settings > Linked devices has a new switch, "What ATOM remembers about you" (off until you turn it on). With it on, ATOM on your computer reads what your phone remembers, and Engram's notes and facts when Engram is linked, and looks there first when you ask about yourself ("where do I like to sit on trains?"). When it wants to save something there, it shows you the exact words and asks first, every time. A computer can never rewrite or clear your memory.
 - **Smaller computer downloads:** the packages carry only the parts of Java that ATOM uses: the Mac downloads are about 89 and 91 MB (were 111 and 113), Windows about 86 MB (was 103). Before a package is published it must now also link two ATOMs over an encrypted connection and make a secure web request, as well as draw its window.
