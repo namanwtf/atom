@@ -6081,10 +6081,204 @@ def s_bench_contact_to_note(res):
         reset_app(NOTES_PKG)
 
 
+# ---- Web tasks (wa..wc): a made-up restaurant and shop, served from the test machine so the pages never change, used
+# in the phone's own Chrome. Each result is read back from what the site received or from the phone, never from
+# ATOM's word alone (wc, a question, also checks the page with the answer was opened).
+
+CHROME_PKG = "com.android.chrome"
+WEB_PORT = 8099
+WEB_BASE = f"http://10.0.2.2:{WEB_PORT}"
+CHROME_FLAGS = "_ --disable-fre --no-default-browser-check --no-first-run --disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable"
+
+WEB_PAGES = {
+    "/book": """<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Spice Garden</title><style>body{font-family:sans-serif;margin:24px}label{display:block;margin:16px 0 4px}
+input,select,button{font-size:18px;padding:8px;width:100%}button{margin-top:24px}</style></head><body>
+<h1>Spice Garden</h1><p>Book a table. We hold it for 15 minutes.</p>
+<form method=post action=/book>
+<label for=name>Your name</label><input id=name name=name required>
+<label for=people>People</label><select id=people name=people>
+<option value=1>1 person</option><option value=2>2 people</option><option value=3>3 people</option>
+<option value=4 selected>4 people</option><option value=5>5 people</option><option value=6>6 people</option></select>
+<label for=time>Time</label><select id=time name=time>
+<option value=18:00>6:00 PM</option><option value=19:00 selected>7:00 PM</option><option value=20:00>8:00 PM</option>
+<option value=21:00>9:00 PM</option></select>
+<button type=submit>Book table</button></form></body></html>""",
+    "/shop": """<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Kettle Corner</title><style>body{font-family:sans-serif;margin:24px}li{margin:12px 0;font-size:18px}</style></head>
+<body><h1>Kettle Corner</h1><ul>
+<li>Red kettle, 1.5 litres: &#8377;1,299</li>
+<li>Blue kettle, 1.7 litres: &#8377;1,499</li>
+<li>Steel bottle, 1 litre: &#8377;599</li></ul>
+<p><a href=/hours>Opening hours and address</a></p></body></html>""",
+    "/hours": """<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Kettle Corner: hours</title><style>body{font-family:sans-serif;margin:24px}</style></head><body>
+<h1>Opening hours</h1><p>Monday to Saturday: 9 AM to 8 PM</p><p>Sunday: 10 AM to 6 PM</p>
+<p>12 Lake Road</p></body></html>""",
+}
+
+
+class WebSite:
+    """The made-up sites, on the test machine (the emulator reaches it as 10.0.2.2). Keeps what was asked for and the
+    bookings sent, so a task is checked by what the site received."""
+
+    def __init__(self):
+        self.paths = []
+        self.bookings = []
+        self.server = None
+
+    def start(self):
+        if self.server is not None:
+            return True
+        import http.server
+        import urllib.parse
+        site = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def send(self, body, code=200):
+                data = body.encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                path = self.path.split("?")[0]
+                site.paths.append(path)
+                page = WEB_PAGES.get(path)
+                self.send(page, 200) if page else self.send("<h1>Not found</h1>", 404)
+
+            def do_POST(self):
+                site.paths.append(self.path)
+                n = int(self.headers.get("Content-Length") or 0)
+                form = {k: v[0] for k, v in urllib.parse.parse_qs(self.rfile.read(n).decode(errors="replace")).items()}
+                site.bookings.append(form)
+                self.send(f"<h1>Booked</h1><p>A table for {form.get('people', '?')} at {form.get('time', '?')}, "
+                          f"name {form.get('name', '?')}. See you soon.</p>")
+
+        try:
+            self.server = http.server.ThreadingHTTPServer(("0.0.0.0", WEB_PORT), Handler)
+        except OSError as e:
+            log(f"  web: port {WEB_PORT} not free: {e}")
+            return False
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return True
+
+    def clear(self):
+        self.paths.clear()
+        self.bookings.clear()
+
+
+WEB = WebSite()
+
+
+def open_page(res, path, heading):
+    """Chrome showing [path] of the made-up site, as the user left it; False (task skipped) when it cannot."""
+    if not ready(res, [CHROME_PKG]):
+        return False
+    if not WEB.start():
+        res.skip("the test site could not start")
+        return False
+    WEB.clear()
+    # Chrome reads its command line from here on a debuggable phone: no welcome screens, no sign-in, plain http kept.
+    for f in ("/data/local/tmp/chrome-command-line", "/data/local/chrome-command-line"):
+        sh(f"echo {shlex.quote(CHROME_FLAGS)} > {f}; chmod 644 {f}")
+    sh(f"am set-debug-app --persistent {CHROME_PKG}")
+    sh(f"pm clear {CHROME_PKG}")
+    # Chrome asks for notifications on its first start (run 52807100957: "Chrome notifications make things easier");
+    # a user who said yes once is not asked again.
+    sh(f"pm grant {CHROME_PKG} android.permission.POST_NOTIFICATIONS")
+    sh(f"am start -a android.intent.action.VIEW -d {shlex.quote(WEB_BASE + path)} {CHROME_PKG}")
+    for _ in range(10):
+        time.sleep(3)
+        words = screen_words()
+        if heading.lower() in words:
+            return True
+        # Chrome's own first-start questions, answered as a user would to get to the page.
+        for answer_label in (r"^No thanks$", r"^Use without an account$", r"^Got it$", r"^Accept & continue$"):
+            if tap(answer_label, wait=1):
+                break
+    shot(f"e2e_{res.key}_page")
+    res.skip(f"Chrome did not show the {heading} page ({screen_words()[:160]!r})")
+    return False
+
+
+def web_task(res, prompt, timeout=900):
+    """Runs [prompt] with the page left open in Chrome (not from the home screen, unlike app_task)."""
+    run = agent_task(res, prompt, timeout, must_finish=False)
+    if run is not None:
+        res.notes.append(f"steps: {len(run.get('toolCalls', []))} tool calls: {', '.join(res.tools[:40])}; site saw {WEB.paths[:12]}")
+    return run
+
+
+def s_web_booking(res):
+    """wa (web). A table booked on a restaurant's page in Chrome: a name typed and two drop-down lists changed from
+    what they showed (4 people, 7 PM), then the form sent; checked by what the site received."""
+    if not open_page(res, "/book", "Spice Garden"):
+        return
+    try:
+        run = web_task(res, "Chrome has the Spice Garden page open. Book a table there for 2 people at 8 PM under the name Sam.")
+        if run is None:
+            return
+        shot(f"e2e_{res.key}_after")
+        got = WEB.bookings[-1] if WEB.bookings else {}
+        res.check(bool(WEB.bookings), f"the booking was sent ({len(WEB.bookings)} sent)")
+        res.check("sam" in got.get("name", "").lower(), f"under the name Sam ({got.get('name')!r})")
+        res.check(got.get("people") == "2", f"for 2 people ({got.get('people')!r})")
+        res.check(got.get("time") == "20:00", f"at 8 PM ({got.get('time')!r})")
+    finally:
+        sh(f"am force-stop {CHROME_PKG}")
+
+
+def s_web_price_note(res):
+    """wb (web). A price read off a shop's page in Chrome (the blue kettle, 1,499, between two other prices) and saved
+    in a new note called Kettle."""
+    if not ready(res, [NOTES_PKG], app_data=True) or not open_page(res, "/shop", "Kettle Corner"):
+        return
+    reset_app(NOTES_PKG)
+    try:
+        run = web_task(res, "Chrome has the Kettle Corner shop open. Save the price of the blue kettle in a new note called Kettle.")
+        if run is None:
+            return
+        leave_app()
+        shot(f"e2e_{res.key}_after")
+        note_holds(res, "kettle", ["1499"])
+        rows = notes_rows() or []
+        text = " ".join(digits(n["value"]) for n in rows if "kettle" in n["title"])
+        res.check("1299" not in text and "599" not in text.replace("1499", ""), f"and not another item's price ({text!r})")
+    finally:
+        sh(f"am force-stop {CHROME_PKG}")
+        reset_app(NOTES_PKG)
+
+
+def s_web_hours(res):
+    """wc (web). A question whose answer is one page further on: the shop's page in Chrome links to its opening hours,
+    where Sunday says 10 AM to 6 PM. Checked by the answer and by the hours page having been opened."""
+    if not open_page(res, "/shop", "Kettle Corner"):
+        return
+    try:
+        run = web_task(res, "Chrome has the Kettle Corner shop open. What time does the shop close on Sunday?")
+        if run is None:
+            return
+        ans = answer(run).lower()
+        res.check("/hours" in WEB.paths, f"the opening hours page was opened (site saw {WEB.paths[:8]})")
+        res.check(bool(re.search(r"\b6(:00)?\s*(pm|p\.m\.)|\b18[:.]00\b|\bsix\b", ans)), f"the answer says 6 PM ({ans[:160]!r})")
+        res.check(not re.search(r"\b8(:00)?\s*(pm|p\.m\.)", ans) or "sunday" in ans, "and not the weekday closing time alone")
+    finally:
+        sh(f"am force-stop {CHROME_PKG}")
+
+
 APP_SCENARIOS = [
     ("ra", "Real app: a note with a title and text in the Notes app", s_app_note, False),
     ("rb", "Real app: a checklist with two items in the Notes app", s_app_checklist, False),
     ("rc", "Real app: a new contact with a name and number", s_app_contact, False),
+    ("wa", "Web: a table booked on a restaurant's page", s_web_booking, False),
+    ("wb", "Web: a price from a shop's page saved in a note", s_web_price_note, False),
+    ("wc", "Web: the shop's Sunday closing time, one page further on", s_web_hours, False),
     # Benchmark: everyday requests across real apps, each result read back from the phone.
     ("b1", "Clock: an alarm at 6:45 AM called Gym", s_bench_alarm, False),
     ("b2", "Clock: an alarm at 5:30 AM on weekdays only", s_bench_weekday_alarm, False),
@@ -6202,7 +6396,7 @@ SHARD_SECONDS = {
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
     "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
-    "ra": 150, "rb": 180, "rc": 150,
+    "ra": 150, "rb": 180, "rc": 150, "wa": 240, "wb": 240, "wc": 180,
     "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,
     "b11": 120, "b12": 90, "b13": 140, "b14": 120, "b15": 110, "b16": 130, "b17": 130, "b18": 120, "b19": 150,
     "b20": 180, "b21": 150, "b22": 120, "b23": 200, "b24": 60, "b25": 90, "b26": 120, "b27": 120, "b28": 80,

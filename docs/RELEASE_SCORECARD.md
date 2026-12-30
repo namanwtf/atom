@@ -1,3 +1,50 @@
+# ATOM 4.0.59 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.59 brings
+
+- **Tasks finish instead of going round in circles.** When a task keeps reading screens it has already seen,
+  ATOM is told once to finish and say what it found, and is stopped if it carries on. ATOM's own screen does not
+  count.
+- **The wrong item is not deleted.** When a delete confirmation names a different item than the one you asked
+  for ("delete note 'General note'?" when you asked for Old ideas), ATOM is sent back to cancel and open the right
+  one before you are asked. Requests like "delete this" or "delete all" are not affected.
+- **Typing over text is noticed.** When ATOM types into a field that already held text, it is told what the text
+  was, so it can put it back.
+- **Website tasks in the benchmark:** booking a table, saving a price from a shop's page, and finding a shop's
+  opening hours one page further on, all in Chrome.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| Benchmark, Notes tasks, with the re-check guard only | e50411ca, 30 Dec 17:44 to 18:01 UTC | ra 71 s, rb 102 s (was 424 s, failed), b17 81 s (was 207 s), b31 178 s (was 361 s) passed; b16 and b18 failed (below) |
+| CI on the final code | 671efdf9, 30 Dec 18:05 to 18:19 UTC | passed; failed only the check that this scorecard is written |
+| Benchmark on the final code | 671efdf9, 30 Dec 18:06 to 18:24 UTC | b16 112 s, b17 97 s, b18 157 s, b31 128 s, rb 130 s and wc 37 s passed; wb (optional) failed; wa skipped |
+| App screenshots | 671efdf9, 30 Dec 18:05 to 18:51 UTC | passed |
+| Full phone tests, group 1 | 671efdf9, 30 Dec 18:05 to 19:02 UTC | all passed except lm (optional) |
+| Full phone tests, group 2 | 671efdf9, 30 Dec 18:06 to 19:17 UTC | all passed except zo (optional); a skipped (the Linux terminal, as in every run) |
+| Full phone tests, group 3 | 671efdf9, 30 Dec 18:06 to 19:13 UTC | all passed except zf |
+| Rerun of zf | 671efdf9, 30 Dec 20:26 to 22:20 UTC | passed in 638 s |
+| Comparison with other assistants | 671efdf9, 30 Dec 18:05 to 20:51 UTC | passed |
+
+- **b18** (delete the note Old ideas) before the fix: ATOM deleted another note, "General note", and the test's
+  automatic Yes let it. The test phone also went offline in that run. With the fix it passed.
+- **b16** (add oranges to the Shopping note) before the fix: ATOM typed over "apples, milk". With the fix it
+  passed.
+- **wb** (optional, new): ATOM found the right price but wrote it into the note that was open instead of a new
+  note called Kettle. **wa** (new) was skipped: Chrome had not shown the page's text within 30 s on its first
+  start. The test now waits up to a minute; that change is in the next release.
+- **zf** (the notification for a finished background task): the small test AI opened ATOM instead of replying,
+  so the notification check failed (439 s). It failed this way for 4.0.58 too. The rerun passed (638 s).
+- **zo** (optional): the text was sent correctly at the first try; the small test AI then kept tapping in
+  Messages and ran out of time (512 s).
+- **lm** (optional): the plain request to read a file on the linked computer, failed as in earlier runs (166 s).
+
+Result: ready
+
 # ATOM 4.0.58 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
