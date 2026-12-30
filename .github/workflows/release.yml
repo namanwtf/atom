@@ -342,14 +342,26 @@ jobs:
           fi
           # The main release carries the app and the computer app, each with its sum; the phone's updater takes
           # atom-<version>.apk by its exact name.
-          gh release create "v$VERSION" \
-            "dist/atom-$VERSION.apk" "dist/atom-$VERSION.apk.sha256" \
-            "dist/atom-desktop-$VERSION.zip" "dist/atom-desktop-$VERSION.zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SHA" \
-            --title "ATOM $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
-            --latest
+          # GitHub sometimes answers a release request with a server error (4.0.59's pack got HTTP 500), so each
+          # step is tried up to four times. A try that created the release but not all its files is finished by
+          # uploading them again.
+          main_files=("dist/atom-$VERSION.apk" "dist/atom-$VERSION.apk.sha256"
+            "dist/atom-desktop-$VERSION.zip" "dist/atom-desktop-$VERSION.zip.sha256")
+          for attempt in 1 2 3 4; do
+            if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "v$VERSION" "${main_files[@]}" --repo "$GITHUB_REPOSITORY" --clobber && break
+            else
+              gh release create "v$VERSION" "${main_files[@]}" \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$SHA" \
+                --title "ATOM $VERSION" \
+                --notes-file "$RUNNER_TEMP/notes.md" \
+                --latest && break
+            fi
+            [ "$attempt" -lt 4 ] || { echo "::error::Publishing v$VERSION failed four times."; exit 1; }
+            echo "::warning::Publishing v$VERSION failed (try $attempt); trying again in $((attempt * 30)) s."
+            sleep $((attempt * 30))
+          done
           ok=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
             --jq '(.isDraft == false and .isPrerelease == false)')
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
@@ -362,16 +374,22 @@ jobs:
           # the main downloads page. The app resolves it by this exact tag; a prerelease is never offered as an app
           # update (the updater reads releases/latest and filters out pre-releases). Replace an existing pack release
           # so a re-run of the same push does not fail on an already-created tag.
-          if gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release delete "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-          fi
-          gh release create "pack-v$VERSION" \
-            "dist/atom-ondevice-$VERSION.apk" "dist/atom-ondevice-$VERSION.apk.sha256" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SHA" \
-            --prerelease \
-            --title "ATOM $VERSION on-device AI pack" \
-            --notes "Optional on-device AI pack for ATOM $VERSION (offline models and \"Hey ATOM\"). Not a second app to install: ATOM downloads and checks it itself when you tap Download in Settings > LLM providers > On-device models. SHA-256 \`$(cut -d' ' -f1 "dist/atom-ondevice-$VERSION.apk.sha256")\`."
+          for attempt in 1 2 3 4; do
+            if gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release delete "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+            fi
+            gh release create "pack-v$VERSION" \
+              "dist/atom-ondevice-$VERSION.apk" "dist/atom-ondevice-$VERSION.apk.sha256" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$SHA" \
+              --prerelease \
+              --title "ATOM $VERSION on-device AI pack" \
+              --notes "Optional on-device AI pack for ATOM $VERSION (offline models and \"Hey ATOM\"). Not a second app to install: ATOM downloads and checks it itself when you tap Download in Settings > LLM providers > On-device models. SHA-256 \`$(cut -d' ' -f1 "dist/atom-ondevice-$VERSION.apk.sha256")\`." \
+              && break
+            [ "$attempt" -lt 4 ] || { echo "::error::Publishing pack-v$VERSION failed four times."; exit 1; }
+            echo "::warning::Publishing pack-v$VERSION failed (try $attempt); trying again in $((attempt * 30)) s."
+            sleep $((attempt * 30))
+          done
           packok=$(gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')
           packnames=$(gh release view "pack-v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort | tr '\n' ' ')
           if [ "$packok" != "true" ] || [ "$packnames" != "atom-ondevice-$VERSION.apk atom-ondevice-$VERSION.apk.sha256 " ]; then
