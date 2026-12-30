@@ -6189,11 +6189,19 @@ def open_page(res, path, heading):
         sh(f"echo {shlex.quote(CHROME_FLAGS)} > {f}; chmod 644 {f}")
     sh(f"am set-debug-app --persistent {CHROME_PKG}")
     sh(f"pm clear {CHROME_PKG}")
+    # Chrome asks for notifications on its first start (run 52807100957: "Chrome notifications make things easier");
+    # a user who said yes once is not asked again.
+    sh(f"pm grant {CHROME_PKG} android.permission.POST_NOTIFICATIONS")
     sh(f"am start -a android.intent.action.VIEW -d {shlex.quote(WEB_BASE + path)} {CHROME_PKG}")
     for _ in range(10):
         time.sleep(3)
-        if heading.lower() in screen_words():
+        words = screen_words()
+        if heading.lower() in words:
             return True
+        # Chrome's own first-start questions, answered as a user would to get to the page.
+        for answer_label in (r"^No thanks$", r"^Use without an account$", r"^Got it$", r"^Accept & continue$"):
+            if tap(answer_label, wait=1):
+                break
     shot(f"e2e_{res.key}_page")
     res.skip(f"Chrome did not show the {heading} page ({screen_words()[:160]!r})")
     return False
