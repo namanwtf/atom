@@ -98,6 +98,7 @@ internal object UiController {
         scope.launch { lastLabels = emptyMap() }
         lastPassword = false
         TapTargets.clear()
+        WrongItem.reset()
     }
 
     /** Used for key-event fallbacks when the accessibility API cannot submit. */
@@ -736,7 +737,8 @@ internal object UiController {
                         enter = true
                     }
                 }
-                "Typed ${text.length} chars into ${id ?: "the focused field"}$how$check$submitted" to enter
+                val replaced = if (field.isPassword) "" else Typing.replacedNote(current, text, append)
+                "Typed ${text.length} chars into ${id ?: "the focused field"}$how$check$replaced$submitted" to enter
             }
         }
         if (!needsKeyEnter) return Typed(summary, readBack)

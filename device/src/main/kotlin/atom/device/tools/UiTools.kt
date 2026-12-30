@@ -27,6 +27,7 @@ import atom.device.screen.TapArea
 import atom.device.screen.TapTargets
 import atom.device.screen.UiController
 import atom.device.screen.UiError
+import atom.device.screen.WrongItem
 import kotlinx.serialization.json.JsonObject
 
 internal class UiTools(private val context: Context) {
@@ -160,6 +161,8 @@ internal class UiTools(private val context: Context) {
         usesPhoneUi = true,
         // A plain tap that would pay, delete or post publicly asks the user first, in code (see SensitiveTaps).
         guard = if (long) null else ::sensitiveTap,
+        // A delete whose confirmation names another item than the user did goes back to the model once (WrongItem).
+        refuse = if (long) null else ::wrongItem,
     ) { args, _ ->
         ownApp()?.let { return@SimpleTool it }
         hangUp(args)?.let { return@SimpleTool it }
@@ -218,6 +221,13 @@ internal class UiTools(private val context: Context) {
         val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
         val pkg = UiController.lastAppPackage().ifBlank { TapTargets.app }
         return HangUp.refusal(tapLabels(args), pkg, words)?.let { ToolResult.error(it) }
+    }
+
+    /** The note for a Delete tap on a confirmation that names an item the user's words do not ([WrongItem]). */
+    private suspend fun wrongItem(args: JsonObject): String? {
+        if (tapLabels(args).none { SensitiveTaps.kind(it) == SensitiveTaps.Kind.Delete }) return null
+        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
+        return WrongItem.refusal(UiController.lastLabelTexts(), words)
     }
 
     /** The approval a tap on a paying, deleting or posting element needs, or null for an ordinary tap. */
