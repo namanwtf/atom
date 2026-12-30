@@ -87,6 +87,11 @@ data class AgentConfig(
      * user plainly when the request can't be done on this phone or isn't getting closer. 0 turns it off.
      */
     val checkInEvery: Int = 0,
+    /**
+     * ATOM's own package: screen reads of ATOM itself are left out when [SeenScreens] judges whether a run keeps
+     * looking at screens it has already seen (its status line changes with every step). Null counts every read.
+     */
+    val ownPackage: String? = null,
 ) {
     /**
      * What one prompt may actually use: the model window minus room for the answer, or the policy's deliberate
@@ -311,6 +316,7 @@ class Agent(
         trust.taint.seed(history, userGave = inherited == null) { name -> tools[name]?.let(Egress::isMcp) == true }
         val guard = LoopGuard()
         val repeats = RepeatedCalls()
+        val screens = SeenScreens(config.ownPackage)
         val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.ownText)
         var stuckAt: Int? = null
         // Steps in a row whose tool call the output limit cut off.
@@ -543,16 +549,19 @@ class Agent(
             if (cut.isNotEmpty()) append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
 
             val verdict = guard.after(turn.calls, results)
+            // Screen reads that show only screens already seen ([SeenScreens]): a nudge to finish, then the end.
+            val looked = screens.after(turn.calls, results)
             // The same screen action, tried both ways each time, came back with no effect again and again: it will not
             // land. The run stops like a stuck one, and its wrap-up says what could not be confirmed.
             val hopeless = config.verify.enabled && checks.ledger.sameUnconfirmed() >= Verification.MAX_SAME_UNCONFIRMED
-            if ((verdict.stuck || hopeless) && config.stopWhenStuck) {
+            if ((verdict.stuck || looked.stuck || hopeless) && config.stopWhenStuck) {
                 stuckAt = step
                 break
             }
+            val nudge = verdict.nudge ?: looked.nudge
             // On the last step the wrap-up request below takes the place of a nudge.
-            if (verdict.nudge != null && step < config.maxSteps) {
-                append(state, ChatMessage.user(verdict.nudge).copy(midTurn = true), MessageInfo(internal = true))
+            if (nudge != null && step < config.maxSteps) {
+                append(state, ChatMessage.user(nudge).copy(midTurn = true), MessageInfo(internal = true))
             } else if (checkInDue(step)) {
                 append(state, ChatMessage.user(checkIn(step)).copy(midTurn = true), MessageInfo(internal = true))
             }

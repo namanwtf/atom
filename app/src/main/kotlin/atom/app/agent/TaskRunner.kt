@@ -1058,7 +1058,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     // not show is caught and said; an on-device model skips it, as it would take too long. Each action is
                     // still checked on the phone, and an unconfirmed one is still reported as such; approvals unchanged.
                     .let { c -> if (spoken) c.copy(verify = c.verify.copy(finalCheck = c.verify.finalCheck && !engine.onDevice, maxNudges = 0)) else c }
-                    .copy(contextWindow = window, autoCompact = autoCompact)
+                    .copy(contextWindow = window, autoCompact = autoCompact, ownPackage = app.packageName)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
                 // enable_tools call with its result (and the groups' notes): it persists with the conversation and
