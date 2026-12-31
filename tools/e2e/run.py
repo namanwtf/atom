@@ -2295,7 +2295,9 @@ def s_stop_continue(res):
     res.check("Check the device status" not in texts and not service_foreground(), "the running-task notification is gone after the stop")
     shown = on_screen()
     res.check(not any("is working" in s for s in shown), "the composer is no longer 'working'")
-    run2 = follow_up(res, conv, "Reply with just the word OK.")
+    # After a stop the small test AI reads the whole chat again (about 5,000 tokens): over 9 minutes on a slow test
+    # machine (9 tokens a second), more than the usual 480 s.
+    run2 = follow_up(res, conv, "Reply with just the word OK.", timeout=900)
     if run2:
         res.tools = names(run) + names(run2)
         res.check(run2["conversationId"] == conv, "the next message continued the stopped conversation")
