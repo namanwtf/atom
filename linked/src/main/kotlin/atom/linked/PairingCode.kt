@@ -10,7 +10,11 @@ import java.util.Base64
 /**
  * What the computer's QR code carries (docs/V5.md, decision 3): where to reach it, a one-time secret that proves the
  * phone saw the code, and the SHA-256 fingerprint of the computer's certificate, so the phone trusts that key and no
- * other. Written as `atom-link:1?h=<host>&p=<port>&s=<secret>&f=<fingerprint>&n=<name>`.
+ * other. Written as `atom-link:1?h=<host>&p=<port>&s=<secret>&f=<fingerprint>&n=<name>[&a=<host>,<host>…]`.
+ *
+ * A computer often has more than one address (home Wi-Fi, a VPN such as Tailscale, a virtual adapter), and the first
+ * one is not always the one the phone can reach, so [alsoAt] lists the others; the phone tries them all at once. Older
+ * phones read only `h` and ignore `a`.
  */
 data class PairingCode(
     val host: String,
@@ -18,33 +22,27 @@ data class PairingCode(
     val secret: ByteArray,
     val fingerprint: ByteArray,
     val name: String,
+    val alsoAt: List<String> = emptyList(),
 ) {
     init {
-        require(host.isNotBlank() && host.length <= 253 && host.none { it.isWhitespace() || it in "/?#&=@" }) { "bad host" }
+        require(goodHost(host)) { "bad host" }
+        require(alsoAt.size <= MAX_ALSO && alsoAt.all(::goodHost)) { "bad extra host" }
         require(port in 1..65535) { "bad port" }
         require(secret.size == SECRET_BYTES) { "bad secret" }
         require(fingerprint.size == Fingerprints.BYTES) { "bad fingerprint" }
         require(name.length in 1..MAX_NAME) { "bad name" }
     }
 
-    fun encode(): String {
-        val b64 = Base64.getUrlEncoder().withoutPadding()
-        return "$SCHEME:$VERSION?h=${enc(host)}&p=$port&s=${b64.encodeToString(secret)}&f=${b64.encodeToString(fingerprint)}&n=${enc(name)}"
-    }
 
-    override fun equals(other: Any?): Boolean = other is PairingCode && host == other.host && port == other.port &&
-        secret.contentEquals(other.secret) && fingerprint.contentEquals(other.fingerprint) && name == other.name
-
-    override fun hashCode(): Int = listOf(host, port, secret.contentHashCode(), fingerprint.contentHashCode(), name).hashCode()
-
-    /** Never the secret: a code can end up in a log. */
-    override fun toString(): String = "PairingCode($name at $host:$port, key ${Fingerprints.short(fingerprint)})"
 
     companion object {
         const val SCHEME = "atom-link"
         const val VERSION = "1"
         const val SECRET_BYTES = 16
         const val MAX_NAME = 64
+        const val MAX_ALSO = 7
+
+        private fun goodHost(h: String) = h.isNotBlank() && h.length <= 253 && h.none { it.isWhitespace() || it in "/?#&=@," }
 
         fun newSecret(random: SecureRandom = SecureRandom()): ByteArray = ByteArray(SECRET_BYTES).also(random::nextBytes)
 
@@ -65,6 +63,7 @@ data class PairingCode(
                 secret = b64.decode(fields.getValue("s")),
                 fingerprint = b64.decode(fields.getValue("f")),
                 name = dec(fields.getValue("n")),
+                alsoAt = fields["a"]?.split(',')?.filter { it.isNotEmpty() }?.map(::dec)?.take(MAX_ALSO).orEmpty(),
             )
         }.getOrNull()
 

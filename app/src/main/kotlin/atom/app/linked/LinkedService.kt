@@ -275,11 +275,13 @@ class LinkedService : Service() {
          */
         suspend fun pair(context: Context, code: PairingCode): String {
             val app = context.applicationContext
-            val peer = LinkDialer.pair(code, PhoneKey.get(), phoneName(app), { emptyList() })
+            // The code can list several of the computer's addresses; the one that answered is kept for reconnecting.
+            val paired = LinkDialer.pairAt(code, PhoneKey.get(), phoneName(app), { emptyList() })
+            val peer = paired.peer
             val name = (peer.peerName ?: code.name).take(PairingCode.MAX_NAME)
             peer.close("paired")
             val now = System.currentTimeMillis()
-            LinkedStore.update(app) { it.with(Computer(name, Fingerprints.hex(code.fingerprint), code.host, code.port, now, now)) }
+            LinkedStore.update(app) { it.with(Computer(name, Fingerprints.hex(code.fingerprint), paired.host, code.port, now, now)) }
             sync(app)
             return name
         }
