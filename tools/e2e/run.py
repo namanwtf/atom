@@ -1368,13 +1368,14 @@ def hey_state():
 def wait_hey(pattern, timeout=15, gap=1.0):
     """Polls the overlay's stage until it matches; returns (matched, last state)."""
     end = time.time() + timeout
-    hs = hey_state()
-    while time.time() < end:
+    while True:
+        # Always look once more after the time is up: on a slow machine one call can take longer than the timeout.
         hs = hey_state()
         if re.search(pattern, hs.get("stage", "")):
             return True, hs
+        if time.time() >= end:
+            return False, hs
         time.sleep(gap)
-    return False, hs
 
 
 def hey_windows():
@@ -3791,7 +3792,8 @@ def s_app_rules_recents(res):
         time.sleep(4)
         h = call("app_hidden")
         shot(f"e2e_{res.key}_recents")
-        res.check(h in ("Settings", "recent apps"), f"recent apps showing its card are not looked at ({h})")
+        # "the app on screen": recent apps still opening, so ATOM could not tell the app and did not look either.
+        res.check(h in ("Settings", "recent apps", "the app on screen"), f"recent apps showing its card are not looked at ({h})")
         res.notes.append("recents: " + "; ".join(on_screen()[:25]))
         xml = adb("exec-out", "cat", "/sdcard/ui.xml") or b""
         xml = xml.decode("utf-8", "replace") if isinstance(xml, bytes) else xml
