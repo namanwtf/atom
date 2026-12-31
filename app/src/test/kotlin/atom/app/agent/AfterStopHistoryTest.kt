@@ -3,6 +3,7 @@ package atom.app.agent
 import atom.app.data.StoredMessage
 import atom.core.llm.ChatMessage
 import atom.core.llm.ContentPart
+import atom.core.llm.Role
 import atom.core.llm.ToolCall
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,8 +26,8 @@ class AfterStopHistoryTest {
     @Test
     fun theMessageAfterAStopSaysTheLastRequestWasStopped() {
         val last = ModelHistory.build(stoppedRun("Reply with just the word OK.")).messages.last()
-        assertTrue(last.text.startsWith(ModelHistory.AFTER_STOP))
-        assertTrue(last.text.endsWith("Reply with just the word OK."))
+        assertTrue(last.text.startsWith("Reply with just the word OK."))
+        assertTrue(last.text.endsWith(ModelHistory.AFTER_STOP))
     }
 
     @Test
@@ -35,8 +36,41 @@ class AfterStopHistoryTest {
             StoredMessage(ChatMessage.assistant("OK")),
             StoredMessage(ChatMessage.user("Thanks")),
         )
-        val users = ModelHistory.build(more).messages.filter { it.role == atom.core.llm.Role.User }
-        assertEquals(listOf(false, true, false), users.map { it.text.startsWith(ModelHistory.AFTER_STOP) })
+        val users = ModelHistory.build(more).messages.filter { it.role == Role.User }
+        assertEquals(listOf(false, true, false), users.map { it.text.endsWith(ModelHistory.AFTER_STOP) })
+    }
+
+    @Test
+    fun theStoppedRunShowsOnlyItsRequestAndSummary() {
+        val sent = ModelHistory.build(stoppedRun("Reply with just the word OK.")).messages
+        assertEquals(listOf(Role.User, Role.Assistant, Role.User), sent.map { it.role })
+        assertTrue(sent.none { it.toolCalls.isNotEmpty() || it.role == Role.Tool })
+        assertTrue(sent[1].text.startsWith("Stopped after 1 step"))
+        assertTrue(sent[1].text.contains("Not finished: device_status"))
+    }
+
+    @Test
+    fun theModelIsNotToldToSendAMessageToContinue() {
+        val summary = RunSummary.build(
+            listOf(
+                StoredMessage(ChatMessage.user("Check the device status.")),
+                StoredMessage(ChatMessage.assistant("", listOf(call))),
+            ),
+            0,
+            RunOutcome.Cancelled,
+        )!!
+        assertTrue(summary.contains("Send a message to continue"))
+        val sent = ModelHistory.build(
+            listOf(
+                StoredMessage(ChatMessage.user("Check the device status.")),
+                StoredMessage(ChatMessage.assistant("", listOf(call))),
+                StoredMessage(ChatMessage.toolResult(call, listOf(ContentPart.Text(TaskRunner.STOPPED_RESULT)))),
+                StoredMessage(ChatMessage.assistant(summary)),
+                StoredMessage(ChatMessage.user("Reply with just the word OK.")),
+            ),
+        ).messages
+        assertFalse(sent.any { it.text.contains("Send a message to continue") })
+        assertTrue(sent.last().text.endsWith(ModelHistory.AFTER_STOP))
     }
 
     @Test

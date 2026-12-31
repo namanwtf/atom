@@ -14,6 +14,14 @@ internal object RunSummary {
     private const val STOPPED_END = ", before ATOM gave an answer."
 
     /** Whether [text] is the summary of a run the user stopped. */
+    private const val NOT_CONFIRMED = "Not confirmed: whether your request was done. Send a message to continue, or ask what it found."
+
+    /**
+     * The summary as the model reads it: without the line that tells the user to send a message to continue, which a
+     * small model took as an order to carry on with the stopped request when the next message came.
+     */
+    fun forModel(text: String): String = text.lineSequence().filterNot { it == "- $NOT_CONFIRMED" }.joinToString("\n").trimEnd()
+
     fun isStopped(text: String): Boolean = text.startsWith("Stopped after ") && text.lineSequence().first().endsWith(STOPPED_END)
 
     /**
@@ -66,7 +74,7 @@ internal object RunSummary {
             if (failed.isNotEmpty()) add("Failed: " + tally(failed.map { it.name }) + (lastError?.let { " (last error: $it)" } ?: ""))
             if (open.isNotEmpty()) add("Not finished: " + tally(open))
             if (note != null) add("Last note from the model: " + clip(note.lineSequence().joinToString(" ").trim(), NOTE_CHARS))
-            add("Not confirmed: whether your request was done. Send a message to continue, or ask what it found.")
+            add(NOT_CONFIRMED)
         }
         return head + "\n\n" + lines.joinToString("\n") { "- $it" }
     }
