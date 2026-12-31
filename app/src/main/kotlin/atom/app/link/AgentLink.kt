@@ -319,7 +319,8 @@ internal object AgentLink {
         )
     }
 
-    private val TIME_KEY = Regex("""(?i)^(?:start|starts|startAt|startsAt|end|ends|endAt|endsAt|at|time|when|by|due|dueAt|date|begin|begins)$""")
+    /** Engram's signal keeps the event's time in `at`, and others as camelCase `…At` (`endAt`, `details.checkinOpensAt`). */
+    private val TIME_KEY = Regex("""^(?i:start|starts|end|ends|at|time|when|by|due|date|begin|begins)$|^[a-z][A-Za-z]*At$""")
     private const val EPOCH_MS_MIN = 1_000_000_000_000L
     private const val EPOCH_MS_MAX = 9_999_999_999_999L
 

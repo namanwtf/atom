@@ -90,13 +90,21 @@ class AgentLinkTest {
         val dinner = now + 2 * 3_600_000L
         val w = AgentLink.prepare(
             obj("""{"id":"n1","kind":"event_soon","title":"Dinner with Asha","instruction":"Brief me.",""" +
-                """"signal":{"title":"Dinner with Asha","start":$dinner,"count":1798707811500,"people":[{"name":"Asha"}]}}"""),
+                """"signal":{"title":"Dinner with Asha","at":$dinner,"count":1798707811500,"people":[{"name":"Asha"}]}}"""),
         ).work
         val data = AgentLink.prepareData(w, now, zone)
         assertEquals(listOf("signal", "when"), data.map { it.id })
         val whenText = data.last().text
-        assertEquals("start: Thursday 31 December 2026, 11:30 (in 2 hours)\nnow: Thursday 31 December 2026, 09:30", whenText)
+        assertEquals("at: Thursday 31 December 2026, 11:30 (in 2 hours)\nnow: Thursday 31 December 2026, 09:30", whenText)
         assertTrue("count" !in whenText, "only time fields are read as times")
+        val trip = AgentLink.prepare(
+            obj("""{"id":"n2","kind":"checkin","title":"Flight","instruction":"Brief me.",""" +
+                """"signal":{"at":${now + 86_400_000L},"endAt":${now + 90_000_000L},"details":{"checkinOpensAt":${now - 300_000L}}}}"""),
+        ).work
+        val tripWhen = AgentLink.times(trip, now, zone)!!
+        assertTrue("at: Friday 1 January 2027, 09:30 (in 24 hours)" in tripWhen, tripWhen)
+        assertTrue("endAt: Friday 1 January 2027, 10:30 (in 25 hours)" in tripWhen, tripWhen)
+        assertTrue("details.checkinOpensAt: Thursday 31 December 2026, 09:25 (5 minutes ago)" in tripWhen, tripWhen)
         assertTrue("never add a day, time, place" in AgentLink.prepareInstructions(w))
         assertEquals("5 minutes ago", AgentLink.relative(-5 * 60_000L))
         assertEquals("in 3 days", AgentLink.relative(3 * 86_400_000L + 3_600_000L))
