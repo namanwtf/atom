@@ -4397,7 +4397,9 @@ def s_linked_computer_task(res):
         run = agent_task(res, f"On my linked computer, read the file {pc.name} in Documents and tell me the word for today.", 900)
         if run is None:
             return
-        res.check("computer_file_read" in res.tools, "the task read the file through the computer tools")
+        # The model may call computer_file_read itself, or file_read, which reads the same path on the computer when
+        # the phone has no such file (ComputerFirst).
+        res.check("computer_file_read" in res.tools or "file_read" in res.tools, "the task read the file through the computer tools")
         res.check(pc.word in answer(run), "the answer has the word from the computer's file")
 
 
