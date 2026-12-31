@@ -1,3 +1,46 @@
+# ATOM 4.0.62 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.62 brings
+
+- **Engram hears at once when a task must stay on the phone and no on-device AI is ready.** Before, ATOM said yes
+  and then failed later, and Engram showed a vague error. Now ATOM answers straight away, and Engram offers "Allow
+  online AI" with one tap.
+- **Times in Engram's notes are given in plain words.** ATOM tells the AI the event's time as "Thursday 31 December
+  2026, 11:30 (in 2 hours)" together with the time now, and tells it not to add a day, time, place or person that
+  Engram did not give. In an earlier test the note had said "next Tuesday at 6 PM" for a dinner that same day.
+- **More time for a note Engram asked for.** ATOM now gives the AI up to 150 seconds instead of 60, so a slow phone
+  still finishes. Engram's screen now waits up to 160 seconds for it.
+- **A file not on the phone is read from the linked computer.** If you ask ATOM for a file the phone does not have
+  and a linked computer can read files, ATOM reads the same path there and says it came from the computer.
+- **A new joint test (ej)** taps through Engram's whole first-time flow with ATOM: allow Engram in ATOM, try again,
+  allow online AI, and see the note.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests | 487d9678, 31 Dec 07:02 to 07:12 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | 487d9678, 31 Dec 07:02 UTC | passed |
+| Full phone tests, group 1 | 487d9678, 31 Dec 07:02 to 08:19 UTC | all passed, including lm (192 s); ej skipped (it needs Engram installed) |
+| Full phone tests, group 2 | 487d9678, 31 Dec 07:02 to 08:04 UTC | all passed; a skipped (the Linux terminal, as in every run) |
+| Full phone tests, group 3 | 487d9678, 31 Dec 07:02 to 07:57 UTC | all passed |
+| Joint test with Engram (ej) | f7c5b437 with Engram's main, 31 Dec 06:52 to 07:14 and 07:22 to 07:45 UTC | passed in 136 s and 139 s |
+| Comparison with other assistants | 487d9678, 31 Dec 07:02 to 12:09 UTC | did not run: the test phone could not reach the stand-in AI, so neither the old app nor the new one sent a request, and it hit its 5-hour limit. Not caused by this release (nothing in the comparison changed since it passed for 4.0.61; the phone tests above ran on the same code) |
+
+- **lm** (optional), reading a file on the linked computer with a plain request, passed for the first time
+  (192 s). It had failed in every run before.
+- **x, v, zf and zu**, which failed on a slow machine in the run before this one, all passed (x 428 s, v 319 s,
+  zf 263 s, zu 74 s).
+- **ej** ran with Engram's debug build on the code before the last small fix (487d9678 only changes how a
+  placeholder deadline is read). The note gave the dinner's real time. The small test AI still added a place that
+  Engram had not given ("at her place"); Engram will send the place with the event once the owner agrees how it
+  may pick one out of a note.
+
+Result: ready
+
 # ATOM 4.0.61 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

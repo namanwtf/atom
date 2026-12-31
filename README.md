@@ -170,7 +170,12 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.61, the current release**
+**4.0.62, the current release**
+
+- **Engram and ATOM work together better:** when a task must stay on the phone and no on-device AI is ready, Engram offers "Allow online AI" at once; notes ATOM writes for Engram give times in plain words and add nothing Engram did not say; slow phones get up to 150 seconds to finish a note.
+- **Files from your computer:** if a file you ask for is not on the phone, ATOM reads it from your linked computer.
+
+**4.0.61**
 
 - **New items are made first:** when you ask for a new note or contact by name ("a new note called Kettle"), ATOM makes the new one and names it before typing, instead of writing into whatever was already open.
 
