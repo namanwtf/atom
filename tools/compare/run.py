@@ -436,8 +436,26 @@ def send(prompt):
     return True
 
 
+APPROVE = r"Allow this action\?|needs your OK|Approve this|wants to"
+
+
+def approve_pending():
+    """Taps Allow on an app's "Allow this action?" question: the task asked for that action. Without it the question
+    stayed open, the task waited for ever and blocked every later task (4.0.64 comparison: a daily reminder)."""
+    ns = nodes()
+    if not find(APPROVE, ns):
+        return False
+    n = find(r"^(Allow|Approve|Yes|OK)$", ns, clickable_first=True)
+    if not n:
+        return False
+    log(f"  answering the app's question: {n.text or n.desc!r}")
+    tap_node(n, 2)
+    return True
+
+
 def wait_done(label, since, timeout, until=None):
-    """Waits until the model's latest answer has no tool calls and no request followed it for QUIET_S."""
+    """Waits until the model's latest answer has no tool calls and no request followed it for QUIET_S. A question the
+    app asks before an action ("Allow this action?") is answered with Allow once the run has waited 10 s on it."""
     start = time.time()
     seen = 0
     while time.time() - start < timeout:
@@ -453,6 +471,8 @@ def wait_done(label, since, timeout, until=None):
             last = es[-1]
             if not last.get("tool_calls") and time.time() - last.get("t_end", 0) > QUIET_S:
                 return es, True
+            if last.get("tool_calls") and time.time() - last.get("t_end", 0) > 10:
+                approve_pending()
         if not app_alive():
             log("  app process is gone")
             return es, False
@@ -596,7 +616,9 @@ def run_task(label, key, prompt, pre, check):
     }
     log(f"{tag}: {'PASS' if res['passed'] else 'FAIL'} ({why}); {res['requests']} requests, first prompt {res['first_prompt_tokens']} tok, "
         f"total {res['total_prompt_tokens']} tok, {res['seconds']}s, calls {res['calls']}, answer {res['answer'][:160]!r}")
-    # Leave Settings or another app before the next task.
+    # A question still open would block the next task; then leave Settings or another app.
+    if PKG in foreground():
+        approve_pending()
     sh("input keyevent KEYCODE_HOME")
     time.sleep(1)
     return res
@@ -615,6 +637,7 @@ def stop_task(label):
     es, _ = wait_done(tag, t0 - 1, TASK_TIMEOUT, until=lambda es: any(e.get("tool_calls") for e in es))
     if PKG not in foreground():
         launch_app(2)
+    approve_pending()  # a question over the chat hides its Stop button
     stopped = tap(r"^Stop$|^stop$|Stop (task|generating|run)", 2)
     if not stopped:
         screen_report(f"{label}-no-stop")
