@@ -170,7 +170,11 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.59, the current release**
+**4.0.60, the current release**
+
+- **Releases are published whole:** when GitHub has a short server fault while a release is published, it tries again, up to four times. 4.0.60 brings the on-device pack and the computer installers that 4.0.59 is missing.
+
+**4.0.59**
 
 - **Tasks finish sooner:** when ATOM keeps looking at screens it has already seen, it is told to finish and say what it found. In our real-app tests the five slowest Notes tasks now take 97 to 157 seconds (were 204 to 490).
 - **The right item is deleted:** if a delete question on screen names something other than what you asked for, ATOM cancels and opens the one you named before asking you.

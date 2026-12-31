@@ -6193,7 +6193,9 @@ def open_page(res, path, heading):
     # a user who said yes once is not asked again.
     sh(f"pm grant {CHROME_PKG} android.permission.POST_NOTIFICATIONS")
     sh(f"am start -a android.intent.action.VIEW -d {shlex.quote(WEB_BASE + path)} {CHROME_PKG}")
-    for _ in range(10):
+    # Up to a minute: on Chrome's first start the page can show its address well before its text is readable
+    # (run 52809336683, wa: the address bar said /book, the page had no text yet after 30 s).
+    for _ in range(20):
         time.sleep(3)
         words = screen_words()
         if heading.lower() in words:
