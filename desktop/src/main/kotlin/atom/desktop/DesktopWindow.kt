@@ -339,6 +339,17 @@ private fun AiDialog(model: WindowModel, current: DesktopAi?, close: () -> Unit)
         title = { Text("The AI for chat") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val shared = current?.shared().orEmpty()
+                if (shared.size > 1) {
+                    Text("From ${current?.fromPhone}:", style = MaterialTheme.typography.titleSmall)
+                    shared.forEach { p ->
+                        val now = p.id == current?.provider
+                        OutlinedButton(onClick = { model.useShared(p.id); close() }, enabled = !now) {
+                            Text("${p.name}, ${p.model.ifBlank { "its usual model" }}" + if (now) " (in use)" else "")
+                        }
+                    }
+                    Text("Or choose another AI and paste its key:", style = MaterialTheme.typography.titleSmall)
+                }
                 Box {
                     OutlinedButton(onClick = { open = true }) {
                         Text(atom.llm.cloud.Providers.byId(provider)?.displayName ?: provider)

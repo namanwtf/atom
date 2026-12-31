@@ -178,6 +178,16 @@ class WindowModel(
         }
     }
 
+    /** Switches to another AI the phone shared ("Copy my AI setup"). */
+    fun useShared(id: String) {
+        val ai = _state.value.ai?.switchTo(id) ?: return
+        if (ai === _state.value.ai) return
+        DesktopAi.save(home, ai)
+        chat = null
+        _state.update { it.copy(ai = ai) }
+        note("Now using ${ai.label}, ${ai.model.ifBlank { "its usual model" }}.")
+    }
+
     /** Saves the AI for chat; the key stays in ATOM's folder on this computer. */
     fun saveAi(providerId: String, model: String, key: String): String? {
         val provider = atom.llm.cloud.Providers.byId(providerId) ?: return "ATOM does not know that AI provider."

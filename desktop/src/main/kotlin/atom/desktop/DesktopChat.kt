@@ -43,6 +43,26 @@ data class DesktopAi(
     /** The provider's name for people. */
     val label: String get() = name.ifBlank { Providers.byId(provider)?.displayName ?: provider }
 
+    /** The providers to offer for switching: this one first, then the phone's others. */
+    fun shared(): List<SetupProvider> =
+        if (fromPhone == null) emptyList()
+        else listOf(SetupProvider(provider, label, wire, baseUrl, family, model, key)) + others
+
+    /**
+     * Switches to the phone's provider [id], keeping the current one among [others] so the person can switch back.
+     * Null when the phone did not share [id].
+     */
+    fun switchTo(id: String): DesktopAi? {
+        if (id == provider) return this
+        val pick = others.firstOrNull { it.id == id } ?: return null
+        val now = SetupProvider(provider, label, wire, baseUrl, family, model, key)
+        return copy(
+            provider = pick.id, model = pick.model, key = pick.key, name = pick.name, baseUrl = pick.baseUrl,
+            wire = pick.wire, family = pick.family,
+            others = listOf(now) + others.filter { it.id != id },
+        )
+    }
+
     fun engine(): LlmEngine {
         val wired = runCatching { Wire.valueOf(wire) }.getOrNull()
         val p = if (baseUrl.isNotBlank() && wired != null) {
