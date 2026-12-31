@@ -1797,7 +1797,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             if (msg.parts.none { it is ContentPart.Image }) msg else msg.copy(parts = msg.parts.filterIsInstance<ContentPart.Text>())
     }
 
-    private companion object {
+    internal companion object {
         /** Model calls a regenerated reply that uses tools may take. */
         const val REGENERATE_MAX_STEPS = 30
         const val NOTIFY_ASK_AFTER_MS = 8_000L
