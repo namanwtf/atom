@@ -61,7 +61,7 @@ internal object PhoneOffer {
         /** What the phone remembers about the user (its memory and, when linked, Engram), so one memory serves both. */
         MEMORY(
             "memory",
-            setOf("memory_read", "memory_append", "engram_search", "engram_get", "engram_upcoming", "engram_remember", "engram_save"),
+            setOf("memory_read", "memory_append", "engram_search", "engram_get", "engram_upcoming", "engram_routines", "engram_remember", "engram_save"),
             false,
         ),
         ;

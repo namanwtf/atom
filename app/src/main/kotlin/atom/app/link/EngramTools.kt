@@ -24,12 +24,13 @@ internal object EngramTools {
     const val SAVE = "engram_save"
     const val REMEMBER = "engram_remember"
     const val UPCOMING = "engram_upcoming"
+    const val ROUTINES = "engram_routines"
 
     private const val DAY_MS = 86_400_000L
 
     fun create(context: Context): List<Tool> {
         val app = context.applicationContext
-        return listOf(search(app), get(app), upcoming(app), save(app), remember(app))
+        return listOf(search(app), get(app), upcoming(app), routines(app), save(app), remember(app))
     }
 
     private fun tool(spec: ToolSpec, risk: Risk, body: suspend (JsonObject, ToolContext) -> ToolResult): Tool = object : Tool {
@@ -113,6 +114,32 @@ internal object EngramTools {
             is EngramMemory.Reply.Failed ->
                 if (EngramMemory.notOffered(r)) {
                     ToolResult("This Engram cannot list what is coming up yet; use $SEARCH with kinds=event instead.", isError = true)
+                } else {
+                    ToolResult(EngramMemory.explain(r), isError = true)
+                }
+        }
+    }
+
+    private fun routines(app: Context) = tool(
+        ToolSpec(
+            name = ROUTINES,
+            description = "The user's routines, from Engram, their memory: things they do again and again at a steady time " +
+                "(pay rent on the 1st, gym on Mondays, call mum on Sundays), found by counting, with when they usually " +
+                "happen. Use it for questions like 'what do I usually do on Mondays' or before offering to automate " +
+                "something the user does regularly.",
+            parameters = schema {
+                integer("since_days", "Look back this many days (default 90, max 400).")
+            },
+        ),
+        Risk.Read,
+    ) { args, _ ->
+        val days = (args.optInt("since_days") ?: 90).coerceIn(1, 400)
+        val since = System.currentTimeMillis() - days * DAY_MS
+        when (val r = EngramClient.ask(app) { EngramMemory.patterns(it, since) }) {
+            is EngramMemory.Reply.Ok -> ToolResult(EngramMemory.describeRoutines(EngramMemory.routines(r.result)), sensitive = true)
+            is EngramMemory.Reply.Failed ->
+                if (EngramMemory.notOffered(r)) {
+                    ToolResult("This Engram cannot list routines yet; update Engram.", isError = true)
                 } else {
                     ToolResult(EngramMemory.explain(r), isError = true)
                 }

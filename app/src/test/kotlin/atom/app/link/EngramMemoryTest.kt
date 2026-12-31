@@ -166,4 +166,27 @@ class EngramMemoryTest {
         assertEquals(listOf("Asha"), args["people"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertFalse("dueAt" in args)
     }
+
+    @Test
+    fun routinesAreReadAndSaidInPlainWords() {
+        val result = obj(
+            """{"v":1,"routines":[""" +
+                """{"id":"r_rent","title":"Pay  rent","cadence":"monthly","usualAt":{"minuteOfDay":600,"dayOfMonth":1},"lastAt":1798675200000,"count":7,"examples":[{"id":"t_01","at":1}]},""" +
+                """{"id":"r_gym","title":"Gym","cadence":"weekly","usualAt":{"minuteOfDay":1110,"daysOfWeek":[3,1]},"count":12,"examples":[]},""" +
+                """{"id":"r_x","title":"Odd","cadence":"hourly","count":3},""" +
+                """{"id":"","title":"No id","cadence":"daily"},""" +
+                """{"id":"r_bday","title":"Mum's birthday call","cadence":"yearly","usualAt":{"dayOfMonth":3,"month":5},"count":3}]}""",
+        )
+        val list = EngramMemory.routines(result)
+        assertEquals(listOf("r_rent", "r_gym", "r_bday"), list.map { it.id }, "an unknown cadence or a missing id is left out")
+        assertEquals("Pay rent", list[0].title)
+        assertEquals("monthly on the 1st at 10:00", EngramMemory.usually(list[0]))
+        assertEquals("every Monday and Wednesday at 18:30", EngramMemory.usually(list[1]))
+        assertEquals("yearly on 3 May", EngramMemory.usually(list[2]))
+        val text = EngramMemory.describeRoutines(list, ZoneOffset.UTC)
+        assertTrue("[r_rent] Pay rent: monthly on the 1st at 10:00 · 7 times" in text, text)
+        assertTrue("examples t_01" in text, text)
+        assertTrue("it does nothing unless the user says so" in text, text)
+        assertTrue("no routine" in EngramMemory.describeRoutines(emptyList()))
+    }
 }
