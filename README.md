@@ -170,7 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.62, the current release**
+**4.0.63, the current release**
+
+- **Linking a computer works on more networks:** the pairing code now carries every address the computer has (home Wi-Fi, other private networks, Tailscale and others). The phone tries them all at once and keeps the first that answers. If none answers, it says so in plain words. The camera view now stays inside its box on the Linked devices screen.
+- **Copy my AI setup:** one tap on the phone gives the linked computer the same AI providers, keys and models, sent over the encrypted link. On the computer you can switch between the AIs the phone shared without pasting a key.
+- **Offline AI on the computer:** if Ollama is installed, the computer's ATOM finds it and its models, and you can choose one with **Offline AI**. Nothing then leaves the computer.
+- **The computer's chat is kept:** closing the window no longer loses the chat, and ATOM remembers the last messages when you ask a follow-up. **New chat** starts over.
+- **ATOM sees and uses the computer's screen:** in the computer's own chat, ATOM can look at the screen, click, type, press keys and scroll. Your phone can do this only if you switch on "See this screen and click and type on it" in the computer's window.
+- **Your routines from Engram:** when Engram is linked, ATOM can read the routines Engram has noticed.
+
+**4.0.62**
 
 - **Engram and ATOM work together better:** when a task must stay on the phone and no on-device AI is ready, Engram offers "Allow online AI" at once; notes ATOM writes for Engram give times in plain words and add nothing Engram did not say; slow phones get up to 150 seconds to finish a note.
 - **Files from your computer:** if a file you ask for is not on the phone, ATOM reads it from your linked computer.
