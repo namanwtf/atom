@@ -309,6 +309,8 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
     fun apply(next: WakePrefs) {
         if (next.enabled && !p.enabled) offerTeach = true
         scope.launch {
+            // Switching "Hey ATOM" off or on again ends a "Pause for 1 hour" from its notification.
+            if (next.enabled != p.enabled) Speech.update { it.copy(wakePausedUntil = 0L) }
             if (wakePreferences != null) wakePreferences.set(next)
             else Speech.update { it.copy(wakeEnabled = next.enabled, wakeScreenOff = next.screenOff, wakeWhileCharging = next.whileCharging) }
             Wake.setEnabled(context, next.enabled, WakePolicy(screenOffListening = next.screenOff, listenWhileCharging = next.whileCharging))
@@ -354,6 +356,13 @@ private fun WakeGroup(draft: SpeechConfig, set: (SpeechConfig) -> Unit) {
                 subtitle = stringResource(R.string.speech_set_hey_atom_charging_sub),
                 onClick = { apply(p.copy(whileCharging = !p.whileCharging)) },
                 trailing = { AtomSwitch(p.whileCharging, { apply(p.copy(whileCharging = it)) }) },
+            )
+            GroupDivider(inset = 18.dp)
+            // The same two buttons as the listening notification: the microphone off for an hour, or back on now.
+            val pausedByYou = (state as? WakeState.Paused)?.reason == atom.voice.policy.ListeningPolicy.REASON_USER_PAUSE
+            GroupRow(
+                title = stringResource(if (pausedByYou) R.string.atom_voice_resume else R.string.atom_voice_pause_hour),
+                onClick = { if (pausedByYou) Wake.listenNow() else Wake.pauseForAnHour() },
             )
             GroupDivider(inset = 18.dp)
             GroupRow(
