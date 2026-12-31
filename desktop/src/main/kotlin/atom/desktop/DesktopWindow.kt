@@ -237,6 +237,8 @@ internal fun AtomWindow(model: WindowModel) {
             OutlinedButton(onClick = { showAi = true }) {
                 Text(s.ai?.let { "AI: ${it.label}, ${it.model}" + (it.fromPhone?.let { p -> " (from $p)" } ?: "") } ?: "Choose an AI")
             }
+            OutlinedButton(onClick = { model.useOffline() }, enabled = s.offline == null) { Text("Offline AI") }
+            s.offline?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
         ChatPane(model, s, Modifier.weight(1f).fillMaxHeight())

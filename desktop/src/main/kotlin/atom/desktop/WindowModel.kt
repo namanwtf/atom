@@ -5,12 +5,14 @@ import atom.core.tool.ToolContext
 import atom.linked.Fingerprints
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -28,6 +30,8 @@ class WindowModel(
     private val sharingStore: SharingStore? = null,
     /** This computer's own tools for its chat (files, opening, terminal); asked about in the window first. */
     private val ownTools: () -> List<Tool> = { emptyList() },
+    /** Offline AI through Ollama on this computer; tests pass one pointed elsewhere. */
+    private val localAi: LocalAi = LocalAi(),
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
@@ -56,6 +60,8 @@ class WindowModel(
         val question: Question? = null,
         /** What the linked phone may use on this computer. */
         val sharing: Sharing? = null,
+        /** Setting up offline AI: what is happening now, or null. */
+        val offline: String? = null,
     )
 
     private val _state = MutableStateFlow(State(phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get()))
@@ -131,6 +137,39 @@ class WindowModel(
         }
         note(applied.note)
         return applied.note
+    }
+
+    /**
+     * Switches chat to offline AI on this computer: uses a model Ollama already has, or downloads [LocalAi.DEFAULT_MODEL]
+     * with progress. Without Ollama, says where to get it.
+     */
+    fun useOffline() {
+        if (_state.value.offline != null) return
+        _state.update { it.copy(offline = "Looking for offline AI on this computer…") }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val models = localAi.models()
+                    ?: return@withContext "To use AI without internet here, install Ollama from ${LocalAi.DOWNLOAD_PAGE}, open it, then press Offline AI again."
+                val model = models.firstOrNull { it == LocalAi.DEFAULT_MODEL } ?: models.firstOrNull { it.startsWith("qwen3") }
+                    ?: LocalAi.DEFAULT_MODEL.also { m ->
+                        var shown = -1
+                        localAi.pull(m) { f ->
+                            val pct = (f * 100).toInt().coerceIn(0, 100)
+                            if (pct != shown) {
+                                shown = pct
+                                _state.update { it.copy(offline = "Downloading $m for offline use: $pct%") }
+                            }
+                        }?.let { problem -> return@withContext problem }
+                    }
+                val ai = localAi.ai(model)
+                DesktopAi.save(home, ai)
+                chat = null
+                _state.update { it.copy(ai = ai) }
+                "Offline AI ready: $model. Chats now stay on this computer."
+            }
+            _state.update { it.copy(offline = null) }
+            note(result)
+        }
     }
 
     /** Saves the AI for chat; the key stays in ATOM's folder on this computer. */
