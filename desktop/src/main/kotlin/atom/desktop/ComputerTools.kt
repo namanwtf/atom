@@ -38,6 +38,8 @@ data class Sharing(
     val changeFiles: Boolean = false,
     val open: Boolean = true,
     val terminal: Boolean = false,
+    /** Seeing this computer's screen and clicking and typing on it. */
+    val screen: Boolean = false,
 )
 
 /** [Sharing] in ATOM's own folder. */
@@ -74,8 +76,12 @@ class ComputerTools(
     private val computerName: String = "this computer",
     /** For the computer's own chat (the user is here): the tools say "this computer", not "the linked computer". */
     private val local: Boolean = false,
+    /** The screen to see and use, made on first use; null where there is none. */
+    screen: () -> Screen? = RobotScreen::orNull,
 ) {
     private val here: String get() = if (local) "this computer ($computerName)" else "the linked computer ($computerName)"
+
+    private val screenTools: ScreenTools? by lazy { screen()?.let { ScreenTools(it, here) } }
 
     /** The tools switched on right now; read again on every list and call. */
     fun offered(): List<Tool> {
@@ -88,6 +94,7 @@ class ComputerTools(
             }
             if (s.open) add(openTool)
             if (s.terminal) add(terminal)
+            if (s.screen) screenTools?.let { addAll(it.tools) }
         }
     }
 

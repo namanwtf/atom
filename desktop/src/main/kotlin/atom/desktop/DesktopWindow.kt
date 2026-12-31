@@ -164,9 +164,9 @@ private fun selfTestHttps() {
 /** Opens ATOM's window on this computer and returns when it is closed. */
 fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    // The chat here is the user at this computer: it may use the computer's own files and terminal, asking in the
+    // The chat here is the user at this computer: it may use the computer's own files, terminal and screen, asking in the
     // window before anything risky, whatever the phone is allowed.
-    val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true) }, computerName = hub.name, local = true)
+    val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true, screen = true) }, computerName = hub.name, local = true)
     val model = WindowModel(home, book, hub, scope, sharing, own::offered)
     try {
         application {
@@ -232,6 +232,7 @@ internal fun AtomWindow(model: WindowModel) {
                 Share("See files in Documents, Downloads and Desktop", sh.files) { model.setSharing(sh.copy(files = it)) }
                 if (sh.files) Share("Save files there", sh.changeFiles) { model.setSharing(sh.copy(changeFiles = it)) }
                 Share("Run terminal commands (asks on the phone every time)", sh.terminal) { model.setSharing(sh.copy(terminal = it)) }
+                Share("See this screen and click and type on it", sh.screen) { model.setSharing(sh.copy(screen = it)) }
             }
           }
             OutlinedButton(onClick = { showAi = true }) {
