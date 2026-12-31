@@ -1093,7 +1093,9 @@ def s_your_voice(res):
 
 
 def s_hey_atom_charging(res):
-    """k. Battery fix check: "Hey Atom" pauses with the screen off on battery and listens again when plugged in."""
+    """k. "Hey Atom" and the microphone: paused with the screen off, also while charging unless "While charging" is
+    switched on (a phone charging overnight kept the microphone open all night); the notification's "Pause for 1
+    hour" releases the microphone with the screen on, and "Listen now" ends the pause."""
     st = state()
     res.notes.append(f"pack ready: {st.get('packReady')}")
     if not res.check(bool(st.get("packReady")), "on-device AI pack installed (it carries the wake word)"):
@@ -1105,19 +1107,34 @@ def s_hey_atom_charging(res):
     ok, w = wait_wake(r"^Listening")
     res.check(ok, f"screen on: listening ({w})")
     try:
+        # The notification's two buttons, with the screen on.
+        log("  " + call("hey_atom", "pause"))
+        ok, w = wait_wake(r"Paused.*hour")
+        res.check(ok, f"Pause for 1 hour: paused with the screen on ({w})")
+        time.sleep(3)
+        held, evidence = mic_in_use()
+        res.check(not held, f"paused for an hour: the microphone is released ({evidence})")
+        log("  " + call("hey_atom", "listen_now"))
+        ok, w = wait_wake(r"^Listening")
+        res.check(ok, f"Listen now: listening again ({w})")
         sh("dumpsys battery unplug")
         sh("input keyevent KEYCODE_SLEEP")
         ok, w = wait_wake(r"Paused.*[Ss]creen")
         res.check(ok, f"screen off, on battery: paused ({w})")
         sh("dumpsys battery set ac 1")
+        time.sleep(5)
+        ok, w = wait_wake(r"Paused.*[Ss]creen", timeout=10)
+        res.check(ok, f"screen off, plugged in, While charging off (the default): still paused ({w})")
+        log("  " + call("hey_atom", "charging_on"))
         ok, w = wait_wake(r"^Listening")
-        res.check(ok, f"screen off, plugged in: listening ({w})")
+        res.check(ok, f"screen off, plugged in, While charging on: listening ({w})")
         sh("dumpsys battery set ac 0")
         ok, w = wait_wake(r"Paused")
         res.check(ok, f"screen off, unplugged again: paused ({w})")
         loads = wake_model_loads() - loads_before
-        res.check(loads == 1, f"the wake-word models loaded once for both listening sessions ({loads} loads)")
+        res.check(loads == 1, f"the wake-word models loaded once for every listening session ({loads} loads)")
     finally:
+        call("hey_atom", "charging_off")
         sh("dumpsys battery reset")
         sh("input keyevent KEYCODE_WAKEUP")
         sh("wm dismiss-keyguard")
@@ -1351,13 +1368,14 @@ def hey_state():
 def wait_hey(pattern, timeout=15, gap=1.0):
     """Polls the overlay's stage until it matches; returns (matched, last state)."""
     end = time.time() + timeout
-    hs = hey_state()
-    while time.time() < end:
+    while True:
+        # Always look once more after the time is up: on a slow machine one call can take longer than the timeout.
         hs = hey_state()
         if re.search(pattern, hs.get("stage", "")):
             return True, hs
+        if time.time() >= end:
+            return False, hs
         time.sleep(gap)
-    return False, hs
 
 
 def hey_windows():
@@ -2278,7 +2296,9 @@ def s_stop_continue(res):
     res.check("Check the device status" not in texts and not service_foreground(), "the running-task notification is gone after the stop")
     shown = on_screen()
     res.check(not any("is working" in s for s in shown), "the composer is no longer 'working'")
-    run2 = follow_up(res, conv, "Reply with just the word OK.")
+    # After a stop the small test AI reads the whole chat again (about 5,000 tokens): over 9 minutes on a slow test
+    # machine (9 tokens a second), more than the usual 480 s.
+    run2 = follow_up(res, conv, "Reply with just the word OK.", timeout=900)
     if run2:
         res.tools = names(run) + names(run2)
         res.check(run2["conversationId"] == conv, "the next message continued the stopped conversation")
@@ -2512,6 +2532,26 @@ def hey_command(res, text, label):
     return known
 
 
+def find_own(pattern):
+    """Like find, but only a node of ATOM's own windows: the app under the panel (Clock here) can show a button with
+    the same name, such as its timer's Stop, and tapping that one would only close the panel from outside."""
+    import xml.etree.ElementTree as ET
+    rx = re.compile(pattern, re.I)
+    sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+    try:
+        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml"))
+    except ET.ParseError:
+        return None
+    for n in root.iter("node"):
+        if n.get("package") != PKG:
+            continue
+        if rx.search(n.get("text", "")) or rx.search(n.get("content-desc", "")):
+            b = [int(v) for v in re.findall(r"\d+", n.get("bounds", ""))]
+            if len(b) == 4 and b[2] > b[0]:
+                return tuple(b)
+    return None
+
+
 def voice_run(known, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
@@ -2549,7 +2589,7 @@ def s_hey_close_midrun(res):
     if not res.check(run is not None, "a second Voice run started"):
         return
     time.sleep(4)
-    x = find("^Stop$")
+    x = find_own("^Stop$")
     if x:
         log(f"  tapping the panel's X (Stop) at {x}")
         tap_bounds(x)
@@ -3180,7 +3220,19 @@ def s_drawer_manage(res):
             tap_bounds(more)
         else:
             row = find(title_rx)
+            if not row and find("^Close search$"):
+                # A search left open (its query not cleared on a slow machine) hides other rows.
+                tap("^Close search$", wait=2)
+                row = find(title_rx)
+            for _ in range(5):
+                # Earlier scenarios in the group leave many chats: the row can be below the fold.
+                if row:
+                    break
+                sh("input swipe 300 1700 300 900 400")
+                time.sleep(1)
+                row = find(title_rx)
             if not row:
+                log(f"  rows on screen: {on_screen()}")
                 return False
             x, y = (row[0] + row[2]) // 2, (row[1] + row[3]) // 2
             sh(f"input swipe {x} {y} {x} {y} 900")
@@ -3740,7 +3792,8 @@ def s_app_rules_recents(res):
         time.sleep(4)
         h = call("app_hidden")
         shot(f"e2e_{res.key}_recents")
-        res.check(h in ("Settings", "recent apps"), f"recent apps showing its card are not looked at ({h})")
+        # "the app on screen": recent apps still opening, so ATOM could not tell the app and did not look either.
+        res.check(h in ("Settings", "recent apps", "the app on screen"), f"recent apps showing its card are not looked at ({h})")
         res.notes.append("recents: " + "; ".join(on_screen()[:25]))
         xml = adb("exec-out", "cat", "/sdcard/ui.xml") or b""
         xml = xml.decode("utf-8", "replace") if isinstance(xml, bytes) else xml
@@ -4886,7 +4939,7 @@ SCENARIOS = [
     ("j", "Notification history keeps ordinary notifications", s_notification_history),
     ("q", "Hey Atom models: every stage loads and runs on silence", s_wake_models),
     ("yv", "Hey ATOM: taught your voice, it hears you and not videos", s_your_voice),
-    ("k", "Hey Atom: pauses on battery, listens when charging", s_hey_atom_charging),
+    ("k", "Hey Atom: off with the screen off, while charging only if chosen; pause for an hour", s_hey_atom_charging),
     ("mc", "Privacy: no microphone while Hey ATOM is off", s_mic_off),
     ("bt", "Battery: ATOM in the background, measured", s_battery),
     ("r", "Hey ATOM overlay: listens, runs in place with the screen, result stays until closed", s_hey_atom_overlay),

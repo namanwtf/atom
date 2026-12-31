@@ -24,10 +24,17 @@ class ListeningPolicyTest {
         assertEquals(pause(ListeningPolicy.REASON_SCREEN_OFF), decide(ok.copy(screenOn = false)))
 
     @Test
-    fun screenOffWhileChargingListensUnlessDisabled() {
+    fun screenOffWhileChargingListensOnlyWhenChosen() {
+        // A phone charging overnight kept the microphone open all night: off unless the user switches it on.
         val c = ok.copy(screenOn = false, charging = true)
-        assertEquals(ListenDecision.Listen, decide(c))
-        assertEquals(pause(ListeningPolicy.REASON_SCREEN_OFF), decide(c, WakePolicy(listenWhileCharging = false)))
+        assertEquals(pause(ListeningPolicy.REASON_SCREEN_OFF), decide(c))
+        assertEquals(ListenDecision.Listen, decide(c, WakePolicy(listenWhileCharging = true)))
+    }
+
+    @Test
+    fun theUsersPauseWinsOverEverything() {
+        assertEquals(pause(ListeningPolicy.REASON_USER_PAUSE), decide(ok.copy(pausedByUser = true)))
+        assertEquals(pause(ListeningPolicy.REASON_USER_PAUSE), decide(ok.copy(pausedByUser = true, charging = true), WakePolicy(screenOffListening = true)))
     }
 
     @Test
@@ -57,7 +64,7 @@ class ListeningPolicyTest {
         val off = ok.copy(screenOn = false)
         assertEquals(pause(ListeningPolicy.REASON_LOW_BATTERY), decide(off.copy(batteryPercent = 19), WakePolicy(screenOffListening = true)))
         assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = 20), WakePolicy(screenOffListening = true)))
-        assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = 5, charging = true)))
+        assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = 5, charging = true), WakePolicy(listenWhileCharging = true)))
         assertEquals(ListenDecision.Listen, decide(off.copy(batteryPercent = -1), WakePolicy(screenOffListening = true))) // unknown
     }
 

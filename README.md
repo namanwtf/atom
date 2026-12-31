@@ -170,7 +170,14 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.63, the current release**
+**4.0.64, the current release**
+
+- **"Hey ATOM" no longer listens at night:** with the screen off it does not listen, even while charging, unless you switch on "While charging" in Settings > Speech. Before, a phone charging overnight kept the microphone open all night.
+- **Pause for 1 hour:** the "Listening for Hey ATOM" notification and Settings > Speech have a button that releases the microphone at once for an hour; **Listen now** turns it back on.
+- **A linked computer that is off costs no battery at night:** with the phone's screen off, ATOM no longer tries to reach it every 5 minutes; it tries again when the network changes or the screen comes on.
+- **After you stop a task, ATOM tells the AI it was stopped,** so your next message is taken as a new request. In tests a small offline AI still sometimes went back to the stopped task; a fuller fix is being tested for the next release.
+
+**4.0.63**
 
 - **Linking a computer works on more networks:** the pairing code now carries every address the computer has (home Wi-Fi, other private networks, Tailscale and others). The phone tries them all at once and keeps the first that answers. If none answers, it says so in plain words. The camera view now stays inside its box on the Linked devices screen.
 - **Copy my AI setup:** one tap on the phone gives the linked computer the same AI providers, keys and models, sent over the encrypted link. On the computer you can switch between the AIs the phone shared without pasting a key.

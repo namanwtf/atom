@@ -258,13 +258,25 @@ class E2eProvider : ContentProvider() {
                     ),
                 )
             }
-            // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening stays off,
-            // listening while charging stays on: the defaults).
-            "hey_atom" -> {
-                val on = arg.equals("on", ignoreCase = true)
-                runBlocking(Dispatchers.IO) { graph.settings.setHeyAtom(on) }
-                atom.voice.Wake.setEnabled(ctx, on, atom.voice.WakePolicy(screenOffListening = false, listenWhileCharging = true))
-                "hey atom ${if (on) "on" else "off"}"
+            // "Hey Atom" on or off, the way the Speech settings switch sets it (screen-off listening off; listening
+            // while charging as the settings say, off by default). "charging_on" / "charging_off" flip the "While
+            // charging" switch; "pause" and "listen_now" are the listening notification's two buttons.
+            "hey_atom" -> when (arg?.lowercase()) {
+                "charging_on", "charging_off" -> {
+                    val charging = arg.equals("charging_on", ignoreCase = true)
+                    atom.voice.speech.Speech.update { it.copy(wakeWhileCharging = charging) }
+                    atom.voice.Wake.setEnabled(ctx, atom.voice.Wake.state.value !is atom.voice.WakeState.Off, atom.voice.WakePolicy(listenWhileCharging = charging))
+                    "while charging ${if (charging) "on" else "off"}"
+                }
+                "pause" -> { atom.voice.Wake.pauseForAnHour(); "paused for an hour" }
+                "listen_now" -> { atom.voice.Wake.listenNow(); "listening again" }
+                else -> {
+                    val on = arg.equals("on", ignoreCase = true)
+                    runBlocking(Dispatchers.IO) { graph.settings.setHeyAtom(on) }
+                    if (!on) atom.voice.speech.Speech.update { it.copy(wakePausedUntil = 0L) }
+                    atom.voice.Wake.setEnabled(ctx, on, atom.voice.WakePolicy(listenWhileCharging = atom.voice.speech.Speech.config.value.wakeWhileCharging))
+                    "hey atom ${if (on) "on" else "off"}"
+                }
             }
             // The "Hey ATOM" overlay, driven the way the wake-word service drives it but without a microphone:
             // --arg '{"event": "wake"}', then "level" (value 0..1), "partial" / "final" (text), "missed" or "cancel".

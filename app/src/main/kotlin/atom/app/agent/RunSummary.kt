@@ -11,6 +11,11 @@ import atom.core.llm.Role
  * done, what failed, the model's last note, and that the request isn't confirmed finished.
  */
 internal object RunSummary {
+    private const val STOPPED_END = ", before ATOM gave an answer."
+
+    /** Whether [text] is the summary of a run the user stopped. */
+    fun isStopped(text: String): Boolean = text.startsWith("Stopped after ") && text.lineSequence().first().endsWith(STOPPED_END)
+
     /**
      * Whether the chat shows an answer at the end of [stored]: the last visible assistant message after the latest
      * user message or notice has text and no tool calls. Text written between tool calls sits inside the steps
@@ -41,7 +46,7 @@ internal object RunSummary {
         val n = calls.size
         val steps = if (n == 1) "1 step" else "$n steps"
         val head = when (outcome) {
-            RunOutcome.Cancelled -> "Stopped after $steps, before ATOM gave an answer."
+            RunOutcome.Cancelled -> "Stopped after $steps$STOPPED_END"
             RunOutcome.Failed -> "The run failed after $steps, before ATOM gave an answer."
             RunOutcome.StepLimit -> if (stuck) {
                 "Stopped after $steps because the last steps kept repeating."
