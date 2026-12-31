@@ -4770,6 +4770,11 @@ def s_engram_nudge_tap(res):
     res.notes.append(f"first tap after {time.time() - t0:.0f}s: ATOM log {json.dumps(rows)[:300]}; Engram shows {shown[:12]!r}")
     # The first time, ATOM checks with the person: Engram says so and offers Open Atom, as a person sees it.
     if find(r"^Open Atom$"):
+        for _ in range(5):  # ATOM's log can lag the screen by a moment on a slow machine
+            if any(r.get("result") == "approval_required" for r in rows):
+                break
+            time.sleep(2)
+            rows = since()
         res.check(any(r.get("result") == "approval_required" for r in rows), "ATOM answered Engram's first call: the person must allow it once")
         tap(r"^Open Atom$", wait=4)
         shot(f"e2e_{res.key}_ask")

@@ -106,7 +106,7 @@ internal class AgentDesk(
             data = AgentLink.prepareData(p.work),
             onDeviceOnly = !p.allowCloud,
             maxChars = AgentLink.PREPARE_OUTPUT_CHARS,
-            deadlineMs = CosmosAi.MAX_DEADLINE_MS,
+            deadlineMs = AgentLink.PREPARE_DEADLINE_MS,
         )
         var tries = 0
         var result: AgentLink.Prepared? = null

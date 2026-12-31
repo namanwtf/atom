@@ -43,6 +43,13 @@ internal object AgentLink {
     /** The longest draft or brief the model writes when preparing. */
     const val PREPARE_OUTPUT_CHARS = 1_500
 
+    /**
+     * How long one preparation may take. It runs in the background, ahead of the person, so it gets longer than an
+     * `ai.generate` call (60 s): an on-device model on a slow phone, or a busy one, needs it (run 52915668261, ej: the
+     * 60 s limit ran out on a machine at half its usual speed). Well under [PENDING_STALE_MS].
+     */
+    const val PREPARE_DEADLINE_MS = 150_000L
+
     /** What a nudge's work is about, as the asking app sends it. */
     data class Work(
         val id: String,
