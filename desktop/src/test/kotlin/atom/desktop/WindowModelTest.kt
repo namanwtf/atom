@@ -114,6 +114,14 @@ class WindowModelTest {
             )
             assertEquals("Sent, and the battery is at 64% (text Maya).", done.lines.last().text)
             assertNull(done.question)
+
+            // The chat is kept: a window opened again shows it, and ATOM is reminded of the last turns.
+            val again = WindowModel(home, book, hub, scope) { _, _, _ -> WindowModel.Chat { _, _, _ -> "ok" } }
+            assertEquals(done.lines, again.state.value.lines)
+            assertEquals(listOf(true to "text Maya", false to "Sent, and the battery is at 64% (text Maya)."), ChatLog.earlier(home))
+            again.newChat()
+            assertTrue(again.state.value.lines.isEmpty())
+            assertTrue(ChatLog.load(home).isEmpty())
         } finally {
             hub.stop()
         }

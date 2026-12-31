@@ -112,8 +112,10 @@ class DesktopChat(
     private val tools: suspend () -> List<Tool>,
     private val phoneName: String,
     private val computerName: String,
+    /** The kept chat's last turns (from the user, text), so a reopened window carries on. */
+    earlier: List<Pair<Boolean, String>> = emptyList(),
 ) {
-    private val history = mutableListOf<ChatMessage>()
+    private val history = earlier.map { (fromUser, text) -> if (fromUser) ChatMessage.user(text) else ChatMessage.assistant(text) }.toMutableList()
 
     /** Sends [text]; streams the answer to [onText] and each phone step to [onStep]; returns the full answer. */
     suspend fun send(text: String, ctx: ToolContext, onText: (String) -> Unit = {}, onStep: (String) -> Unit = {}): String {

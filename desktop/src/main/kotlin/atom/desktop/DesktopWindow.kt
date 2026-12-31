@@ -296,6 +296,10 @@ private fun ChatPane(model: WindowModel, s: WindowModel.State, modifier: Modifie
             )
             Spacer(Modifier.width(8.dp))
             Button(onClick = send, enabled = !s.working && input.isNotBlank()) { Text("Send") }
+            if (s.lines.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { model.newChat() }, enabled = !s.working) { Text("New chat") }
+            }
         }
     }
 }
