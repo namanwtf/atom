@@ -84,6 +84,25 @@ class AgentLinkTest {
         assertEquals("signal", AgentLink.prepareData(AgentLink.prepare(work).work).single().id)
     }
 
+    @Test fun timesInTheSignalAreGivenInPlainLocalWordsWithTheTimeNow() {
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        val now = java.time.ZonedDateTime.of(2026, 12, 31, 9, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val dinner = now + 2 * 3_600_000L
+        val w = AgentLink.prepare(
+            obj("""{"id":"n1","kind":"event_soon","title":"Dinner with Asha","instruction":"Brief me.",""" +
+                """"signal":{"title":"Dinner with Asha","start":$dinner,"count":1798707811500,"people":[{"name":"Asha"}]}}"""),
+        ).work
+        val data = AgentLink.prepareData(w, now, zone)
+        assertEquals(listOf("signal", "when"), data.map { it.id })
+        val whenText = data.last().text
+        assertEquals("start: Thursday 31 December 2026, 11:30 (in 2 hours)\nnow: Thursday 31 December 2026, 09:30", whenText)
+        assertTrue("count" !in whenText, "only time fields are read as times")
+        assertTrue("never add a day, time, place" in AgentLink.prepareInstructions(w))
+        assertEquals("5 minutes ago", AgentLink.relative(-5 * 60_000L))
+        assertEquals("in 3 days", AgentLink.relative(3 * 86_400_000L + 3_600_000L))
+        assertEquals("in 1 hour", AgentLink.relative(65 * 60_000L))
+    }
+
     @Test fun theTaskIsAtomsOwnWordingAndEngramsTextIsData() {
         val injected = AgentLink.act(
             obj(

@@ -300,14 +300,62 @@ internal object AgentLink {
             "or done now. The person's journal app asked for it; the details are in the data.\n" +
             "What it is: ${w.title} (${w.kind}).\n" +
             "What to prepare: ${w.instruction}\n" +
+            "Use only facts the data gives; never add a day, time, place, person or thing to bring that it does not " +
+            "give. Times are in the item \"when\", in the person's local time, with the time now.\n" +
             "Reply in exactly two parts. First a line that starts with \"Summary:\" and says in one sentence what you " +
             "prepared. Then a line \"Draft:\" and after it $shape Nothing else."
     }
 
-    /** The data for that call: the signal as quoted material. */
-    fun prepareData(w: Work): List<CosmosAi.Item> = listOfNotNull(
-        w.signal?.let { CosmosAi.Item(id = "signal", kind = w.kind.take(MAX_KIND), text = it.toString()) },
-    )
+    /**
+     * The data for that call: the signal as quoted material, and, when it holds times, those times in plain local words
+     * with the time now beside them. Engram sends times as epoch milliseconds, which a small model cannot read: with a
+     * dinner two hours away it wrote "next Tuesday at 6 PM" (run 52910323318, ej).
+     */
+    fun prepareData(w: Work, now: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<CosmosAi.Item> {
+        val times = times(w, now, zone)
+        return listOfNotNull(
+            w.signal?.let { CosmosAi.Item(id = "signal", kind = w.kind.take(MAX_KIND), text = it.toString()) },
+            times?.let { CosmosAi.Item(id = "when", kind = "times", text = it) },
+        )
+    }
+
+    private val TIME_KEY = Regex("""(?i)^(?:start|starts|startAt|startsAt|end|ends|endAt|endsAt|at|time|when|by|due|dueAt|date|begin|begins)$""")
+    private const val EPOCH_MS_MIN = 1_000_000_000_000L
+    private const val EPOCH_MS_MAX = 9_999_999_999_999L
+
+    /** "start: Thursday 31 December, 19:30 (in 2 hours)" for each time in [w], and the time now; null without times. */
+    fun times(w: Work, now: Long, zone: java.time.ZoneId): String? {
+        val found = LinkedHashMap<String, Long>()
+        fun look(o: JsonObject, prefix: String) {
+            for ((k, v) in o) {
+                val n = (v as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
+                if (n != null && n in EPOCH_MS_MIN..EPOCH_MS_MAX && TIME_KEY.matches(k)) found.putIfAbsent(prefix + k, n)
+                if (v is JsonObject && prefix.isEmpty()) look(v, "$k.")
+            }
+        }
+        w.signal?.let { look(it, "") }
+        w.by?.let { found.putIfAbsent("by", it) }
+        if (found.isEmpty()) return null
+        val lines = found.entries.take(6).map { (k, t) -> "$k: ${local(t, zone)} (${relative(t - now)})" }
+        return (lines + "now: ${local(now, zone)}").joinToString("\n")
+    }
+
+    private val LOCAL = java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", java.util.Locale.ENGLISH)
+
+    private fun local(t: Long, zone: java.time.ZoneId): String = LOCAL.format(java.time.Instant.ofEpochMilli(t).atZone(zone))
+
+    /** "in 2 hours", "5 minutes ago", "in 3 days": rounded to the nearest whole unit. */
+    fun relative(ms: Long): String {
+        val m = kotlin.math.abs(ms) / 60_000.0
+        val (n, unit) = when {
+            m < 1.5 -> return if (ms >= 0) "now" else "just now"
+            m < 59.5 -> Math.round(m) to "minute"
+            m < 36 * 60 -> Math.round(m / 60) to "hour"
+            else -> Math.round(m / (24 * 60)) to "day"
+        }
+        val words = "$n $unit" + if (n == 1L) "" else "s"
+        return if (ms >= 0) "in $words" else "$words ago"
+    }
 
     private val MD_LINK = Regex("""\[([^\]\n]{1,200})]\([^)\s]{1,500}\)""")
     private val URL = Regex(
