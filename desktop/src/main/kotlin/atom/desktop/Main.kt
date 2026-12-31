@@ -78,8 +78,9 @@ private suspend fun session(args: Args, home: File, book: PhoneBook) {
     val answer = answerer(args)
     try {
         if (args.command == "pair") {
-            val host = args.value("--host") ?: Hub.localAddress() ?: fail("No network address found; give one with --host.")
-            val (code, paired) = hub.openPairing(host)
+            val addresses = args.value("--host")?.let { listOf(it) } ?: Hub.localAddresses()
+            val host = addresses.firstOrNull() ?: fail("No network address found; give one with --host.")
+            val (code, paired) = hub.openPairing(host, alsoAt = addresses.drop(1))
             val text = code.encode()
             args.value("--code-out")?.let { File(it).writeText(text) }
             println(TerminalQr.render(text, ansi = System.console() != null))
@@ -244,7 +245,7 @@ private fun openHub(args: Args, home: File, book: PhoneBook, name: String, shari
         DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT,
         announce = !args.flag("--no-announce"),
         tools = ComputerTools({ sharing.get() }, computerName = name)::offered,
-    )
+    ).also { hub -> hub.onSetup = { phone, setup -> DesktopAi.applySetup(home, phone, setup).note.also(::println) } }
 
 private class Args(list: List<String>) {
     val command: String? = list.firstOrNull()

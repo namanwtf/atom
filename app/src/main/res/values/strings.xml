@@ -377,6 +377,12 @@
     <string name="linked_pairing">Pairing…</string>
     <string name="linked_paired">Linked with %1$s</string>
     <string name="linked_pair_failed">Could not pair: %1$s</string>
+    <string name="linked_setup">Copy my AI setup to %1$s</string>
+    <string name="linked_setup_sub">Sends the AI you chose, its model and your keys straight to %1$s, encrypted, so you type nothing there. Account sign-ins stay on this phone.</string>
+    <string name="linked_setup_button">Copy</string>
+    <string name="linked_setup_sending">Copying your AI setup…</string>
+    <string name="linked_setup_failed">Could not copy the AI setup: %1$s</string>
+    <string name="linked_setup_not_connected">The computer is not connected. Open ATOM on it, keep both on the same network, and try again.</string>
     <string name="linked_not_code">That QR code is not an ATOM pairing code.</string>
     <string name="linked_camera_needed">ATOM needs the camera to scan the code.</string>
     <string name="linked_scan_title">Point the camera at the QR code on your computer.</string>

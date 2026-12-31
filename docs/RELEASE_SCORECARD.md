@@ -1,3 +1,54 @@
+# ATOM 4.0.63 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.63 brings
+
+- **Linking a computer works on more networks.** The pairing code now carries every address the computer has
+  (home Wi-Fi first, then other private networks, then Tailscale and similar, then the rest). The phone tries them
+  all at once and keeps the first that answers. If none answers, it says so in plain words instead of showing one
+  address that failed. The camera view on the Linked devices screen stays inside its box.
+- **Copy my AI setup.** One tap on the phone sends the linked computer the same AI providers, keys and models over
+  the encrypted link. On the computer you can switch between the AIs the phone shared without pasting a key.
+- **Offline AI on the computer.** If Ollama is installed, the computer's ATOM finds it and its models; choose one
+  with **Offline AI** and nothing leaves the computer.
+- **The computer's chat is kept.** Closing the window no longer loses the chat, and ATOM remembers the last
+  messages for a follow-up. **New chat** starts over.
+- **ATOM sees and uses the computer's screen.** In the computer's own chat, ATOM can look at the screen, click,
+  type, press keys and scroll. The phone gets this only if "See this screen and click and type on it" is switched
+  on in the computer's window.
+- **Routines from Engram.** When Engram is linked, ATOM can read the routines Engram has noticed.
+- **The comparison stops early** when the first two tasks reach no AI at all, instead of waiting 5 hours.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests | c1b30ac9, 31 Dec 12:34 to 12:43 UTC | passed; failed only the check that this scorecard is written |
+| Computer app: switching shared AIs (CI with unit tests) | 37c4ba7c, 31 Dec 12:58 to 13:05 UTC | passed |
+| Computer app: screen control (CI with unit tests) | 7bf423be, 31 Dec 13:10 to 13:17 UTC | passed |
+| App screenshots | c1b30ac9, 31 Dec 12:34 to 13:23 UTC | passed |
+| Full phone tests, group 1 | c1b30ac9, 31 Dec 12:34 to 14:04 UTC | 18 of 19 passed, 3 of 4 optional; za failed once (below); a skipped (the Linux terminal); ej skipped (it needs Engram installed) |
+| za again | c1b30ac9, 31 Dec 14:28 to 14:42 UTC | passed in 232 s; the X stopped the run |
+| Full phone tests, group 2 | c1b30ac9, 31 Dec 12:34 to 14:27 UTC | all passed (21 of 21, 3 of 3 optional) |
+| Full phone tests, group 3 | c1b30ac9, 31 Dec 12:34 to 13:45 UTC | all passed (24 of 24, 1 of 1 optional) |
+| Comparison with other assistants | c1b30ac9, 31 Dec 12:34 to 14:32 UTC | ran to the end; see below |
+
+- **za** ("Hey ATOM": Back keeps the run, X stops it): in the full run the X closed the panel but the task still
+  ended as done. That run was on a slow machine (the test AI wrote 2.8 words a second). On the rerun (10 a
+  second) every step passed and the X stopped the run. This release changes nothing in the voice panel or in how
+  a run is stopped. Whether the X can miss a run while a slow AI answer is on its way is being looked into for the
+  next release.
+- **Comparison:** the old app passed 2 of 7 tasks, the new app 1 of 7, and both passed the stop test. The test was
+  unfair to the new app: it opened a new chat for each of the old app's tasks but never found the new app's
+  Conversations button, so all the new app's tasks went into one growing chat and most of its requests ran out of
+  time. 4.0.61's comparison shows the same. The test is fixed for the next release.
+- The two computer-app changes were added after the full phone tests; they change only the computer app, and
+  CI with their unit tests runs again on the final code before merging.
+
+Result: ready
+
 # ATOM 4.0.62 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

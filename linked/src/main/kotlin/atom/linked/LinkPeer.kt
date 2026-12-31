@@ -48,8 +48,10 @@ class LinkException(message: String) : Exception(message)
  * MCP's shape (initialize, tools/list, tools/call, ping), each one a 4-byte big-endian length and that many bytes of
  * UTF-8 JSON.
  *
- * ATOM's own methods: `atom/pair` (the first message of a new phone, proving the QR code's secret) and `atom/confirm`
- * (a tool on this device asks the user on the device that called it, the one the user is using).
+ * ATOM's own methods: `atom/pair` (the first message of a new phone, proving the QR code's secret), `atom/confirm`
+ * (a tool on this device asks the user on the device that called it, the one the user is using) and `atom/setup` (the
+ * phone sends its AI setup after the person tapped "Copy my AI setup"; served only where [onSetup] is set, never on a
+ * pairing connection, and never offered to an AI as a tool).
  *
  * @param pairing when not null, this end waits for the other's `atom/pair` with this secret before serving anything,
  *   and closes the link on any other first message or a wrong secret.
@@ -64,6 +66,7 @@ class LinkPeer(
     private val onClose: (reason: String) -> Unit = {},
     private val onPaired: (peerName: String?) -> Unit = {},
     parent: Job? = null,
+    private val onSetup: (suspend (LinkSetup) -> String)? = null,
 ) {
     private val input = DataInputStream(input.buffered())
     private val output = DataOutputStream(output.buffered())
@@ -108,6 +111,10 @@ class LinkPeer(
     }
 
     // ---- calling the other device ----------------------------------------------------------------------------
+
+    /** Sends the phone's AI setup; returns what the other device says it did, in plain words. */
+    suspend fun sendSetup(setup: LinkSetup): String =
+        request("atom/setup", setup.toJson(), SETUP_TIMEOUT_MS).str("note") ?: "Done."
 
     /** Proves the QR code's [secret]; the first call of a phone pairing with a computer. */
     suspend fun pair(secret: ByteArray) {
@@ -268,6 +275,11 @@ class LinkPeer(
                     })
                 }
                 "tools/call" -> serveCall(p)
+                "atom/setup" -> {
+                    val handler = onSetup ?: throw NoSuchMethod(method)
+                    val note = handler(LinkSetup.fromJson(p))
+                    buildJsonObject { put("note", note) }
+                }
                 "atom/confirm" -> {
                     val ctx = p.str("callId")?.let(callContexts::get) ?: throw LinkException("no such call")
                     buildJsonObject { put("approved", ctx.confirm(p.str("action") ?: "an action on the linked device")) }
@@ -356,6 +368,7 @@ class LinkPeer(
         const val PROTOCOL_VERSION = "2025-06-18"
         const val MAX_FRAME = 8 * 1024 * 1024
         const val DEFAULT_TIMEOUT_MS = 120_000L
+        const val SETUP_TIMEOUT_MS = 30_000L
         const val CONFIRM_TIMEOUT_MS = 120_000L
         private const val META_RISK = "atom/risk"
         private const val META_CALL = "atom/callId"

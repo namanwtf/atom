@@ -24,6 +24,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HubTest {
@@ -70,6 +71,21 @@ class HubTest {
         } finally {
             hub.stop()
         }
+    }
+
+    @Test
+    fun homeAddressesComeFirstThenVpnThenVirtualAdapters() {
+        fun ip(vararg b: Int) = ByteArray(4) { b[it].toByte() }
+        val home = Hub.rank("wlan0 Wi-Fi", ip(192, 168, 1, 20))!!
+        val office = Hub.rank("Ethernet", ip(10, 63, 101, 15))!!
+        val tailscale = Hub.rank("tailscale0", ip(100, 101, 2, 3))!!
+        val wsl = Hub.rank("vEthernet (WSL)", ip(172, 22, 0, 1))!!
+        val docker = Hub.rank("docker0", ip(172, 17, 0, 1))!!
+        assertTrue(home < tailscale && office < tailscale, "real adapters first")
+        assertTrue(tailscale < wsl && tailscale < docker, "VPN before virtual adapters")
+        assertNull(Hub.rank("lo", ip(127, 0, 0, 1)))
+        assertNull(Hub.rank("eth0", ip(169, 254, 3, 4)))
+        assertTrue(Hub.localAddresses().size <= 1 + atom.linked.PairingCode.MAX_ALSO)
     }
 
     @Test

@@ -9,6 +9,8 @@ import atom.linked.LinkListener
 import atom.linked.LinkPeer
 import atom.linked.LinkedDevice
 import atom.linked.PairingCode
+import atom.linked.LinkException
+import atom.linked.LinkSetup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,13 @@ class Hub(
     @Volatile
     private var paired: CompletableDeferred<LinkedDevice>? = null
 
+    /**
+     * What to do with a linked phone's AI setup ("Copy my AI setup" on the phone): given the phone's name, returns what
+     * was done, in plain words. Unset, the phone is told this computer cannot take it now.
+     */
+    @Volatile
+    var onSetup: (suspend (phone: String, setup: LinkSetup) -> String)? = null
+
     private val listener = LinkListener(
         key = key,
         deviceName = name,
@@ -51,6 +60,11 @@ class Hub(
         onPaired = { d ->
             book.add(d)
             paired?.complete(d)
+        },
+        onSetup = { fp, setup ->
+            val handler = onSetup ?: throw LinkException("This computer cannot take an AI setup right now. Open ATOM there and try again.")
+            val phone = book.devices().firstOrNull { Fingerprints.same(it.fingerprint, fp) }?.name ?: "your phone"
+            handler(phone, setup)
         },
     ).start(port = port)
 
@@ -73,11 +87,11 @@ class Hub(
         }
     }
 
-    /** A new code for a phone to scan, good for [validMs]. */
-    fun openPairing(host: String, validMs: Long = LinkListener.PAIRING_MS): Pair<PairingCode, CompletableDeferred<LinkedDevice>> {
+    /** A new code for a phone to scan, good for [validMs]; [alsoAt] are this computer's other addresses. */
+    fun openPairing(host: String, validMs: Long = LinkListener.PAIRING_MS, alsoAt: List<String> = emptyList()): Pair<PairingCode, CompletableDeferred<LinkedDevice>> {
         val wait = CompletableDeferred<LinkedDevice>()
         paired = wait
-        return listener.openPairing(host, validMs) to wait
+        return listener.openPairing(host, validMs, alsoAt) to wait
     }
 
     /** A connected phone (the one named [name], or any), waiting up to [timeoutMs] for one to dial in. */
@@ -96,14 +110,43 @@ class Hub(
     companion object {
         const val DEFAULT_PORT = 47110
 
-        /** This computer's address on the local network, for the code: the first private IPv4 address of a live interface. */
-        fun localAddress(): String? = runCatching {
+        /** This computer's best address for a phone to reach: the first of [localAddresses]. */
+        fun localAddress(): String? = localAddresses().firstOrNull()
+
+        /**
+         * Every address a phone might reach this computer on, best first: private home or office addresses on real
+         * adapters, then VPN addresses such as Tailscale's (100.64.0.0/10), then virtual adapters (Docker, WSL,
+         * Hyper-V, VirtualBox, VMware), which a phone can rarely reach. The pairing code carries them all.
+         */
+        fun localAddresses(): List<String> = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .firstOrNull { it.isSiteLocalAddress }?.hostAddress
-        }.getOrNull()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { nic -> nic.inetAddresses.toList().filterIsInstance<Inet4Address>().map { nic to it } }
+                .mapNotNull { (nic, a) -> rank(nic.name + " " + (nic.displayName ?: ""), a.address)?.let { r -> r to a.hostAddress } }
+                .sortedBy { it.first }
+                .map { it.second }
+                .distinct()
+                .take(1 + PairingCode.MAX_ALSO)
+        }.getOrDefault(emptyList())
+
+        private val VIRTUAL = Regex("docker|veth|br-|virbr|vmnet|vboxnet|virtualbox|vmware|vethernet|hyper-v|wsl|lxc|lxd|podman", RegexOption.IGNORE_CASE)
+
+        /** Lower is better; null for an address no phone can use (link-local, multicast, public is still allowed last). */
+        internal fun rank(adapter: String, ip: ByteArray): Int? {
+            if (ip.size != 4) return null
+            val a = ip[0].toInt() and 0xff
+            val b = ip[1].toInt() and 0xff
+            val private = a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
+            val cgnat = a == 100 && b in 64..127
+            if (a == 127 || (a == 169 && b == 254) || a >= 224 || a == 0) return null
+            val virtual = VIRTUAL.containsMatchIn(adapter)
+            return when {
+                private && !virtual -> if (a == 192) 0 else 1
+                cgnat -> 2
+                private -> 4
+                else -> 3
+            }
+        }
     }
 }
 

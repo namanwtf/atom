@@ -1,6 +1,7 @@
 package atom.linked
 
 import atom.core.tool.Tool
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,6 +11,8 @@ import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 
@@ -35,6 +38,8 @@ class LinkListener(
     private val tools: () -> List<Tool>,
     private val onPeer: (LinkPeer, fingerprint: ByteArray, pairing: Boolean) -> Unit,
     private val onPaired: (LinkedDevice) -> Unit,
+    /** A linked phone sent its AI setup; returns what was done, in plain words. Not offered on pairing connections. */
+    private val onSetup: (suspend (fingerprint: ByteArray, LinkSetup) -> String)? = null,
     private val random: SecureRandom = SecureRandom(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -94,20 +99,22 @@ class LinkListener(
                 secret = null
                 onPaired(LinkedDevice(name ?: "Phone", fp))
             },
+            onSetup = if (linked) onSetup?.let { h -> { setup: LinkSetup -> h(fp, setup) } } else null,
         )
         peer.start()
         onPeer(peer, fp, code != null)
     }
 
     /**
-     * A new pairing code for [host] (this computer's address on the network), good for [validMs]; any earlier code
-     * stops working.
+     * A new pairing code for [host] (this computer's address on the network) and its other addresses [alsoAt], good
+     * for [validMs]; any earlier code stops working.
      */
-    fun openPairing(host: String, validMs: Long = PAIRING_MS): PairingCode {
+    fun openPairing(host: String, validMs: Long = PAIRING_MS, alsoAt: List<String> = emptyList()): PairingCode {
         val s = PairingCode.newSecret(random)
         secret = s
         secretUntil = System.currentTimeMillis() + validMs
-        return PairingCode(host, port, s, key.fingerprint, deviceName)
+        val also = alsoAt.filter { it != host }.distinct().take(PairingCode.MAX_ALSO)
+        return PairingCode(host, port, s, key.fingerprint, deviceName, also)
     }
 
     fun closePairing() {
@@ -128,10 +135,21 @@ class LinkListener(
 /** The connecting end, on the phone: pairs from a scanned code, or reconnects to a linked computer. */
 object LinkDialer {
     const val CONNECT_TIMEOUT_MS = 10_000
+    private const val REFUSED = "The computer at"
 
     /** Connects to the computer in [code], trusting only the key the code names, and proves its secret. */
-    suspend fun pair(code: PairingCode, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer {
-        val peer = open(code.host, code.port, PinnedTls.Trust.only(code.fingerprint), key, deviceName, tools, onClose)
+    suspend fun pair(code: PairingCode, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer =
+        pairAt(code, key, deviceName, tools, onClose).peer
+
+    /** A pairing connection and the address of the computer's that answered (kept for reconnecting). */
+    class Paired(val peer: LinkPeer, val host: String)
+
+    /**
+     * Like [pair], trying every address in the code at once; the first that answers with the computer's key wins and
+     * the others are dropped. The key is pinned, so a wrong address cannot pretend to be the computer.
+     */
+    suspend fun pairAt(code: PairingCode, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): Paired {
+        val (peer, host) = openFirst(code.hosts, code.port, PinnedTls.Trust.only(code.fingerprint), key, deviceName, tools, onClose)
         try {
             peer.pair(code.secret)
             peer.initialize()
@@ -139,7 +157,7 @@ object LinkDialer {
             peer.close("pairing failed")
             throw e
         }
-        return peer
+        return Paired(peer, host)
     }
 
     /** Connects to [host]:[port] and accepts only [device]'s key. */
@@ -154,6 +172,51 @@ object LinkDialer {
         return peer
     }
 
+    /**
+     * Opens [hosts] side by side and keeps the first that connects; a late one is closed. Blocking connects cannot be
+     * cancelled, so they run outside the caller and never hold it up once one address has answered; they are left to
+     * finish (cancelling one mid-connect could leak its socket).
+     */
+    private suspend fun openFirst(
+        hosts: List<String>,
+        port: Int,
+        trust: PinnedTls.Trust,
+        key: LinkKey,
+        deviceName: String,
+        tools: () -> List<Tool>,
+        onClose: (String) -> Unit,
+    ): Pair<LinkPeer, String> {
+        if (hosts.size == 1) return open(hosts[0], port, trust, key, deviceName, tools, onClose) to hosts[0]
+        val first = CompletableDeferred<Pair<LinkPeer, String>>()
+        val left = AtomicInteger(hosts.size)
+        val refused = AtomicReference<LinkException?>(null)
+        val attempts = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        hosts.forEach { host ->
+            attempts.launch {
+                try {
+                    val peer = open(host, port, trust, key, deviceName, tools, onClose)
+                    if (!first.complete(peer to host)) peer.close("another address answered")
+                } catch (e: Exception) {
+                    // Reported once every address has failed; a computer that answered and said no is the better reason.
+                    if (e is LinkException && e.message?.startsWith(REFUSED) == true) refused.set(e)
+                } finally {
+                    if (left.decrementAndGet() == 0) first.completeExceptionally(refused.get() ?: unreachable(hosts, port))
+                }
+            }
+        }
+        return try {
+            first.await()
+        } finally {
+            if (!first.isCompleted) first.cancel()
+        }
+    }
+
+    /** What the person sees when no address answered: what to check, in plain words. */
+    fun unreachable(hosts: List<String>, port: Int): LinkException = LinkException(
+        "The phone could not reach the computer (tried ${hosts.joinToString(", ")} on port $port). " +
+            "Put both on the same Wi-Fi, or the same VPN such as Tailscale, and check that the computer's firewall lets ATOM in.",
+    )
+
     private suspend fun open(host: String, port: Int, trust: PinnedTls.Trust, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit): LinkPeer =
         withContext(Dispatchers.IO) {
             val ctx = PinnedTls.context(key, trust)
@@ -163,7 +226,11 @@ object LinkDialer {
                 socket.startHandshake()
             } catch (e: Exception) {
                 runCatching { socket.close() }
-                throw LinkException("Could not reach the linked device: ${e.message ?: e.javaClass.simpleName}")
+                throw if (e is javax.net.ssl.SSLException) {
+                    LinkException("$REFUSED $host did not accept this phone. The code may have run out: make a new one on the computer and scan it again.")
+                } else {
+                    unreachable(listOf(host), port)
+                }
             }
             LinkPeer(socket.inputStream, socket.outputStream, deviceName, tools, onClose = { reason ->
                 runCatching { socket.close() }

@@ -5,12 +5,15 @@ import atom.core.tool.ToolContext
 import atom.linked.Fingerprints
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -28,9 +31,11 @@ class WindowModel(
     private val sharingStore: SharingStore? = null,
     /** This computer's own tools for its chat (files, opening, terminal); asked about in the window first. */
     private val ownTools: () -> List<Tool> = { emptyList() },
+    /** Offline AI through Ollama on this computer; tests pass one pointed elsewhere. */
+    private val localAi: LocalAi = LocalAi(),
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
-        val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
+        val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
         Chat { text, ctx, onStep -> c.send(text, ctx, onStep = onStep) }
     },
 ) {
@@ -56,9 +61,16 @@ class WindowModel(
         val question: Question? = null,
         /** What the linked phone may use on this computer. */
         val sharing: Sharing? = null,
+        /** Setting up offline AI: what is happening now, or null. */
+        val offline: String? = null,
     )
 
-    private val _state = MutableStateFlow(State(phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get()))
+    private val _state = MutableStateFlow(
+        State(
+            phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(),
+            lines = ChatLog.load(home).mapNotNull { e -> runCatching { Line(Who.valueOf(e.who), e.text) }.getOrNull() },
+        ),
+    )
     val state: StateFlow<State> = _state.asStateFlow()
 
     private var chat: Chat? = null
@@ -68,6 +80,7 @@ class WindowModel(
     val shortKey: String get() = Fingerprints.short(hub.fingerprint)
 
     init {
+        hub.onSetup = { phone, setup -> takeSetup(phone, setup) }
         scope.launch {
             hub.live.collect { peers ->
                 _state.update { s -> s.copy(connected = peers.values.filter { !it.closed }.map { it.peerName ?: "Phone" }.distinct()) }
@@ -85,13 +98,19 @@ class WindowModel(
     }
 
     /** Shows a new pairing code for [validMs]; the phone list updates once a phone scans it. */
-    fun startPairing(host: String? = Hub.localAddress(), validMs: Long = PAIRING_MS) {
+    fun startPairing(host: String? = null, validMs: Long = PAIRING_MS) {
+        val all = if (host != null) listOf(host) else Hub.localAddresses()
+        startPairingAt(all, validMs)
+    }
+
+    private fun startPairingAt(addresses: List<String>, validMs: Long) {
+        val host = addresses.firstOrNull()
         if (host == null) {
             _state.update { it.copy(pairingNote = "This computer has no network address. Connect it to the same Wi-Fi as the phone.") }
             return
         }
         pairing?.cancel()
-        val (code, paired) = hub.openPairing(host, validMs)
+        val (code, paired) = hub.openPairing(host, validMs, addresses.drop(1))
         _state.update { it.copy(pairingCode = code.encode(), pairingNote = null) }
         pairing = scope.launch {
             val device = withTimeoutOrNull(validMs) { paired.await() }
@@ -113,6 +132,60 @@ class WindowModel(
     fun forget(name: String) {
         book.remove(name)
         _state.update { it.copy(phones = book.all()) }
+    }
+
+    /** A linked phone's AI setup: becomes this computer's AI for chat, with a line in the chat saying so. */
+    internal fun takeSetup(phone: String, setup: atom.linked.LinkSetup): String {
+        val applied = DesktopAi.applySetup(home, phone, setup)
+        if (applied.ai != null) {
+            chat = null
+            _state.update { it.copy(ai = applied.ai) }
+        }
+        note(applied.note)
+        return applied.note
+    }
+
+    /**
+     * Switches chat to offline AI on this computer: uses a model Ollama already has, or downloads [LocalAi.DEFAULT_MODEL]
+     * with progress. Without Ollama, says where to get it.
+     */
+    fun useOffline() {
+        if (_state.value.offline != null) return
+        _state.update { it.copy(offline = "Looking for offline AI on this computer…") }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val models = localAi.models()
+                    ?: return@withContext "To use AI without internet here, install Ollama from ${LocalAi.DOWNLOAD_PAGE}, open it, then press Offline AI again."
+                val model = models.firstOrNull { it == LocalAi.DEFAULT_MODEL } ?: models.firstOrNull { it.startsWith("qwen3") }
+                    ?: LocalAi.DEFAULT_MODEL.also { m ->
+                        var shown = -1
+                        localAi.pull(m) { f ->
+                            val pct = (f * 100).toInt().coerceIn(0, 100)
+                            if (pct != shown) {
+                                shown = pct
+                                _state.update { it.copy(offline = "Downloading $m for offline use: $pct%") }
+                            }
+                        }?.let { problem -> return@withContext problem }
+                    }
+                val ai = localAi.ai(model)
+                DesktopAi.save(home, ai)
+                chat = null
+                _state.update { it.copy(ai = ai) }
+                "Offline AI ready: $model. Chats now stay on this computer."
+            }
+            _state.update { it.copy(offline = null) }
+            note(result)
+        }
+    }
+
+    /** Switches to another AI the phone shared ("Copy my AI setup"). */
+    fun useShared(id: String) {
+        val ai = _state.value.ai?.switchTo(id) ?: return
+        if (ai === _state.value.ai) return
+        DesktopAi.save(home, ai)
+        chat = null
+        _state.update { it.copy(ai = ai) }
+        note("Now using ${ai.label}, ${ai.model.ifBlank { "its usual model" }}.")
     }
 
     /** Saves the AI for chat; the key stays in ATOM's folder on this computer. */
@@ -180,7 +253,18 @@ class WindowModel(
 
     private fun note(text: String) = add(Line(Who.Note, text))
 
-    private fun add(line: Line) = _state.update { it.copy(lines = it.lines + line) }
+    private fun add(line: Line) {
+        val lines = _state.updateAndGet { it.copy(lines = (it.lines + line).takeLast(ChatLog.MAX)) }.lines
+        ChatLog.save(home, lines.map { ChatLog.Entry(it.who.name, it.text) })
+    }
+
+    /** Starts a new chat: the kept one is deleted and ATOM forgets what was said in it. */
+    fun newChat() {
+        if (_state.value.working) return
+        ChatLog.clear(home)
+        chat = null
+        _state.update { it.copy(lines = emptyList()) }
+    }
 
     companion object {
         const val PAIRING_MS = 5 * 60_000L

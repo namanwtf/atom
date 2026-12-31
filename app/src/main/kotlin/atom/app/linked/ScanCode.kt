@@ -13,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,7 +37,14 @@ internal fun QrScanner(onCode: (String) -> Boolean, modifier: Modifier = Modifie
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val handle = rememberUpdatedState(onCode)
-    val preview = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    // COMPATIBLE draws through a TextureView, which stays inside its box and scrolls with the list. The default
+    // SurfaceView is a separate window layer: in a scrolling list it was drawn over the page text and outside the card.
+    val preview = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
     DisposableEffect(owner) {
         val main = Handler(Looper.getMainLooper())
         val onMain = Executor { main.post(it) }
@@ -72,7 +80,7 @@ internal fun QrScanner(onCode: (String) -> Boolean, modifier: Modifier = Modifie
             worker.shutdown()
         }
     }
-    AndroidView(factory = { preview }, modifier = modifier)
+    AndroidView(factory = { preview }, modifier = modifier.clipToBounds())
 }
 
 /** The QR code's text in one camera frame (its brightness plane), or null. */

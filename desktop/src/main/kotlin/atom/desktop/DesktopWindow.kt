@@ -164,9 +164,9 @@ private fun selfTestHttps() {
 /** Opens ATOM's window on this computer and returns when it is closed. */
 fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    // The chat here is the user at this computer: it may use the computer's own files and terminal, asking in the
+    // The chat here is the user at this computer: it may use the computer's own files, terminal and screen, asking in the
     // window before anything risky, whatever the phone is allowed.
-    val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true) }, computerName = hub.name, local = true)
+    val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true, screen = true) }, computerName = hub.name, local = true)
     val model = WindowModel(home, book, hub, scope, sharing, own::offered)
     try {
         application {
@@ -219,7 +219,7 @@ internal fun AtomWindow(model: WindowModel) {
                 Qr(s.pairingCode!!, Modifier.size(220.dp))
                 Text(
                     "In ATOM on your phone: Settings > Linked devices > Pair a computer, and scan this code. " +
-                        "It works for 5 minutes.",
+                        "It works for 5 minutes. The phone and this computer need the same Wi-Fi (or the same VPN, such as Tailscale).",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = { model.cancelPairing() }) { Text("Cancel") }
@@ -232,11 +232,14 @@ internal fun AtomWindow(model: WindowModel) {
                 Share("See files in Documents, Downloads and Desktop", sh.files) { model.setSharing(sh.copy(files = it)) }
                 if (sh.files) Share("Save files there", sh.changeFiles) { model.setSharing(sh.copy(changeFiles = it)) }
                 Share("Run terminal commands (asks on the phone every time)", sh.terminal) { model.setSharing(sh.copy(terminal = it)) }
+                Share("See this screen and click and type on it", sh.screen) { model.setSharing(sh.copy(screen = it)) }
             }
           }
             OutlinedButton(onClick = { showAi = true }) {
-                Text(s.ai?.let { "AI: ${it.provider}, ${it.model}" } ?: "Choose an AI")
+                Text(s.ai?.let { "AI: ${it.label}, ${it.model}" + (it.fromPhone?.let { p -> " (from $p)" } ?: "") } ?: "Choose an AI")
             }
+            OutlinedButton(onClick = { model.useOffline() }, enabled = s.offline == null) { Text("Offline AI") }
+            s.offline?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
         ChatPane(model, s, Modifier.weight(1f).fillMaxHeight())
@@ -294,6 +297,10 @@ private fun ChatPane(model: WindowModel, s: WindowModel.State, modifier: Modifie
             )
             Spacer(Modifier.width(8.dp))
             Button(onClick = send, enabled = !s.working && input.isNotBlank()) { Text("Send") }
+            if (s.lines.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { model.newChat() }, enabled = !s.working) { Text("New chat") }
+            }
         }
     }
 }
@@ -333,6 +340,17 @@ private fun AiDialog(model: WindowModel, current: DesktopAi?, close: () -> Unit)
         title = { Text("The AI for chat") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val shared = current?.shared().orEmpty()
+                if (shared.size > 1) {
+                    Text("From ${current?.fromPhone}:", style = MaterialTheme.typography.titleSmall)
+                    shared.forEach { p ->
+                        val now = p.id == current?.provider
+                        OutlinedButton(onClick = { model.useShared(p.id); close() }, enabled = !now) {
+                            Text("${p.name}, ${p.model.ifBlank { "its usual model" }}" + if (now) " (in use)" else "")
+                        }
+                    }
+                    Text("Or choose another AI and paste its key:", style = MaterialTheme.typography.titleSmall)
+                }
                 Box {
                     OutlinedButton(onClick = { open = true }) {
                         Text(atom.llm.cloud.Providers.byId(provider)?.displayName ?: provider)

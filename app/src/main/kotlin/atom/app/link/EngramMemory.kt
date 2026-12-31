@@ -190,6 +190,89 @@ internal object EngramMemory {
         }
     }
 
+    /** The user's routines Engram found by counting (spec 3.7, `memory.patterns`), since [since] (epoch ms). */
+    fun patterns(id: Int, since: Long?): String = call(id, "memory.patterns", buildJsonObject { since?.let { put("since", it) } })
+
+    /** One routine, as Engram's Routine (spec 2.5) carries it. [daysOfWeek] are ISO (Monday 1). */
+    data class Routine(
+        val id: String,
+        val title: String,
+        val cadence: String,
+        val minuteOfDay: Int?,
+        val daysOfWeek: List<Int>,
+        val dayOfMonth: Int?,
+        val month: Int?,
+        val lastAt: Long?,
+        val count: Int,
+        val examples: List<String>,
+    )
+
+    private val CADENCES = setOf("daily", "weekdays", "weekly", "monthly", "yearly")
+
+    fun routines(result: JsonObject): List<Routine> = (result["routines"] as? JsonArray).orEmpty().mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        val id = o.str("id")?.takeIf { it.isNotBlank() }?.take(40) ?: return@mapNotNull null
+        val title = o.str("title")?.replace(Regex("\\s+"), " ")?.trim()?.take(120)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val cadence = o.str("cadence")?.takeIf { it in CADENCES } ?: return@mapNotNull null
+        val usual = o["usualAt"] as? JsonObject
+        fun int(o: JsonObject?, k: String) = (o?.get(k) as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull()
+        Routine(
+            id = id,
+            title = title,
+            cadence = cadence,
+            minuteOfDay = int(usual, "minuteOfDay")?.takeIf { it in 0..1439 },
+            daysOfWeek = (usual?.get("daysOfWeek") as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { d -> d in 1..7 } }.distinct().sorted(),
+            dayOfMonth = int(usual, "dayOfMonth")?.takeIf { it in 1..31 },
+            month = int(usual, "month")?.takeIf { it in 1..12 },
+            lastAt = (o["lastAt"] as? JsonPrimitive)?.longOrNull,
+            count = int(o, "count")?.coerceAtLeast(0) ?: 0,
+            examples = (o["examples"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonObject)?.str("id")?.takeIf { x -> x.isNotBlank() }?.take(40) }.take(3),
+        )
+    }.take(50)
+
+    private val WEEKDAY = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    private val MONTH = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September",
+        "October", "November", "December")
+
+    private fun ordinal(n: Int) = "$n" + when {
+        n % 100 in 11..13 -> "th"
+        n % 10 == 1 -> "st"
+        n % 10 == 2 -> "nd"
+        n % 10 == 3 -> "rd"
+        else -> "th"
+    }
+
+    /** "every Monday at 10:00", "monthly on the 1st at 10:00", "every day at 07:30". Engram computes it in the phone's zone. */
+    fun usually(r: Routine): String {
+        val at = r.minuteOfDay?.let { " at %02d:%02d".format(it / 60, it % 60) }.orEmpty()
+        val days = r.daysOfWeek.joinToString(" and ") { WEEKDAY[it - 1] }
+        return when (r.cadence) {
+            "daily" -> "every day$at"
+            "weekdays" -> "on weekdays$at"
+            "weekly" -> (if (days.isNotEmpty()) "every $days" else "every week") + at
+            "monthly" -> "monthly" + (r.dayOfMonth?.let { " on the ${ordinal(it)}" } ?: "") + at
+            else -> "yearly" + (if (r.dayOfMonth != null && r.month != null) " on ${r.dayOfMonth} ${MONTH[r.month - 1]}" else "") + at
+        }
+    }
+
+    /** The routines as the model sees them, framed as data like every Engram read. */
+    fun describeRoutines(list: List<Routine>, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (list.isEmpty()) return "Engram has found no routine of the user's yet (it needs the same thing at least 3 times, on 3 days, at a steady gap)."
+        val body = list.joinToString("\n") { r ->
+            buildString {
+                append("[").append(r.id).append("] ").append(r.title).append(": ").append(usually(r))
+                append(" · ").append(r.count).append(" times")
+                r.lastAt?.let { append(" · last ").append(DAY.format(Instant.ofEpochMilli(it).atZone(zone))) }
+                if (r.examples.isNotEmpty()) append(" · examples ").append(r.examples.joinToString())
+            }
+        }
+        return OutsideText.frame(SOURCE, body, NOTE) + "\n" +
+            "${list.size} routine(s), most regular first, found by counting what the user did. engram_get with an example id " +
+            "reads one. ATOM may offer to make one a scheduled task or reminder; it does nothing unless the user says so."
+    }
+
     const val UPCOMING_MAX_DAYS = 31
     const val UPCOMING_DEFAULT_DAYS = 7
     const val UPCOMING_DEFAULT_LIMIT = 20
