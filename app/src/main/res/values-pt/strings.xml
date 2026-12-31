@@ -217,7 +217,7 @@
     <string name="voice_assistant_text">Toque e segure o botão liga/desliga para abrir o ATOM. Não gasta nada: sem microfone, nada em segundo plano.</string>
     <string name="voice_assistant_set">Usar como assistente</string>
     <string name="voice_hey_atom">\"Hey ATOM\"</string>
-    <string name="voice_hey_atom_text">Mantém o microfone aberto para ouvir a palavra de ativação no celular; nada é salvo nem enviado até você dizer. Só escuta com a tela ligada ou carregando; pausa com economia de bateria, calor, bateria fraca e chamadas. Desativado: o ATOM usa o microfone só quando você toca nele.</string>
+    <string name="voice_hey_atom_text">Mantém o microfone aberto para ouvir a palavra de ativação no celular; nada é salvo nem enviado até você dizer. Só escuta com a tela ligada (e carregando, se você ativar); dá para pausar por uma hora na notificação; pausa com economia de bateria, calor, bateria fraca e chamadas. Desativado: o ATOM usa o microfone só quando você toca nele.</string>
     <string name="voice_model_missing">Precisa do pacote de IA do celular. Toque para baixar.</string>
     <string name="voice_state_listening">Ouvindo \"Hey ATOM\"</string>
     <string name="voice_state_paused">Pausado: %1$s</string>

@@ -16,6 +16,8 @@ data class DeviceConditions(
     val micBusy: Boolean,
     /** ATOM itself is listening already (Live, a voice chat, dictation): one open microphone is enough. */
     val ownVoice: Boolean = false,
+    /** The user chose "Pause for 1 hour" in the listening notification, and the hour is not over. */
+    val pausedByUser: Boolean = false,
 )
 
 sealed interface ListenDecision {
@@ -35,6 +37,7 @@ object ListeningPolicy {
     const val REASON_LOW_BATTERY = "Battery below 20%"
     const val REASON_SCREEN_OFF = "Screen is off"
     const val REASON_OWN_VOICE = "ATOM is already listening"
+    const val REASON_USER_PAUSE = "For an hour, as you asked"
 
     /**
      * Ordered from most to least important reason so the user sees the one that matters. Battery saver and a low
@@ -42,6 +45,7 @@ object ListeningPolicy {
      * saving power. With the screen off it listens only while charging, or when the user chose to.
      */
     fun decide(c: DeviceConditions, policy: WakePolicy): ListenDecision = when {
+        c.pausedByUser -> ListenDecision.Pause(REASON_USER_PAUSE)
         c.inCall -> ListenDecision.Pause(REASON_CALL)
         c.ownVoice -> ListenDecision.Pause(REASON_OWN_VOICE)
         c.micBusy -> ListenDecision.Pause(REASON_MIC_BUSY)

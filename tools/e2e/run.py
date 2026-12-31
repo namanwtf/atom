@@ -1093,7 +1093,9 @@ def s_your_voice(res):
 
 
 def s_hey_atom_charging(res):
-    """k. Battery fix check: "Hey Atom" pauses with the screen off on battery and listens again when plugged in."""
+    """k. "Hey Atom" and the microphone: paused with the screen off, also while charging unless "While charging" is
+    switched on (a phone charging overnight kept the microphone open all night); the notification's "Pause for 1
+    hour" releases the microphone with the screen on, and "Listen now" ends the pause."""
     st = state()
     res.notes.append(f"pack ready: {st.get('packReady')}")
     if not res.check(bool(st.get("packReady")), "on-device AI pack installed (it carries the wake word)"):
@@ -1105,19 +1107,34 @@ def s_hey_atom_charging(res):
     ok, w = wait_wake(r"^Listening")
     res.check(ok, f"screen on: listening ({w})")
     try:
+        # The notification's two buttons, with the screen on.
+        log("  " + call("hey_atom", "pause"))
+        ok, w = wait_wake(r"Paused.*hour")
+        res.check(ok, f"Pause for 1 hour: paused with the screen on ({w})")
+        time.sleep(3)
+        held, evidence = mic_in_use()
+        res.check(not held, f"paused for an hour: the microphone is released ({evidence})")
+        log("  " + call("hey_atom", "listen_now"))
+        ok, w = wait_wake(r"^Listening")
+        res.check(ok, f"Listen now: listening again ({w})")
         sh("dumpsys battery unplug")
         sh("input keyevent KEYCODE_SLEEP")
         ok, w = wait_wake(r"Paused.*[Ss]creen")
         res.check(ok, f"screen off, on battery: paused ({w})")
         sh("dumpsys battery set ac 1")
+        time.sleep(5)
+        ok, w = wait_wake(r"Paused.*[Ss]creen", timeout=10)
+        res.check(ok, f"screen off, plugged in, While charging off (the default): still paused ({w})")
+        log("  " + call("hey_atom", "charging_on"))
         ok, w = wait_wake(r"^Listening")
-        res.check(ok, f"screen off, plugged in: listening ({w})")
+        res.check(ok, f"screen off, plugged in, While charging on: listening ({w})")
         sh("dumpsys battery set ac 0")
         ok, w = wait_wake(r"Paused")
         res.check(ok, f"screen off, unplugged again: paused ({w})")
         loads = wake_model_loads() - loads_before
-        res.check(loads == 1, f"the wake-word models loaded once for both listening sessions ({loads} loads)")
+        res.check(loads == 1, f"the wake-word models loaded once for every listening session ({loads} loads)")
     finally:
+        call("hey_atom", "charging_off")
         sh("dumpsys battery reset")
         sh("input keyevent KEYCODE_WAKEUP")
         sh("wm dismiss-keyguard")
@@ -4906,7 +4923,7 @@ SCENARIOS = [
     ("j", "Notification history keeps ordinary notifications", s_notification_history),
     ("q", "Hey Atom models: every stage loads and runs on silence", s_wake_models),
     ("yv", "Hey ATOM: taught your voice, it hears you and not videos", s_your_voice),
-    ("k", "Hey Atom: pauses on battery, listens when charging", s_hey_atom_charging),
+    ("k", "Hey Atom: off with the screen off, while charging only if chosen; pause for an hour", s_hey_atom_charging),
     ("mc", "Privacy: no microphone while Hey ATOM is off", s_mic_off),
     ("bt", "Battery: ATOM in the background, measured", s_battery),
     ("r", "Hey ATOM overlay: listens, runs in place with the screen, result stays until closed", s_hey_atom_overlay),

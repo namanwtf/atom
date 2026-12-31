@@ -27,6 +27,7 @@ import atom.voice.engine.WakeListener
 import atom.voice.engine.WakeModelCache
 import atom.voice.policy.ListenDecision
 import atom.voice.policy.ListeningPolicy
+import atom.voice.speech.Speech
 
 /**
  * Opt-in "Hey Atom" foreground service (type microphone).
@@ -41,6 +42,9 @@ class WakeWordService : Service() {
 
     internal companion object {
         const val ACTION_STOP = "atom.voice.action.STOP_WAKE_WORD"
+        const val ACTION_PAUSE_HOUR = "atom.voice.action.PAUSE_WAKE_WORD_HOUR"
+        const val ACTION_RESUME = "atom.voice.action.RESUME_WAKE_WORD"
+        internal const val PAUSE_MS = 60 * 60 * 1000L
         private const val CHANNEL_ID = "atom_wake_word"
         private const val NOTIFICATION_ID = 0x41704d // "ApM"
         private const val TAG = "AtomWake"
@@ -103,6 +107,11 @@ class WakeWordService : Service() {
             Wake.onUserTurnedOff()
             return START_NOT_STICKY
         }
+        // "Pause for 1 hour" and "Listen now" from the notification: saved, so a restart of ATOM keeps the pause.
+        when (intent?.action) {
+            ACTION_PAUSE_HOUR -> Wake.pauseForAnHour()
+            ACTION_RESUME -> Wake.listenNow()
+        }
         if (!inForeground) {
             try {
                 startForeground(NOTIFICATION_ID, buildNotification(WakeState.Listening), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -120,6 +129,7 @@ class WakeWordService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(retry)
+        handler.removeCallbacks(pauseOver)
         stopListening()
         models.close()
         endShownCapture()
@@ -150,12 +160,18 @@ class WakeWordService : Service() {
         shutdown()
     }
 
-    /** The single decision point; runs on every relevant system event, never on a timer. */
+    private val pauseOver = Runnable { evaluate() }
+
+    /** The single decision point; runs on every relevant system event, and once when a user's pause ends. */
     private fun evaluate() {
         if (!inForeground || capture.isActive) return
         debouncer.threshold = Wake.threshold()
+        handler.removeCallbacks(pauseOver)
+        val pauseLeft = Speech.config.value.wakePausedUntil - System.currentTimeMillis()
+        // One timed check when the user's pause ends (the only timer here; at most one an hour).
+        if (pauseLeft > 0) handler.postDelayed(pauseOver, pauseLeft + 1_000)
         val conditions = monitor.conditions(ownSessionId = listener?.audioSessionId ?: 0, ignoreMic = false)
-            .copy(ownVoice = Wake.ownVoiceActive)
+            .copy(ownVoice = Wake.ownVoiceActive, pausedByUser = pauseLeft > 0)
         when (val decision = ListeningPolicy.decide(conditions, Wake.policy)) {
             ListenDecision.Listen -> {
                 if (listener == null) {
@@ -294,6 +310,11 @@ class WakeWordService : Service() {
             this, 1, Intent(this, WakeWordService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val userPaused = state is WakeState.Paused && state.reason == ListeningPolicy.REASON_USER_PAUSE
+        val pause = PendingIntent.getService(
+            this, 2, Intent(this, WakeWordService::class.java).setAction(if (userPaused) ACTION_RESUME else ACTION_PAUSE_HOUR),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(atom.ui.R.drawable.ic_stat_atom)
             .setLargeIcon(atom.ui.theme.NotificationArt.largeIcon(this))
@@ -308,6 +329,12 @@ class WakeWordService : Service() {
                 Notification.Action.Builder(
                     Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
                     getString(R.string.atom_voice_turn_off), stop,
+                ).build(),
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, if (userPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause),
+                    getString(if (userPaused) R.string.atom_voice_resume else R.string.atom_voice_pause_hour), pause,
                 ).build(),
             )
         AssistLaunch.intent(this, fromAssist = false)?.let {

@@ -114,7 +114,10 @@ data class SpeechConfig(
     // ---- Hey Atom (used only when the app does not provide its own WakePreferences)
     val wakeEnabled: Boolean = false,
     val wakeScreenOff: Boolean = false,
-    val wakeWhileCharging: Boolean = true,
+    /** Listen with the screen off while charging. Off unless chosen: a phone charging overnight kept the microphone open all night. */
+    val wakeWhileCharging: Boolean = false,
+    /** "Pause for 1 hour" from the listening notification: no listening before this time (ms since 1970); 0 = none. */
+    val wakePausedUntil: Long = 0L,
     /**
      * "More sensitive": a lower detection bar (the model's measured sensitive point), so "Hey ATOM" answers more
      * often and from farther away, at the cost of an occasional wake on a similar phrase.
