@@ -2512,6 +2512,26 @@ def hey_command(res, text, label):
     return known
 
 
+def find_own(pattern):
+    """Like find, but only a node of ATOM's own windows: the app under the panel (Clock here) can show a button with
+    the same name, such as its timer's Stop, and tapping that one would only close the panel from outside."""
+    import xml.etree.ElementTree as ET
+    rx = re.compile(pattern, re.I)
+    sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+    try:
+        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml"))
+    except ET.ParseError:
+        return None
+    for n in root.iter("node"):
+        if n.get("package") != PKG:
+            continue
+        if rx.search(n.get("text", "")) or rx.search(n.get("content-desc", "")):
+            b = [int(v) for v in re.findall(r"\d+", n.get("bounds", ""))]
+            if len(b) == 4 and b[2] > b[0]:
+                return tuple(b)
+    return None
+
+
 def voice_run(known, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
@@ -2549,7 +2569,7 @@ def s_hey_close_midrun(res):
     if not res.check(run is not None, "a second Voice run started"):
         return
     time.sleep(4)
-    x = find("^Stop$")
+    x = find_own("^Stop$")
     if x:
         log(f"  tapping the panel's X (Stop) at {x}")
         tap_bounds(x)
