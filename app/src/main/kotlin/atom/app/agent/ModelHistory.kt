@@ -18,7 +18,8 @@ object ModelHistory {
      * A tool-call turn carries its stored reasoning only when [replaysReasoning] (the engine sends it back, see
      * [atom.core.llm.EngineCapabilities.replaysReasoning]); otherwise it would only make the context look fuller.
      * User messages that do not start a turn (Atom's nudges, steering sent mid-run) are marked
-     * [ChatMessage.midTurn].
+     * [ChatMessage.midTurn]. A message that starts a turn right after a run the user stopped starts with
+     * [AFTER_STOP]: a small model otherwise took "Reply with just OK" as "carry on" and ran the stopped task again.
      */
     fun build(
         stored: List<StoredMessage>,
@@ -28,6 +29,7 @@ object ModelHistory {
         val start = stored.indexOfLast { it.kind == EntryKind.Summary }.coerceAtLeast(0)
         val messages = ArrayList<ChatMessage>()
         val index = ArrayList<Int>()
+        var stopped = false
         for (i in start until stored.size) {
             val s = stored[i]
             if (s.kind == EntryKind.Notice) continue
@@ -35,8 +37,11 @@ object ModelHistory {
             when (msg.role) {
                 Role.User -> {
                     val note = Attachments.describeForModel(s.attachments)
-                    val text = listOfNotNull(msg.text.takeIf { it.isNotBlank() }, note).joinToString("\n\n")
-                    msg = msg.copy(parts = listOf(ContentPart.Text(text)) + images[i].orEmpty(), midTurn = s.hidden || s.steering || msg.midTurn)
+                    val midTurn = s.hidden || s.steering || msg.midTurn
+                    val after = if (stopped && !midTurn) AFTER_STOP else null
+                    if (!midTurn) stopped = false
+                    val text = listOfNotNull(after, msg.text.takeIf { it.isNotBlank() }, note).joinToString("\n\n")
+                    msg = msg.copy(parts = listOf(ContentPart.Text(text)) + images[i].orEmpty(), midTurn = midTurn)
                 }
                 Role.Assistant -> if (msg.toolCalls.isNotEmpty()) {
                     val answered = answeredIds(stored, i)
@@ -47,6 +52,7 @@ object ModelHistory {
                     if (reasoning != msg.reasoning) msg = msg.copy(reasoning = reasoning)
                 }
                 Role.Tool -> {
+                    if (msg.text == TaskRunner.STOPPED_RESULT) stopped = true
                     val prev = messages.lastOrNull { it.role != Role.Tool }
                     if (prev == null || prev.role != Role.Assistant || prev.toolCalls.none { it.id == msg.toolCallId }) {
                         msg = ChatMessage.user("[Earlier result of ${msg.toolName ?: "a tool"}]\n" + msg.text).copy(midTurn = true)
@@ -54,12 +60,17 @@ object ModelHistory {
                 }
                 Role.System -> continue
             }
+            if (msg.role == Role.Assistant && RunSummary.isStopped(msg.text)) stopped = true
             if (msg.role == Role.Assistant && msg.parts.isEmpty() && msg.toolCalls.isEmpty()) continue
             messages += msg
             index += i
         }
         return View(messages, index)
     }
+
+    /** Put before the user's next message after a run they stopped. */
+    const val AFTER_STOP = "[You were stopped before you finished the request above. Do what this new message asks; " +
+        "go on with the stopped request only if this message asks for that.]"
 
     /** Ids of the calls of the assistant message at [at] that have a result right after it. */
     private fun answeredIds(stored: List<StoredMessage>, at: Int): Set<String> {
