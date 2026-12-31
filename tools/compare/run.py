@@ -715,6 +715,14 @@ def main():
     save()
     if result["configured"]:
         for key, prompt, pre, check in TASKS:
+            # Two tasks in a row with no request at all mean the phone cannot reach the model (as on 31 Dec, when
+            # every task then waited its full time and the job ran out). Say so and stop instead of waiting hours.
+            if len(tasks) >= 2 and all(t.get("requests") == 0 for t in tasks[-2:]):
+                why = "not run: the first two tasks reached no model, so the phone cannot reach it"
+                log(f"{key}: {why}")
+                tasks.append({"task": key, "passed": False, "why": why})
+                save()
+                continue
             try:
                 tasks.append(run_task(label, key, prompt, pre, check))
             except Exception as e:  # one harness problem must not hide the other tasks
@@ -722,7 +730,10 @@ def main():
                 tasks.append({"task": key, "passed": False, "why": f"harness error: {e}"})
             save()
         try:
-            tasks.append(stop_task(label))
+            if any(t.get("requests") for t in tasks):
+                tasks.append(stop_task(label))
+            else:
+                tasks.append({"task": "stop", "passed": False, "why": "not run: no task reached the model"})
         except Exception as e:
             tasks.append({"task": "stop", "passed": False, "why": f"harness error: {e}"})
         save()
