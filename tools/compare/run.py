@@ -405,7 +405,7 @@ def new_chat():
     if n:
         tap_node(n, 2)
         return True
-    drawer = find(r"Conversation history|Open drawer|Menu", clickable_first=True)
+    drawer = find(r"^Conversations$|Conversation history|Open drawer|Menu", clickable_first=True)
     if drawer:
         tap_node(drawer, 2)
         n = find(r"New (chat|conversation)", clickable_first=True)
