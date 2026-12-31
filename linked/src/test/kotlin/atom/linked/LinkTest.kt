@@ -112,6 +112,47 @@ class LinkTest {
     }
 
     @Test
+    fun aCodeCarriesTheComputersOtherAddressesAndOldCodesStillRead() {
+        val code = PairingCode("10.63.101.15", 47110, PairingCode.newSecret(), ByteArray(32), "Desk", listOf("100.101.2.3", "192.168.1.20"))
+        val text = code.encode()
+        assertTrue(text.contains("&a=100.101.2.3,192.168.1.20"))
+        val back = PairingCode.parse(text)!!
+        assertEquals(code, back)
+        assertEquals(listOf("10.63.101.15", "100.101.2.3", "192.168.1.20"), back.hosts)
+        // A code from an older computer has no "a" and still reads, with one address.
+        val old = PairingCode.parse(text.substringBefore("&a="))!!
+        assertEquals(listOf("10.63.101.15"), old.hosts)
+    }
+
+    @Test
+    fun theFirstAddressThatAnswersWinsEvenWhenAnEarlierOneIsDead() = runBlocking {
+        val pc = computer(listOf(echo))
+        try {
+            // 192.0.2.1 is a documentation address that never answers: pairing must not wait for it.
+            val code = pc.listener.openPairing("192.0.2.1", alsoAt = listOf("127.0.0.1"))
+            val started = System.currentTimeMillis()
+            val paired = LinkDialer.pairAt(PairingCode.parse(code.encode())!!, newKey("phone"), "Test phone", { emptyList() })
+            assertEquals("127.0.0.1", paired.host)
+            assertTrue(System.currentTimeMillis() - started < LinkDialer.CONNECT_TIMEOUT_MS, "waited for the dead address")
+            assertEquals(1, pc.known.size)
+            paired.peer.close()
+        } finally {
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun whenNoAddressAnswersThePersonIsToldWhatToCheck() = runBlocking {
+        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        val code = PairingCode("127.0.0.1", closedPort, PairingCode.newSecret(), ByteArray(32), "Desk")
+        val e = assertFailsWith<LinkException> { LinkDialer.pairAt(code, newKey("phone"), "Test phone", { emptyList() }) }
+        assertTrue(e.message!!.contains("same Wi-Fi"), e.message)
+        val two = PairingCode("127.0.0.1", closedPort, PairingCode.newSecret(), ByteArray(32), "Desk", listOf("localhost"))
+        val e2 = assertFailsWith<LinkException> { LinkDialer.pairAt(two, newKey("phone"), "Test phone", { emptyList() }) }
+        assertTrue(e2.message!!.contains("127.0.0.1, localhost"), e2.message)
+    }
+
+    @Test
     fun phonePairsThenEachSideUsesTheOthersTools() = runBlocking {
         val pc = computer(listOf(echo))
         try {

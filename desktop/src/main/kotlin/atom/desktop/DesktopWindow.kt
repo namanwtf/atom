@@ -219,7 +219,7 @@ internal fun AtomWindow(model: WindowModel) {
                 Qr(s.pairingCode!!, Modifier.size(220.dp))
                 Text(
                     "In ATOM on your phone: Settings > Linked devices > Pair a computer, and scan this code. " +
-                        "It works for 5 minutes.",
+                        "It works for 5 minutes. The phone and this computer need the same Wi-Fi (or the same VPN, such as Tailscale).",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = { model.cancelPairing() }) { Text("Cancel") }

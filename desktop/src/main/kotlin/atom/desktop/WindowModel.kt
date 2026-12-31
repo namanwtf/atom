@@ -85,13 +85,19 @@ class WindowModel(
     }
 
     /** Shows a new pairing code for [validMs]; the phone list updates once a phone scans it. */
-    fun startPairing(host: String? = Hub.localAddress(), validMs: Long = PAIRING_MS) {
+    fun startPairing(host: String? = null, validMs: Long = PAIRING_MS) {
+        val all = if (host != null) listOf(host) else Hub.localAddresses()
+        startPairingAt(all, validMs)
+    }
+
+    private fun startPairingAt(addresses: List<String>, validMs: Long) {
+        val host = addresses.firstOrNull()
         if (host == null) {
             _state.update { it.copy(pairingNote = "This computer has no network address. Connect it to the same Wi-Fi as the phone.") }
             return
         }
         pairing?.cancel()
-        val (code, paired) = hub.openPairing(host, validMs)
+        val (code, paired) = hub.openPairing(host, validMs, addresses.drop(1))
         _state.update { it.copy(pairingCode = code.encode(), pairingNote = null) }
         pairing = scope.launch {
             val device = withTimeoutOrNull(validMs) { paired.await() }
