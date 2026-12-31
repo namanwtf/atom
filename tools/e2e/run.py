@@ -3219,7 +3219,19 @@ def s_drawer_manage(res):
             tap_bounds(more)
         else:
             row = find(title_rx)
+            if not row and find("^Close search$"):
+                # A search left open (its query not cleared on a slow machine) hides other rows.
+                tap("^Close search$", wait=2)
+                row = find(title_rx)
+            for _ in range(5):
+                # Earlier scenarios in the group leave many chats: the row can be below the fold.
+                if row:
+                    break
+                sh("input swipe 300 1700 300 900 400")
+                time.sleep(1)
+                row = find(title_rx)
             if not row:
+                log(f"  rows on screen: {on_screen()}")
                 return False
             x, y = (row[0] + row[2]) // 2, (row[1] + row[3]) // 2
             sh(f"input swipe {x} {y} {x} {y} 900")
