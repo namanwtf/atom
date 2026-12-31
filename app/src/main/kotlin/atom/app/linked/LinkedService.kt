@@ -17,6 +17,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -53,6 +54,8 @@ import java.util.concurrent.ConcurrentHashMap
  * each computer it is linked with, at the address saved at pairing, and serves what that computer may use
  * ([PhoneOffer]). A notification shows while the switch is on, with Turn off. A connection waits idle (a check every
  * [PING_MS]); a computer that is off is tried again when the network changes and at growing gaps up to [MAX_GAP_MS].
+ * With the screen off, a computer that is off is tried again only when the network changes or the screen comes on
+ * ([LinkRetry]): a computer left off overnight cost a connection try and a network search every 5 minutes all night.
  */
 class LinkedService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -60,6 +63,11 @@ class LinkedService : Service() {
     /** Bumped when the network comes back or the service is started again: every waiting loop tries at once. */
     private val wake = MutableStateFlow(0L)
     private var network: ConnectivityManager.NetworkCallback? = null
+    private val screenOn = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            wake.update { it + 1 }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,6 +85,7 @@ class LinkedService : Service() {
             cm?.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), cb)
             network = cb
         }
+        runCatching { ContextCompat.registerReceiver(this, screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED) }
         scope.launch { LinkedStore.state(this@LinkedService).collect { s -> if (s != null) sync(s) } }
     }
 
@@ -92,6 +101,7 @@ class LinkedService : Service() {
 
     override fun onDestroy() {
         network?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
+        runCatching { unregisterReceiver(screenOn) }
         peers.values.forEach { it.close("Linked devices turned off") }
         peers.clear()
         status.value = emptyMap()
@@ -153,8 +163,9 @@ class LinkedService : Service() {
             }
             setStatus(fp, Status.Offline)
             val seen = wake.value
-            withTimeoutOrNull(gap) { wake.first { it != seen } }
-            gap = (gap * 2).coerceAtMost(MAX_GAP_MS)
+            val wait = LinkRetry.waitMs(gap, getSystemService(PowerManager::class.java)?.isInteractive != false)
+            if (wait == null) wake.first { it != seen } else withTimeoutOrNull(wait) { wake.first { it != seen } }
+            gap = LinkRetry.next(gap)
         }
     }
 
