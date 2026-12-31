@@ -33,7 +33,24 @@ data class PairingCode(
         require(name.length in 1..MAX_NAME) { "bad name" }
     }
 
+    /** Every address to try, [host] first, without repeats. */
+    val hosts: List<String> get() = (listOf(host) + alsoAt).distinct()
 
+    fun encode(): String {
+        val b64 = Base64.getUrlEncoder().withoutPadding()
+        val also = alsoAt.filter { it != host }.distinct()
+        val tail = if (also.isEmpty()) "" else "&a=" + also.joinToString(",") { enc(it) }
+        return "$SCHEME:$VERSION?h=${enc(host)}&p=$port&s=${b64.encodeToString(secret)}&f=${b64.encodeToString(fingerprint)}&n=${enc(name)}$tail"
+    }
+
+    override fun equals(other: Any?): Boolean = other is PairingCode && host == other.host && port == other.port &&
+        secret.contentEquals(other.secret) && fingerprint.contentEquals(other.fingerprint) && name == other.name &&
+        alsoAt == other.alsoAt
+
+    override fun hashCode(): Int = listOf(host, port, secret.contentHashCode(), fingerprint.contentHashCode(), name, alsoAt).hashCode()
+
+    /** Never the secret: a code can end up in a log. */
+    override fun toString(): String = "PairingCode($name at ${hosts.joinToString("/")}:$port, key ${Fingerprints.short(fingerprint)})"
 
     companion object {
         const val SCHEME = "atom-link"
