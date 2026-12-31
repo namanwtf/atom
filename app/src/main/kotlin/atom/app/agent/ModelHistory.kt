@@ -18,8 +18,10 @@ object ModelHistory {
      * A tool-call turn carries its stored reasoning only when [replaysReasoning] (the engine sends it back, see
      * [atom.core.llm.EngineCapabilities.replaysReasoning]); otherwise it would only make the context look fuller.
      * User messages that do not start a turn (Atom's nudges, steering sent mid-run) are marked
-     * [ChatMessage.midTurn]. A message that starts a turn right after a run the user stopped starts with
-     * [AFTER_STOP]: a small model otherwise took "Reply with just OK" as "carry on" and ran the stopped task again.
+     * [ChatMessage.midTurn]. A run the user stopped is shown as its request and its stopped summary only (the summary
+     * lists the steps), and the message that starts the next turn ends with [AFTER_STOP]: a small model otherwise read
+     * the unfinished chain of calls and "Send a message to continue" as an order, took "Reply with just OK" as "carry
+     * on" and ran the stopped task again.
      */
     fun build(
         stored: List<StoredMessage>,
@@ -29,10 +31,11 @@ object ModelHistory {
         val start = stored.indexOfLast { it.kind == EntryKind.Summary }.coerceAtLeast(0)
         val messages = ArrayList<ChatMessage>()
         val index = ArrayList<Int>()
+        val skip = stoppedSteps(stored, start)
         var stopped = false
         for (i in start until stored.size) {
             val s = stored[i]
-            if (s.kind == EntryKind.Notice) continue
+            if (s.kind == EntryKind.Notice || i in skip) continue
             var msg = s.message
             when (msg.role) {
                 Role.User -> {
@@ -40,7 +43,7 @@ object ModelHistory {
                     val midTurn = s.hidden || s.steering || msg.midTurn
                     val after = if (stopped && !midTurn) AFTER_STOP else null
                     if (!midTurn) stopped = false
-                    val text = listOfNotNull(after, msg.text.takeIf { it.isNotBlank() }, note).joinToString("\n\n")
+                    val text = listOfNotNull(msg.text.takeIf { it.isNotBlank() }, note, after).joinToString("\n\n")
                     msg = msg.copy(parts = listOf(ContentPart.Text(text)) + images[i].orEmpty(), midTurn = midTurn)
                 }
                 Role.Assistant -> if (msg.toolCalls.isNotEmpty()) {
@@ -60,7 +63,10 @@ object ModelHistory {
                 }
                 Role.System -> continue
             }
-            if (msg.role == Role.Assistant && RunSummary.isStopped(msg.text)) stopped = true
+            if (msg.role == Role.Assistant && RunSummary.isStopped(msg.text)) {
+                stopped = true
+                msg = msg.copy(parts = listOf(ContentPart.Text(RunSummary.forModel(msg.text))))
+            }
             if (msg.role == Role.Assistant && msg.parts.isEmpty() && msg.toolCalls.isEmpty()) continue
             messages += msg
             index += i
@@ -68,9 +74,32 @@ object ModelHistory {
         return View(messages, index)
     }
 
-    /** Put before the user's next message after a run they stopped. */
-    const val AFTER_STOP = "[You were stopped before you finished the request above. Do what this new message asks; " +
-        "go on with the stopped request only if this message asks for that.]"
+    /** Put after the user's next message after a run they stopped. */
+    const val AFTER_STOP = "[The user stopped the request before this one; it is over. Do only what this message asks. " +
+        "Go back to the stopped request only if this message asks for that.]"
+
+    /**
+     * Stored positions of the steps (assistant and tool messages) of each run that ends in a stopped summary, from the
+     * run's request to the summary. Messages the user sent during the run stay.
+     */
+    private fun stoppedSteps(stored: List<StoredMessage>, start: Int): Set<Int> {
+        val skip = HashSet<Int>()
+        for (i in start until stored.size) {
+            val s = stored[i]
+            if (s.kind != EntryKind.Message || s.message.role != Role.Assistant || !RunSummary.isStopped(s.message.text)) continue
+            var j = i - 1
+            while (j >= start) {
+                val m = stored[j]
+                if (m.kind == EntryKind.Message && m.message.role == Role.User) {
+                    if (!(m.hidden || m.steering || m.message.midTurn)) break
+                } else if (m.kind == EntryKind.Message) {
+                    skip += j
+                }
+                j--
+            }
+        }
+        return skip
+    }
 
     /** Ids of the calls of the assistant message at [at] that have a result right after it. */
     private fun answeredIds(stored: List<StoredMessage>, at: Int): Set<String> {
