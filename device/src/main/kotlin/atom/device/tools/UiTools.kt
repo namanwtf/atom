@@ -18,6 +18,7 @@ import atom.device.AtomAccessibilityService
 import atom.device.apps.AppRules
 import atom.device.screen.Box
 import atom.device.screen.HangUp
+import atom.device.screen.NewItem
 import atom.device.screen.OwnScreen
 import atom.device.screen.ScreenText
 import atom.device.screen.Screenshots
@@ -230,6 +231,12 @@ internal class UiTools(private val context: Context) {
         return WrongItem.refusal(UiController.lastLabelTexts(), words)
     }
 
+    /** The note for typing into an existing item when the user asked for a new one by name ([NewItem]). */
+    private suspend fun newItem(typed: String): String? {
+        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
+        return NewItem.refusal(UiController.lastLabelTexts(), words, typed)
+    }
+
     /** The approval a tap on a paying, deleting or posting element needs, or null for an ordinary tap. */
     private fun sensitiveTap(args: JsonObject): ApprovalRequest? {
         val labels = tapLabels(args)
@@ -256,6 +263,7 @@ internal class UiTools(private val context: Context) {
     ) { args, _ ->
         ownApp()?.let { return@SimpleTool it }
         val raw = args.string("text")
+        if (args.optBoolean("append") != true) newItem(raw)?.let { return@SimpleTool ToolResult.error(it) }
         val text = OneTimeCodes.fill(raw)
         val passwordOk = mayTypePassword(raw)
         UiController.tool { svc ->

@@ -1,3 +1,35 @@
+# ATOM 4.0.61 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.61 brings
+
+- **A new item is made before ATOM types into it.** When you ask for a new note, contact or list by its name ("a
+  new note called Kettle") and ATOM is about to type into a screen that does not show that name but has a New,
+  Create, Add or + button, the typing is stopped once and ATOM is told to make the new item first, name it, then
+  type. Typing the name itself, or into a screen that already shows it, is not affected, and a second try goes
+  through. In the 4.0.59 benchmark ATOM wrote a price into the note that was open instead of a new note called
+  Kettle; this catches that.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests | 78a93372, 31 Dec 01:29 to 01:37 UTC | passed; failed only the check that this scorecard is written |
+| Benchmark, Notes and contact tasks, with the change | 30 Dec 22:54 to 23:08 UTC | rc 31 s, b18 115 s, wb 96 s, b31 97 s, b32 87 s, ra 91 s, b16 221 s, all passed |
+| App screenshots | 78a93372, 31 Dec 01:29 UTC | passed |
+| Full phone tests, group 1 | 78a93372, 31 Dec 01:29 to 02:44 UTC | all passed except lm (optional) |
+| Full phone tests, group 2 | 78a93372, 31 Dec 01:29 to 03:23 UTC | all passed; a skipped (the Linux terminal, as in every run) |
+| Full phone tests, group 3 | 78a93372, 31 Dec 01:29 to 02:48 UTC | all passed |
+| Comparison with other assistants | 78a93372, 31 Dec 01:29 to 03:58 UTC | passed |
+
+- **lm** (optional): the plain request to read a file on the linked computer failed as in earlier runs (269 s).
+- In the benchmark run the new check did not have to step in: ATOM made the new note itself. Its unit tests cover
+  the cases where it does.
+
+Result: ready
+
 # ATOM 4.0.60 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
