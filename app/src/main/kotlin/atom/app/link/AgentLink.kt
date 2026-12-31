@@ -342,7 +342,7 @@ internal object AgentLink {
             }
         }
         w.signal?.let { look(it, "") }
-        w.by?.let { found.putIfAbsent("by", it) }
+        w.by?.takeIf { it in EPOCH_MS_MIN..EPOCH_MS_MAX }?.let { found.putIfAbsent("by", it) }
         if (found.isEmpty()) return null
         val lines = found.entries.take(6).map { (k, t) -> "$k: ${local(t, zone)} (${relative(t - now)})" }
         return (lines + "now: ${local(now, zone)}").joinToString("\n")
