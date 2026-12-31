@@ -363,6 +363,12 @@
     <string name="linked_pairing">जोड़ा जा रहा है…</string>
     <string name="linked_paired">%1$s से जुड़ गया</string>
     <string name="linked_pair_failed">नहीं जुड़ सका: %1$s</string>
+    <string name="linked_setup">मेरा AI सेटअप %1$s पर कॉपी करें</string>
+    <string name="linked_setup_sub">आपका चुना हुआ AI, उसका मॉडल और आपकी कुंजियाँ सीधे %1$s पर, एन्क्रिप्ट करके भेजता है, ताकि वहाँ कुछ टाइप न करना पड़े। खाते से साइन-इन इसी फ़ोन पर रहते हैं।</string>
+    <string name="linked_setup_button">कॉपी करें</string>
+    <string name="linked_setup_sending">आपका AI सेटअप कॉपी हो रहा है…</string>
+    <string name="linked_setup_failed">AI सेटअप कॉपी नहीं हो सका: %1$s</string>
+    <string name="linked_setup_not_connected">कंप्यूटर जुड़ा नहीं है। उस पर ATOM खोलें, दोनों को एक ही नेटवर्क पर रखें और फिर कोशिश करें।</string>
     <string name="linked_not_code">यह QR कोड ATOM का जोड़ने वाला कोड नहीं है।</string>
     <string name="linked_camera_needed">कोड स्कैन करने के लिए ATOM को कैमरा चाहिए।</string>
     <string name="linked_scan_title">कैमरा अपने कंप्यूटर पर दिख रहे QR कोड की ओर करें।</string>

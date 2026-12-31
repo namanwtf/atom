@@ -9,6 +9,8 @@ import atom.linked.LinkListener
 import atom.linked.LinkPeer
 import atom.linked.LinkedDevice
 import atom.linked.PairingCode
+import atom.linked.LinkException
+import atom.linked.LinkSetup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,13 @@ class Hub(
     @Volatile
     private var paired: CompletableDeferred<LinkedDevice>? = null
 
+    /**
+     * What to do with a linked phone's AI setup ("Copy my AI setup" on the phone): given the phone's name, returns what
+     * was done, in plain words. Unset, the phone is told this computer cannot take it now.
+     */
+    @Volatile
+    var onSetup: (suspend (phone: String, setup: LinkSetup) -> String)? = null
+
     private val listener = LinkListener(
         key = key,
         deviceName = name,
@@ -51,6 +60,11 @@ class Hub(
         onPaired = { d ->
             book.add(d)
             paired?.complete(d)
+        },
+        onSetup = { fp, setup ->
+            val handler = onSetup ?: throw LinkException("This computer cannot take an AI setup right now. Open ATOM there and try again.")
+            val phone = book.devices().firstOrNull { Fingerprints.same(it.fingerprint, fp) }?.name ?: "your phone"
+            handler(phone, setup)
         },
     ).start(port = port)
 

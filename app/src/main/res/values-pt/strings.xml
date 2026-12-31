@@ -377,6 +377,12 @@
     <string name="linked_pairing">Vinculando…</string>
     <string name="linked_paired">Vinculado a %1$s</string>
     <string name="linked_pair_failed">Não foi possível vincular: %1$s</string>
+    <string name="linked_setup">Copiar minha configuração de IA para %1$s</string>
+    <string name="linked_setup_sub">Envia a IA que você escolheu, o modelo e suas chaves direto para %1$s, criptografado, para você não digitar nada lá. Logins com conta ficam neste telefone.</string>
+    <string name="linked_setup_button">Copiar</string>
+    <string name="linked_setup_sending">Copiando sua configuração de IA…</string>
+    <string name="linked_setup_failed">Não foi possível copiar a configuração de IA: %1$s</string>
+    <string name="linked_setup_not_connected">O computador não está conectado. Abra o ATOM nele, deixe os dois na mesma rede e tente de novo.</string>
     <string name="linked_not_code">Esse código QR não é um código de vinculação do ATOM.</string>
     <string name="linked_camera_needed">O ATOM precisa da câmera para ler o código.</string>
     <string name="linked_scan_title">Aponte a câmera para o código QR no seu computador.</string>

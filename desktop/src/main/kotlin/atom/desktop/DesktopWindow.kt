@@ -235,7 +235,7 @@ internal fun AtomWindow(model: WindowModel) {
             }
           }
             OutlinedButton(onClick = { showAi = true }) {
-                Text(s.ai?.let { "AI: ${it.provider}, ${it.model}" } ?: "Choose an AI")
+                Text(s.ai?.let { "AI: ${it.label}, ${it.model}" + (it.fromPhone?.let { p -> " (from $p)" } ?: "") } ?: "Choose an AI")
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))

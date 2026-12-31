@@ -68,6 +68,7 @@ class WindowModel(
     val shortKey: String get() = Fingerprints.short(hub.fingerprint)
 
     init {
+        hub.onSetup = { phone, setup -> takeSetup(phone, setup) }
         scope.launch {
             hub.live.collect { peers ->
                 _state.update { s -> s.copy(connected = peers.values.filter { !it.closed }.map { it.peerName ?: "Phone" }.distinct()) }
@@ -119,6 +120,17 @@ class WindowModel(
     fun forget(name: String) {
         book.remove(name)
         _state.update { it.copy(phones = book.all()) }
+    }
+
+    /** A linked phone's AI setup: becomes this computer's AI for chat, with a line in the chat saying so. */
+    internal fun takeSetup(phone: String, setup: atom.linked.LinkSetup): String {
+        val applied = DesktopAi.applySetup(home, phone, setup)
+        if (applied.ai != null) {
+            chat = null
+            _state.update { it.copy(ai = applied.ai) }
+        }
+        note(applied.note)
+        return applied.note
     }
 
     /** Saves the AI for chat; the key stays in ATOM's folder on this computer. */

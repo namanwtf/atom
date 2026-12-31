@@ -8,21 +8,48 @@ import atom.core.llm.LlmEngine
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolRegistry
+import atom.linked.LinkSetup
+import atom.linked.SetupProvider
 import atom.llm.cloud.CloudEngines
+import atom.llm.cloud.Provider
 import atom.llm.cloud.Providers
+import atom.llm.cloud.Wire
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 
-/** The AI this computer uses for chat: a provider from ATOM's list, its model and the user's key, in ATOM's folder. */
+/**
+ * The AI this computer uses for chat: a provider, its model and the user's key, in ATOM's folder (readable only by
+ * this user). Chosen in the window, or copied from the phone ("Copy my AI setup"), in which case the provider is
+ * described in full ([baseUrl], [wire]) so a provider the phone added by hand works here too. [others] are the phone's
+ * other providers with a key, kept for switching.
+ */
 @Serializable
-data class DesktopAi(val provider: String, val model: String, val key: String) {
-    override fun toString() = "DesktopAi(provider=$provider, model=$model)"
+data class DesktopAi(
+    val provider: String,
+    val model: String,
+    val key: String,
+    val name: String = "",
+    val baseUrl: String = "",
+    val wire: String = "",
+    val family: String = "",
+    val fromPhone: String? = null,
+    val others: List<SetupProvider> = emptyList(),
+) {
+    override fun toString() = "DesktopAi(provider=$provider, model=$model, fromPhone=$fromPhone)"
+
+    /** The provider's name for people. */
+    val label: String get() = name.ifBlank { Providers.byId(provider)?.displayName ?: provider }
 
     fun engine(): LlmEngine {
-        val p = Providers.byId(provider) ?: error("ATOM does not know the provider $provider")
+        val wired = runCatching { Wire.valueOf(wire) }.getOrNull()
+        val p = if (baseUrl.isNotBlank() && wired != null) {
+            Provider(provider, label, wired, baseUrl.trimEnd('/'), model, keyHelpUrl = null, supportsModelList = true, family = family.ifBlank { provider })
+        } else {
+            Providers.byId(provider) ?: error("ATOM does not know the provider $provider")
+        }
         return CloudEngines.create(p, key, model.ifBlank { p.defaultModel })
     }
 
@@ -38,6 +65,39 @@ data class DesktopAi(val provider: String, val model: String, val key: String) {
             f.writeText("")
             runCatching { Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString("rw-------")) }
             f.writeText(json.encodeToString(serializer(), ai))
+        }
+
+        /** What a phone's AI setup becomes here, and what to tell the person; null [ai] when there is nothing to use. */
+        class Applied(val ai: DesktopAi?, val note: String)
+
+        /**
+         * Turns [setup] from [phone] into this computer's AI: the phone's chosen one, or, when the phone answers with
+         * its offline model, the first of its other providers with a key. Saves it in [home].
+         */
+        fun applySetup(home: File, phone: String, setup: LinkSetup): Applied {
+            val usable = { p: SetupProvider -> p.key.isNotBlank() && runCatching { Wire.valueOf(p.wire) }.isSuccess }
+            val pick = setup.chosen?.takeIf(usable) ?: setup.others.firstOrNull(usable)
+                ?: return Applied(
+                    null,
+                    if (setup.offlineModel != null) {
+                        "$phone uses its offline model and has no online AI key to copy. Choose an AI here with the AI button."
+                    } else {
+                        "$phone has no AI key to copy. Choose an AI here with the AI button."
+                    },
+                )
+            val ai = DesktopAi(
+                provider = pick.id, model = pick.model, key = pick.key, name = pick.name, baseUrl = pick.baseUrl,
+                wire = pick.wire, family = pick.family, fromPhone = phone,
+                others = setup.others.filter { usable(it) && it.id != pick.id },
+            )
+            save(home, ai)
+            val model = pick.model.ifBlank { "its usual model" }
+            val note = if (setup.chosen != null && pick === setup.chosen) {
+                "Set up from $phone: ${ai.label}, $model."
+            } else {
+                "$phone uses its offline model (${setup.offlineModel ?: "on the phone"}); this computer uses ${ai.label}, $model, from the phone's keys."
+            }
+            return Applied(ai, note)
         }
     }
 }
