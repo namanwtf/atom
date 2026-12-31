@@ -1,3 +1,35 @@
+# ATOM 4.0.60 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.60 brings
+
+- **A release is published whole.** Publishing 4.0.59 stopped when GitHub answered with a server error (HTTP 500)
+  while it uploaded the on-device pack. The app was out, but the pack and the computer installers were not.
+  Publishing now tries the app, then the pack, up to four times each, waiting longer between tries. 4.0.60
+  publishes the pack and the installers that 4.0.59 is missing.
+- **Website tasks in the benchmark wait for Chrome's first page** up to a minute, instead of 30 s.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI | 170a8f35, 30 Dec 22:51 to 22:54 UTC | passed; failed only the check that this scorecard is written |
+| Benchmark, website tasks | 170a8f35, 30 Dec 22:51 to 23:06 UTC | wa 402 s (skipped in 4.0.59), wb 105 s, wc 32 s passed |
+| Full phone tests, group 1 | 170a8f35, 30 Dec 22:51 to 31 Dec 00:54 UTC | all passed; a skipped (the Linux terminal, as in every run) |
+| Full phone tests, group 2 | 170a8f35, 30 Dec 22:51 to 31 Dec 00:55 UTC | all passed |
+| Full phone tests, group 3 | 170a8f35, 30 Dec 22:51 to 31 Dec 00:44 UTC | all passed except zb |
+| Rerun of zb | 170a8f35, 31 Dec 00:53 to 01:16 UTC | passed in 371 s |
+| Comparison with other assistants | 170a8f35, 30 Dec 22:51 to 31 Dec 00:44 UTC | passed |
+
+- **zb** (five typed turns in one chat): the third turn, "Say good morning in French.", ended as Failed while the
+  small test AI wrote 2.3 tokens a second. The other four turns were answered, including the code from the first
+  turn ("4817"), and the chat was whole after the app was killed. It failed the same way for 4.0.43. The rerun passed (371 s).
+- **wb** passed this time: ATOM made the new note called Kettle itself.
+
+Result: ready
+
 # ATOM 4.0.59 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
