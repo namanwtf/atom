@@ -4759,7 +4759,7 @@ def s_engram_nudge_tap(res):
         end = time.time() + limit
         while time.time() < end:
             rows, shown = since(), on_screen()
-            if not any(re.search(r"Getting it ready", x) for x in shown) and (rows or find(r"^Open Atom$|^Try again$")):
+            if not any(re.search(r"Getting it ready", x) for x in shown) and (rows or find(r"^Open Atom$|^Try again$|^Allow online AI$")):
                 break
             time.sleep(4)
         return rows, shown
@@ -4791,6 +4791,23 @@ def s_engram_nudge_tap(res):
             return
         t0 = time.time()
         rows, shown = settle(PACE.scale(240))
+    # No on-device model on this phone: ATOM refuses work that must stay on it (cloud_refused) and Engram asks the
+    # person, once, whether ATOM may use its online model; Engram prepares again only after its own owner check.
+    if find(r"^Allow online AI$"):
+        res.notes.append(f"before Allow online AI: ATOM log {json.dumps(rows)[:300]}; Engram shows {shown[:12]!r}")
+        res.check(any(r.get("task") == "prepare" and "cloud_refused" in str(r.get("result")) for r in rows),
+                  "ATOM refused the on-device-only preparation at once (cloud_refused)")
+        seen = len(cosmos_log())
+        if not res.check(tap(r"^Allow online AI$", wait=3), "Engram asked whether ATOM may use its online AI, and Allow online AI was tapped"):
+            return
+        shot(f"e2e_{res.key}_online")
+        # Engram's owner check; on this emulator (no screen lock) it should pass without a prompt.
+        after = on_screen()
+        if any(re.search(r"PIN|password|pattern|fingerprint|Verify|Confirm", x, re.I) for x in after):
+            log(f"  owner check shown: {after[:12]!r}")
+            res.notes.append(f"owner check shown: {after[:12]!r}")
+        t0 = time.time()
+        rows, shown = settle(PACE.scale(300))
     took = time.time() - t0
     shot(f"e2e_{res.key}_brief")
     res.notes.append(f"brief after {took:.0f}s: ATOM log {json.dumps(rows)[:300]}; Engram shows {shown[:12]!r}")
