@@ -38,13 +38,14 @@ sealed interface WakeState {
  * @param screenOffListening listen with the screen off even on battery. Off by default: with the screen off an
  *   open microphone keeps the audio path and the CPU out of deep sleep, which is the single most expensive thing
  *   this module could do.
- * @param listenWhileCharging listen with the screen off while the phone is plugged in.
+ * @param listenWhileCharging listen with the screen off while the phone is plugged in. Off by default: a phone
+ *   charging overnight kept the microphone open all night.
  * @param threshold classifier score (0..1) that counts as a detection; one frame at or above it fires, the rule the
  *   model was calibrated and tested with (training/wakeword/README.md).
  */
 data class WakePolicy(
     val screenOffListening: Boolean = false,
-    val listenWhileCharging: Boolean = true,
+    val listenWhileCharging: Boolean = false,
     val threshold: Float = 0.5f,
 )
 
@@ -176,6 +177,17 @@ object Wake {
         } else {
             mainHandler.post { applyEnabled(app, enabled) }
         }
+    }
+
+    /** "Pause for 1 hour" (the listening notification's button): no listening until then, kept across restarts. */
+    fun pauseForAnHour() = setPausedUntil(System.currentTimeMillis() + WakeWordService.PAUSE_MS)
+
+    /** Ends a pause the user chose ("Listen now"). */
+    fun listenNow() = setPausedUntil(0L)
+
+    private fun setPausedUntil(at: Long) {
+        Speech.update { it.copy(wakePausedUntil = at) }
+        if (Looper.myLooper() == Looper.getMainLooper()) service?.onPolicyChanged() else mainHandler.post { service?.onPolicyChanged() }
     }
 
     /**
