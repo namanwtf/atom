@@ -245,7 +245,7 @@ private fun openHub(args: Args, home: File, book: PhoneBook, name: String, shari
         DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT,
         announce = !args.flag("--no-announce"),
         tools = ComputerTools({ sharing.get() }, computerName = name)::offered,
-    )
+    ).also { hub -> hub.onSetup = { phone, setup -> DesktopAi.applySetup(home, phone, setup).note.also(::println) } }
 
 private class Args(list: List<String>) {
     val command: String? = list.firstOrNull()

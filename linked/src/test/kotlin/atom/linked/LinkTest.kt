@@ -83,7 +83,7 @@ class LinkTest {
         val kinds: CopyOnWriteArrayList<Boolean>,
     )
 
-    private fun computer(tools: List<Tool>): Computer {
+    private fun computer(tools: List<Tool>, onSetup: (suspend (ByteArray, LinkSetup) -> String)? = null): Computer {
         val ks = newKey("computer")
         val known = CopyOnWriteArrayList<LinkedDevice>()
         val peers = CopyOnWriteArrayList<LinkPeer>()
@@ -95,6 +95,7 @@ class LinkTest {
                 kinds += pairing
             },
             onPaired = { known += it },
+            onSetup = onSetup,
         ).start(InetAddress.getLoopbackAddress())
         return Computer(listener, known, peers, fingerprint(ks), kinds)
     }
@@ -148,8 +149,37 @@ class LinkTest {
         val e = assertFailsWith<LinkException> { LinkDialer.pairAt(code, newKey("phone"), "Test phone", { emptyList() }) }
         assertTrue(e.message!!.contains("same Wi-Fi"), e.message)
         val two = PairingCode("127.0.0.1", closedPort, PairingCode.newSecret(), ByteArray(32), "Desk", listOf("localhost"))
-        val e2 = assertFailsWith<LinkException> { LinkDialer.pairAt(two, newKey("phone"), "Test phone", { emptyList() }) }
+        val e2 = assertFailsWith<LinkException> { LinkDialer.pairAt(two, newKey("phone2"), "Test phone", { emptyList() }) }
         assertTrue(e2.message!!.contains("127.0.0.1, localhost"), e2.message)
+    }
+
+    @Test
+    fun aLinkedPhoneSendsItsAiSetupAndTheKeyNeverShowsInText() = runBlocking {
+        val got = CompletableDeferred<LinkSetup>()
+        val pc = computer(listOf(echo)) { _, setup -> got.complete(setup); "Set up from Test phone: DeepSeek, deepseek-chat." }
+        try {
+            val phoneKs = newKey("phone")
+            LinkDialer.pair(pc.listener.openPairing("127.0.0.1"), phoneKs, "Test phone", { emptyList() }).close()
+            val linked = LinkDialer.connect("127.0.0.1", pc.listener.port, LinkedDevice("Test computer", pc.fingerprint), phoneKs, "Test phone", { emptyList() })
+            val chosen = SetupProvider("deepseek", "DeepSeek", "OpenAiChat", "https://api.deepseek.com/v1", "deepseek", "deepseek-chat", "sk-secret-123")
+            val setup = LinkSetup(chosen = chosen, others = listOf(chosen.copy(id = "openai", name = "OpenAI", baseUrl = "https://api.openai.com/v1", key = "sk-other")))
+            assertEquals("Set up from Test phone: DeepSeek, deepseek-chat.", linked.sendSetup(setup))
+            assertEquals(setup, withTimeout(5_000) { got.await() })
+            assertFalse(setup.toString().contains("sk-"), setup.toString())
+            linked.close()
+        } finally {
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun aSetupOutsideTheLimitsIsRefused() {
+        val ok = SetupProvider("x", "X", "OpenAiChat", "https://x.example/v1", "x", "m", "k")
+        assertEquals(LinkSetup(chosen = ok), LinkSetup.fromJson(LinkSetup(chosen = ok).toJson()))
+        assertFailsWith<LinkException> { LinkSetup.fromJson(LinkSetup(chosen = ok.copy(baseUrl = "file:///etc/passwd")).toJson()) }
+        assertFailsWith<LinkException> { LinkSetup.fromJson(LinkSetup(chosen = ok.copy(key = "a\nb")).toJson()) }
+        assertFailsWith<LinkException> { LinkSetup.fromJson(LinkSetup(v = 2, chosen = ok).toJson()) }
+        assertFailsWith<LinkException> { LinkSetup.fromJson(LinkSetup(others = List(LinkSetup.MAX_OTHERS + 1) { ok }).toJson()) }
     }
 
     @Test

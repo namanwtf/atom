@@ -69,6 +69,9 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
     val s = state ?: LinkedState()
     var scanning by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    // The computer just paired, offered "Copy my AI setup" first; otherwise the first connected one.
+    var justPaired by remember { mutableStateOf<String?>(null) }
+    var copying by remember { mutableStateOf(false) }
     val notCode = stringResource(R.string.linked_not_code)
     val pairing = stringResource(R.string.linked_pairing)
     val cameraNeeded = stringResource(R.string.linked_camera_needed)
@@ -88,6 +91,7 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
         scope.launch {
             message = try {
                 val name = withContext(Dispatchers.IO) { LinkedService.pair(app, code) }
+                justPaired = Fingerprints.hex(code.fingerprint)
                 app.getString(R.string.linked_paired, name)
             } catch (e: LinkException) {
                 app.getString(R.string.linked_pair_failed, e.message ?: "")
@@ -137,6 +141,39 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
         message?.let { m ->
             item(key = "message") {
                 Text(m, style = MiuixTheme.textStyles.body1, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
+        val offer = s.computers.firstOrNull { it.fingerprint == justPaired }
+            ?: s.computers.firstOrNull { s.on && states[it.fingerprint] == LinkedService.Status.Connected }
+        offer?.let { c ->
+            item(key = "setup") {
+                Group {
+                    AtomRow(
+                        title = stringResource(R.string.linked_setup, c.name),
+                        summary = stringResource(R.string.linked_setup_sub, c.name),
+                        icon = Icons.Rounded.Computer,
+                        end = {
+                            CompactButton(
+                                text = stringResource(R.string.linked_setup_button),
+                                enabled = !copying,
+                                onClick = {
+                                    copying = true
+                                    message = app.getString(R.string.linked_setup_sending)
+                                    scope.launch {
+                                        message = try {
+                                            withContext(Dispatchers.IO) { LinkedService.sendSetup(app, c.fingerprint) }
+                                        } catch (e: LinkException) {
+                                            app.getString(R.string.linked_setup_failed, e.message ?: "")
+                                        } catch (e: Exception) {
+                                            app.getString(R.string.linked_setup_failed, e.javaClass.simpleName)
+                                        }
+                                        copying = false
+                                    }
+                                },
+                            )
+                        },
+                    )
+                }
             }
         }
         item(key = "g-main") {

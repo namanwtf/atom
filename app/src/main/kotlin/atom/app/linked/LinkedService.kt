@@ -245,6 +245,26 @@ class LinkedService : Service() {
         }
 
         private const val COMPUTER_TOOLS_MS = 3_000L
+        private const val SETUP_WAIT_MS = 25_000L
+
+        /**
+         * "Copy my AI setup": sends this phone's chosen AI, model and keys ([LinkedSetup]) to the linked computer with
+         * [fingerprint], waiting a little for the connection when it was only just paired. Returns what the computer
+         * says it did; throws [atom.linked.LinkException] with a plain reason otherwise.
+         */
+        suspend fun sendSetup(context: Context, fingerprint: String): String {
+            val app = context.applicationContext
+            sync(app)
+            val peer = withTimeoutOrNull(SETUP_WAIT_MS) {
+                var p = peers[fingerprint]
+                while (p == null || p.closed) {
+                    delay(300)
+                    p = peers[fingerprint]
+                }
+                p
+            } ?: throw atom.linked.LinkException(app.getString(R.string.linked_setup_not_connected))
+            return peer.sendSetup(LinkedSetup.build(app))
+        }
 
         /** Each linked computer's state, by fingerprint, for the Settings page. */
         val states: StateFlow<Map<String, Status>> = status.asStateFlow()

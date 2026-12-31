@@ -38,6 +38,8 @@ class LinkListener(
     private val tools: () -> List<Tool>,
     private val onPeer: (LinkPeer, fingerprint: ByteArray, pairing: Boolean) -> Unit,
     private val onPaired: (LinkedDevice) -> Unit,
+    /** A linked phone sent its AI setup; returns what was done, in plain words. Not offered on pairing connections. */
+    private val onSetup: (suspend (fingerprint: ByteArray, LinkSetup) -> String)? = null,
     private val random: SecureRandom = SecureRandom(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -97,6 +99,7 @@ class LinkListener(
                 secret = null
                 onPaired(LinkedDevice(name ?: "Phone", fp))
             },
+            onSetup = if (linked) onSetup?.let { h -> { setup: LinkSetup -> h(fp, setup) } } else null,
         )
         peer.start()
         onPeer(peer, fp, code != null)
