@@ -170,7 +170,11 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.60, the current release**
+**4.0.61, the current release**
+
+- **New items are made first:** when you ask for a new note or contact by name ("a new note called Kettle"), ATOM makes the new one and names it before typing, instead of writing into whatever was already open.
+
+**4.0.60**
 
 - **Releases are published whole:** when GitHub has a short server fault while a release is published, it tries again, up to four times. 4.0.60 brings the on-device pack and the computer installers that 4.0.59 is missing.
 
