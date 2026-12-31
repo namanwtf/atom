@@ -59,6 +59,10 @@ and is not shown to someone who refused Engram in ATOM; "Make ATOM do more" keep
 
 Arguments: `id`, `kind`, `title`, `instruction` (plain language), `signal` (any JSON object, up to 20,000 characters),
 `by` (epoch ms, optional), `privacy` (`on_device_only` by default, or `allow_cloud`). Answer: `{preparedId}`.
+With `on_device_only` and no on-device model ready in ATOM, the call is refused at once with `cloud_refused`
+(-32011), as `ai.generate` is; nothing is kept. The asking app can then ask the person whether ATOM may use its
+online model and call again with `allow_cloud`. A preparation may take up to 150 seconds (it runs in the background,
+ahead of the person); `agent.prepared` answers `pending` until then, so a caller showing a wait should poll that long.
 
 ATOM prepares ahead of a nudge, in the background: a message ready to send, or a short brief. In this version that is
 one model call, the same one `ai.generate` makes, with no tools at all, so nothing is sent, opened or changed while it

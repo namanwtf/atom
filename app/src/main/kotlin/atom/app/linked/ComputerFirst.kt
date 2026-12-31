@@ -5,12 +5,17 @@ import atom.core.tool.ToolArgumentException
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolResult
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * While a linked computer is connected, the phone's own file tools say so when a file is not there: a model asked
  * about a file "on my computer" can reach for them first, and the plain "No such file" left it answering that the
- * file did not exist. The note names the tools that do reach the computer. Without a connected computer (no
- * computer_ tool in the list) nothing changes.
+ * file did not exist. The note names the tools that do reach the computer. A file_read that misses on the phone reads
+ * the same path on the computer itself, when the computer offers computer_file_read: a small model told to switch
+ * tools often answered that the file did not exist instead (run 52878939182, lm). Reading is all it does; the
+ * computer still decides what it lets the phone read. Without a connected computer (no computer_ tool in the list)
+ * nothing changes.
  */
 object ComputerFirst {
     private val PHONE_FILE_TOOLS = setOf("file_read", "file_list", "file_info", "file_find", "file_grep", "view_image")
@@ -24,17 +29,35 @@ object ComputerFirst {
         val computer = tools.map { it.spec.name }.filter { it.startsWith("computer_") }
         if (computer.isEmpty()) return tools
         val note = note(computer)
-        return tools.map { if (it.spec.name in PHONE_FILE_TOOLS) Noted(it, note) else it }
+        val computerRead = tools.firstOrNull { it.spec.name == "computer_file_read" }
+        return tools.map {
+            if (it.spec.name in PHONE_FILE_TOOLS) Noted(it, note, computerRead.takeIf { _ -> it.spec.name == "file_read" }) else it
+        }
     }
 
-    private class Noted(private val inner: Tool, private val note: String) : Tool by inner {
+    /** Said before what the computer gave, so the model and the person know where the file was. */
+    const val FROM_COMPUTER = "Not on this phone; this is the file on the linked computer (computer_file_read):\n"
+
+    private class Noted(private val inner: Tool, private val note: String, private val computerRead: Tool?) : Tool by inner {
         override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
             val r = try {
                 inner.run(args, ctx)
             } catch (e: ToolArgumentException) {
-                if (missing(e.message)) throw ToolArgumentException(e.message + note) else throw e
+                if (!missing(e.message)) throw e
+                fromComputer(args, ctx)?.let { return it }
+                throw ToolArgumentException(e.message + note)
             }
-            return if (r.isError && missing(r.text)) r.copy(text = r.text + note) else r
+            if (!r.isError || !missing(r.text)) return r
+            return fromComputer(args, ctx) ?: r.copy(text = r.text + note)
+        }
+
+        /** The same path read on the computer, or null when there is no such tool or it has no such file either. */
+        private suspend fun fromComputer(args: JsonObject, ctx: ToolContext): ToolResult? {
+            val read = computerRead ?: return null
+            val path = (args["path"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+            val r = runCatching { read.run(JsonObject(mapOf("path" to JsonPrimitive(path))), ctx) }.getOrNull() ?: return null
+            if (r.isError) return null
+            return r.copy(text = FROM_COMPUTER + r.text)
         }
 
         private fun missing(text: String?) =

@@ -66,6 +66,9 @@ internal class AgentDesk(
 
     override suspend fun prepare(p: AgentLink.Prepare): String {
         if (!LinkServing.mayPrepare(currentCoroutineContext())) throw CosmosAi.notAllowed()
+        // Work that must stay on the phone, with no on-device model here, is refused at once with cloud_refused (as
+        // ai.generate is), so the asking app can offer the person the choice instead of a preparation that fails.
+        if (!p.allowCloud && backend.models().none { it.onDevice }) throw CosmosAi.cloudRefused()
         val t = now()
         var made: AgentLink.Prepared? = null
         var reused: String? = null
@@ -103,7 +106,7 @@ internal class AgentDesk(
             data = AgentLink.prepareData(p.work),
             onDeviceOnly = !p.allowCloud,
             maxChars = AgentLink.PREPARE_OUTPUT_CHARS,
-            deadlineMs = CosmosAi.MAX_DEADLINE_MS,
+            deadlineMs = AgentLink.PREPARE_DEADLINE_MS,
         )
         var tries = 0
         var result: AgentLink.Prepared? = null

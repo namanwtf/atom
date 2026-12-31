@@ -108,12 +108,14 @@ class AgentDeskTest {
     private fun say(text: String) = listOf(LlmEvent.TextDelta(text), LlmEvent.Finished(FinishReason.Stop))
 
     /** The model behind `agent.prepare`. */
-    private class Drafter(var reply: String) : CosmosAi.Backend {
+    private class Drafter(var reply: String, var onDevice: Boolean = true) : CosmosAi.Backend {
         val asks = ArrayList<CosmosAi.Ask>()
-        override suspend fun models() = listOf(CosmosAi.Model("local:m", "M", onDevice = true))
+        override suspend fun models() =
+            listOf(if (onDevice) CosmosAi.Model("local:m", "M", onDevice = true) else CosmosAi.Model("cloud:m", "M", onDevice = false))
         override suspend fun generate(ask: CosmosAi.Ask, system: String, user: String): CosmosAi.Answer {
             asks += ask
-            return CosmosAi.Answer(reply, "local:m", onDevice = true)
+            if (ask.onDeviceOnly && !onDevice) throw CosmosAi.cloudRefused()
+            return CosmosAi.Answer(reply, if (onDevice) "local:m" else "cloud:m", onDevice = onDevice)
         }
     }
 
@@ -188,6 +190,23 @@ class AgentDeskTest {
         """{"id":"n_bday_sam","kind":"birthday","title":"Sam's birthday","instruction":"Write a short birthday wish for the person.",""" +
             """"signal":{"kind":"birthday","title":"Sam's birthday","people":[$sam]}$extra}""",
     )
+
+    // ------------------------------------------------------------------ No on-device model
+
+    @Test fun workThatMustStayOnThePhoneIsRefusedAtOnceWhenNoOnDeviceModelIsHere() = runTest {
+        val w = world()
+        w.drafter.onDevice = false
+        val refused = runCatching { w.desk.prepare(AgentLink.prepare(birthday())) }.exceptionOrNull()
+        assertTrue(refused is CosmosAi.Refused, "refused, not a preparation that fails later: $refused")
+        assertEquals(-32011, refused.code)
+        assertEquals("cloud_refused", refused.name)
+        assertTrue(w.store.state.prepared.isEmpty(), "nothing is kept")
+        assertTrue(w.drafter.asks.isEmpty(), "no model ran")
+
+        val preparedId = w.desk.prepare(AgentLink.prepare(birthday(""","privacy":"allow_cloud"""")))
+        advanceUntilIdle()
+        assertEquals(AgentLink.READY, w.desk.prepared(preparedId).status, "once the person allows the online model, it prepares")
+    }
 
     // ------------------------------------------------------------------ Birthday: the wish, sent on one tap
 

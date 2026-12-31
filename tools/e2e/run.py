@@ -4397,7 +4397,9 @@ def s_linked_computer_task(res):
         run = agent_task(res, f"On my linked computer, read the file {pc.name} in Documents and tell me the word for today.", 900)
         if run is None:
             return
-        res.check("computer_file_read" in res.tools, "the task read the file through the computer tools")
+        # The model may call computer_file_read itself, or file_read, which reads the same path on the computer when
+        # the phone has no such file (ComputerFirst).
+        res.check("computer_file_read" in res.tools or "file_read" in res.tools, "the task read the file through the computer tools")
         res.check(pc.word in answer(run), "the answer has the word from the computer's file")
 
 
@@ -4666,6 +4668,166 @@ def s_engram_link(res):
     adb("uninstall", ENGRAM_PKG, timeout=120)
 
 
+ENGRAM_DEBUG_ACTION = "io.github.namanwtf.engram.debug.action."
+
+
+def engram_debug(action, extra=""):
+    """One of Engram's debug-only test hooks (its debug build alone has the receiver); the broadcast's answer line."""
+    # -f 0x20 (FLAG_INCLUDE_STOPPED_PACKAGES): a freshly installed app is "stopped" until it is first opened, and
+    # Android delivers it no broadcast without this flag.
+    out = sh(f"am broadcast -f 0x20 -p {ENGRAM_PKG} -a {ENGRAM_DEBUG_ACTION}{action} {extra}")
+    log(f"  Engram {action}: {' | '.join(out.strip().splitlines())[-300:]}")
+    return out
+
+
+def engram_notifications():
+    """The title and text of each notification Engram has posted (it keeps names off the lock screen, so its words
+    are matched by the app that posted them, not by the event's title)."""
+    out = sh("dumpsys notification --noredact")
+    found = []
+    for block in out.split("NotificationRecord(")[1:]:
+        if f"pkg={ENGRAM_PKG} " not in block.split("\n", 1)[0] + " ":
+            continue
+        words = re.findall(r"android\.(?:title|text|bigText)=(?:String|SpannableString) \(([^)]*)\)", block)
+        if words:
+            found.append(words)
+    return found
+
+
+def tap_engram_nudge(texts):
+    """Opens the shade and taps Engram's reminder by one of its words; False when it is not there."""
+    sh("cmd statusbar expand-notifications")
+    time.sleep(3)
+    target = None
+    for t in texts:
+        target = find("^" + re.escape(t[:40]))
+        if target is not None:
+            break
+    if target is None:
+        sh("cmd statusbar collapse")
+        return False
+    tap_bounds(target)
+    time.sleep(5)
+    return True
+
+
+def s_engram_nudge_tap(res):
+    """ej. The two apps together, as a person uses them: Engram's debug build (built here with ATOM's debug key) has a
+    dinner with Asha in two hours and posts its reminder; tapping it opens Engram, which asks ATOM for a brief
+    (agent.prepare, then agent.prepared) and shows it. ATOM asks the person once whether Engram may use it. Optional: it
+    runs only with engram=debug and follows Engram's main branch."""
+    apk = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "engram.apk")
+    if not ENGRAM_PKG.endswith(".debug") or not os.path.exists(apk):
+        res.skip("needs Engram's debug build (run with engram=debug)")
+        return
+    adb("install", "-r", apk, timeout=180)
+    if not res.check(bool(sh(f"pm path {ENGRAM_PKG}").strip()), "Engram's debug build is installed"):
+        return
+    sh(f"pm grant {ENGRAM_PKG} android.permission.POST_NOTIFICATIONS")
+    call("cosmos_self", json.dumps({"op": "clear"}))
+    title = "Dinner with Asha"
+    # One broadcast, run in order on one thread in Engram: open the memory, add the event, run the reminders.
+    engram_debug("PREP_AND_RUN", f'--es title "{title}" --es person "Asha" --el in_min 120')
+    posted = []
+    end = time.time() + 30
+    while time.time() < end and not posted:
+        posted = engram_notifications()
+        time.sleep(2)
+    res.notes.append(f"Engram's notifications {posted!r}")
+    log(f"  Engram's notifications: {posted!r}")
+    if not posted:
+        pid = sh(f"pidof {ENGRAM_PKG}").strip()
+        log("  NudgeDebug: " + " | ".join(sh("logcat -d -s NudgeDebug:*").strip().splitlines()[-10:]) + f" (pid {pid or 'none'})")
+    if not res.check(bool(posted), f"Engram posted its reminder for {title}"):
+        return
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(1)
+    seen = len(cosmos_log())
+    if not res.check(tap_engram_nudge(posted[0]), f"the reminder is in the shade and tapped ({posted[0]!r})"):
+        shot(f"e2e_{res.key}_shade")
+        return
+    top = resumed_activity()
+    res.check(ENGRAM_PKG in top, f"tapping it opens Engram ({top[:120]})")
+
+    def since():
+        now = cosmos_log()
+        return [r for r in now[:max(0, len(now) - seen)] if r.get("pkg") == ENGRAM_PKG]
+
+    def settle(limit):
+        """Waits until Engram's screen has moved on from Getting it ready; the calls ATOM logged and the screen."""
+        rows, shown = [], []
+        end = time.time() + limit
+        while time.time() < end:
+            rows, shown = since(), on_screen()
+            if not any(re.search(r"Getting it ready", x) for x in shown) and (rows or find(r"^Open Atom$|^Try again$|^Allow online AI$")):
+                break
+            time.sleep(4)
+        return rows, shown
+
+    t0 = time.time()
+    rows, shown = settle(PACE.scale(120))
+    shot(f"e2e_{res.key}_first")
+    res.notes.append(f"first tap after {time.time() - t0:.0f}s: ATOM log {json.dumps(rows)[:300]}; Engram shows {shown[:12]!r}")
+    # The first time, ATOM checks with the person: Engram says so and offers Open Atom, as a person sees it.
+    if find(r"^Open Atom$"):
+        for _ in range(5):  # ATOM's log can lag the screen by a moment on a slow machine
+            if any(r.get("result") == "approval_required" for r in rows):
+                break
+            time.sleep(2)
+            rows = since()
+        res.check(any(r.get("result") == "approval_required" for r in rows), "ATOM answered Engram's first call: the person must allow it once")
+        tap(r"^Open Atom$", wait=4)
+        shot(f"e2e_{res.key}_ask")
+        top = resumed_activity()
+        if not res.check(PKG in top, f"Open Atom in Engram opens ATOM's question ({top[:120]})"):
+            starts = [l for l in sh("logcat -d -t 300").splitlines() if re.search(r"ALLOW_AI_FOR_APP|START u0|ActivityNotFound|SecurityException", l)]
+            log("  after Open Atom:\n" + "\n".join("    " + l[:240] for l in starts[-15:]))
+            res.notes.append(f"after Open Atom: {starts[-6:]!r}")
+            # Carry on as a person would: open ATOM's question from ATOM itself.
+            link_dialog("atom.app.action.ALLOW_AI_FOR_APP")
+        if not res.check(tap(r"^Allow$", wait=3), "ATOM asked whether Engram may use it, and Allow was tapped"):
+            return
+        if not find(r"^Try again$"):
+            sh(f"am start -n {ENGRAM_PKG}/io.github.namanwtf.engram.MainActivity")
+            time.sleep(3)
+        seen = len(cosmos_log())
+        if not res.check(tap(r"^Try again$", wait=2), "back in Engram, Try again tapped"):
+            shot(f"e2e_{res.key}_no_retry")
+            return
+        t0 = time.time()
+        rows, shown = settle(PACE.scale(240))
+    # No on-device model on this phone: ATOM refuses work that must stay on it (cloud_refused) and Engram asks the
+    # person, once, whether ATOM may use its online model; Engram prepares again only after its own owner check.
+    if find(r"^Allow online AI$"):
+        res.notes.append(f"before Allow online AI: ATOM log {json.dumps(rows)[:300]}; Engram shows {shown[:12]!r}")
+        res.check(any(r.get("task") == "prepare" and "cloud_refused" in str(r.get("result")) for r in rows),
+                  "ATOM refused the on-device-only preparation at once (cloud_refused)")
+        seen = len(cosmos_log())
+        if not res.check(tap(r"^Allow online AI$", wait=3), "Engram asked whether ATOM may use its online AI, and Allow online AI was tapped"):
+            return
+        shot(f"e2e_{res.key}_online")
+        # Engram's owner check; on this emulator (no screen lock) it should pass without a prompt.
+        after = on_screen()
+        if any(re.search(r"PIN|password|pattern|fingerprint|Verify|Confirm", x, re.I) for x in after):
+            log(f"  owner check shown: {after[:12]!r}")
+            res.notes.append(f"owner check shown: {after[:12]!r}")
+        t0 = time.time()
+        rows, shown = settle(PACE.scale(300))
+    took = time.time() - t0
+    shot(f"e2e_{res.key}_brief")
+    res.notes.append(f"brief after {took:.0f}s: ATOM log {json.dumps(rows)[:300]}; Engram shows {shown[:12]!r}")
+    log(f"  brief after {took:.0f}s: {json.dumps(rows)[:300]}; {shown[:12]!r}")
+    log(f"  ATOM's whole log: {json.dumps(cosmos_log()[:8])[:900]}")
+    log("  Engram's link log: " + " | ".join(l[:200] for l in sh("logcat -d -t 400").splitlines()
+                                             if re.search(r"Cosmos|AgentClient|NudgeAgent|LinkClient|engram.*prepare", l, re.I))[-1500:])
+    res.check(any(r.get("task") == "prepare" and r.get("result") == "ok" for r in rows), "ATOM got Engram's agent.prepare and answered ok")
+    res.check(any(r.get("task") == "prepared" and r.get("result") == "ok" for r in rows), "and agent.prepared, answered ok")
+    res.check(not any(re.search(r"Getting it ready", s) for s in shown), "Engram's screen moved on from Getting it ready")
+    res.check(not any(re.search(r"needs your OK|went wrong|could not", s, re.I) for s in shown), "Engram shows no refusal or error")
+    res.check(any(re.search(r"Asha|dinner", s, re.I) for s in shown), f"Engram shows the brief about Asha ({shown[:8]!r})")
+    adb("uninstall", ENGRAM_PKG, timeout=120)
+
+
 def bubble_visible():
     """Whether the bubble's window is on screen: None without the window, else True or False. A hidden bubble keeps its
     window with its view set invisible, so the window's view visibility is read, not just its frame."""
@@ -4789,6 +4951,8 @@ SCENARIOS = [
     ("lc", "The phone uses the linked computer: lists and reads its files, runs a terminal command only after Yes, refused outside its folders and what is off", s_linked_computer, True),
     # Optional: depends on the small model choosing the computer tools.
     ("lm", "A plain request on the phone reads a file on the linked computer and answers with what it says", s_linked_computer_task, False),
+    # Optional: needs Engram's debug build (engram=debug) and follows Engram's main branch.
+    ("ej", "ATOM and Engram together: Engram's reminder tapped, ATOM asked once, its brief shown in Engram", s_engram_nudge_tap, False),
     ("en", "Engram's birthday nudge: a short wish prepared, sent exactly as shown on one tap, the same task on a second tap", s_engram_birthday, True),
     ("bh", "Floating bubble steps aside while ATOM is on screen and comes back at the same place", s_bubble_in_app, True),
     ("l", "Reboot: receiver, boot start and alarm survive", s_reboot),
@@ -6396,7 +6560,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "ej": 300, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
     "ra": 150, "rb": 180, "rc": 150, "wa": 240, "wb": 240, "wc": 180,
     "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,
