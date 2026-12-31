@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,7 +35,7 @@ class WindowModel(
     private val localAi: LocalAi = LocalAi(),
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
-        val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
+        val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
         Chat { text, ctx, onStep -> c.send(text, ctx, onStep = onStep) }
     },
 ) {
@@ -64,7 +65,12 @@ class WindowModel(
         val offline: String? = null,
     )
 
-    private val _state = MutableStateFlow(State(phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get()))
+    private val _state = MutableStateFlow(
+        State(
+            phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(),
+            lines = ChatLog.load(home).mapNotNull { e -> runCatching { Line(Who.valueOf(e.who), e.text) }.getOrNull() },
+        ),
+    )
     val state: StateFlow<State> = _state.asStateFlow()
 
     private var chat: Chat? = null
@@ -237,7 +243,18 @@ class WindowModel(
 
     private fun note(text: String) = add(Line(Who.Note, text))
 
-    private fun add(line: Line) = _state.update { it.copy(lines = it.lines + line) }
+    private fun add(line: Line) {
+        val lines = _state.updateAndGet { it.copy(lines = (it.lines + line).takeLast(ChatLog.MAX)) }.lines
+        ChatLog.save(home, lines.map { ChatLog.Entry(it.who.name, it.text) })
+    }
+
+    /** Starts a new chat: the kept one is deleted and ATOM forgets what was said in it. */
+    fun newChat() {
+        if (_state.value.working) return
+        ChatLog.clear(home)
+        chat = null
+        _state.update { it.copy(lines = emptyList()) }
+    }
 
     companion object {
         const val PAIRING_MS = 5 * 60_000L
