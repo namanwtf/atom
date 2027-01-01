@@ -1,3 +1,54 @@
+# ATOM 4.0.67 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.67 brings
+
+- **Pairing says what blocks the phone.** When the phone cannot reach the computer, it says why: a VPN on the
+  phone, no Wi-Fi, or the two on different networks.
+- **The computer checks its side.** Next to the pairing code, the computer shows whether its firewall or a VPN
+  keeps the phone out, with a one-click button to let ATOM through the firewall.
+- **A new window on the computer.** A short first run, a large pairing code, a side bar that always shows whether
+  the phone is connected, and chat bubbles with each step ATOM took on the phone.
+- **Timers on slow phones.** A timer is confirmed by the clock app's new notification, so a slow phone no longer
+  gets "unconfirmed" and a second timer.
+- **Reminders are made, once, as you said them.** When the AI is told how to make a reminder but does not, ATOM
+  makes it right away, never twice, and "every day" in your words stays every day even when the AI's wording
+  drops it.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests | f2d2ff25, 1 Jan 13:38 to 13:52 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | f2d2ff25, 1 Jan 13:38 to 14:23 UTC | passed |
+| Full phone tests, group 1 | f2d2ff25, 1 Jan 13:45 to 15:33 UTC | 19 of 19 passed, 3 of 4 optional; a skipped (the Linux terminal); ej skipped (it needs Engram installed) |
+| Full phone tests, group 2 | f2d2ff25, 1 Jan 13:43 to 15:47 UTC | 20 of 21 passed, 3 of 3 optional; zh failed (below) |
+| Full phone tests, group 3 | f2d2ff25, 1 Jan 13:44 to 15:06 UTC | 24 of 24 passed, 1 of 1 optional |
+| e (daily reminder) on its own | f2d2ff25, 1 Jan 13:53 to 14:08 UTC | passed in 273 s; the reminder repeats daily |
+| zh again | f2d2ff25, 1 Jan 15:48 to 16:04 UTC | passed in 333 s |
+| Comparison with the old app | f2d2ff25, 1 Jan 13:38 to 16:06 UTC | ran to the end; new app 5 of 8, old app 2 of 8 (below) |
+
+- **e** (every day at 9am, remind me to drink water), the test the reminder fix is for, passed in the full run
+  (165 s) and on its own (273 s). The test now also checks that the reminder repeats every day. In earlier runs
+  of this release it failed three times: the small test AI did not make the reminder ATOM had told it how to make
+  (now ATOM makes it), and once it made a reminder for once only (now ATOM keeps "every day" from your words).
+- **x** (alarm at 7:30 and a 5-minute timer), the test the timer fix is for, passed (179 s); it failed in
+  4.0.66's full run. **za** (alarm after the timer) passed (698 s) and **v** (stop, then a new message) passed
+  (333 s).
+- **zh** (a message typed while a task runs is queued): group 2 ran at about a third of the usual speed (6 words
+  a second read, usual 20) and the app lost its connection to the test AI in the middle of the first task, so
+  the task ended before the typed message could be queued. It passed on the rerun in 333 s; this release does not touch it.
+- **Comparison:** the new app passed Do Not Disturb, the daily reminder, open Settings, the shell sum and the stop
+  test; the old app passed Do Not Disturb and the stop test. Neither app got "hi" to the AI: the comparison tapped
+  the empty chat list's text and typed into its search box. The fix (the test closes the menu first, and tapping
+  the empty chat card starts a new chat) is in the next release. On the notification and web tasks the small test
+  AI sent no answer. Idle for 10 minutes with the screen off, the new app used 94 ms of processor time and held no
+  wake locks.
+
+Result: ready
+
 # ATOM 4.0.66 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
