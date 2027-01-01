@@ -7,7 +7,11 @@ import atom.core.tool.Tool
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
@@ -315,6 +319,166 @@ class LinkTest {
         } finally {
             pc.listener.stop()
         }
+    }
+
+    // ---- the computer dials the phone (DialBack) ----------------------------------------------------------------
+
+    private val loopback: InetAddress = InetAddress.getLoopbackAddress()
+
+    private fun closedPort(): Int = java.net.ServerSocket(0).use { it.localPort }
+
+    @Test
+    fun whenThePhoneCannotReachTheComputerTheComputerDialsThePhoneAndTheyPair() = runBlocking {
+        val pc = computer(listOf(echo))
+        val phoneKs = newKey("phone")
+        val back = DialBackListener(phoneKs).start(0, loopback)
+        try {
+            // Nothing answers where the code says the computer is, as behind the Mac's firewall.
+            val code = pc.listener.openPairing("127.0.0.1").copy(port = closedPort())
+            val waiting = CompletableDeferred<Unit>()
+            val phoneTool = FakeTool("notifications") { _, _ -> ToolResult.ok("2 new texts") }
+            val pairing = async(Dispatchers.IO) {
+                LinkDialer.pairAt(code, phoneKs, "Test phone", { listOf(phoneTool) }, back = back, onWaiting = { waiting.complete(Unit) })
+            }
+            // The phone tried and could not get in; it says so only as "waiting", not as a failure.
+            withTimeout(15_000) { waiting.await() }
+            assertFalse(pairing.isCompleted)
+            assertTrue(pc.listener.dial("127.0.0.1", back.port))
+            val paired = withTimeout(15_000) { pairing.await() }
+            assertTrue(paired.dialledBack)
+            assertTrue(pc.listener.pairedByDialling)
+            assertEquals("Test computer", paired.peer.peerName)
+            assertEquals(1, pc.known.size)
+            assertEquals("Test phone", pc.known.single().name)
+            assertTrue(Fingerprints.same(fingerprint(phoneKs), pc.known.single().fingerprint))
+
+            // The same link as the other way: each side uses the other's tools.
+            val remote = paired.peer.remoteTools("pc_").single()
+            assertEquals("echo: hi", remote.run(buildJsonObject { put("text", "hi") }, Ctx(true)).text)
+            val fromPc = pc.peers.single()
+            assertTrue(fromPc.outgoing)
+            assertEquals(listOf(true), pc.kinds.toList())
+            assertEquals("2 new texts", fromPc.remoteTools("phone_").single().run(JsonObject(emptyMap()), Ctx(true)).text)
+            paired.peer.close()
+        } finally {
+            back.stop()
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun aLinkedComputerDialsThePhoneAgainWithoutACodeAndAStrangerIsRefused() = runBlocking {
+        val pc = computer(listOf(echo))
+        val phoneKs = newKey("phone")
+        val got = CompletableDeferred<LinkPeer>()
+        val calls = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+        val back = DialBackListener(phoneKs, linked = { listOf(pc.fingerprint) }, onLinked = { socket, _ ->
+            calls.launch { runCatching { LinkDialer.accepted(socket, "Test phone", { emptyList() }) }.onSuccess { got.complete(it) } }
+        }).start(0, loopback)
+        val stranger = computer(listOf(echo))
+        try {
+            LinkDialer.pair(pc.listener.openPairing("127.0.0.1"), phoneKs, "Test phone", { emptyList() }).close()
+            assertEquals(1, pc.known.size)
+            // No code is showing now: the computer dials the linked phone, and it is a linked link, not a pairing one.
+            assertTrue(pc.listener.dial("127.0.0.1", back.port))
+            val phone = withTimeout(10_000) { got.await() }
+            assertEquals("Test computer", phone.peerName)
+            assertEquals("echo: ok", phone.remoteTools("pc_").single().run(buildJsonObject { put("text", "ok") }, Ctx(true)).text)
+            withTimeout(5_000) { while (pc.kinds.size < 2) delay(20) }
+            assertEquals(listOf(true, false), pc.kinds.toList())
+            phone.close()
+
+            // A computer the phone is not linked with gets no further than TLS, even with a code of its own showing.
+            stranger.listener.openPairing("127.0.0.1")
+            stranger.listener.dial("127.0.0.1", back.port)
+            delay(500)
+            assertTrue(stranger.known.isEmpty())
+            assertEquals(0, stranger.peers.count { !it.closed })
+        } finally {
+            back.stop()
+            calls.cancel()
+            stranger.listener.stop()
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun withoutTheCodesSecretNoDeviceGetsInEitherWay() = runBlocking {
+        val pc = computer(listOf(echo))
+        val stranger = computer(listOf(echo))
+        val phoneKs = newKey("phone")
+        val back = DialBackListener(phoneKs).start(0, loopback)
+        val fakeKs = newKey("fake-phone")
+        val fakeBack = DialBackListener(fakeKs).start(0, loopback)
+        try {
+            val code = pc.listener.openPairing("127.0.0.1").copy(port = closedPort())
+
+            // A device that never saw the code waits to be dialled, posing as the phone. The computer's key is no
+            // secret (it is in the code and on the network), so TLS lets it through, but it cannot prove the code.
+            val fakeWaiting = CompletableDeferred<Unit>()
+            val guessed = code.copy(secret = PairingCode.newSecret())
+            val fake = async(Dispatchers.IO) {
+                runCatching { LinkDialer.pairAt(guessed, fakeKs, "Fake", { emptyList() }, back = fakeBack, onWaiting = { fakeWaiting.complete(Unit) }, backWaitMs = 8_000) }
+            }
+            withTimeout(15_000) { fakeWaiting.await() }
+            pc.listener.dial("127.0.0.1", fakeBack.port)
+            val faked = withTimeout(20_000) { fake.await() }
+            assertTrue(faked.isFailure)
+            assertTrue(pc.known.isEmpty())
+            assertFalse(pc.listener.pairedByDialling)
+
+            // The real phone waits for the computer in its code: another computer's call is refused in TLS.
+            val waiting = CompletableDeferred<Unit>()
+            val real = async(Dispatchers.IO) {
+                runCatching { LinkDialer.pairAt(code, phoneKs, "Test phone", { emptyList() }, back = back, onWaiting = { waiting.complete(Unit) }, backWaitMs = 6_000) }
+            }
+            withTimeout(15_000) { waiting.await() }
+            stranger.listener.openPairing("127.0.0.1")
+            stranger.listener.dial("127.0.0.1", back.port)
+            val result = withTimeout(20_000) { real.await() }
+            assertTrue(result.isFailure)
+            // Neither way worked, so the person gets the usual advice.
+            assertTrue(result.exceptionOrNull()!!.message!!.startsWith(LinkDialer.UNREACHABLE), result.exceptionOrNull()!!.message)
+            assertTrue(stranger.known.isEmpty())
+            assertTrue(pc.known.isEmpty())
+        } finally {
+            back.stop()
+            fakeBack.stop()
+            stranger.listener.stop()
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun withTheComputerReachableThePhoneStillDialsItAsBefore() = runBlocking {
+        val pc = computer(listOf(echo))
+        val phoneKs = newKey("phone")
+        val back = DialBackListener(phoneKs).start(0, loopback)
+        try {
+            val started = System.currentTimeMillis()
+            val paired = LinkDialer.pairAt(pc.listener.openPairing("127.0.0.1"), phoneKs, "Test phone", { emptyList() }, back = back)
+            assertFalse(paired.dialledBack)
+            assertEquals("127.0.0.1", paired.host)
+            assertTrue(System.currentTimeMillis() - started < LinkDialer.CONNECT_TIMEOUT_MS, "waited for the computer's call")
+            assertFalse(pc.listener.pairedByDialling)
+            assertEquals(1, pc.known.size)
+            assertEquals(listOf(true), pc.kinds.toList())
+            assertFalse(pc.peers.single().outgoing)
+            paired.peer.close()
+        } finally {
+            back.stop()
+            pc.listener.stop()
+        }
+    }
+
+    @Test
+    fun aPairingPhonesNameOnTheNetworkComesFromTheCodeAndSaysNothingElse() {
+        val secret = PairingCode.newSecret()
+        val name = DialBack.instanceName(secret)
+        assertEquals(name, DialBack.instanceName(secret.copyOf()))
+        assertFalse(name == DialBack.instanceName(PairingCode.newSecret()))
+        assertTrue(name.startsWith("atom-pair-") && name.length <= 63, name)
+        assertFalse(name.contains(Fingerprints.hex(secret).take(8)))
     }
 
     @Test

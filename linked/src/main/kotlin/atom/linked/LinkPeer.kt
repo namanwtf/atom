@@ -28,6 +28,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -56,6 +57,10 @@ class LinkException(message: String) : Exception(message)
  * @param pairing when not null, this end waits for the other's `atom/pair` with this secret before serving anything,
  *   and closes the link on any other first message or a wrong secret.
  * @param onPaired called once that secret was proven, before the answer goes out.
+ * @param backPort where this end waits to be dialled ([DialBack]); told to the other end in `atom/pair` and
+ *   `initialize`, so a computer can dial a phone it cannot be reached from.
+ * @param onBackPort the other end said where it waits to be dialled.
+ * @param outgoing this end opened the connection.
  */
 class LinkPeer(
     input: InputStream,
@@ -67,6 +72,9 @@ class LinkPeer(
     private val onPaired: (peerName: String?) -> Unit = {},
     parent: Job? = null,
     private val onSetup: (suspend (LinkSetup) -> String)? = null,
+    private val backPort: Int? = null,
+    private val onBackPort: (Int) -> Unit = {},
+    val outgoing: Boolean = false,
 ) {
     private val input = DataInputStream(input.buffered())
     private val output = DataOutputStream(output.buffered())
@@ -121,6 +129,7 @@ class LinkPeer(
         request("atom/pair", buildJsonObject {
             put("secret", Base64.getUrlEncoder().withoutPadding().encodeToString(secret))
             put("name", deviceName)
+            backPort?.let { put(BACK_PORT, it) }
         })
     }
 
@@ -129,6 +138,7 @@ class LinkPeer(
             put("protocolVersion", PROTOCOL_VERSION)
             put("capabilities", buildJsonObject { put("tools", JsonObject(emptyMap())) })
             put("clientInfo", buildJsonObject { put("name", deviceName); put("version", "1") })
+            backPort?.let { put(BACK_PORT, it) }
         })
         peerName = (r["serverInfo"] as? JsonObject)?.str("name") ?: peerName
     }
@@ -254,6 +264,7 @@ class LinkPeer(
                 "atom/pair" -> pairWith(p)
                 "initialize" -> {
                     peerName = (p["clientInfo"] as? JsonObject)?.str("name") ?: peerName
+                    tellBackPort(p)
                     buildJsonObject {
                         put("protocolVersion", PROTOCOL_VERSION)
                         put("capabilities", buildJsonObject { put("tools", JsonObject(emptyMap())) })
@@ -311,7 +322,13 @@ class LinkPeer(
         paired = true
         peerName = p.str("name")?.take(PairingCode.MAX_NAME)
         onPaired(peerName)
+        tellBackPort(p)
         return buildJsonObject { put("name", deviceName) }
+    }
+
+    private fun tellBackPort(p: JsonObject) {
+        val port = (p[BACK_PORT] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it in 1..65535 } ?: return
+        runCatching { onBackPort(port) }
     }
 
     private suspend fun serveCall(p: JsonObject): JsonObject {
@@ -374,6 +391,7 @@ class LinkPeer(
         private const val META_CALL = "atom/callId"
         private const val META_SENSITIVE = "atom/sensitive"
         private const val META_OUTCOME = "atom/outcome"
+        private const val BACK_PORT = "atomBackPort"
         private val NAME = Regex("^[A-Za-z0-9_.-]{1,64}$")
         private val json = Json { ignoreUnknownKeys = true }
 

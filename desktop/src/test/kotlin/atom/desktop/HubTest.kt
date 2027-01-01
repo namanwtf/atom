@@ -6,20 +6,32 @@ import atom.core.tool.Risk
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolResult
+import atom.linked.DialBack
+import atom.linked.DialBackListener
 import atom.linked.Fingerprints
 import atom.linked.LinkDialer
+import atom.linked.LinkPeer
 import atom.linked.LinkedDevice
 import atom.linked.PairingCode
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
+import java.net.InetAddress
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,6 +83,80 @@ class HubTest {
         } finally {
             hub.stop()
         }
+    }
+
+    @Test
+    fun whenThePhoneCannotGetInTheComputerDialsItToPairAndLaterToReconnect() = runBlocking {
+        val book = PhoneBook(File(dir, "pc/phones.json"))
+        val phoneKey = DesktopKey.load(File(dir, "phone"))
+        val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val phoneSide = CopyOnWriteArrayList<LinkPeer>()
+        // What the phone has saved: nothing until it paired, then this computer's key.
+        val linkedTo = java.util.concurrent.atomic.AtomicReference<ByteArray?>(null)
+        val back = DialBackListener(phoneKey, linked = { listOfNotNull(linkedTo.get()) }, onLinked = { socket, _ ->
+            calls.launch { runCatching { LinkDialer.accepted(socket, "Test phone", { listOf(notifications) }) }.onSuccess { phoneSide += it } }
+        }).start(0, InetAddress.getLoopbackAddress())
+        // Where the pairing phone is found on the network (mDNS or the sweep); tests give the address straight away.
+        val places = object : PhonePlaces {
+            override suspend fun find(secret: ByteArray?, ports: Set<Int>): List<Pair<String, Int>> =
+                if (secret != null) listOf("127.0.0.1" to back.port) else emptyList()
+        }
+        val hub = Hub(DesktopKey.load(File(dir, "pc")), book, "Test computer", 0, places = places, awayGapMs = 500)
+        try {
+            val closedPort = java.net.ServerSocket(0).use { it.localPort }
+            val (code, paired) = hub.openPairing("127.0.0.1")
+            // As behind the Mac's firewall: nothing answers where the code says the computer is.
+            val blocked = assertNotNull(PairingCode.parse(code.encode())).copy(port = closedPort)
+            val phone = LinkDialer.pairAt(blocked, phoneKey, "Test phone", { listOf(notifications) }, back = back)
+            assertTrue(phone.dialledBack)
+            assertEquals("Test phone", withTimeout(5_000) { paired.await() }.name)
+            assertTrue(hub.pairedByDialling)
+            phone.peer.close("paired")
+            linkedTo.set(hub.fingerprint)
+
+            // The phone said where it waits: the computer keeps that for when the phone is away.
+            val saved = book.all().single()
+            assertEquals("127.0.0.1", saved.host)
+            assertEquals(back.port, saved.backPort)
+
+            // Later the phone still cannot get in; the computer dials it at that address, with no code.
+            val (name, peer) = assertNotNull(hub.phone(timeoutMs = 10_000))
+            assertEquals("Test phone", name)
+            assertTrue(peer.outgoing)
+            val r = runTool(peer.remoteTools("").single(), JsonObject(emptyMap())) { false }
+            assertEquals("Bank: card used for 12.00", r.text)
+            // While connected it is not dialled again.
+            delay(1_500)
+            assertEquals(1, phoneSide.size)
+            assertTrue(!peer.closed)
+        } finally {
+            hub.stop()
+            back.stop()
+            calls.cancel()
+        }
+    }
+
+    @Test
+    fun theComputerLooksForAWaitingPhoneOnlyOnItsOwnSmallNetwork() = runBlocking {
+        val hosts = NearbyPhones.around("192.168.1.41", 24)
+        assertEquals(253, hosts.size)
+        assertTrue("192.168.1.41" !in hosts && "192.168.1.0" !in hosts && "192.168.1.255" !in hosts)
+        assertTrue("192.168.1.1" in hosts && "192.168.1.254" in hosts)
+        // A big office network is cut to the addresses around this computer.
+        assertEquals(NearbyPhones.around("10.63.101.15", 24), NearbyPhones.around("10.63.101.15", 16))
+        assertEquals(listOf("10.0.0.2"), NearbyPhones.around("10.0.0.1", 30))
+        assertTrue(NearbyPhones.around("10.0.0.1", 32).isEmpty())
+        assertTrue(NearbyPhones.around("fe80::1", 64).isEmpty())
+
+        // While a code shows, every round tries the phone's port on each address, and the addresses given.
+        val near = NearbyPhones({ null }, hosts = { listOf("192.168.1.7") }, extra = listOf("127.0.0.1" to 5000))
+        assertEquals(listOf("127.0.0.1" to 5000, "192.168.1.7" to DialBack.PORT), near.find(ByteArray(16), emptySet()))
+        assertEquals(listOf("127.0.0.1" to 5000, "192.168.1.7" to DialBack.PORT), near.find(ByteArray(16), emptySet()))
+        // For a linked phone that is away, the network is swept once, then not again for a while.
+        val away = NearbyPhones({ null }, hosts = { listOf("192.168.1.7") })
+        assertEquals(listOf("192.168.1.7" to DialBack.PORT), away.find(null, setOf(DialBack.PORT)))
+        assertTrue(away.find(null, setOf(DialBack.PORT)).isEmpty())
+        assertTrue(away.find(null, emptySet()).isEmpty())
     }
 
     @Test

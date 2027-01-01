@@ -361,6 +361,7 @@
     <string name="linked_pair">कंप्यूटर जोड़ें</string>
     <string name="linked_pair_sub">कंप्यूटर पर ATOM खोलें, फ़ोन जोड़ें चुनें और दिखाया गया QR कोड स्कैन करें।</string>
     <string name="linked_pairing">जोड़ा जा रहा है…</string>
+    <string name="linked_pairing_back">अभी भी कोशिश जारी है: अब कंप्यूटर इस फ़ोन को ढूँढ रहा है। दोनों पर ATOM खुला रखें।</string>
     <string name="linked_paired">%1$s से जुड़ गया</string>
     <string name="linked_pair_failed">नहीं जुड़ सका: %1$s</string>
     <string name="linked_setup">मेरा AI सेटअप %1$s पर कॉपी करें</string>

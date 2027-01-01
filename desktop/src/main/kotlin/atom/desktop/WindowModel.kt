@@ -131,7 +131,12 @@ class WindowModel(
                 it.copy(
                     pairingCode = null,
                     phones = book.all(),
-                    pairingNote = if (device != null) "Paired with ${device.name}." else "The code ran out. Make a new one to try again.",
+                    pairingNote = when {
+                        device == null -> "The code ran out. Make a new one to try again."
+                        // The phone could not get in, so this computer dialled it: say so, the firewall may still be on.
+                        hub.pairedByDialling -> "Paired with ${device.name}. This computer reached the phone itself."
+                        else -> "Paired with ${device.name}."
+                    },
                 )
             }
         }
@@ -158,6 +163,7 @@ class WindowModel(
 
     fun cancelPairing() {
         pairing?.cancel()
+        hub.closePairing()
         _state.update { it.copy(pairingCode = null, pairingNote = null) }
     }
 

@@ -281,7 +281,17 @@ internal fun NetworkHelp(model: WindowModel, s: WindowModel.State) {
                     }
                 }
             }
-            else -> check.problems.forEach { p -> ProblemCard(model, s, p) }
+            else -> {
+                check.problems.forEach { p -> ProblemCard(model, s, p) }
+                // The phone is not left stuck: when it cannot get in, this computer dials it (DialBack).
+                if (s.pairingCode != null) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(Glyphs.Info, null, Modifier.padding(top = 2.dp).size(16.dp), tint = Ink.Muted)
+                        Spacer(Modifier.width(8.dp))
+                        Text("If your phone still cannot get in, this computer tries to reach the phone instead.", style = Type.Summary, color = Ink.Muted)
+                    }
+                }
+            }
         }
         s.pairingNote?.takeIf { s.pairingCode != null }?.let { note ->
             Row(verticalAlignment = Alignment.Top) {

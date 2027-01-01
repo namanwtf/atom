@@ -375,6 +375,7 @@
     <string name="linked_pair">Vincular um computador</string>
     <string name="linked_pair_sub">No computador, abra o ATOM, escolha Vincular um telefone e leia o código QR que ele mostra.</string>
     <string name="linked_pairing">Vinculando…</string>
+    <string name="linked_pairing_back">Ainda tentando: agora o computador procura este telefone. Deixe o ATOM aberto nos dois.</string>
     <string name="linked_paired">Vinculado a %1$s</string>
     <string name="linked_pair_failed">Não foi possível vincular: %1$s</string>
     <string name="linked_setup">Copiar minha configuração de IA para %1$s</string>

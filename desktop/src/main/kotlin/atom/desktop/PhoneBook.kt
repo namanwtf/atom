@@ -9,8 +9,12 @@ import java.io.File
 
 /** The phones this computer is linked with, in ATOM's own folder. */
 class PhoneBook(private val file: File) {
+    /**
+     * A linked phone. [host] and [backPort]: where it last said it waits to be dialled ([atom.linked.DialBack]), so
+     * this computer can reach it when the phone cannot reach this computer; null for a phone that never said so.
+     */
     @Serializable
-    data class Phone(val name: String, val fingerprint: String, val pairedAt: Long)
+    data class Phone(val name: String, val fingerprint: String, val pairedAt: Long, val host: String? = null, val backPort: Int? = null)
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
@@ -27,6 +31,15 @@ class PhoneBook(private val file: File) {
     fun add(device: LinkedDevice) {
         val hex = Fingerprints.hex(device.fingerprint)
         save(phones.filterNot { it.fingerprint == hex } + Phone(device.name, hex, System.currentTimeMillis()))
+    }
+
+    /** The phone with [fingerprint] waits to be dialled at [host]:[port]; kept for when it is away. */
+    @Synchronized
+    fun seen(fingerprint: ByteArray, host: String, port: Int) {
+        val hex = Fingerprints.hex(fingerprint)
+        val p = phones.firstOrNull { it.fingerprint == hex } ?: return
+        if (p.host == host && p.backPort == port) return
+        save(phones.map { if (it.fingerprint == hex) it.copy(host = host, backPort = port) else it })
     }
 
     @Synchronized
