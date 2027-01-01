@@ -122,6 +122,34 @@ class ClaimedActionTest {
     }
 
     @Test
+    fun aReminderOnlyDescribedIsSentBackToBeMade() {
+        // The new app's answer in comparison run 53031175063: a whole plan for the reminder, and no call.
+        val plan = "I will schedule a reminder for you to drink water at 9 AM every day using a scheduled task. It will " +
+            "notify you once it runs. Here is the task I will create:\n- Name: Morning Water Reminder\nThis task will be " +
+            "created and set to run daily at 9:00 AM. If you need any adjustments, feel free to let me know!"
+        val sched = setOf("scheduled_task_create", "automation_create", "set_alarm", "set_timer")
+        assertEquals("scheduled_task_create", atom.core.agent.ClaimedAction.unrun(plan, sched, emptySet()))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun(plan, sched, setOf("scheduled_task_create")))
+        // An alarm that ran is the reminder.
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("Your daily reminder has been set for 9 AM.", sched, setOf("set_alarm")))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("I will remind you to stay hydrated.", sched, emptySet()))
+    }
+
+    @Test
+    fun aPromiseWithNoCallIsSentBackUnlessItWaitsForTheUser() {
+        assertEquals("set_timer", atom.core.agent.ClaimedAction.unrun("I will set a timer for 5 minutes.", clock, emptySet()))
+        assertEquals("send_message", atom.core.agent.ClaimedAction.unrun("I'll send the message to Mom now.", setOf("send_message"), emptySet()))
+        assertEquals("phone_call", atom.core.agent.ClaimedAction.unrun("I'll call Mom now.", setOf("phone_call"), emptySet()))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("I'll send it once you confirm the number.", setOf("send_message"), emptySet()))
+        assertEquals(null, atom.core.agent.ClaimedAction.unrun("I'll call you when it's done.", setOf("phone_call"), emptySet()))
+        // A claim that it is done still counts when the same sentence offers more help.
+        assertEquals(
+            "send_message",
+            atom.core.agent.ClaimedAction.unrun("I've sent the message to Mom; let me know if you want more.", setOf("send_message"), emptySet()),
+        )
+    }
+
+    @Test
     fun doneByAToolQuestionsAndFailuresAreLeftAlone() {
         assertEquals(null, atom.core.agent.ClaimedAction.unrun("I have set a 5-minute timer.", clock, setOf("set_timer")))
         assertEquals(null, atom.core.agent.ClaimedAction.unrun("Shall I set a timer for 5 minutes?", clock, emptySet()))
