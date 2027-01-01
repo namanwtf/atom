@@ -170,7 +170,12 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.68, the current release**
+**4.0.69, the current release**
+
+- **ATOM's own fonts in the apps:** Inter for everyday text, Cormorant Garamond for the big titles and Roboto Mono for code, on the phone and the computer, the same as the website. Hindi, Chinese and Arabic keep the phone's own letters.
+- **Buttons that fit every language:** the "On this phone" and "Online AI" buttons on the home screen wrap to two lines instead of cutting the words.
+
+**4.0.68**
 
 - **A see-through computer window in the phone's style:** the computer app now looks like the phone app (miuix), light or dark with your computer, with real frosted glass on a Mac and Windows 11 glass on Windows.
 - **ATOM Live on the computer:** press ⌘⇧Space on a Mac (Ctrl+Alt+Space elsewhere) or the Live button, then talk or type while ATOM uses the computer for you, or have it show you where to click. Esc stops it.
