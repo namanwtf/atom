@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -69,7 +70,10 @@ internal fun Setup(model: WindowModel, s: WindowModel.State, autoPair: Boolean, 
             LinkButton("Skip setup", onClick = { model.cancelPairing(); done() })
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Edge))
-        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+          val visible = maxHeight
+          ScrollArea(Modifier.fillMaxSize()) {
+           Box(Modifier.fillMaxWidth().heightIn(min = visible), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 880.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp)) {
                 if (step == 1) {
                     Text("Link your phone", style = MaterialTheme.typography.headlineMedium)
@@ -117,6 +121,8 @@ internal fun Setup(model: WindowModel, s: WindowModel.State, autoPair: Boolean, 
                     }
                 }
             }
+           }
+          }
         }
     }
 }
@@ -149,17 +155,23 @@ private fun StepDot(n: Int, label: String, current: Boolean, finished: Boolean) 
 @Composable
 internal fun PairingPanel(model: WindowModel, s: WindowModel.State, cancel: (() -> Unit)? = null) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 640.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Column(Modifier.width(264.dp)) { CodeCard(model, s, cancel) }
+        when {
+            maxWidth >= 640.dp -> Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Column(Modifier.width(264.dp)) { CodeCard(model, s, cancel, 264.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     PhoneSteps()
                     NetworkHelp(model, s)
                 }
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(Modifier.width(264.dp)) { CodeCard(model, s, cancel) }
+            maxWidth >= 420.dp -> Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(Modifier.width(200.dp)) { CodeCard(model, s, cancel, 200.dp) }
+                    Column(Modifier.weight(1f)) { PhoneSteps() }
+                }
+                NetworkHelp(model, s)
+            }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.width(240.dp)) { CodeCard(model, s, cancel, 240.dp) }
                 NetworkHelp(model, s)
                 PhoneSteps()
             }
@@ -169,18 +181,18 @@ internal fun PairingPanel(model: WindowModel, s: WindowModel.State, cancel: (() 
 
 /** The QR code on a white card with a live "waiting" line and the time it has left; or a button to make one. */
 @Composable
-private fun CodeCard(model: WindowModel, s: WindowModel.State, cancel: (() -> Unit)?) {
+private fun CodeCard(model: WindowModel, s: WindowModel.State, cancel: (() -> Unit)?, side: androidx.compose.ui.unit.Dp) {
     val code = s.pairingCode
     Box(
-        Modifier.size(264.dp).clip(RoundedCornerShape(22.dp)).background(if (code != null) Color.White else Ink.Card)
+        Modifier.size(side).clip(RoundedCornerShape(22.dp)).background(if (code != null) Color.White else Ink.Card)
             .border(1.dp, if (code != null) Color.White else Ink.Edge, RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (code != null) {
-            Qr(code, Modifier.size(220.dp))
+            Qr(code, Modifier.size(side - 44.dp))
         } else {
-            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                GlyphTile(Glyphs.Phone, size = 48.dp)
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (side >= 240.dp) GlyphTile(Glyphs.Phone, size = 48.dp)
                 Text(
                     s.pairingNote ?: "Show a code, then scan it with your phone.",
                     style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, textAlign = TextAlign.Center,
@@ -234,9 +246,9 @@ internal fun Pulse(color: Color) {
 private fun PhoneSteps() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("On your phone", style = MaterialTheme.typography.titleMedium)
-        Numbered(1, "Use the same Wi-Fi as this computer.")
-        Numbered(2, "Open ATOM and go to Settings › Linked devices.")
-        Numbered(3, "Tap Pair a computer and point the camera at this code.")
+        Numbered(1, "Use the **same Wi-Fi** as this computer.")
+        Numbered(2, "Open ATOM and go to **Settings › Linked devices**.")
+        Numbered(3, "Tap **Pair a computer** and point the camera at this code.")
     }
 }
 
@@ -247,7 +259,7 @@ private fun Numbered(n: Int, text: String) {
             Text("$n", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(12.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 2.dp))
+        Text(bolded(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 2.dp))
     }
 }
 

@@ -5,7 +5,21 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalScrollbarStyle
+import androidx.compose.foundation.ScrollbarStyle
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -120,9 +134,37 @@ private val DesktopShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp),
 )
 
+private val DesktopScrollbar = ScrollbarStyle(
+    minimalHeight = 24.dp,
+    thickness = 8.dp,
+    shape = RoundedCornerShape(4.dp),
+    hoverDurationMillis = 250,
+    unhoverColor = Color.White.copy(alpha = 0.14f),
+    hoverColor = Color.White.copy(alpha = 0.34f),
+)
+
 @Composable
 internal fun DesktopTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = DesktopColors, typography = DesktopType, shapes = DesktopShapes, content = content)
+    MaterialTheme(colorScheme = DesktopColors, typography = DesktopType, shapes = DesktopShapes) {
+        CompositionLocalProvider(LocalScrollbarStyle provides DesktopScrollbar, content = content)
+    }
+
+/** A scrolling column with a scroll bar at its right edge. */
+@Composable
+internal fun ScrollArea(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Box(modifier) {
+        Box(Modifier.fillMaxSize().verticalScroll(scroll), content = content)
+        VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp))
+    }
+}
+
+/** Text with the parts between ** in bold, for the names of buttons and settings. */
+internal fun bolded(text: String): AnnotatedString = buildAnnotatedString {
+    text.split("**").forEachIndexed { i, part ->
+        if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(part) } else append(part)
+    }
+}
 
 /** A rounded panel with a faint edge. */
 @Composable

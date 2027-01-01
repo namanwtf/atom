@@ -91,7 +91,9 @@ class WindowModel(
         hub.onSetup = { phone, setup -> takeSetup(phone, setup) }
         scope.launch {
             hub.live.collect { peers ->
-                _state.update { s -> s.copy(connected = peers.values.filter { !it.closed }.map { it.peerName ?: "Phone" }.distinct()) }
+                // Named as in the phone list (the link is keyed by the phone's key), so the list can show which one it is.
+                val names = peers.filterValues { !it.closed }.map { (hex, peer) -> book.all().firstOrNull { it.fingerprint == hex }?.name ?: peer.peerName ?: "Phone" }
+                _state.update { s -> s.copy(connected = names.distinct()) }
             }
         }
     }
