@@ -4343,9 +4343,9 @@ def s_languages(res):
                 names = ["中文", "العربية", "Français", "Bahasa Indonesia"]
                 res.check(all(n in listed for n in names), f"the language list names each new language in its own words ({tag})")
                 res.check(general.get("language_title", "?") in listed, f"the language list's title is in {tag}")
-                # Back to the chat's first screen (ATOM reopens on the page it last showed): Back until the
-                # composer's hint, in this language, is on screen.
-                hint = words(folder, file="strings_runtime.xml").get("composer_hint", "?")
+                # Back to the chat's first screen (ATOM reopens on the page it last showed): Back until its
+                # greeting, in this language, is on screen.
+                hint = words(folder, file="strings_runtime.xml").get("chat_empty_title", "?")
                 for _ in range(4):
                     if hint in " | ".join(on_screen()):
                         break
