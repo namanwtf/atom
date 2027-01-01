@@ -822,6 +822,6 @@ Issues and pull requests are welcome. More docs: [IMPORT.md](docs/IMPORT.md) (mo
 
 ATOM is free software under the [GNU General Public License v3.0 or later](LICENSE). The license grants no rights to the "ATOM" name or logo (GPL-3.0 §7(e)): modified versions must use their own name and branding. See [NOTICE](NOTICE).
 
-Built on great open-source work, including llama.cpp/ggml, LiteRT-LM, OkHttp, Kotlin and kotlinx, Jetpack Compose, Miuix, Haze, Shizuku, PRoot, JetBrains Mono and Lobe Icons. The full list, with licences, is in [NOTICE](NOTICE).
+Built on great open-source work, including llama.cpp/ggml, LiteRT-LM, OkHttp, Kotlin and kotlinx, Jetpack Compose, Miuix, Haze, Shizuku, PRoot, the Inter, Cormorant Garamond, Roboto Mono and JetBrains Mono fonts, and Lobe Icons. The full list, with licences, is in [NOTICE](NOTICE).
 
 <p align="center"><br><img src="docs/assets/atom-mark.png" width="52" alt=""><br><sub>If ATOM saves you a few taps, a star helps other people find it.</sub></p>

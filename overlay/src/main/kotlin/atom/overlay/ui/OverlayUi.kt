@@ -59,7 +59,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -163,7 +162,7 @@ private fun annotated(text: String, codeBg: Color): AnnotatedString = buildAnnot
         val style = SpanStyle(
             fontWeight = if (span.bold) FontWeight.SemiBold else null,
             fontStyle = if (span.italic) FontStyle.Italic else null,
-            fontFamily = if (span.code) FontFamily.Monospace else null,
+            fontFamily = if (span.code) atom.ui.theme.BrandFonts.Mono else null,
             background = if (span.code) codeBg else Color.Unspecified,
             textDecoration = if (span.strike) TextDecoration.LineThrough else null,
         )
@@ -372,7 +371,7 @@ internal fun PillComposer(
                     value = text,
                     onValueChange = onText,
                     enabled = enabled,
-                    textStyle = TextStyle(color = c.onSurface, fontSize = 16.sp, lineHeight = 22.sp),
+                    textStyle = TextStyle(fontFamily = atom.ui.theme.BrandFonts.Inter, color = c.onSurface, fontSize = 16.sp, lineHeight = 22.sp),
                     cursorBrush = SolidColor(c.onSurface),
                     maxLines = 6,
                     modifier = Modifier

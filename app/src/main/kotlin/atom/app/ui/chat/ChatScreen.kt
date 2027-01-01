@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1282,6 +1283,15 @@ private fun CharacterEmpty(character: Character) {
     }
 }
 
+/** The empty chat's greeting in the system font (the display font sets it larger; see displayStyle). */
+private val GreetingStyle = androidx.compose.ui.text.TextStyle(
+    fontFamily = atom.ui.theme.BrandFonts.Inter,
+    fontSize = 22.sp,
+    lineHeight = 28.sp,
+    fontWeight = FontWeight.Medium,
+    letterSpacing = (-0.2).sp,
+)
+
 @Composable
 private fun HomeEmpty(
     keyboardOpen: Boolean,
@@ -1305,12 +1315,10 @@ private fun HomeEmpty(
                 AtomEmblem(76.dp)
                 Spacer(Modifier.height(18.dp))
             }
+            // The greeting is a display title: Cormorant Garamond where the app's language is written in Latin letters.
             Text(
                 stringResource(R.string.chat_empty_title),
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.2).sp,
+                style = atom.ui.theme.displayStyle(GreetingStyle, scale = 1.36f),
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )
@@ -1339,9 +1347,9 @@ private fun HomeEmpty(
                     } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (today.isNotEmpty()) TodayCard(today, onOpenToday)
                         home?.suggestions.orEmpty().chunked(2).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { s ->
-                                    SuggestionCard(s.kind.icon(), s.title, Modifier.weight(1f)) { onSuggestion(s.prompt) }
+                                    SuggestionCard(s.kind.icon(), s.title, Modifier.weight(1f).fillMaxHeight()) { onSuggestion(s.prompt) }
                                 }
                             }
                         }
@@ -1404,9 +1412,9 @@ private fun BrainCard(
                     stringResource(R.string.home_quick_mobile, atom.app.ui.common.formatBytes(quickStart.bytes)),
                     fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_quick_use_mobile), Modifier.weight(1f)) { onQuickStart(true) }
-                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_quick_wait_wifi), Modifier.weight(1f)) { onQuickStart(false) }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_quick_use_mobile), Modifier.weight(1f).fillMaxHeight()) { onQuickStart(true) }
+                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_quick_wait_wifi), Modifier.weight(1f).fillMaxHeight()) { onQuickStart(false) }
                 }
             }
             is atom.app.ondevice.QuickStartState.Failed -> {
@@ -1420,16 +1428,16 @@ private fun BrainCard(
                     ),
                     fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_quick_retry), Modifier.weight(1f)) { onQuickStart(null) }
-                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f), onOnline)
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_quick_retry), Modifier.weight(1f).fillMaxHeight()) { onQuickStart(null) }
+                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f).fillMaxHeight(), onOnline)
                 }
             }
             else -> {
                 Text(stringResource(R.string.home_brain_text), fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_brain_on_device), Modifier.weight(1f)) { onQuickStart(null) }
-                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f), onOnline)
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SuggestionCard(AtomIcons.Chip, stringResource(R.string.home_brain_on_device), Modifier.weight(1f).fillMaxHeight()) { onQuickStart(null) }
+                    SuggestionCard(Icons.Rounded.Cloud, stringResource(R.string.home_brain_online), Modifier.weight(1f).fillMaxHeight(), onOnline)
                 }
             }
         }
@@ -1442,7 +1450,7 @@ private fun BrainCard(
     }
 }
 
-/** 15dp card on a faint ink fill with a hairline; an accent-tinted icon disc and one line of text. */
+/** 15dp card on a faint ink fill with a hairline; an accent-tinted icon disc and up to two lines of text. */
 @Composable
 private fun SuggestionCard(icon: ImageVector, title: String, modifier: Modifier, onClick: () -> Unit) {
     val ink = homeInk()
@@ -1468,7 +1476,8 @@ private fun SuggestionCard(icon: ImageVector, title: String, modifier: Modifier,
             fontWeight = FontWeight.Normal,
             letterSpacing = (-0.15).sp,
             color = colors.onSurface.copy(alpha = 0.88f),
-            maxLines = 1,
+            // Two lines: a long label in another language ("Online AI" in Arabic) was cut to "...".
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

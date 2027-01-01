@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import atom.ui.R
+import atom.ui.theme.DisplayTitles
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -88,13 +89,16 @@ fun LargeTitleScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
-                title = title,
-                color = MiuixTheme.colorScheme.surface,
-                scrollBehavior = behavior,
-                navigationIcon = { if (onBack != null) BackButton(onBack) },
-                actions = actions,
-            )
+            // The page title in the display font (Cormorant Garamond) where the app's language is written in Latin letters.
+            DisplayTitles {
+                TopAppBar(
+                    title = title,
+                    color = MiuixTheme.colorScheme.surface,
+                    scrollBehavior = behavior,
+                    navigationIcon = { if (onBack != null) BackButton(onBack) },
+                    actions = actions,
+                )
+            }
         },
         bottomBar = bottomBar,
     ) { padding ->

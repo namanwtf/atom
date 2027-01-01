@@ -54,7 +54,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -156,7 +155,7 @@ private fun KeyCap(label: String, active: Boolean = false, small: Boolean = fals
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = if (active) c.onPrimary else TerminalColors.foreground)
+        Text(label, fontFamily = atom.ui.theme.BrandFonts.Mono, fontSize = 14.sp, color = if (active) c.onPrimary else TerminalColors.foreground)
     }
 }
 
@@ -182,7 +181,7 @@ private fun ModKey(label: String, state: ModState, onChange: (ModState) -> Unit)
     ) {
         Text(
             if (state == ModState.Locked) "$label ▪" else label,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = atom.ui.theme.BrandFonts.Mono,
             fontSize = 14.sp,
             color = if (state != ModState.Off) c.onPrimary else TerminalColors.foreground,
         )

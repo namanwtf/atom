@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import atom.app.R
@@ -205,7 +204,7 @@ fun ReportScreen(route: String, onBack: () -> Unit) {
                     ) {
                         Text(
                             shown,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = atom.ui.theme.BrandFonts.Mono,
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
                             color = MiuixTheme.colorScheme.onSurface,

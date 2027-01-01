@@ -414,7 +414,7 @@ private fun SteerField() {
             BasicTextField(
                 value = RunOverlays.steerText,
                 onValueChange = { RunOverlays.steerText = it },
-                textStyle = TextStyle(color = c.onSurface, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = atom.ui.theme.BrandFonts.Inter, color = c.onSurface, fontSize = 16.sp),
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { RunOverlays.sendSteer() }),

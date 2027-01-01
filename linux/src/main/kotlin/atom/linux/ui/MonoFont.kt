@@ -7,7 +7,9 @@ import atom.linux.R
 
 /**
  * JetBrains Mono (SIL Open Font License 1.1, licenses/OFL-1.1.txt), Regular and Bold, bundled as font resources
- * of this module. Used by the terminal; public so other monospace text (code blocks) can share it.
+ * of this module. Only the terminal grid uses it: full-screen programs draw boxes and bars with line-drawing
+ * and block letters, which JetBrains Mono has and ATOM's code font (Roboto Mono, atom.ui.theme.BrandFonts.Mono,
+ * used for code and command output everywhere else) does not.
  */
 object MonoFont {
     val JetBrainsMono: FontFamily = FontFamily(

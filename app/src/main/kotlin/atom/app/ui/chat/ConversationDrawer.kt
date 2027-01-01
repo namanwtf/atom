@@ -581,7 +581,7 @@ private fun SearchCapsule(query: String, onQuery: (String) -> Unit, onFocus: (Bo
         Icon(ChatGlyphs.Search, null, Modifier.size(20.dp), tint = if (focused) colors.primary else colors.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            val style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
+            val style = TextStyle(fontFamily = atom.ui.theme.BrandFonts.Inter, fontSize = 15.sp, lineHeight = 20.sp)
             if (field.text.isEmpty()) {
                 Text(stringResource(R.string.drawer_search), style = style, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

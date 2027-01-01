@@ -181,7 +181,7 @@
 
     <!-- Open-source notices -->
     <string name="set_legal_ofl">SIL Open Font License 1.1</string>
-    <string name="set_legal_ofl_desc">JetBrains Mono, la fuente de la terminal.</string>
+    <string name="set_legal_ofl_desc">Las fuentes de la app: Inter, Cormorant Garamond, Roboto Mono y JetBrains Mono.</string>
     <string name="set_legal_lobe">Licencia MIT (Lobe Icons)</string>
     <string name="set_legal_lobe_desc">Logotipos de proveedores y modelos. Los logotipos son marcas de sus dueños.</string>
     <string name="set_legal_models_dev">Licencia MIT (models.dev)</string>

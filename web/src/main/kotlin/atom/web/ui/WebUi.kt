@@ -84,7 +84,7 @@ internal fun FieldRow(
                 Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = if (singleLine) 1 else 4)
             }
             val base = MaterialTheme.typography.bodyLarge
-            val style = (if (mono) base.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else base).copy(color = c.onSurface)
+            val style = (if (mono) base.copy(fontFamily = atom.ui.theme.BrandFonts.Mono) else base).copy(color = c.onSurface)
             val state = rememberTextFieldState(value)
             val onChange = rememberUpdatedState(onValueChange)
             val current = rememberUpdatedState(value)
