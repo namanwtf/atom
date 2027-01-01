@@ -75,7 +75,7 @@ interface LiveActions {
 
 /** The HyperOS-style glass the overlays share: a dark, see-through card with a soft light edge and a deep shadow. */
 internal object Glass {
-    val Fill = Color(0xD916161A)
+    val Fill = Color(0xCC16161A)
     val FillHigh = Color(0xE61D1D22)
     val Edge = Color(0x2EFFFFFF)
     val Sheen = Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x00FFFFFF)))
@@ -145,8 +145,10 @@ private fun Header(ui: LiveUi, actions: LiveActions, frozenAt: Float?) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(status(ui).uppercase(), color = statusColor(ui), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp)
-                Spacer(Modifier.width(8.dp))
-                ModeChips(ui.mode, actions)
+                if (ui.question == null) {
+                    Spacer(Modifier.width(8.dp))
+                    ModeChips(ui.mode, actions)
+                }
             }
             Spacer(Modifier.height(2.dp))
             Text(
@@ -201,6 +203,8 @@ private fun ModeChips(mode: LiveMode, actions: LiveActions) {
                 color = if (on) Color(0xFF111114) else Glass.Muted,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Glass.Text else Color.Transparent)
                     .clickable { actions.mode(m) }.pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 8.dp, vertical = 2.dp),
             )
@@ -232,8 +236,6 @@ private fun PillButton(text: String, primary: Boolean, modifier: Modifier = Modi
 @Composable
 private fun QuestionCard(q: LiveQuestion, actions: LiveActions) {
     Column(Modifier.fillMaxWidth().clip(Glass.Inner).background(Color(0x1FFFC65C)).border(1.dp, Color(0x40FFC65C), Glass.Inner).padding(14.dp)) {
-        Text("ATOM needs your OK", color = Glass.Warm, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
         Text(q.action, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (q.reason.isNotBlank()) Text(q.reason, color = Glass.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(10.dp))
@@ -256,7 +258,7 @@ private fun GuideCard(g: GuideMark, actions: LiveActions) {
             Text("${g.step}", color = Color(0xFF3A2406), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
-        Text(g.caption, color = Glass.Text, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("Click the lit-up spot", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
         PillButton("Just do it", primary = false) { actions.mode(LiveMode.Do) }
         Spacer(Modifier.width(6.dp))
@@ -380,8 +382,8 @@ fun frameRects(sw: Int, sh: Int): List<IntArray> = listOf(
 )
 
 /** The caption bubble's size in points. */
-const val BUBBLE_W = 300
-const val BUBBLE_H = 64
+const val BUBBLE_W = 340
+const val BUBBLE_H = 74
 
 /** Room around the control for the ring, in points. */
 const val RING_PAD = 8
@@ -442,7 +444,7 @@ fun GuideLayer(mark: GuideMark, screenW: Int, screenH: Int, modifier: Modifier =
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(mark.caption, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Click it yourself · say \"just do it\" and ATOM will", color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Your turn · or say “just do it”", color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

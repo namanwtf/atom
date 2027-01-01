@@ -98,14 +98,14 @@ class LiveFlowTest {
     fun theCaptionBubbleSitsBelowTheControlOrAboveWhenThereIsNoRoom() {
         val sw = 1440
         val sh = 900
-        val top = GuideLayout.place(GuideMark(200, 40, 100, 30, "Click File", 1), 300, 64, sw, sh)
+        val top = GuideLayout.place(GuideMark(200, 40, 100, 30, "Click File", 1), 340, 74, sw, sh)
         assertTrue(top.below)
         assertTrue(top.bubbleY >= 40 + 30)
-        val bottom = GuideLayout.place(GuideMark(700, 850, 100, 30, "Click the Dock", 1), 300, 64, sw, sh)
+        val bottom = GuideLayout.place(GuideMark(700, 850, 100, 30, "Click the Dock", 1), 340, 74, sw, sh)
         assertFalse(bottom.below)
-        assertTrue(bottom.bubbleY + 64 <= 850)
-        val corner = GuideLayout.place(GuideMark(1420, 300, 20, 20, "Click it", 1), 300, 64, sw, sh)
-        assertTrue(corner.bubbleX + 300 <= sw - 8, "kept on screen")
+        assertTrue(bottom.bubbleY + 74 <= 850)
+        val corner = GuideLayout.place(GuideMark(1420, 300, 20, 20, "Click it", 1), 340, 74, sw, sh)
+        assertTrue(corner.bubbleX + 340 <= sw - 8, "kept on screen")
         // The painted parts of a highlight leave the control itself free to click.
         val mark = GuideMark(400, 300, 120, 40, "Click Share", 1)
         val rects = guideRects(mark, sw, sh)

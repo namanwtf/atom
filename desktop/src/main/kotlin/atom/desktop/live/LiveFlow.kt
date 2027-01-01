@@ -112,7 +112,7 @@ class GuideSteps {
 data class GuidePlacement(val bubbleX: Int, val bubbleY: Int, val below: Boolean, val arrowFromX: Int, val arrowFromY: Int, val arrowToX: Int, val arrowToY: Int)
 
 object GuideLayout {
-    const val GAP = 18
+    const val GAP = 28
 
     /** The bubble ([bw] × [bh]) below the control when there is room on a [sw] × [sh] screen, else above; kept on screen. */
     fun place(mark: GuideMark, bw: Int, bh: Int, sw: Int, sh: Int): GuidePlacement {

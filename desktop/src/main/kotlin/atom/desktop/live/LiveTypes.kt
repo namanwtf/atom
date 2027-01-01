@@ -107,7 +107,10 @@ object LiveWords {
     private val SPACES = Regex("\\s+")
     private val PUNCT = Regex("[.,!?;:…\"'“”]")
 
-    private fun clean(text: String) = text.lowercase().replace(PUNCT, " ").replace(SPACES, " ").trim()
+    private val APOSTROPHE = Regex("['’]")
+
+    /** Lower case, apostrophes dropped ("that's" is "thats"), other marks made spaces. */
+    private fun clean(text: String) = text.lowercase().replace(APOSTROPHE, "").replace(PUNCT, " ").replace(SPACES, " ").trim()
 
     private val STOP = setOf(
         "stop", "stop it", "stop that", "stop now", "cancel", "cancel that", "wait", "wait wait", "hold on", "pause",
@@ -223,7 +226,7 @@ object Captions {
 
     /** The pill's line while nothing else is said: what ATOM waits for. */
     fun waiting(ui: LiveUi): String = when {
-        ui.question != null -> "ATOM needs your OK"
+        ui.question != null -> "Is this OK?"
         ui.guide != null -> "Your turn: ${ui.guide.caption}"
         ui.phase == LivePhase.Thinking -> if (ui.mode == LiveMode.Guide) "Finding the next step…" else "Thinking…"
         ui.muted -> "Muted. Type, or unmute to talk"

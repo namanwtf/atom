@@ -68,7 +68,7 @@ class LiveWordsTest {
         assertEquals("Muted. Type, or unmute to talk", Captions.waiting(on.copy(muted = true)))
         assertEquals("Type what you want ATOM to do", Captions.waiting(LiveUi(on = true, voice = VoiceKind.TypeOnly("x"))))
         assertEquals("Finding the next step…", Captions.waiting(on.copy(phase = LivePhase.Thinking, mode = LiveMode.Guide)))
-        assertEquals("ATOM needs your OK", Captions.waiting(on.copy(question = LiveQuestion("Pay", ""))))
+        assertEquals("Is this OK?", Captions.waiting(on.copy(question = LiveQuestion("Pay", ""))))
     }
 
     @Test
