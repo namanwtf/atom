@@ -2,7 +2,7 @@ package atom.device.messaging
 
 import atom.core.tool.ActionOutcome
 import atom.device.screen.Box
-import atom.device.screen.SensitiveTaps
+import atom.core.tool.SensitiveTaps
 import atom.device.screen.VisibleNode
 import java.util.Locale
 

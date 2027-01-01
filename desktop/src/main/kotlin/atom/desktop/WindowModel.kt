@@ -35,6 +35,8 @@ class WindowModel(
     private val localAi: LocalAi = LocalAi(),
     /** Finds what may keep a phone from reaching this computer (firewall, VPN); tests pass one with fake answers. */
     private val netChecker: NetChecker = NetChecker(),
+    /** Starts ATOM Live (the chat's Live button); null hides the button. */
+    val startLive: (() -> Unit)? = null,
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))

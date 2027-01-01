@@ -22,7 +22,7 @@ import atom.device.screen.NewItem
 import atom.device.screen.OwnScreen
 import atom.device.screen.ScreenText
 import atom.device.screen.Screenshots
-import atom.device.screen.SensitiveTaps
+import atom.core.tool.SensitiveTaps
 import atom.device.screen.ShellUi
 import atom.device.screen.TapArea
 import atom.device.screen.TapTargets

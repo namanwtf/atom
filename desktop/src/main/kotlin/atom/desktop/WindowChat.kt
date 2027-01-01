@@ -154,6 +154,11 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Chat", style = Type.Title, color = Ink.Text, modifier = Modifier.weight(1f))
+            // ATOM Live: talk or type while ATOM uses this computer, or shows you where to click.
+            model.startLive?.let { live ->
+                SoftButton("Live", onClick = live, icon = Glyphs.Spark)
+                if (s.lines.isNotEmpty()) Spacer(Modifier.width(8.dp))
+            }
             if (s.lines.isNotEmpty()) SoftButton("New chat", onClick = { model.newChat() }, enabled = !s.working, icon = Glyphs.NewChat)
         }
         // The dock: ATOM's question, when it asks, and the box.

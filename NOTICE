@@ -33,6 +33,8 @@ Third-party software included in Atom (all GPL-3.0 compatible):
   (pinned commit) by the build script in linux/third_party/proot.
 - talloc 2.5.0 (Samba) — LGPL-3.0-or-later, linked into libproot.so.
 - XZ for Java (org.tukaani:xz) — 0BSD.
+- JNA (Java Native Access, net.java.dev.jna) — Apache License 2.0; used by the computer app.
+- JNativeHook (com.github.kwhat:jnativehook) — GPL-3.0 / LGPL-3.0; the computer app's global shortcut.
 - Lobe Icons (https://github.com/lobehub/lobe-icons, package @lobehub/icons-static-png 2.12.0)
   — MIT License, Copyright (c) 2023 LobeHub. Provider brand logos, resized, in
   app/src/main/res/drawable-nodpi/logo_*.webp; full licence text in licenses/MIT-LobeIcons.txt.

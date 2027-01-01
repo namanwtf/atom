@@ -170,10 +170,12 @@ fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = nu
     // The chat here is the user at this computer: it may use the computer's own files, terminal and screen, asking in the
     // window before anything risky, whatever the phone is allowed.
     val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true, screen = true) }, computerName = hub.name, local = true)
-    val model = WindowModel(home, book, hub, scope, sharing, own::offered)
+    val model = WindowModel(home, book, hub, scope, sharing, own::offered, startLive = atom.desktop.live.DesktopLive::startFromWindow)
+    atom.desktop.live.DesktopLive.open(scope) { model.state.value.ai } // ATOM Live: the Live button, the shortcut, the phone
     try {
         openWindow(model)
     } finally {
+        atom.desktop.live.DesktopLive.close()
         scope.cancel()
         hub.stop()
     }
@@ -203,6 +205,8 @@ internal fun openWindow(model: WindowModel, probe: (suspend (ComposeWindow, () -
                 AtomWindow(model)
             }
         }
+        // ATOM Live's bar, screen frame and guide marks: shown only while a Live session runs.
+        atom.desktop.live.LiveWindows()
     }
 }
 
