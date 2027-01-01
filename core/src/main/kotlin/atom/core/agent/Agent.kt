@@ -333,7 +333,13 @@ class Agent(
             append(state, ChatMessage.assistant("", listOf(call)), MessageInfo(internal = true))
             append(state, ChatMessage.toolResult(call, result.toParts()), MessageInfo(durationMs = 0, internal = true))
         }
-        replay?.let { replaySteps(state, it, ctx, control, trust, checks) }
+        // A request that was only "open <app>", done by the replay: ATOM says so itself, with no model call at all.
+        val replayAnswer = replay?.let { replaySteps(state, it, ctx, control, trust, checks) }
+        if (replayAnswer != null) {
+            append(state, ChatMessage.assistant(replayAnswer), MessageInfo())
+            emit(AgentEvent.Done(replayAnswer, StopReason.Completed, 0, state.appended.toList()))
+            return@flow
+        }
 
         for (step in 1..config.maxSteps) {
             control.checkpoint()
@@ -598,7 +604,7 @@ class Agent(
         control: RunControl,
         trust: RunTrust,
         checks: Checks,
-    ) {
+    ): String? {
         val done = ArrayList<String>()
         var inFront: String? = null
         for ((call, label) in replay.steps) {
@@ -630,9 +636,11 @@ class Agent(
             Replay.foreground(result.text)?.let { inFront = it }
             done += label
         }
-        if (done.isEmpty()) return
+        if (done.isEmpty()) return null
+        replay.answerAfter(done)?.let { return it }
         // What came next last time: the steps not replayed (after a failed one, that one is retried by the model).
         append(state, ChatMessage.user(replay.noteAfter(done)).copy(midTurn = true), MessageInfo(internal = true))
+        return null
     }
 
     /**

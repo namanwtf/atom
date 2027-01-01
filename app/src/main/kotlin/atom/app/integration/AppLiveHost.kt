@@ -8,6 +8,9 @@ import atom.app.ui.MainActivity
 import atom.core.agent.RunTrust
 import atom.core.agent.Taint
 import atom.core.agent.ToolGate
+import atom.core.guide.GuideGate
+import atom.core.guide.GuideIntent
+import atom.core.guide.GuideRun
 import atom.core.llm.ToolSpec
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
@@ -40,7 +43,10 @@ import kotlinx.serialization.json.JsonPrimitive
 internal class AppLiveHost(private val context: Context, private val graph: AppGraph) : LiveHost {
     @Volatile private var session: Session? = null
 
-    private class Session(val runId: String, val taint: Taint, val tools: Map<String, Tool>)
+    private class Session(val runId: String, val taint: Taint, val tools: Map<String, Tool>) {
+        /** Show-me mode, set from the user's newest words before each call ([GuideIntent.modeAfter]). */
+        val guide = GuideRun(on = false)
+    }
 
     override suspend fun frame(maxSide: Int): LiveFrame {
         val shot = LiveFrames.frame(maxSide) ?: return LiveFrame.Unavailable
@@ -65,6 +71,9 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
             override suspend fun confirm(action: String): Boolean = false
         }
         val trust = RunTrust({ userWords }, s.taint)
+        // "Show me how" teaches instead of acting: the user taps each step themselves, until they say "just do it".
+        s.guide.on = GuideIntent.modeAfter(userWords, s.guide.on)
+        GuideGate.refusal(name, tool, callArgs).takeIf { s.guide.on }?.let { return ToolResult.error(it) }
         ToolGate.admit(name, tool, callArgs, ctx, trust) { "$name($callArgs)" }?.let { declined ->
             return ToolResult.error("This needs the user's OK, so it did not run. Tell the user to do this step themselves. ${declined.text}")
         }
@@ -73,7 +82,7 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
             return ToolResult.error("ATOM is doing another task on the phone right now. Tell the user to wait for it to finish or stop it.")
         }
         val result = try {
-            withTimeout(tool.timeoutMs ?: TIMEOUT_MS) { withContext(trust) { tool.run(callArgs, ctx) } }
+            withTimeout(tool.timeoutMs ?: TIMEOUT_MS) { withContext(trust + s.guide) { tool.run(callArgs, ctx) } }
         } catch (e: TimeoutCancellationException) {
             ToolResult.error("$name timed out.")
         } catch (e: CancellationException) {
@@ -100,6 +109,8 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
     }
 
     override fun ended() {
+        // A show-me step still on screen goes with the session.
+        atom.ui.feature.GuideMarks.interrupt()
         val s = session ?: return
         session = null
         graph.tasks.lease.release(s.runId)
@@ -134,7 +145,7 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
         val LIVE_TOOLS = setOf(
             "read_screen", "tap", "long_press", "type_text", "paste_text", "scroll", "swipe", "global_action",
             "press_key", "open_app", "list_apps", "wait", "send_message", "phone_call", "navigate", "open_url",
-            "add_contact", "compose_email", "share_to_app",
+            "add_contact", "compose_email", "share_to_app", GuideGate.TOOL,
         )
     }
 }
