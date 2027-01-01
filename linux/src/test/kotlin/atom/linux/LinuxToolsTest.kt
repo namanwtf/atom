@@ -24,6 +24,29 @@ class LinuxToolsTest {
     }
 
     @Test
+    fun aCommandRunsInAndroidsShellWhileLinuxIsNotInstalled() {
+        val none = LinuxTools.runEnv(null, LinuxState.NotInstalled)
+        assertEquals(RunEnv(ShellEnv.Android, fellBack = true), none)
+        assertEquals(RunEnv(ShellEnv.Android, fellBack = true), LinuxTools.runEnv("linux", LinuxState.Failed("no space")))
+        assertEquals(
+            RunEnv(ShellEnv.Android, fellBack = true),
+            LinuxTools.runEnv(null, LinuxState.Installing(Distro.Alpine, "Downloading", 0.3f)),
+        )
+        // Asking for Android or root is kept as asked, and an unknown env is still refused.
+        assertEquals(RunEnv(ShellEnv.Android, fellBack = false), LinuxTools.runEnv("android", LinuxState.NotInstalled))
+        assertEquals(RunEnv(ShellEnv.Root, fellBack = false), LinuxTools.runEnv("root", LinuxState.NotInstalled))
+        assertNull(LinuxTools.runEnv("windows", LinuxState.NotInstalled))
+    }
+
+    @Test
+    fun anInstalledDistroStillRunsTheCommand() {
+        val ready = LinuxState.Ready(Distro.Alpine, sizeBytes = 12_000_000L, mode = RunMode.Proot)
+        assertEquals(RunEnv(ShellEnv.Linux, fellBack = false), LinuxTools.runEnv(null, ready))
+        assertEquals(RunEnv(ShellEnv.Linux, fellBack = false), LinuxTools.runEnv("linux", ready))
+        assertTrue("Install" in LinuxTools.FELL_BACK_NOTE)
+    }
+
+    @Test
     fun capKeepsHeadAndTail() {
         val s = "A".repeat(500) + "MIDDLE" + "Z".repeat(500)
         val out = LinuxTools.cap(s, 200)
