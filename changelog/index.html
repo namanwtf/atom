@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Changelog · ATOM: AI agent for Android</title>
-<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.65 makes stopping a task work better; 4.0.64 stops “Hey ATOM” listening at night and adds Pause for 1 hour; 4.0.63 links your computer on more networks, copies your AI setup to it and lets ATOM use its screen; 4.0.62 tells you plainly when online AI is needed and reads files from your linked computer; 4.0.61 makes a new note before typing into it.">
+<meta name="description" content="What’s new in ATOM, the AI agent for Android: 4.0.66 keeps a stopped task stopped and runs simple commands without Linux; 4.0.65 makes stopping a task work better; 4.0.64 stops “Hey ATOM” listening at night and adds Pause for 1 hour; 4.0.63 links your computer on more networks, copies your AI setup to it and lets ATOM use its screen; 4.0.62 tells you plainly when online AI is needed and reads files from your linked computer.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://namanwtf.github.io/atom/changelog/">
 <meta name="color-scheme" content="dark light">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="ATOM: AI agent for Android">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Changelog · ATOM: AI agent for Android">
-<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.65 makes stopping a task work better; 4.0.64 stops “Hey ATOM” listening at night and adds Pause for 1 hour; 4.0.63 links your computer on more networks, copies your AI setup to it and lets ATOM use its screen; 4.0.62 tells you plainly when online AI is needed and reads files from your linked computer; 4.0.61 makes a new note before typing into it.">
+<meta property="og:description" content="What’s new in ATOM, the AI agent for Android: 4.0.66 keeps a stopped task stopped and runs simple commands without Linux; 4.0.65 makes stopping a task work better; 4.0.64 stops “Hey ATOM” listening at night and adds Pause for 1 hour; 4.0.63 links your computer on more networks, copies your AI setup to it and lets ATOM use its screen; 4.0.62 tells you plainly when online AI is needed and reads files from your linked computer.">
 <meta property="og:url" content="https://namanwtf.github.io/atom/changelog/">
 <meta property="og:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Changelog · ATOM: AI agent for Android">
-<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.65 makes stopping a task work better; 4.0.64 stops “Hey ATOM” listening at night and adds Pause for 1 hour; 4.0.63 links your computer on more networks, copies your AI setup to it and lets ATOM use its screen; 4.0.62 tells you plainly when online AI is needed and reads files from your linked computer; 4.0.61 makes a new note before typing into it.">
+<meta name="twitter:description" content="What’s new in ATOM, the AI agent for Android: 4.0.66 keeps a stopped task stopped and runs simple commands without Linux; 4.0.65 makes stopping a task work better; 4.0.64 stops “Hey ATOM” listening at night and adds Pause for 1 hour; 4.0.63 links your computer on more networks, copies your AI setup to it and lets ATOM use its screen; 4.0.62 tells you plainly when online AI is needed and reads files from your linked computer.">
 <meta name="twitter:image" content="https://namanwtf.github.io/atom/assets/og/atom-og-1200x630.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://namanwtf.github.io/atom/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://namanwtf.github.io/atom/changelog/"}]}</script>
 <script>document.documentElement.classList.add('js')</script>
@@ -61,11 +61,26 @@
 <section>
   <div class="wrap">
 
+    <article class="release" id="v4.0.66">
+      <header>
+        <h2>4.0.66</h2>
+        <p class="when">
+          <span class="status on">Current release</span>
+          <span class="caption">1 January 2027</span>
+        </p>
+      </header>
+      <div>
+        <ul>
+          <li><strong>A stopped task stays stopped:</strong> the task you stopped is marked for the AI as stopped by you and over, so your next message is the only thing it does.</li>
+          <li><strong>Simple commands work without Linux:</strong> a plain shell command runs in Android’s own shell when ATOM’s Linux is not installed, instead of the reply “Install Linux first”.</li>
+          <li><strong>No more “I will set that up” without doing it:</strong> when the AI only describes a reminder, timer, alarm, message, call or calendar event you asked for, ATOM sends it back once to make it.</li>
+        </ul>
+      </div>
+    </article>
     <article class="release" id="v4.0.65">
       <header>
         <h2>4.0.65</h2>
         <p class="when">
-          <span class="status on">Current release</span>
           <span class="caption">1 January 2027</span>
         </p>
       </header>
