@@ -763,6 +763,9 @@ def s_schedule(res):
     for t in new:
         res.notes.append(f"task: {t.get('name')!r} {str(t.get('schedule'))[:80]}")
     res.check(bool(new), f"scheduled task exists ({len(tasks)} total)")
+    # "Every day at 9am": a reminder for once is the wrong result (run 53134241628 made one and the test passed).
+    if new:
+        res.check(any('daily' in str(t.get("schedule")) for t in new), "the reminder repeats every day")
 
 
 def tap_notification_stop():
@@ -2389,8 +2392,8 @@ def s_alarm_timer(res):
     res.check(bool(calls), f"set_timer called ({names(run)})")
     res.check(any(re.search(r'"seconds"\s*:\s*300\b', c.get("args", "")) for c in calls), f"for 300 s ({[c.get('args') for c in calls]})")
     res.check(any(not c.get("isError") for c in calls), "the clock app took the timer")
-    clock = sh("dumpsys notification --noredact | grep -iE 'deskclock|timer' | head -5")
-    res.notes.append(f"clock notifications: {clock.strip()[:200]}")
+    clock = sh("dumpsys notification --noredact | grep -iE -A3 'pkg=com.google.android.deskclock' | grep -iE 'pkg=|flags=|ongoing' | head -8")
+    res.notes.append(f"clock notifications: {' | '.join(l.strip()[:160] for l in clock.strip().splitlines())}")
     shot(f"e2e_{res.key}_timer")
     # Leave no ringing alarm or timer for later scenarios.
     call("run_tool", json.dumps({"name": "change_alarm", "args": {"action": "dismiss_timer"}}))

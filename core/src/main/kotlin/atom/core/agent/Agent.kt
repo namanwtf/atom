@@ -316,6 +316,9 @@ class Agent(
         trust.taint.seed(history, userGave = inherited == null) { name -> tools[name]?.let(Egress::isMcp) == true }
         val guard = LoopGuard()
         val repeats = RepeatedCalls()
+        // The call ATOM made itself from its own redirect (its key) and what it reported: the same call from the model
+        // afterwards is not run again, so the user never gets the reminder twice.
+        var madeByAtom: Pair<String, String>? = null
         val screens = SeenScreens(config.ownPackage)
         val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.ownText)
         var stuckAt: Int? = null
@@ -503,6 +506,9 @@ class Agent(
             // Set when the model made a call again after it was told that call keeps coming back the same
             // ([RepeatedCalls]): the run ends with this answer, and the calls left in the turn are not run.
             var repeatedEnd: String? = null
+            // ATOM's own redirect from automation_create gave the exact scheduled_task_create call: ATOM makes it
+            // itself after this turn's calls, instead of waiting for the model to copy it (ClaimedAction.redirectArgs).
+            var redirected: String? = null
             repeats.nextReply()
             for (call in turn.calls) {
                 control.checkpoint()
@@ -516,6 +522,9 @@ class Agent(
                     ToolResult.error(NOT_RUN_REPEATED)
                 } else if (repeat is RepeatedCalls.Decision.Skip) {
                     ToolResult.error(repeat.note)
+                } else if (madeByAtom?.first == RepeatedCalls.key(call)) {
+                    ToolResult.ok("Already done: ATOM made this a moment ago and it said: " + madeByAtom!!.second.lineSequence().first().trim() +
+                        " Do not make it again; tell the user in one plain sentence that it is set.")
                 } else if (idsOutOfDate && namesElement(call)) {
                     ToolResult.error(NOT_RUN_OLD_IDS)
                 } else if (moved && actsOnScreen(tools[call.name])) {
@@ -525,6 +534,9 @@ class Agent(
                         call, ctx, control, trust,
                         firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
                     ).also { repeats.after(call, tools[call.name], it) }
+                }
+                if (result.isError && redirected == null) {
+                    redirected = ClaimedAction.redirectArgs(REDIRECT_TARGET, listOf(call.name to result.text))
                 }
                 if (Replay.idsOutOfDate(result)) idsOutOfDate = true
                 if (!result.isError && actsOnScreen(tools[call.name]) && call.name !in UnsavedForm.TYPING) moved = true
@@ -547,6 +559,14 @@ class Agent(
                 return@flow
             }
             if (cut.isNotEmpty()) append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
+            // A small model given the exact call spent a whole slow reply saying it will make it, then ran out of time
+            // (phone test e, run 53115942350): the reminder the user asked for is made now, and the model answers from it.
+            redirected?.let { args ->
+                if (tools[REDIRECT_TARGET] != null && REDIRECT_TARGET !in checks.ran) {
+                    val made = readItself(state, REDIRECT_TARGET, ctx, control, trust, checks, args)
+                    if (!made.isError) madeByAtom = RepeatedCalls.key(ToolCall("", REDIRECT_TARGET, args)) to made.text
+                }
+            }
 
             val verdict = guard.after(turn.calls, results)
             // Screen reads that show only screens already seen ([SeenScreens]): a nudge to finish, then the end.
@@ -811,9 +831,11 @@ class Agent(
                     checks.claimNudged = true
                     return Finish.Continue(ClaimedAction.note(tool))
                 }
-                // Claimed twice, and the user said exactly what to set ("a timer for 5 minutes"): ATOM sets it itself.
+                // Claimed twice, and the user said exactly what to set ("a timer for 5 minutes"), or ATOM's own redirect
+                // gave the exact call ("Call scheduled_task_create now with these arguments: …"): ATOM does it itself.
                 if (mayCheck && checks.claimNudged && tools[tool] != null) {
-                    ClaimedAction.ownArgs(tool, checks.request)?.let { return Finish.Act(tool, it) }
+                    (ClaimedAction.ownArgs(tool, checks.request) ?: ClaimedAction.redirectArgs(tool, checks.results))
+                        ?.let { return Finish.Act(tool, it) }
                 }
                 return Finish.Final(ClaimedAction.honest(tool), null)
             }
@@ -1327,6 +1349,9 @@ class Agent(
         const val WRAP_UP =
             "Reply to the user now: what you did, what you found, what's left, and how they can continue " +
                 "(for example by asking you to carry on)."
+
+        /** The tool ATOM's own redirect names with its exact arguments, which ATOM then calls itself. */
+        private const val REDIRECT_TARGET = "scheduled_task_create"
 
         /** The result of each call left in a reply after the run ended for repeating itself ([RepeatedCalls]). */
         const val NOT_RUN_REPEATED =

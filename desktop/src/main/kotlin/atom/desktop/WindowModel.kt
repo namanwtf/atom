@@ -33,6 +33,8 @@ class WindowModel(
     private val ownTools: () -> List<Tool> = { emptyList() },
     /** Offline AI through Ollama on this computer; tests pass one pointed elsewhere. */
     private val localAi: LocalAi = LocalAi(),
+    /** Finds what may keep a phone from reaching this computer (firewall, VPN); tests pass one with fake answers. */
+    private val netChecker: NetChecker = NetChecker(),
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
@@ -63,11 +65,17 @@ class WindowModel(
         val sharing: Sharing? = null,
         /** Setting up offline AI: what is happening now, or null. */
         val offline: String? = null,
+        /** What may keep a phone from reaching this computer, checked when a code is shown; null before the first check. */
+        val netCheck: NetCheck? = null,
+        /** A fix for [netCheck] is running (the system is asking for the password). */
+        val fixing: Boolean = false,
+        /** The first-run steps (link a phone, choose an AI) were finished or skipped once. */
+        val setupSeen: Boolean = false,
     )
 
     private val _state = MutableStateFlow(
         State(
-            phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(),
+            phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(), setupSeen = File(home, SETUP_SEEN).exists(),
             lines = ChatLog.load(home).mapNotNull { e -> runCatching { Line(Who.valueOf(e.who), e.text) }.getOrNull() },
         ),
     )
@@ -83,7 +91,9 @@ class WindowModel(
         hub.onSetup = { phone, setup -> takeSetup(phone, setup) }
         scope.launch {
             hub.live.collect { peers ->
-                _state.update { s -> s.copy(connected = peers.values.filter { !it.closed }.map { it.peerName ?: "Phone" }.distinct()) }
+                // Named as in the phone list (the link is keyed by the phone's key), so the list can show which one it is.
+                val names = peers.filterValues { !it.closed }.map { (hex, peer) -> book.all().firstOrNull { it.fingerprint == hex }?.name ?: peer.peerName ?: "Phone" }
+                _state.update { s -> s.copy(connected = names.distinct()) }
             }
         }
     }
@@ -112,6 +122,7 @@ class WindowModel(
         pairing?.cancel()
         val (code, paired) = hub.openPairing(host, validMs, addresses.drop(1))
         _state.update { it.copy(pairingCode = code.encode(), pairingNote = null) }
+        checkNetwork()
         pairing = scope.launch {
             val device = withTimeoutOrNull(validMs) { paired.await() }
             _state.update {
@@ -121,6 +132,25 @@ class WindowModel(
                     pairingNote = if (device != null) "Paired with ${device.name}." else "The code ran out. Make a new one to try again.",
                 )
             }
+        }
+    }
+
+    /** Looks again for what may keep a phone out (firewall, VPN) and shows it next to the code. */
+    fun checkNetwork() {
+        scope.launch {
+            val found = withContext(Dispatchers.IO) { runCatching { netChecker.check() }.getOrNull() } ?: return@launch
+            _state.update { it.copy(netCheck = found) }
+        }
+    }
+
+    /** Runs [fix] (the system asks for the password), says what happened and checks again. */
+    fun fixNetwork(fix: NetCheck.Fix) {
+        if (_state.value.fixing) return
+        _state.update { it.copy(fixing = true) }
+        scope.launch {
+            val said = withContext(Dispatchers.IO) { runCatching { netChecker.fix(fix) }.getOrElse { "The change did not work: ${it.message}" } }
+            val found = withContext(Dispatchers.IO) { runCatching { netChecker.check() }.getOrNull() }
+            _state.update { it.copy(fixing = false, pairingNote = said, netCheck = found ?: it.netCheck) }
         }
     }
 
@@ -258,6 +288,12 @@ class WindowModel(
         ChatLog.save(home, lines.map { ChatLog.Entry(it.who.name, it.text) })
     }
 
+    /** Remembers that the first-run steps were done or skipped, so they do not show again. */
+    fun finishSetup() {
+        runCatching { home.mkdirs(); File(home, SETUP_SEEN).writeText("") }
+        _state.update { it.copy(setupSeen = true) }
+    }
+
     /** Starts a new chat: the kept one is deleted and ATOM forgets what was said in it. */
     fun newChat() {
         if (_state.value.working) return
@@ -269,5 +305,6 @@ class WindowModel(
     companion object {
         const val PAIRING_MS = 5 * 60_000L
         const val QUESTION_MS = 5 * 60_000L
+        private const val SETUP_SEEN = "setup-seen"
     }
 }

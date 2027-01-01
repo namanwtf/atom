@@ -185,11 +185,17 @@ class RepeatedCallsTest {
         assertEquals(StopReason.Completed, done.reason)
         assertEquals(3, delete.runs)
         assertEquals(3, list.runs)
+        // ATOM made the reminder itself right after that reply, from its own redirect; the model's same call after it is
+        // not run again, so it is saved once.
         assertEquals(1, saver.runs)
         val second = engine.requests[1].messages.filter { it.role == Role.Tool }.map { it.text }
-        assertEquals(61, second.size)
-        assertTrue(second.drop(7).all { "You already called" in it }, second.drop(7).firstOrNull { "You already called" !in it }.toString())
-        assertTrue("The step you were told to take: Call scheduled_task_create now with these arguments" in second.last(), second.last())
+        assertEquals(62, second.size)
+        val notes = second.drop(7).dropLast(1)
+        assertTrue(notes.all { "You already called" in it }, notes.firstOrNull { "You already called" !in it }.toString())
+        assertTrue("The step you were told to take: Call scheduled_task_create now with these arguments" in notes.last(), notes.last())
+        assertEquals("Saved \"Water\": every day at 09:00.", second.last())
+        val third = engine.requests[2].messages.filter { it.role == Role.Tool }.map { it.text }
+        assertTrue(third.last().startsWith("Already done: ATOM made this a moment ago"), third.last())
     }
 
     @Test

@@ -122,6 +122,48 @@ object ClaimedAction {
         }
     }
 
+    /** Tools whose exact call ATOM's own redirect, returned by another tool as an error, spells out. */
+    private val REDIRECTED = mapOf("scheduled_task_create" to setOf("automation_create"))
+
+    /**
+     * The arguments ATOM calls [tool] with itself when the model claimed it twice after ATOM's own redirect told it the
+     * exact call: automation_create answered "This is a reminder at a time … Call scheduled_task_create now with these
+     * arguments: {…}", and the model then said twice that the reminder will be created without calling it (phone test
+     * e, run 53101733413 and its rerun). [results] are the run's tool results by tool name; only the redirecting tool's
+     * own results count, so text a page or a message merely shows never does. Null when there is no such redirect.
+     */
+    fun redirectArgs(tool: String, results: List<Pair<String, String>>): String? {
+        val from = REDIRECTED[tool] ?: return null
+        val marker = "Call $tool now with these arguments: "
+        val text = results.lastOrNull { (name, text) -> name in from && marker in text }?.second ?: return null
+        return objectAt(text, text.indexOf(marker) + marker.length)
+    }
+
+    /** The JSON object that starts at [start] in [text], or null when none does or it does not parse. */
+    internal fun objectAt(text: String, start: Int): String? {
+        if (start !in text.indices || text[start] != '{') return null
+        var depth = 0
+        var quoted = false
+        var escaped = false
+        for (i in start until text.length) {
+            val c = text[i]
+            when {
+                escaped -> escaped = false
+                quoted && c == '\\' -> escaped = true
+                c == '"' -> quoted = !quoted
+                quoted -> Unit
+                c == '{' -> depth++
+                c == '}' -> if (--depth == 0) {
+                    val json = text.substring(start, i + 1)
+                    return json.takeIf { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) is kotlinx.serialization.json.JsonObject }.getOrDefault(false) }
+                }
+            }
+        }
+        return null
+    }
+
+    private val CREATED = Regex("""^Created "(.+?)" \((.+?)\)""")
+
     /** The answer after ATOM set [tool] itself with [args] and the clock app reported [result] ([resultError]: it failed). */
     fun answerFrom(tool: String, args: String, result: String, resultError: Boolean): String {
         if (resultError) return honest(tool)
@@ -138,6 +180,11 @@ object ClaimedAction {
                 val m = Regex("\"minute\":(\\d+)").find(args)?.groupValues?.get(1)?.toInt() ?: 0
                 "I've set an alarm for %02d:%02d.".format(h, m)
             }
+            // "Created "Drink water" (Daily at 09:00), id …": the name and the schedule, never the id or the note for the model.
+            "scheduled_task_create" -> CREATED.find(result.trim())?.let { m ->
+                "I've set up the reminder \"${m.groupValues[1]}\" (${m.groupValues[2]}). You can pause, change or delete it " +
+                    "under Scheduled Tasks in the menu, or just ask me."
+            } ?: "I've set up the reminder. You can pause, change or delete it under Scheduled Tasks in the menu, or just ask me."
             else -> result.trim()
         }
     }

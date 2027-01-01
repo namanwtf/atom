@@ -131,6 +131,9 @@ class Hub(
 
         private val VIRTUAL = Regex("docker|veth|br-|virbr|vmnet|vboxnet|virtualbox|vmware|vethernet|hyper-v|wsl|lxc|lxd|podman", RegexOption.IGNORE_CASE)
 
+        /** A VPN tunnel (Proton VPN, WireGuard, a work VPN): its private address is on the VPN's network, not the home one. */
+        private val TUNNEL = Regex("^(utun|ipsec|ppp|tun\\d|tap\\d|wg\\d|proton|nordlynx)", RegexOption.IGNORE_CASE)
+
         /** Lower is better; null for an address no phone can use (link-local, multicast, public is still allowed last). */
         internal fun rank(adapter: String, ip: ByteArray): Int? {
             if (ip.size != 4) return null
@@ -139,7 +142,7 @@ class Hub(
             val private = a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
             val cgnat = a == 100 && b in 64..127
             if (a == 127 || (a == 169 && b == 254) || a >= 224 || a == 0) return null
-            val virtual = VIRTUAL.containsMatchIn(adapter)
+            val virtual = VIRTUAL.containsMatchIn(adapter) || TUNNEL.containsMatchIn(adapter)
             return when {
                 private && !virtual -> if (a == 192) 0 else 1
                 cgnat -> 2

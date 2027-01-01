@@ -283,9 +283,12 @@ internal object AutomationTools {
      * in this run ([RunTrust] carries what the user wrote), or null to compile it.
      */
     private suspend fun reminderInstead(sentence: String): String? {
-        TimedReminder.instead(sentence)?.let { return it }
-        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke() ?: return null
-        return TimedReminder.insteadForRequest(words, sentence)
+        // The user's own request first: asked "Every day at 9am remind me to drink water", a small model wrote "When I
+        // wake up at 9:00 AM, remind me to drink water", which lost "every day" and gave a reminder for once (phone
+        // test e, run 53134241628). The model's sentence counts only when the request is not a reminder at that time.
+        val words = kotlinx.coroutines.currentCoroutineContext()[atom.core.agent.RunTrust]?.userWords?.invoke()
+        words?.let { TimedReminder.insteadForRequest(it, sentence) }?.let { return it }
+        return TimedReminder.instead(sentence)
     }
 
     /**

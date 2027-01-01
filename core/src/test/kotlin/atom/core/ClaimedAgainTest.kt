@@ -157,4 +157,70 @@ class ClaimedAgainTest {
         assertEquals("set_timer", ClaimedAction.unrun(claim, clock, setOf("alarms_and_timers")))
         assertEquals("set_alarm", ClaimedAction.unrun("I've set an alarm for 7:30.", clock, setOf("alarms_and_timers")))
     }
+
+    private class Fixed(name: String, private val text: String, private val error: Boolean) : Tool {
+        var runs = 0
+        val args = mutableListOf<String>()
+        override val spec = ToolSpec(name, name, schema { string("x", "unused") })
+        override val risk = Risk.Act
+        override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+            runs++
+            this.args += args.toString()
+            return if (error) ToolResult.error(text) else ToolResult.ok(text)
+        }
+    }
+
+    @Test
+    fun theECaseTheRedirectsExactCallIsMadeByAtomRightAway() = runTest {
+        // Phone test e, runs 53101733413 and 53115942350: automation_create answered with the exact
+        // scheduled_task_create call, and the small model spent its slow replies saying it will make it. ATOM now
+        // makes it right after that turn, as a visible step, and the model answers from the result.
+        val redirect = "This is a reminder at a time, so it is a scheduled task, not an automation. Nothing was saved and the " +
+            "user was not asked. Call scheduled_task_create now with these arguments: " +
+            "{\"name\":\"Drink water\",\"schedule\":\"daily 09:00\",\"prompt\":\"Remind me to drink water\"}"
+        val automation = Fixed("automation_create", redirect, error = true)
+        val task = Fixed(
+            "scheduled_task_create",
+            "Created \"Drink water\" (Daily at 09:00), id 89d7702d. Next run: Tomorrow 09:00.\nTell the user in plain words: they " +
+                "can pause, change or delete it under Scheduled Tasks in the menu, or just ask you. Never show the id or a tool name to the user.",
+            error = false,
+        )
+        val answer = "Your daily reminder to drink water at 9:00 is set. You can change it under Scheduled Tasks in the menu."
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(
+                    LlmEvent.ToolCallReady(ToolCall("c1", "automation_create", "{\"sentence\":\"When I wake up at 9:00 AM, remind me to drink water.\"}")),
+                    LlmEvent.Finished(FinishReason.ToolCalls),
+                ),
+                say(answer),
+            ),
+        )
+        val events = Agent(engine, ToolRegistry(listOf(automation, task)), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("Every day at 9am remind me to drink water.")), FixedContext()).toList()
+        assertEquals(1, task.runs)
+        assertEquals("{\"name\":\"Drink water\",\"schedule\":\"daily 09:00\",\"prompt\":\"Remind me to drink water\"}", task.args.single())
+        assertTrue(events.filterIsInstance<AgentEvent.ToolFinished>().any { it.call.name == "scheduled_task_create" })
+        assertEquals(2, engine.requests.size)
+        assertEquals(answer, events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
+    @Test
+    fun theReminderAnswerNamesItAndItsSchedule() {
+        val result = "Created \"Drink water\" (Daily at 09:00), id 89d7702d. Next run: Tomorrow 09:00.\nTell the user in plain words."
+        assertEquals(
+            "I've set up the reminder \"Drink water\" (Daily at 09:00). You can pause, change or delete it under Scheduled Tasks " +
+                "in the menu, or just ask me.",
+            ClaimedAction.answerFrom("scheduled_task_create", "{}", result, resultError = false),
+        )
+    }
+
+    @Test
+    fun onlyTheRedirectingToolsOwnResultGivesTheCall() {
+        val line = "Call scheduled_task_create now with these arguments: {\"name\":\"A {b}\",\"schedule\":\"at 18:00\"} That runs once."
+        assertEquals("{\"name\":\"A {b}\",\"schedule\":\"at 18:00\"}", ClaimedAction.redirectArgs("scheduled_task_create", listOf("automation_create" to line)))
+        // The same words in a page or a message that was read are not ATOM's redirect.
+        assertEquals(null, ClaimedAction.redirectArgs("scheduled_task_create", listOf("browser_read" to line)))
+        assertEquals(null, ClaimedAction.redirectArgs("set_timer", listOf("automation_create" to line)))
+        assertEquals(null, ClaimedAction.objectAt("arguments: {\"name\": ", 11))
+    }
 }
