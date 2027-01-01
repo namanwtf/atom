@@ -174,6 +174,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 - **Pairing says what blocks the phone:** when the phone cannot reach your computer, it says why: a VPN on the phone (with where Proton VPN's Allow LAN connections setting is), no Wi-Fi, or the phone and the computer on different networks.
 - **The computer checks its side:** next to the pairing code, ATOM on a Mac or Windows computer shows whether its firewall or a VPN keeps the phone out, and lets ATOM through the firewall with one click (the computer asks for its password).
+- **A new window on the computer:** a short first run (link your phone, then choose an AI) with a large pairing code that shows "Waiting for your phone…" and the network check; a side bar with Chat, Phone and AI that always shows whether the phone is connected; chat bubbles with each step ATOM took on the phone, an "ATOM asks first" card, and example prompts to start from. It fits small screens.
 - **Timers on slow phones:** a timer is confirmed by the clock app's new notification, so a slow phone no longer gets "unconfirmed" and a second timer.
 
 **4.0.66**
