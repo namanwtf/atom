@@ -2319,12 +2319,8 @@ def s_rotate_theme(res):
         log(f"  edit fields: {[(t, b) for c, t, d, b in ui_nodes() if 'EditText' in c]}")
         tap_bounds(f[1])
         time.sleep(1.5)
-        type_text(draft)
-        for _ in range(8):
-            f = composer_field()
-            if f and draft in f[0]:
-                break
-            time.sleep(1)
+        # Steady typing: one long `input text` lost its tail on a slow machine ("draft survives rota", run 53196479912).
+        type_steadily(draft)
         shot(f"e2e_{res.key}_typed")
         if keyboard_shown():
             sh("input keyevent KEYCODE_BACK")
