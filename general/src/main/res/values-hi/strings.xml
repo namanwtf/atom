@@ -137,7 +137,7 @@
     <string name="language_title">भाषा</string>
     <string name="language_follow_system">सिस्टम के अनुसार</string>
     <string name="language_follow_system_sub">अंग्रेज़ी</string>
-    <string name="language_note">ATOM की स्क्रीन अंग्रेज़ी, हिन्दी, स्पैनिश और पुर्तगाली में हैं। चैट किसी भी भाषा में चलती है जिसमें आप लिखें।</string>
+    <string name="language_note">ATOM की स्क्रीन अंग्रेज़ी, हिन्दी, स्पैनिश, पुर्तगाली, चीनी, अरबी, फ़्रेंच और इंडोनेशियाई में हैं। चैट किसी भी भाषा में चलती है जिसमें आप लिखें।</string>
 
     <!-- About -->
     <string name="about_title">जानकारी</string>

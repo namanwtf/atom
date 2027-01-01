@@ -4296,25 +4296,38 @@ def s_hindi(res):
 
 
 def s_languages(res):
-    """lg. ATOM in Spanish and Portuguese, no model: for each, with the app's language set (as Android's per-app
-    language page does), Settings > Advanced shows that language's own words, read from the shipped translation, and
-    setting it back brings English back."""
+    """lg. ATOM in Spanish, Portuguese, Chinese, Arabic and Indonesian, no model: for each, with the app's language set
+    (as Android's per-app language page does), Settings > Advanced shows that language's own words, read from the
+    shipped translation, and setting it back brings English back. Indonesian is set once by its new code "id" and
+    once by Android's old "in": both must show the values-in words. Chinese and Arabic (right to left) also get
+    pictures of the chat's first screen and of the language list, which names each language in its own words."""
     import xml.etree.ElementTree as ET
     here = os.path.dirname(os.path.abspath(__file__))
     res_dir = os.path.join(here, "..", "..", "app", "src", "main", "res")
+    general_dir = os.path.join(here, "..", "..", "general", "src", "main", "res")
 
-    def words(folder):
-        root = ET.parse(os.path.join(res_dir, folder, "strings_settings.xml")).getroot()
+    def words(folder, base=res_dir, file="strings_settings.xml"):
+        root = ET.parse(os.path.join(base, folder, file)).getroot()
         return {e.get("name"): "".join(e.itertext()).strip() for e in root if e.tag == "string"}
 
     english = words("values")
     keys = ["adv_title", "adv_auto", "adv_section_model", "adv_section_time", "adv_section_learned"]
+    # (tag set on the phone, resource folder, codes Android may report back, pictures too)
+    cases = [
+        ("es", "values-es", ("es",), False),
+        ("pt", "values-pt", ("pt",), False),
+        ("zh-CN", "values-zh-rCN", ("zh-CN", "zh-Hans-CN"), True),
+        ("ar", "values-ar", ("ar",), True),
+        ("id", "values-in", ("id", "in"), False),
+        ("in", "values-in", ("id", "in"), False),
+    ]
     try:
-        for tag in ("es", "pt"):
-            want = words(f"values-{tag}")
+        for tag, folder, reported, pictures in cases:
+            want = words(folder)
             sh(f"cmd locale set-app-locales {PKG} --locales {tag}")
             time.sleep(2)
-            res.check(tag in sh(f"cmd locale get-app-locales {PKG}"), f"Android has {tag} for ATOM")
+            got = sh(f"cmd locale get-app-locales {PKG}")
+            res.check(any(r in got for r in reported), f"Android has {tag} for ATOM")
             launch("settings-advanced", wait=5)
             shown = " | ".join(on_screen())
             shot(f"e2e_{res.key}_{tag}")
@@ -4322,6 +4335,19 @@ def s_languages(res):
             res.notes.append(f"{tag}: " + ", ".join(want.get(k, "?") for k in found)[:200])
             res.check(len(found) >= 2, f"Settings > Advanced is in {tag} ({len(found)} of {len(keys)} known lines)")
             res.check(app_alive(), f"app alive in {tag}")
+            if pictures:
+                general = words(folder, general_dir, "strings.xml")
+                launch("general/language", wait=5)
+                listed = " | ".join(on_screen())
+                shot(f"e2e_{res.key}_{tag}_language")
+                names = ["中文", "العربية", "Français", "Bahasa Indonesia"]
+                res.check(all(n in listed for n in names), f"the language list names each new language in its own words ({tag})")
+                res.check(general.get("language_title", "?") in listed, f"the language list's title is in {tag}")
+                sh("input keyevent KEYCODE_HOME")
+                time.sleep(1)
+                launch(wait=5)
+                shot(f"e2e_{res.key}_{tag}_chat")
+                res.check(app_alive(), f"app alive on the chat screen in {tag}")
             sh("input keyevent KEYCODE_HOME")
             time.sleep(1)
     finally:
@@ -5210,7 +5236,7 @@ SCENARIOS = [
     ("r3", "Muscle memory: a request of the same shape runs the learned steps with the new word filled in", s_learned_blank, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("hn", "ATOM in Hindi: Settings in Devanagari, back to English after", s_hindi, True),
-    ("lg", "ATOM in Spanish and Portuguese: Settings in each, back to English after", s_languages, True),
+    ("lg", "ATOM in Spanish, Portuguese, Chinese, Arabic and Indonesian: Settings in each, back to English after", s_languages, True),
     ("rs", "Shared steps: share a routine, add one after seeing every step, refuse odd steps", s_shared_routine, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
@@ -6830,7 +6856,7 @@ SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
     "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "gd": 90, "gm": 480, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "ej": 300, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 150, "zz": 300, "ck": 120, "eg": 40, "ej": 300, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
     "ra": 150, "rb": 180, "rc": 150, "wa": 240, "wb": 240, "wc": 180,
     "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,
