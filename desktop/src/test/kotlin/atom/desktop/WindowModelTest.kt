@@ -161,4 +161,20 @@ class WindowModelTest {
             hub.stop()
         }
     }
+
+    @Test
+    fun theFirstRunStepsAreRememberedOnceDone() {
+        val home = File(dir, "pc")
+        val book = PhoneBook(File(home, "phones.json"))
+        val hub = Hub(DesktopKey.load(home), book, "Desk", 0)
+        try {
+            val model = WindowModel(home, book, hub, scope)
+            assertEquals(false, model.state.value.setupSeen)
+            model.finishSetup()
+            assertTrue(model.state.value.setupSeen)
+            assertTrue(WindowModel(home, book, hub, scope).state.value.setupSeen)
+        } finally {
+            hub.stop()
+        }
+    }
 }
