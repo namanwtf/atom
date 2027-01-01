@@ -87,7 +87,7 @@ class LinkTest {
         val kinds: CopyOnWriteArrayList<Boolean>,
     )
 
-    private fun computer(tools: List<Tool>, onSetup: (suspend (ByteArray, LinkSetup) -> String)? = null, keyName: String = "computer"): Computer {
+    private fun computer(tools: List<Tool>, keyName: String = "computer", onSetup: (suspend (ByteArray, LinkSetup) -> String)? = null): Computer {
         val ks = newKey(keyName)
         val known = CopyOnWriteArrayList<LinkedDevice>()
         val peers = CopyOnWriteArrayList<LinkPeer>()
