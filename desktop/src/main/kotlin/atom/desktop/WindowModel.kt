@@ -33,6 +33,8 @@ class WindowModel(
     private val ownTools: () -> List<Tool> = { emptyList() },
     /** Offline AI through Ollama on this computer; tests pass one pointed elsewhere. */
     private val localAi: LocalAi = LocalAi(),
+    /** Finds what may keep a phone from reaching this computer (firewall, VPN); tests pass one with fake answers. */
+    private val netChecker: NetChecker = NetChecker(),
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
@@ -63,6 +65,10 @@ class WindowModel(
         val sharing: Sharing? = null,
         /** Setting up offline AI: what is happening now, or null. */
         val offline: String? = null,
+        /** What may keep a phone from reaching this computer, checked when a code is shown; null before the first check. */
+        val netCheck: NetCheck? = null,
+        /** A fix for [netCheck] is running (the system is asking for the password). */
+        val fixing: Boolean = false,
     )
 
     private val _state = MutableStateFlow(
@@ -112,6 +118,7 @@ class WindowModel(
         pairing?.cancel()
         val (code, paired) = hub.openPairing(host, validMs, addresses.drop(1))
         _state.update { it.copy(pairingCode = code.encode(), pairingNote = null) }
+        checkNetwork()
         pairing = scope.launch {
             val device = withTimeoutOrNull(validMs) { paired.await() }
             _state.update {
@@ -121,6 +128,25 @@ class WindowModel(
                     pairingNote = if (device != null) "Paired with ${device.name}." else "The code ran out. Make a new one to try again.",
                 )
             }
+        }
+    }
+
+    /** Looks again for what may keep a phone out (firewall, VPN) and shows it next to the code. */
+    fun checkNetwork() {
+        scope.launch {
+            val found = withContext(Dispatchers.IO) { runCatching { netChecker.check() }.getOrNull() } ?: return@launch
+            _state.update { it.copy(netCheck = found) }
+        }
+    }
+
+    /** Runs [fix] (the system asks for the password), says what happened and checks again. */
+    fun fixNetwork(fix: NetCheck.Fix) {
+        if (_state.value.fixing) return
+        _state.update { it.copy(fixing = true) }
+        scope.launch {
+            val said = withContext(Dispatchers.IO) { runCatching { netChecker.fix(fix) }.getOrElse { "The change did not work: ${it.message}" } }
+            val found = withContext(Dispatchers.IO) { runCatching { netChecker.check() }.getOrNull() }
+            _state.update { it.copy(fixing = false, pairingNote = said, netCheck = found ?: it.netCheck) }
         }
     }
 

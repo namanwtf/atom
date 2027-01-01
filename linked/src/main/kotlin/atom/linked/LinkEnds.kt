@@ -137,6 +137,9 @@ object LinkDialer {
     const val CONNECT_TIMEOUT_MS = 10_000
     private const val REFUSED = "The computer at"
 
+    /** How [unreachable]'s text starts, so the phone can replace it with advice about its own network. */
+    const val UNREACHABLE = "The phone could not reach the computer"
+
     /** Connects to the computer in [code], trusting only the key the code names, and proves its secret. */
     suspend fun pair(code: PairingCode, key: LinkKey, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit = {}): LinkPeer =
         pairAt(code, key, deviceName, tools, onClose).peer
@@ -213,7 +216,7 @@ object LinkDialer {
 
     /** What the person sees when no address answered: what to check, in plain words. */
     fun unreachable(hosts: List<String>, port: Int): LinkException = LinkException(
-        "The phone could not reach the computer (tried ${hosts.joinToString(", ")} on port $port). " +
+        "$UNREACHABLE (tried ${hosts.joinToString(", ")} on port $port). " +
             "Put both on the same Wi-Fi, or the same VPN such as Tailscale, and check that the computer's firewall lets ATOM in.",
     )
 
