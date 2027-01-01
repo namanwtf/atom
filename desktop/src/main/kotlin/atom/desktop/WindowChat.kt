@@ -52,7 +52,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -78,18 +82,20 @@ private val Examples = listOf(
  */
 @Composable
 internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> Unit, linkPhone: () -> Unit) {
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(TextFieldValue("")) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val list = rememberLazyListState()
     val rows = s.lines.size + if (s.working) 1 else 0
     LaunchedEffect(rows) { if (rows > 0) list.animateScrollToItem(rows - 1) }
     val send = send@{
-        if (s.working || input.isBlank()) return@send
+        if (s.working || input.text.isBlank()) return@send
         if (s.ai == null) {
             chooseAi()
             return@send
         }
-        model.send(input)
-        input = ""
+        model.send(input.text)
+        input = TextFieldValue("")
     }
     Column(Modifier.fillMaxSize()) {
         PaneHeader("Chat", null) {
@@ -97,7 +103,10 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (s.lines.isEmpty() && !s.working) {
-                EmptyChat(s, chooseAi, linkPhone) { input = it }
+                EmptyChat(s, chooseAi, linkPhone) {
+                    input = TextFieldValue(it, TextRange(it.length))
+                    runCatching { focus.requestFocus() }
+                }
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -130,7 +139,7 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
             s.question?.let { q ->
                 Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(bottom = 12.dp)) { Approval(q.action, model::answer) }
             }
-            Composer(input, { input = it }, send, s.working, Modifier.widthIn(max = 760.dp).fillMaxWidth())
+            Composer(input, { input = it }, send, s.working, focus, Modifier.widthIn(max = 760.dp).fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Text("Enter sends · Shift+Enter starts a new line", style = MaterialTheme.typography.labelMedium, color = Ink.Faint)
         }
@@ -287,7 +296,8 @@ private fun Approval(action: String, answer: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Composer(text: String, change: (String) -> Unit, send: () -> Unit, working: Boolean, modifier: Modifier) {
+private fun Composer(value: TextFieldValue, change: (TextFieldValue) -> Unit, send: () -> Unit, working: Boolean, focus: FocusRequester, modifier: Modifier) {
+    val text = value.text
     val shape = RoundedCornerShape(24.dp)
     Row(
         modifier.clip(shape).background(Ink.Card).border(1.dp, Color(0x29FFFFFF), shape).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -298,12 +308,12 @@ private fun Composer(text: String, change: (String) -> Unit, send: () -> Unit, w
                 Text(if (working) "ATOM is working…" else "Message ATOM", style = MaterialTheme.typography.bodyLarge, color = Ink.Faint)
             }
             BasicTextField(
-                value = text,
+                value = value,
                 onValueChange = change,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.Text),
                 cursorBrush = SolidColor(Ink.Text),
                 maxLines = 8,
-                modifier = Modifier.fillMaxWidth().onPreviewKeyEvent {
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {
                     if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && !it.isShiftPressed) { send(); true } else false
                 },
             )
