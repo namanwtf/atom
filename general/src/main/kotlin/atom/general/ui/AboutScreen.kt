@@ -82,7 +82,7 @@ internal fun AboutScreen(nav: FeatureNav) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.about_app_name), style = atom.ui.theme.displayStyle(MaterialTheme.typography.headlineMedium))
                 Text(
                     stringResource(R.string.about_tagline),
                     style = MaterialTheme.typography.bodyMedium,

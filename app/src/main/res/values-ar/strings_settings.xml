@@ -162,7 +162,7 @@
     <string name="set_type_gemini">Gemini</string>
     <string name="set_type_vertex">Vertex AI</string>
     <string name="set_legal_ofl">SIL Open Font License 1.1</string>
-    <string name="set_legal_ofl_desc">JetBrains Mono، خط الطرفية.</string>
+    <string name="set_legal_ofl_desc">خطوط التطبيق: Inter وCormorant Garamond وRoboto Mono وJetBrains Mono.</string>
     <string name="set_legal_lobe">ترخيص MIT (Lobe Icons)</string>
     <string name="set_legal_lobe_desc">شعارات المزوّدين والنماذج. الشعارات علامات تجارية لأصحابها.</string>
     <string name="set_legal_models_dev">ترخيص MIT (models.dev)</string>

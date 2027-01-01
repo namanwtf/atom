@@ -180,7 +180,7 @@
 
     <!-- Open-source notices -->
     <string name="set_legal_ofl">SIL Open Font License 1.1</string>
-    <string name="set_legal_ofl_desc">JetBrains Mono, टर्मिनल का फ़ॉन्ट।</string>
+    <string name="set_legal_ofl_desc">ऐप के फ़ॉन्ट: Inter, Cormorant Garamond, Roboto Mono और JetBrains Mono।</string>
     <string name="set_legal_lobe">MIT License (Lobe Icons)</string>
     <string name="set_legal_lobe_desc">प्रोवाइडर और मॉडल के ब्रांड लोगो। ये लोगो उनके मालिकों के ट्रेडमार्क हैं।</string>
     <string name="set_legal_models_dev">MIT License (models.dev)</string>

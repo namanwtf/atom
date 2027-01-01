@@ -157,7 +157,7 @@
     <string name="set_type_gemini">Gemini</string>
     <string name="set_type_vertex">Vertex AI</string>
     <string name="set_legal_ofl">SIL Open Font License 1.1</string>
-    <string name="set_legal_ofl_desc">JetBrains Mono, huruf terminal.</string>
+    <string name="set_legal_ofl_desc">Huruf aplikasi: Inter, Cormorant Garamond, Roboto Mono, dan JetBrains Mono.</string>
     <string name="set_legal_lobe">Lisensi MIT (Lobe Icons)</string>
     <string name="set_legal_lobe_desc">Logo merek penyedia dan model. Logo tersebut adalah merek dagang pemiliknya.</string>
     <string name="set_legal_models_dev">Lisensi MIT (models.dev)</string>

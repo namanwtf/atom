@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -394,7 +393,7 @@ internal fun FilesScreen(onBack: () -> Unit) {
                         }
                         Text(
                             pv.text,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = atom.ui.theme.BrandFonts.Mono,
                             fontSize = 12.sp,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -679,7 +678,7 @@ private fun JobRow(r: JobRecord, onStop: () -> Unit, onLogs: () -> Unit) {
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         StatusLine(color, JobRules.describe(r))
-        Text("$ ${r.command}", fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 3, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$ ${r.command}", fontFamily = atom.ui.theme.BrandFonts.Mono, fontSize = 12.sp, maxLines = 3, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             "${r.env.label} · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(r.startedAtMs)),
             style = MaterialTheme.typography.bodySmall,
@@ -712,7 +711,7 @@ internal fun JobLogScreen(id: String, onBack: () -> Unit) {
             record?.let { StatusLine(MaterialTheme.colorScheme.primary, JobRules.describe(it), Modifier.padding(4.dp)) }
             Text(
                 text,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = atom.ui.theme.BrandFonts.Mono,
                 fontSize = 12.sp,
                 modifier = Modifier
                     .fillMaxWidth()

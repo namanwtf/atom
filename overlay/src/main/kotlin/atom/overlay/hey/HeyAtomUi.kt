@@ -574,7 +574,7 @@ private fun TypingField(stage: HeyStage.Typing) {
                 value = it
                 HeyAtomOverlay.draft = it.text
             },
-            textStyle = TextStyle(color = h.words, fontSize = 15.sp, lineHeight = 21.sp),
+            textStyle = TextStyle(fontFamily = atom.ui.theme.BrandFonts.Inter, color = h.words, fontSize = 15.sp, lineHeight = 21.sp),
             cursorBrush = SolidColor(h.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { HeyAtomOverlay.send() }),

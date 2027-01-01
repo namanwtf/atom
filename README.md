@@ -170,7 +170,13 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.68, the current release**
+**4.0.69, the current release**
+
+- **ATOM's own fonts in the apps:** Inter for everyday text, Cormorant Garamond for the big titles and Roboto Mono for code, on the phone and the computer, the same as the website. Hindi, Chinese and Arabic keep the phone's own letters.
+- **Buttons that fit every language:** the "On this phone" and "Online AI" buttons on the home screen wrap to two lines instead of cutting the words.
+- **A queued message no longer closes ATOM:** a message sent while a task runs now starts safely when that task ends.
+
+**4.0.68**
 
 - **A see-through computer window in the phone's style:** the computer app now looks like the phone app (miuix), light or dark with your computer, with real frosted glass on a Mac and Windows 11 glass on Windows.
 - **ATOM Live on the computer:** press ⌘⇧Space on a Mac (Ctrl+Alt+Space elsewhere) or the Live button, then talk or type while ATOM uses the computer for you, or have it show you where to click. Esc stops it.
@@ -822,6 +828,6 @@ Issues and pull requests are welcome. More docs: [IMPORT.md](docs/IMPORT.md) (mo
 
 ATOM is free software under the [GNU General Public License v3.0 or later](LICENSE). The license grants no rights to the "ATOM" name or logo (GPL-3.0 §7(e)): modified versions must use their own name and branding. See [NOTICE](NOTICE).
 
-Built on great open-source work, including llama.cpp/ggml, LiteRT-LM, OkHttp, Kotlin and kotlinx, Jetpack Compose, Miuix, Haze, Shizuku, PRoot, JetBrains Mono and Lobe Icons. The full list, with licences, is in [NOTICE](NOTICE).
+Built on great open-source work, including llama.cpp/ggml, LiteRT-LM, OkHttp, Kotlin and kotlinx, Jetpack Compose, Miuix, Haze, Shizuku, PRoot, the Inter, Cormorant Garamond, Roboto Mono and JetBrains Mono fonts, and Lobe Icons. The full list, with licences, is in [NOTICE](NOTICE).
 
 <p align="center"><br><img src="docs/assets/atom-mark.png" width="52" alt=""><br><sub>If ATOM saves you a few taps, a star helps other people find it.</sub></p>

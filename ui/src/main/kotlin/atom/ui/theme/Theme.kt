@@ -16,10 +16,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -39,8 +39,9 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLight
  * cards = Miuix surfaceContainer, secondary text = the Miuix summary grey).
  */
 
+/** The Material scale in Inter (see [BrandFonts]); large display titles opt in through [displayStyle]. */
 private val AtomTypography = Typography().let { base ->
-    base.copy(
+    val t = base.copy(
         displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Normal, fontSize = 32.sp),
         headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Normal),
         headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Normal),
@@ -50,6 +51,24 @@ private val AtomTypography = Typography().let { base ->
         bodyLarge = base.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
         bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
         labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp, letterSpacing = 0.sp),
+    )
+    val f = BrandFonts.Inter
+    t.copy(
+        displayLarge = t.displayLarge.copy(fontFamily = f),
+        displayMedium = t.displayMedium.copy(fontFamily = f),
+        displaySmall = t.displaySmall.copy(fontFamily = f),
+        headlineLarge = t.headlineLarge.copy(fontFamily = f),
+        headlineMedium = t.headlineMedium.copy(fontFamily = f),
+        headlineSmall = t.headlineSmall.copy(fontFamily = f),
+        titleLarge = t.titleLarge.copy(fontFamily = f),
+        titleMedium = t.titleMedium.copy(fontFamily = f),
+        titleSmall = t.titleSmall.copy(fontFamily = f),
+        bodyLarge = t.bodyLarge.copy(fontFamily = f),
+        bodyMedium = t.bodyMedium.copy(fontFamily = f),
+        bodySmall = t.bodySmall.copy(fontFamily = f),
+        labelLarge = t.labelLarge.copy(fontFamily = f),
+        labelMedium = t.labelMedium.copy(fontFamily = f),
+        labelSmall = t.labelSmall.copy(fontFamily = f),
     )
 }
 
@@ -63,12 +82,15 @@ private val AtomShapes = Shapes(
 
 enum class ThemeMode { Dark, Light, System }
 
-/** Extra colours the Material scheme has no slot for. */
+/**
+ * Extra colours the Material scheme has no slot for, the code style (Roboto Mono), and whether large display titles
+ * use Cormorant Garamond ([BrandFonts.displayFits] for the app's language; see [displayStyle]).
+ */
 @Immutable
-data class AtomExtras(val success: Color, val warning: Color, val mono: TextStyle)
+data class AtomExtras(val success: Color, val warning: Color, val mono: TextStyle, val brandDisplay: Boolean = true)
 
 val LocalAtomExtras = staticCompositionLocalOf {
-    AtomExtras(Color(0xFF34A853), Color(0xFFF9AB00), TextStyle(fontFamily = FontFamily.Monospace))
+    AtomExtras(Color(0xFF34A853), Color(0xFFF9AB00), TextStyle(fontFamily = BrandFonts.Mono))
 }
 
 /** Original call shape: mode only, every other appearance option at its default. */
@@ -104,15 +126,20 @@ private fun AtomThemeImpl(appearance: Appearance, content: @Composable () -> Uni
             isDark = dark,
         )
     }
+    val locale = LocalConfiguration.current.locales[0]
+    val brandDisplay = remember(locale) { BrandFonts.displayFits(locale) }
     val extras = AtomExtras(
         success = Color(0xFF34A853),
         warning = Color(0xFFF9AB00),
-        mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp),
+        mono = TextStyle(fontFamily = BrandFonts.Mono, fontSize = 12.sp, lineHeight = 17.sp),
+        brandDisplay = brandDisplay,
     )
     val density = LocalDensity.current
     val scaled = remember(density, appearance.textSize) { Density(density.density, density.fontScale * appearance.textSize.scale) }
-    // Group titles in a medium weight (the library default is bold), matching the Atom settings pages.
-    val textStyles = remember { defaultTextStyles().let { it.copy(subtitle = it.subtitle.copy(fontWeight = FontWeight.Medium)) } }
+    // Inter throughout; group titles in a medium weight (the library default is bold), matching the Atom settings pages.
+    val textStyles = remember {
+        defaultTextStyles().let { it.copy(subtitle = it.subtitle.copy(fontWeight = FontWeight.Medium)) }.inFamily(BrandFonts.Inter)
+    }
     MiuixTheme(controller = controller, textStyles = textStyles) {
         // The controller's colours, then Atom's adjustments (pure black, monochrome accent) on top.
         val raw = MiuixTheme.colorScheme

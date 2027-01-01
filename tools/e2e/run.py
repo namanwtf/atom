@@ -2319,12 +2319,8 @@ def s_rotate_theme(res):
         log(f"  edit fields: {[(t, b) for c, t, d, b in ui_nodes() if 'EditText' in c]}")
         tap_bounds(f[1])
         time.sleep(1.5)
-        type_text(draft)
-        for _ in range(8):
-            f = composer_field()
-            if f and draft in f[0]:
-                break
-            time.sleep(1)
+        # Steady typing: one long `input text` lost its tail on a slow machine ("draft survives rota", run 53196479912).
+        type_steadily(draft)
         shot(f"e2e_{res.key}_typed")
         if keyboard_shown():
             sh("input keyevent KEYCODE_BACK")
@@ -3832,6 +3828,11 @@ def s_today_apps(res):
             offer = find("^Tell me what needs me today$")
         if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
             return
+        # Found can mean half under the title bar, where a tap at its middle lands on the bar (run 53186520419):
+        # two more pulls bring the list to its very top.
+        for _ in range(2):
+            sh("input swipe 540 600 540 1800 300")
+            time.sleep(1.5)
         # A tap that lands while the list is still settling after the swipes only stops the scroll (Android's rule),
         # and on a slow emulator that is most taps. Let it settle, find the row again, tap, and check it took.
         turned_on = False
@@ -4592,6 +4593,11 @@ class LinkedComputer:
         if not res.check(wait_for_text(self.out, "Connected to", 120), "the phone connected to the computer"):
             res.notes.append(open(self.out).read()[-1500:])
             return None
+        # The computer prints "Connected to" when its side is up; the phone gets the computer's tool list a moment
+        # later. The first check ran before it arrived once ("no tool computer_files_list", run 53168952863).
+        deadline = time.time() + 30
+        while time.time() < deadline and run_tool("computer_file_read", {"path": ""}).startswith("no tool"):
+            time.sleep(1)
         return self
 
     def __exit__(self, *exc):

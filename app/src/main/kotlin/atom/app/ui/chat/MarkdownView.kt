@@ -129,7 +129,7 @@ private fun InlineText(inlines: List<MdInline>, style: TextStyle, color: Color, 
                     is MdInline.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { add(node.children) }
                     is MdInline.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { add(node.children) }
                     is MdInline.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { add(node.children) }
-                    is MdInline.Code -> withStyle(SpanStyle(fontFamily = atom.linux.ui.MonoFont.JetBrainsMono, fontSize = style.fontSize * 0.88f, background = codeBg)) {
+                    is MdInline.Code -> withStyle(SpanStyle(fontFamily = atom.ui.theme.BrandFonts.Mono, fontSize = style.fontSize * 0.88f, background = codeBg)) {
                         append(" " + node.code + " ")
                     }
                     // A link to one of the user's sites opens in Atom; handing it to another app would leak it.
@@ -199,7 +199,7 @@ private fun CodeBlock(language: String?, code: String) {
             }
             Text(
                 code,
-                style = MaterialTheme.extras.mono.copy(fontFamily = atom.linux.ui.MonoFont.JetBrainsMono),
+                style = MaterialTheme.extras.mono,
                 color = colors.onSurface,
                 softWrap = false,
                 modifier = Modifier

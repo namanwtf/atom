@@ -1,3 +1,66 @@
+# ATOM 4.0.69 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine, and Mac, Windows and Linux machines for the computer app), never
+on a personal computer.
+
+## What 4.0.69 brings
+
+- **ATOM's own fonts.** The phone and computer apps now use Inter for text, Cormorant Garamond for titles and
+  Roboto Mono for numbers and code. Hindi, Chinese and Arabic keep the phone's own letters for titles. The phone
+  download grew by 895 KB (9486 KB to 10381 KB).
+- **Buttons that fit every language.** The home screen's AI choice buttons wrap onto two lines, so a long label
+  (Arabic's "Online AI") is no longer cut off, and the buttons in a row share one height.
+- **A queued task no longer closes the app.** When a message waited behind a task and that task ended at the
+  same moment the queued one started, the "Running tasks" notification's service could stop itself before the new
+  start reached it, and Android then closed ATOM. It now stops only when no newer start is on its way.
+- **Steadier phone tests.** The linked-computer test waits for the computer's tools, Today scrolls to its top
+  before the story tap, and the rotation test types its draft a few letters at a time.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new font tests and the computer app's self-test | 05b675e1, 1 Jan 20:39 to 20:52 UTC | passed; failed only the check that this scorecard is written |
+| CI again, with the rotation test fix | 0e594ca8, 1 Jan 22:34 to 22:47 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots, with the new fonts in English, Hindi, Chinese and Arabic | 05b675e1, 1 Jan 20:39 to 21:30 UTC | passed |
+| Full phone tests, group 1 | 05b675e1, 1 Jan 20:40 to 22:19 UTC | 19 of 21 passed, 1 of 3 optional; t and zl failed, gm (optional) failed (below); a skipped (the Linux terminal); ej skipped (it needs Engram installed) |
+| Full phone tests, group 2 | 05b675e1, 1 Jan 20:40 to 21:45 UTC | 25 of 26 passed; v failed (below) |
+| Full phone tests, group 3 | 05b675e1, 1 Jan 20:40 to 22:33 UTC | 18 of 19 passed, 4 of 6 optional; zh failed, zo and lm (optional) failed (below) |
+| The 7 failed tests again, with the rotation test fix | 0e594ca8, 1 Jan 22:35 to 23:10 UTC | t, zl, zo and lm passed; v, zh and gm failed (below) |
+| CI with the crash fix | 8c403fbb, 1 Jan 23:12 to 23:23 UTC | passed; failed only the check that this scorecard is written |
+| zh, v, gm, t, zo and x with the crash fix | 8c403fbb, 1 Jan 23:12 to 23:43 UTC | all 6 passed: zh 467 s, v 334 s, gm 270 s, t 111 s, zo 205 s, x 115 s |
+| Comparison with the old app | 05b675e1, 1 Jan 20:40 to 22:00 UTC | ran to the end; new app 8 of 8, old app 7 of 8 (below) |
+
+- **The machines were slow:** the test AI wrote about 1.5 to 3 words a second in the failed tests.
+- **t** (rotation and dark mode): the app kept the draft through the turns and the theme switches, but the test's
+  one long typing command lost its end ("draft survives rota"), so the check for the whole draft failed four times.
+  The running task finished with its answer on screen. The test now types a few letters at a time; it then passed twice (107 s, 111 s).
+- **zh** (a message typed while a task runs is queued): in the full run the first task ran for 36 minutes on the
+  slow machine, as in 4.0.67 and 4.0.68. In the first rerun it found a real crash: the first task ended, the queued
+  message started, and Android closed ATOM because the running-task service had stopped itself a moment before
+  ("did not then call startForeground"). The service now stops only for its latest start. With that fix zh passed
+  (467 s) and the other tests that start and stop tasks (v, t, zo, x) passed too.
+- **v** (stop, then carry on): after the stop the small test AI kept loading tools and ran out of time, twice. It
+  passed with the crash fix (334 s).
+- **zl** (conversation list): the small test AI searched messages, notifications and the web instead of replying
+  with the word. It passed on the rerun (174 s).
+- **gm** (optional, show me how to turn on dark mode): the test AI pointed at a Settings row by a name that was not
+  on the screen, eight times, and on the first rerun said "scroll down a little" without pointing. It passed with
+  the crash fix (270 s).
+- **zo** (optional, text a number): the text was sent with no approval, as it should be, and is in the phone's sent
+  messages; the AI then ran past the time limit. It passed on both reruns (142 s, 205 s).
+- **lm** (optional, a file on the linked computer): the phone read the file through the computer, but the test AI's
+  answer left out the word in it. It passed on the rerun (214 s).
+- **Comparison:** the new app passed all 8: "hi", Do Not Disturb, the last notification, the daily reminder, the web
+  page, open Settings, the shell sum and the stop test. The old app missed the last notification. Idle for 10
+  minutes with the screen off, the new app used 117 ms of processor time and held no wake locks.
+- **Still running at publish:** a second comparison with the old app on the crash fix (started 23:12 UTC). The
+  one above ran on the code before the crash fix; the fix changes only when the running-task service stops.
+- **Not run:** the offline AI model check (this release does not change the offline AI).
+
+Result: ready
+
 # ATOM 4.0.68 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

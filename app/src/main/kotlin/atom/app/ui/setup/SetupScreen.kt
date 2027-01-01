@@ -353,8 +353,7 @@ private fun Welcome() {
         Spacer(Modifier.height(22.dp))
         Text(
             stringResource(R.string.setup_welcome_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Light,
+            style = atom.ui.theme.displayStyle(MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Light)),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))

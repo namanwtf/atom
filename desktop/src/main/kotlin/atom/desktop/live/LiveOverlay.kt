@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import atom.desktop.BrandFonts
 
 /** What the pill's buttons do; the session in the app, a recorder in tests. */
 interface LiveActions {
@@ -307,7 +308,7 @@ private fun TypeBox(ui: LiveUi, typed: String, onTyped: (String) -> Unit, action
                 value = typed,
                 onValueChange = onTyped,
                 singleLine = true,
-                textStyle = TextStyle(color = Glass.Text, fontSize = 14.sp),
+                textStyle = TextStyle(fontFamily = BrandFonts.Inter, color = Glass.Text, fontSize = 14.sp),
                 cursorBrush = SolidColor(Glass.Text),
                 modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && !e.isShiftPressed) {
@@ -493,7 +494,7 @@ internal fun LText(
         modifier,
         // Lines a little apart, as the window's own text: the foundation's default sits them tight.
         style = TextStyle(
-            color = color, fontSize = fontSize, fontWeight = fontWeight, letterSpacing = letterSpacing,
+            fontFamily = BrandFonts.Inter, color = color, fontSize = fontSize, fontWeight = fontWeight, letterSpacing = letterSpacing,
             lineHeight = if (lineHeight == TextUnit.Unspecified) fontSize * 1.35f else lineHeight,
         ),
         overflow = overflow,

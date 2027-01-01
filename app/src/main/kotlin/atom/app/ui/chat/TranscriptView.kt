@@ -805,7 +805,7 @@ private fun DetailBlock(label: String, text: String, copyLabel: String) {
         SelectionContainer {
             Text(
                 text,
-                style = MaterialTheme.extras.mono.copy(fontFamily = atom.linux.ui.MonoFont.JetBrainsMono),
+                style = MaterialTheme.extras.mono,
                 color = colors.onSurface.copy(alpha = 0.9f),
                 modifier = Modifier
                     .fillMaxWidth()

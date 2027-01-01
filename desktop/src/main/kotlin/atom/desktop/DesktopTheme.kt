@@ -195,36 +195,53 @@ internal object Ink {
 
 /**
  * The Miuix type scale a step smaller for a computer screen, read at arm's length rather than in the hand: 15 for
- * text and row titles (the phone's 17), 13 for the line under a title (the phone's 14).
+ * text and row titles (the phone's 17), 13 for the line under a title (the phone's 14). All in Inter ([BrandFonts]).
  */
-private val DesktopText = defaultTextStyles(
-    main = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
-    paragraph = TextStyle(fontSize = 15.sp, lineHeight = 23.sp),
-    body1 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    body2 = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-    button = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-    footnote1 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 14.sp),
-    headline1 = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
-    headline2 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    subtitle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-    title1 = TextStyle(fontSize = 30.sp, lineHeight = 38.sp),
-    title2 = TextStyle(fontSize = 24.sp, lineHeight = 30.sp),
-    title3 = TextStyle(fontSize = 18.sp, lineHeight = 24.sp),
-    title4 = TextStyle(fontSize = 17.sp, lineHeight = 23.sp),
+private val DesktopText by lazy {
+    val f = BrandFonts.Inter
+    defaultTextStyles(
+        main = TextStyle(fontFamily = f, fontSize = 15.sp, lineHeight = 22.sp),
+        paragraph = TextStyle(fontFamily = f, fontSize = 15.sp, lineHeight = 23.sp),
+        body1 = TextStyle(fontFamily = f, fontSize = 14.sp, lineHeight = 20.sp),
+        body2 = TextStyle(fontFamily = f, fontSize = 13.sp, lineHeight = 18.sp),
+        button = TextStyle(fontFamily = f, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+        footnote1 = TextStyle(fontFamily = f, fontSize = 12.sp, lineHeight = 16.sp),
+        footnote2 = TextStyle(fontFamily = f, fontSize = 11.sp, lineHeight = 14.sp),
+        headline1 = TextStyle(fontFamily = f, fontSize = 15.sp, lineHeight = 21.sp),
+        headline2 = TextStyle(fontFamily = f, fontSize = 14.sp, lineHeight = 20.sp),
+        subtitle = TextStyle(fontFamily = f, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        title1 = TextStyle(fontFamily = f, fontSize = 30.sp, lineHeight = 38.sp),
+        title2 = TextStyle(fontFamily = f, fontSize = 24.sp, lineHeight = 30.sp),
+        title3 = TextStyle(fontFamily = f, fontSize = 18.sp, lineHeight = 24.sp),
+        title4 = TextStyle(fontFamily = f, fontSize = 17.sp, lineHeight = 23.sp),
+    )
+}
+
+/**
+ * Cormorant Garamond for a place's big title: a fifth larger than the Inter size it replaces (its small letters are
+ * shorter), regular weight. The window's words are English, so the serif always has its letters; names and text
+ * in other scripts stay in Inter or the system font.
+ */
+private fun TextStyle.display(): TextStyle = copy(
+    fontFamily = BrandFonts.Display,
+    fontWeight = FontWeight.Normal,
+    fontSize = fontSize * 1.2f,
+    lineHeight = lineHeight * 1.2f,
 )
 
 /** Text styles for the window, on top of the Miuix scale. */
 internal object Type {
-    /** A place's big title (the phone's large titles are thin, not bold). */
-    val Display: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.Normal)
-    val Headline: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Normal)
+    /** A place's big title (the phone's large titles are thin, not bold), in the display font. */
+    val Display: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title1.display()
+    val Headline: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title2.display()
     val Title: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Medium)
     val RowStrong: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.Medium)
     val Body: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.main
     val Summary: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.body2
     val Label: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium)
     val Small: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.footnote1
+    /** Code, commands and addresses: Roboto Mono at the size of the line under a title. */
+    val Mono: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.body2.copy(fontFamily = BrandFonts.Mono)
 }
 
 /** Miuix light or dark, with the window's palette for [backdrop]. */

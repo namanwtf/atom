@@ -716,11 +716,34 @@ def hey_atom_overlay(p):
         time.sleep(1)
 
 
+def locale_pass(tag):
+    """A few screens with the app set to another language (per-app language, Android 13+): the chat greeting, a
+    large page title and About, to check that Hindi, Chinese and Arabic keep the system's letters and size."""
+    sh(f"am force-stop {PKG}")
+    checked_sh(f"cmd locale set-app-locales {PKG} --locales {tag}")
+    sh("cmd uimode night yes")
+    checked_sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW ignore")
+    name = "locale_" + tag.replace("-", "_") + "_"
+    try:
+        launch(wait=8)
+        shot(name + "01_home")
+        for shot_name, route in (("02_settings", "settings"), ("03_about", "general/about"), ("04_setup", "setup")):
+            launch(route, wait=3)
+            shot(name + shot_name)
+            back()
+    finally:
+        sh(f"am force-stop {PKG}")
+        sh(f"cmd locale set-app-locales {PKG} --locales en-US")
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "dark"
     require_installed()
     if mode == "pack-missing":
         pack_missing()
+        return
+    if mode == "locale":
+        locale_pass(sys.argv[2])
         return
     sh(f"cmd uimode night {'yes' if mode == 'dark' else 'no'}")
     # The bubble is on by default; keep it off the app screenshots until the bubble section below allows it.

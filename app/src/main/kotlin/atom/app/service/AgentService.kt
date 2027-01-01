@@ -25,9 +25,11 @@ class AgentService : LifecycleService() {
     private var observing = false
     private val children = HashSet<String>()
     private val announced = HashSet<String>()
+    private var lastStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        lastStartId = startId
         val graph = applicationContext.graph
         val active = graph.tasks.liveRuns.value.values.filter { it.active }
         // Must reach startForeground promptly even if the runs already ended, or the system kills us.
@@ -40,6 +42,9 @@ class AgentService : LifecycleService() {
         if (!observing) {
             observing = true
             observe()
+        } else if (active.isEmpty()) {
+            // A start that arrived after the last run ended: the observer saw nothing change, so it would not stop us.
+            stop()
         }
         return START_NOT_STICKY
     }
@@ -83,7 +88,10 @@ class AgentService : LifecycleService() {
         val graph = applicationContext.graph
         graph.notifications.syncChildren(emptyList(), children)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Only stop for the latest start. A task queued behind the one that just ended sends a new start at the same
+        // moment; a plain stopSelf() ended the service before that start's onStartCommand could call startForeground,
+        // and Android then closed the app (ForegroundServiceDidNotStartInTimeException, run 53210233289).
+        stopSelfResult(lastStartId)
     }
 
     private data class Key(

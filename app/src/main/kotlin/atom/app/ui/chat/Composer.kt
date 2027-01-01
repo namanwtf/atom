@@ -161,7 +161,7 @@ internal fun Composer(
                     attachments.forEach { a -> AttachmentChip(a, onRemove = { callbacks.onRemoveAttachment(a) }) }
                 }
             }
-            val textStyle = TextStyle(fontSize = 16.sp, lineHeight = 22.sp)
+            val textStyle = TextStyle(fontFamily = atom.ui.theme.BrandFonts.Inter, fontSize = 16.sp, lineHeight = 22.sp)
             Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 6.dp, vertical = 5.dp), contentAlignment = Alignment.CenterStart) {
                 if (input.text.isEmpty()) {
                     Text(
