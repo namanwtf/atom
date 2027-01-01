@@ -316,6 +316,9 @@ class Agent(
         trust.taint.seed(history, userGave = inherited == null) { name -> tools[name]?.let(Egress::isMcp) == true }
         val guard = LoopGuard()
         val repeats = RepeatedCalls()
+        // The call ATOM made itself from its own redirect (its key) and what it reported: the same call from the model
+        // afterwards is not run again, so the user never gets the reminder twice.
+        var madeByAtom: Pair<String, String>? = null
         val screens = SeenScreens(config.ownPackage)
         val checks = Checks(history.lastOrNull { it.role == atom.core.llm.Role.User }?.ownText)
         var stuckAt: Int? = null
@@ -519,6 +522,9 @@ class Agent(
                     ToolResult.error(NOT_RUN_REPEATED)
                 } else if (repeat is RepeatedCalls.Decision.Skip) {
                     ToolResult.error(repeat.note)
+                } else if (madeByAtom?.first == RepeatedCalls.key(call)) {
+                    ToolResult.ok("Already done: ATOM made this a moment ago and it said: " + madeByAtom!!.second.lineSequence().first().trim() +
+                        " Do not make it again; tell the user in one plain sentence that it is set.")
                 } else if (idsOutOfDate && namesElement(call)) {
                     ToolResult.error(NOT_RUN_OLD_IDS)
                 } else if (moved && actsOnScreen(tools[call.name])) {
@@ -556,7 +562,10 @@ class Agent(
             // A small model given the exact call spent a whole slow reply saying it will make it, then ran out of time
             // (phone test e, run 53115942350): the reminder the user asked for is made now, and the model answers from it.
             redirected?.let { args ->
-                if (tools[REDIRECT_TARGET] != null && REDIRECT_TARGET !in checks.ran) readItself(state, REDIRECT_TARGET, ctx, control, trust, checks, args)
+                if (tools[REDIRECT_TARGET] != null && REDIRECT_TARGET !in checks.ran) {
+                    val made = readItself(state, REDIRECT_TARGET, ctx, control, trust, checks, args)
+                    if (!made.isError) madeByAtom = RepeatedCalls.key(ToolCall("", REDIRECT_TARGET, args)) to made.text
+                }
             }
 
             val verdict = guard.after(turn.calls, results)
