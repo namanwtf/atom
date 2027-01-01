@@ -811,9 +811,11 @@ class Agent(
                     checks.claimNudged = true
                     return Finish.Continue(ClaimedAction.note(tool))
                 }
-                // Claimed twice, and the user said exactly what to set ("a timer for 5 minutes"): ATOM sets it itself.
+                // Claimed twice, and the user said exactly what to set ("a timer for 5 minutes"), or ATOM's own redirect
+                // gave the exact call ("Call scheduled_task_create now with these arguments: …"): ATOM does it itself.
                 if (mayCheck && checks.claimNudged && tools[tool] != null) {
-                    ClaimedAction.ownArgs(tool, checks.request)?.let { return Finish.Act(tool, it) }
+                    (ClaimedAction.ownArgs(tool, checks.request) ?: ClaimedAction.redirectArgs(tool, checks.results))
+                        ?.let { return Finish.Act(tool, it) }
                 }
                 return Finish.Final(ClaimedAction.honest(tool), null)
             }
