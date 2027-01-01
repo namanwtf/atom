@@ -256,6 +256,7 @@ fun glassCheck(name: String = "glass-real") {
         openWindow(model) { window, backdrop, close ->
             kotlinx.coroutines.delay(5_000)
             println("GLASS backdrop ${backdrop()}")
+            if (NativeGlass.mac) println("GLASS reduce transparency ${MacGlass.reducedTransparency()}")
             runCatching {
                 val at = window.locationOnScreen
                 val shot = java.awt.Robot().createScreenCapture(java.awt.Rectangle(at.x, at.y, window.width, window.height))

@@ -157,6 +157,12 @@ internal object MacGlass {
         ObjC.cls("NSApplication") != 0L && ObjC.cls("NSVisualEffectView") != 0L && MacMain.ready()
     }.getOrDefault(false)
 
+    /** Whether the Mac's "Reduce transparency" setting is on (then the system draws its glass opaque), or null. */
+    fun reducedTransparency(): Boolean? = runCatching {
+        val ws = ObjC.send(ObjC.cls("NSWorkspace"), "sharedWorkspace")
+        if (ObjC.responds(ws, "accessibilityDisplayShouldReduceTransparency")) ObjC.sendBool(ws, "accessibilityDisplayShouldReduceTransparency") else null
+    }.getOrNull()
+
     /** Styles the window titled [title] on the main thread and reports whether it worked. Safe to call again. */
     fun apply(window: java.awt.Window, title: String, dark: Boolean, done: (Boolean) -> Unit) {
         val width = window.width.toDouble()

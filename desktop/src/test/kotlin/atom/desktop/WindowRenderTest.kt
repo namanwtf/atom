@@ -250,12 +250,12 @@ class WindowRenderTest {
 private fun Desktop(dark: Boolean, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize().blur(60.dp)) {
-            drawRect(Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B))))
-            drawCircle(Color(0xFF22D3EE), radius = size.minDimension * 0.35f, center = Offset(size.width * 0.12f, size.height * 0.75f))
-            drawCircle(Color(0xFFFDE047), radius = size.minDimension * 0.22f, center = Offset(size.width * 0.2f, size.height * 0.2f))
+            drawRect(Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF6D28D9), Color(0xFFDB2777))))
+            drawCircle(Color(0xFFF97316), radius = size.minDimension * 0.30f, center = Offset(size.width * 0.15f, size.height * 0.8f))
+            drawCircle(Color(0xFF22D3EE), radius = size.minDimension * 0.22f, center = Offset(size.width * 0.1f, size.height * 0.15f))
         }
         // The system's material lays its own light or dark tint over the picture.
-        Box(Modifier.fillMaxSize().background(if (dark) Color(0xB31E1E1E) else Color(0xB3F2F2F2)))
+        Box(Modifier.fillMaxSize().background(if (dark) Color(0x991E1E1E) else Color(0x99F2F2F2)))
         content()
     }
 }
