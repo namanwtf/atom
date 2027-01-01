@@ -18,7 +18,7 @@ object ModelHistory {
      * A tool-call turn carries its stored reasoning only when [replaysReasoning] (the engine sends it back, see
      * [atom.core.llm.EngineCapabilities.replaysReasoning]); otherwise it would only make the context look fuller.
      * User messages that do not start a turn (Atom's nudges, steering sent mid-run) are marked
-     * [ChatMessage.midTurn]. A run the user stopped is shown as its request and its stopped summary only (the summary
+     * [ChatMessage.midTurn]. A run the user stopped is shown as its request (marked [STOPPED_REQUEST]) and its stopped summary only (the summary
      * lists the steps), and the message that starts the next turn ends with [AFTER_STOP]: a small model otherwise read
      * the unfinished chain of calls and "Send a message to continue" as an order, took "Reply with just OK" as "carry
      * on" and ran the stopped task again.
@@ -31,7 +31,7 @@ object ModelHistory {
         val start = stored.indexOfLast { it.kind == EntryKind.Summary }.coerceAtLeast(0)
         val messages = ArrayList<ChatMessage>()
         val index = ArrayList<Int>()
-        val skip = stoppedSteps(stored, start)
+        val (skip, stoppedRequests) = stoppedRuns(stored, start)
         var stopped = false
         for (i in start until stored.size) {
             val s = stored[i]
@@ -43,7 +43,8 @@ object ModelHistory {
                     val midTurn = s.hidden || s.steering || msg.midTurn
                     val after = if (stopped && !midTurn) AFTER_STOP else null
                     if (!midTurn) stopped = false
-                    val text = listOfNotNull(msg.text.takeIf { it.isNotBlank() }, note, after).joinToString("\n\n")
+                    val before = if (i in stoppedRequests) STOPPED_REQUEST else null
+                    val text = listOfNotNull(before, msg.text.takeIf { it.isNotBlank() }, note, after).joinToString("\n\n")
                     msg = msg.copy(parts = listOf(ContentPart.Text(text)) + images[i].orEmpty(), midTurn = midTurn)
                 }
                 Role.Assistant -> if (msg.toolCalls.isNotEmpty()) {
@@ -74,16 +75,24 @@ object ModelHistory {
         return View(messages, index)
     }
 
+    /**
+     * Put before the request of a run the user stopped. With only "the request before this one" to go on, the small
+     * test AI (phone test v, run 53057610527, at half its usual speed) still read the stopped request as the one to do.
+     */
+    const val STOPPED_REQUEST = "[Stopped by the user before it was done. This request is over: do not do it now unless the user asks for it again.]"
+
     /** Put after the user's next message after a run they stopped. */
     const val AFTER_STOP = "[The user stopped the request before this one; it is over. Do only what this message asks. " +
         "Go back to the stopped request only if this message asks for that.]"
 
     /**
-     * Stored positions of the steps (assistant and tool messages) of each run that ends in a stopped summary, from the
-     * run's request to the summary. Messages the user sent during the run stay.
+     * For each run that ends in a stopped summary: the stored positions of its steps (assistant and tool messages),
+     * from the run's request to the summary, and the position of that request. Messages the user sent during the run
+     * stay.
      */
-    private fun stoppedSteps(stored: List<StoredMessage>, start: Int): Set<Int> {
+    private fun stoppedRuns(stored: List<StoredMessage>, start: Int): Pair<Set<Int>, Set<Int>> {
         val skip = HashSet<Int>()
+        val requests = HashSet<Int>()
         for (i in start until stored.size) {
             val s = stored[i]
             if (s.kind != EntryKind.Message || s.message.role != Role.Assistant || !RunSummary.isStopped(s.message.text)) continue
@@ -91,14 +100,17 @@ object ModelHistory {
             while (j >= start) {
                 val m = stored[j]
                 if (m.kind == EntryKind.Message && m.message.role == Role.User) {
-                    if (!(m.hidden || m.steering || m.message.midTurn)) break
+                    if (!(m.hidden || m.steering || m.message.midTurn)) {
+                        requests += j
+                        break
+                    }
                 } else if (m.kind == EntryKind.Message) {
                     skip += j
                 }
                 j--
             }
         }
-        return skip
+        return skip to requests
     }
 
     /** Ids of the calls of the assistant message at [at] that have a result right after it. */

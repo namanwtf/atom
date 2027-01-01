@@ -50,6 +50,17 @@ class AfterStopHistoryTest {
     }
 
     @Test
+    fun theStoppedRequestIsMarkedOverAndTheNextOneIsNot() {
+        val more = stoppedRun("Reply with just the word OK.") + listOf(
+            StoredMessage(ChatMessage.assistant("OK")),
+            StoredMessage(ChatMessage.user("Thanks")),
+        )
+        val users = ModelHistory.build(more).messages.filter { it.role == Role.User }
+        assertEquals(listOf(true, false, false), users.map { it.text.startsWith(ModelHistory.STOPPED_REQUEST) })
+        assertTrue(users[0].text.endsWith("Check the device status, then write a long report."))
+    }
+
+    @Test
     fun theModelIsNotToldToSendAMessageToContinue() {
         val summary = RunSummary.build(
             listOf(
