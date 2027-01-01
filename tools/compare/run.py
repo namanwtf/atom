@@ -499,9 +499,12 @@ def all_calls(es):
 
 
 def final_text(es):
-    for e in reversed(es):
-        if e.get("text") and not e.get("tool_calls"):
-            return e["text"]
+    """The model's last answer in the task. Both apps send a short request with no tools after the answer to name the
+    chat ("Page content example.com"); that title is not the answer, so requests that offered tools come first."""
+    for pick in (lambda e: e.get("tools"), lambda e: True):
+        for e in reversed(es):
+            if e.get("text") and not e.get("tool_calls") and pick(e):
+                return e["text"]
     return es[-1].get("text", "") if es else ""
 
 
