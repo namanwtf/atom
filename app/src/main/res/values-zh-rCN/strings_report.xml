@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_title">报告问题</string>
+    <string name="report_intro">ATOM 会把它知道的问题信息放进一个文本文件：版本、上次运行的步骤和错误、最近的崩溃以及它自己的日志。密钥、令牌和个人数据不会包含在内。先检查一遍，再分享给帮你的人。不会自动发送任何内容。</string>
+    <string name="report_note_label">发生了什么？（可选）</string>
+    <string name="report_section_include">包含</string>
+    <string name="report_include_screenshot">截图</string>
+    <string name="report_include_screenshot_captured">你报告问题时所在的屏幕</string>
+    <string name="report_include_screenshot_picked">你选择的图片</string>
+    <string name="report_include_screenshot_none">选择一张图片，比如你拍的截图</string>
+    <string name="report_choose_image">选择其他图片</string>
+    <string name="report_include_conversation">这个对话</string>
+    <string name="report_include_conversation_sub">你的消息和 ATOM 的回复，已去除密钥和令牌</string>
+    <string name="report_include_conversation_none">没有可包含的对话</string>
+    <string name="report_section_preview">预览</string>
+    <string name="report_preparing">正在准备报告…</string>
+    <string name="report_failed">无法准备报告：%1$s</string>
+    <string name="report_share">分享报告</string>
+    <string name="report_share_title">分享问题报告</string>
+    <string name="report_share_subject">ATOM %1$s 问题报告</string>
+    <string name="report_share_failed">没有应用能接收这份报告。</string>
+    <string name="report_screenshot_cd">要附加的截图</string>
+    <string name="chat_report_problem">报告问题</string>
+</resources>

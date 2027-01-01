@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_voice_assistant_label">ATOM</string>
+    <string name="atom_speech_recognition_label">Reconnaissance vocale ATOM</string>
+    <string name="atom_voice_title">ATOM</string>
+    <string name="atom_voice_listening">À l\'écoute de « Hey ATOM »</string>
+    <string name="atom_voice_paused">« Hey ATOM » en pause : %1$s</string>
+    <string name="atom_voice_turn_off">Désactiver</string>
+    <string name="atom_voice_pause_hour">Pause d\'une heure</string>
+    <string name="atom_voice_resume">Écouter maintenant</string>
+    <string name="atom_voice_channel_name">Écoute de « Hey ATOM »</string>
+    <string name="atom_voice_channel_description">Affiché quand ATOM peut entendre le mot d\'éveil.</string>
+</resources>

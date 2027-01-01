@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_stop_reading">停止朗读</string>
+    <string name="chat_candidate_previous">上一个回复</string>
+    <string name="chat_candidate_next">下一个回复</string>
+    <string name="chat_edit_in_place_title">编辑消息</string>
+    <string name="chat_edit_in_place_text">消息会在原处修改，后面的对话保持不变。</string>
+    <string name="action_save_edit">保存</string>
+    <plurals name="chat_subagents_chip">
+        <item quantity="other">%d 个子助手</item>
+    </plurals>
+    <string name="chat_subagents_title">子助手</string>
+    <string name="chat_subagents_empty">这个任务中没有运行子助手。</string>
+    <string name="subagent_status_running">运行中</string>
+    <string name="subagent_status_done">完成</string>
+    <string name="subagent_status_partial">部分完成</string>
+    <string name="subagent_status_failed">失败</string>
+    <string name="subagent_status_cancelled">已取消</string>
+    <string name="subagent_steps">%1$d 步 · 输入 %2$s · 输出 %3$s</string>
+    <string name="subagent_prompt">任务</string>
+    <string name="subagent_result">结果</string>
+</resources>

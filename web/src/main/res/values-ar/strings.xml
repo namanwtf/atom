@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_entry_search">البحث في الويب والقراءة</string>
+    <string name="web_entry_search_sub">خدمات البحث وقراءة الصفحات</string>
+    <string name="web_entry_images">إنشاء الصور بالذكاء الاصطناعي</string>
+    <string name="web_entry_images_sub">نماذج الصور والمفاتيح والإعدادات الافتراضية</string>
+    <string name="web_entry_gallery">الصور المُنشأة</string>
+    <string name="web_entry_gallery_sub">اعرض صورك واحفظها وشاركها</string>
+    <string name="web_entry_browser">المتصفح</string>
+    <string name="web_entry_browser_sub">تصفّح بحسابات الوكيل المسجّلة</string>
+    <string name="web_entry_sites">المواقع</string>
+    <string name="web_entry_sites_sub">مواقع صنعها ATOM لك، مع معاينة مباشرة</string>
+</resources>

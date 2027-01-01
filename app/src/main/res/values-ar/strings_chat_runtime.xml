@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_stop_reading">إيقاف القراءة</string>
+    <string name="chat_candidate_previous">الرد السابق</string>
+    <string name="chat_candidate_next">الرد التالي</string>
+    <string name="chat_edit_in_place_title">تعديل الرسالة</string>
+    <string name="chat_edit_in_place_text">تتغير الرسالة في مكانها. تبقى الأدوار اللاحقة كما هي.</string>
+    <string name="action_save_edit">حفظ</string>
+    <plurals name="chat_subagents_chip">
+        <item quantity="zero">%d وكيل فرعي</item>
+        <item quantity="one">وكيل فرعي واحد</item>
+        <item quantity="two">وكيلان فرعيان</item>
+        <item quantity="few">%d وكلاء فرعيين</item>
+        <item quantity="many">%d وكيلًا فرعيًا</item>
+        <item quantity="other">%d وكيل فرعي</item>
+    </plurals>
+    <string name="chat_subagents_title">الوكلاء الفرعيون</string>
+    <string name="chat_subagents_empty">لم يعمل أي وكيل فرعي في هذه المهمة.</string>
+    <string name="subagent_status_running">قيد التشغيل</string>
+    <string name="subagent_status_done">تم</string>
+    <string name="subagent_status_partial">تم جزئيًا</string>
+    <string name="subagent_status_failed">فشل</string>
+    <string name="subagent_status_cancelled">أُلغي</string>
+    <string name="subagent_steps">%1$d خطوات · %2$s دخول · %3$s خروج</string>
+    <string name="subagent_prompt">المهمة</string>
+    <string name="subagent_result">النتيجة</string>
+</resources>

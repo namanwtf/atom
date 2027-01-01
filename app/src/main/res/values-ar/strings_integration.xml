@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_part_conversations">المحادثات</string>
+    <string name="backup_part_providers">مزوّدو النماذج ومفاتيح API</string>
+    <string name="backup_part_settings">إعدادات التطبيق</string>
+    <string name="backup_part_memory">الذاكرة (MEMORY.md)</string>
+    <string name="backup_part_characters">الشخصيات</string>
+    <string name="backup_part_voice">إعدادات الكلام</string>
+    <string name="backup_invalid_section">هذا الجزء من الملف تالف.</string>
+    <string name="backup_unsupported_version">هذا الجزء صُنع بإصدار أحدث من ATOM.</string>
+</resources>

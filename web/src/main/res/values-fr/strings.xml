@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_entry_search">Recherche et lecture web</string>
+    <string name="web_entry_search_sub">Services de recherche et de lecture de pages</string>
+    <string name="web_entry_images">Images par IA</string>
+    <string name="web_entry_images_sub">Modèles d\'images, clés et réglages par défaut</string>
+    <string name="web_entry_gallery">Images créées</string>
+    <string name="web_entry_gallery_sub">Voir, enregistrer et partager vos images</string>
+    <string name="web_entry_browser">Navigateur</string>
+    <string name="web_entry_browser_sub">Naviguer avec les comptes de l\'agent</string>
+    <string name="web_entry_sites">Sites</string>
+    <string name="web_entry_sites_sub">Sites web créés par ATOM pour vous, avec aperçu en direct</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_stop_reading">Arrêter la lecture</string>
+    <string name="chat_candidate_previous">Réponse précédente</string>
+    <string name="chat_candidate_next">Réponse suivante</string>
+    <string name="chat_edit_in_place_title">Modifier le message</string>
+    <string name="chat_edit_in_place_text">Le message change sur place. Les tours suivants restent tels quels.</string>
+    <string name="action_save_edit">Enregistrer</string>
+    <plurals name="chat_subagents_chip">
+        <item quantity="one">%d sous-agent</item>
+        <item quantity="many">%d sous-agents</item>
+        <item quantity="other">%d sous-agents</item>
+    </plurals>
+    <string name="chat_subagents_title">Sous-agents</string>
+    <string name="chat_subagents_empty">Aucun sous-agent n\'a tourné pour cette tâche.</string>
+    <string name="subagent_status_running">En cours</string>
+    <string name="subagent_status_done">Terminé</string>
+    <string name="subagent_status_partial">En partie fait</string>
+    <string name="subagent_status_failed">Échec</string>
+    <string name="subagent_status_cancelled">Annulé</string>
+    <string name="subagent_steps">%1$d étapes · %2$s reçus · %3$s envoyés</string>
+    <string name="subagent_prompt">Tâche</string>
+    <string name="subagent_result">Résultat</string>
+</resources>

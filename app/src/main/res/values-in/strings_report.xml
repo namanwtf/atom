@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_title">Laporkan masalah</string>
+    <string name="report_intro">ATOM memasukkan yang ia ketahui tentang masalah ke satu file teks: versi, langkah dan error jalannya tugas terakhir, crash terbaru, dan log-nya sendiri. Kunci, token, dan data pribadi tidak disertakan. Periksa dulu, lalu bagikan ke orang yang membantu Anda. Tidak ada yang dikirim otomatis.</string>
+    <string name="report_note_label">Apa yang terjadi? (opsional)</string>
+    <string name="report_section_include">Sertakan</string>
+    <string name="report_include_screenshot">Tangkapan layar</string>
+    <string name="report_include_screenshot_captured">Layar tempat Anda melapor</string>
+    <string name="report_include_screenshot_picked">Gambar yang Anda pilih</string>
+    <string name="report_include_screenshot_none">Pilih gambar, misalnya tangkapan layar yang Anda ambil</string>
+    <string name="report_choose_image">Pilih gambar lain</string>
+    <string name="report_include_conversation">Percakapan ini</string>
+    <string name="report_include_conversation_sub">Pesan Anda dan balasan ATOM, tanpa kunci dan token</string>
+    <string name="report_include_conversation_none">Tidak ada percakapan untuk disertakan</string>
+    <string name="report_section_preview">Pratinjau</string>
+    <string name="report_preparing">Menyiapkan laporan…</string>
+    <string name="report_failed">Laporan tidak bisa disiapkan: %1$s</string>
+    <string name="report_share">Bagikan laporan</string>
+    <string name="report_share_title">Bagikan laporan masalah</string>
+    <string name="report_share_subject">Laporan masalah ATOM %1$s</string>
+    <string name="report_share_failed">Tidak ada aplikasi yang bisa menerima laporan.</string>
+    <string name="report_screenshot_cd">Tangkapan layar untuk dilampirkan</string>
+    <string name="chat_report_problem">Laporkan masalah</string>
+</resources>

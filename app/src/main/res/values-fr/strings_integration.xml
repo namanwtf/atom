@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_part_conversations">Conversations</string>
+    <string name="backup_part_providers">Fournisseurs de modèles et clés API</string>
+    <string name="backup_part_settings">Réglages de l\'app</string>
+    <string name="backup_part_memory">Mémoire (MEMORY.md)</string>
+    <string name="backup_part_characters">Personnages</string>
+    <string name="backup_part_voice">Réglages de la voix</string>
+    <string name="backup_invalid_section">Cette partie du fichier est abîmée.</string>
+    <string name="backup_unsupported_version">Cette partie vient d\'une version plus récente d\'ATOM.</string>
+</resources>

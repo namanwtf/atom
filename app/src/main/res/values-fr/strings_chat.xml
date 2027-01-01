@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_empty_headline">Comment puis-je vous aider ?</string>
+    <string name="chat_cd_more">Plus d\'options</string>
+    <string name="chat_recent">Récents</string>
+</resources>

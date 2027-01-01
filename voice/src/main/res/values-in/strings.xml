@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_voice_assistant_label">ATOM</string>
+    <string name="atom_speech_recognition_label">Pengenalan suara ATOM</string>
+    <string name="atom_voice_title">ATOM</string>
+    <string name="atom_voice_listening">Menunggu “Hey ATOM”</string>
+    <string name="atom_voice_paused">“Hey ATOM” dijeda: %1$s</string>
+    <string name="atom_voice_turn_off">Matikan</string>
+    <string name="atom_voice_pause_hour">Jeda 1 jam</string>
+    <string name="atom_voice_resume">Dengarkan sekarang</string>
+    <string name="atom_voice_channel_name">Mendengarkan “Hey ATOM”</string>
+    <string name="atom_voice_channel_description">Tampil saat ATOM bisa mendengar kata pemicu.</string>
+</resources>

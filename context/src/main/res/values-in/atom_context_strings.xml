@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_context_listener_label">Riwayat notifikasi ATOM</string>
+    <string name="atom_context_health_rationale">ATOM dan data kesehatan Anda</string>
+    <string name="atom_context_history">Riwayat notifikasi</string>
+    <string name="atom_context_history_sub">7 hari terakhir, hanya disimpan di ponsel ini</string>
+</resources>

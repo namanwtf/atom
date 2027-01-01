@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_title">مباشر</string>
+    <string name="live_subtitle">تحدّث بينما يرى ATOM شاشتك وينفّذ عنك</string>
+    <string name="live_intro">تحدّث إلى ATOM بينما يشاهد شاشتك ويشغّل هاتفك، بأي نموذج اخترته. تكلّم في أي وقت، حتى أثناء عمله: أضف شيئًا أو غيّر رأيك أو قل “توقف”. انتقل إلى أي تطبيق: يظل ATOM يستمع ويعرف في أي تطبيق أنت. تنتهي الجلسة بعد 10 دقائق.</string>
+    <string name="live_privacy">يعمل المباشر مع كل نموذج يدعمه ATOM: DeepSeek وKimi وOpenRouter ونموذج على هاتفك وGemini وOpenAI وغيرها. يسمعك ATOM بالتعرف على الكلام الخاص به، وينظر إلى الشاشة عند الحاجة، ويجيب بصوت عالٍ. مع مفتاح Gemini أو OpenAI يستطيع أيضًا التحدث في الوقت الفعلي: يُبث صوتك وشاشتك إلى ذلك المزوّد بمفتاحك الخاص. عند تشغيل الكاميرا، يرسل ATOM ما تراه الكاميرا الخلفية بدل الشاشة، فقط بينما شاشة المباشر مفتوحة. التطبيقات التي تمنع لقطات الشاشة، مثل تطبيقات البنوك، لا تُرسَل أبدًا. الدفع وكلمات المرور تبقى معك.</string>
+    <string name="live_engine_realtime">صوت في الوقت الفعلي</string>
+    <string name="live_engine_chat">النموذج الذي اخترته</string>
+    <string name="live_start">بدء المباشر</string>
+    <string name="live_camera_on">إظهار الكاميرا</string>
+    <string name="live_camera_off">العودة إلى الشاشة</string>
+    <string name="live_stop">إيقاف</string>
+    <string name="live_connecting">جارٍ الاتصال…</string>
+    <string name="live_listening">يستمع</string>
+    <string name="live_talking">يتحدث</string>
+    <string name="live_working">يعمل: %1$s</string>
+    <string name="live_time_left">متبقٍ %1$d:%2$02d</string>
+    <string name="live_you">أنت</string>
+    <string name="live_atom">ATOM</string>
+    <string name="live_end_stopped">انتهى المباشر.</string>
+    <string name="live_end_time">انتهى المباشر بعد 10 دقائق.</string>
+    <string name="live_end_quiet">انتهى المباشر بعد دقيقتين من الصمت، لتوفير البطارية.</string>
+    <string name="live_end_no_key">يحتاج الصوت في الوقت الفعلي إلى مفتاح API للنموذج المختار.</string>
+    <string name="live_end_no_mic">يحتاج المباشر إلى الميكروفون. اسمح به وحاول مجددًا.</string>
+    <string name="live_end_no_model">لا يستطيع مفتاح Gemini هذا استخدام نموذج صوت مباشر.</string>
+    <string name="live_end_failed">توقف المباشر: %1$s</string>
+    <string name="live_open_settings">إعدادات الكلام</string>
+    <string name="live_notification_title">ATOM مباشر</string>
+    <string name="live_notification_text">يستمع ويشاهد الشاشة</string>
+    <string name="live_pal_hint">ATOM مباشر. انقر لكتم الصوت أو إلغاء الكتم، واضغط مطولًا للإيقاف، واسحب للتحريك.</string>
+    <string name="live_muted">مكتوم: انقر على الشمس لإلغاء الكتم</string>
+</resources>
