@@ -1,6 +1,23 @@
 package atom.desktop
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import atom.core.io.deleteTreeNoFollow
 import atom.core.llm.ToolSpec
 import atom.core.tool.Risk
@@ -29,8 +46,11 @@ import kotlin.test.assertTrue
 
 /**
  * Draws the window off-screen in its main states (first run, pairing with and without a firewall problem, choosing
- * an AI, a chat with a question, the phone and AI places, and a small window) and prints each picture (PNG, base64) to
- * the test output, so a build log shows what the window looks like without a screen.
+ * an AI, a chat with a question, the phone and AI places, and a small window), each light and dark, and prints each
+ * picture (PNG, base64) to the test output, so a build log shows what the window looks like without a screen.
+ *
+ * Off-screen there is no system glass, so the window is drawn opaque, as on Linux. The glass pictures put a blurred
+ * picture where the Mac's desktop would show through, to see the see-through side bar and the title bar strip.
  */
 class WindowRenderTest {
     private val dir: File = Files.createTempDirectory("atom-render-test").toFile()
@@ -179,22 +199,72 @@ class WindowRenderTest {
         more.startPairing("192.168.1.41")
         waitFor("the network check") { more.state.value.netCheck?.problems?.isNotEmpty() == true }
         shot("small-phone", more, 800, 560, Pane.Phone)
+
+        // As on a Mac with the system's glass behind the side bar and the traffic lights in the title bar strip.
+        shot("glass-chat", chat, glass = true)
+        shot("glass-phone", chat, start = Pane.Phone, glass = true)
     }
 
-    private fun shot(name: String, model: WindowModel, width: Int = 1040, height: Int = 720, start: Pane = Pane.Chat, aiDialog: Boolean = false) {
-        val scene = ImageComposeScene(width, height) { AtomWindow(model, start = start, autoPair = false, aiDialog = aiDialog) }
-        try {
-            var t = 0L
-            repeat(12) {
-                scene.render(t)
-                Thread.sleep(40)
-                t += 150_000_000L
+    private fun shot(
+        name: String,
+        model: WindowModel,
+        width: Int = 1040,
+        height: Int = 720,
+        start: Pane = Pane.Chat,
+        aiDialog: Boolean = false,
+        glass: Boolean = false,
+    ) {
+        for (dark in listOf(false, true)) {
+            val scene = ImageComposeScene(width, height) {
+                if (glass) {
+                    Desktop(dark) {
+                        AtomWindow(
+                            model, start = start, autoPair = false, aiDialog = aiDialog, dark = dark,
+                            backdrop = Backdrop.Vibrancy, chrome = Chrome(top = 28.dp, strip = { TrafficLights() }),
+                        )
+                    }
+                } else {
+                    AtomWindow(model, start = start, autoPair = false, aiDialog = aiDialog, dark = dark)
+                }
             }
-            val png = scene.render(t).encodeToData(EncodedImageFormat.PNG)?.bytes
-            assertTrue(png != null && png.size > 1000, "the $name window drew nothing")
-            println("WINDOW_SHOT $name ${Base64.getEncoder().encodeToString(png)}")
-        } finally {
-            scene.close()
+            val tag = "$name-" + if (dark) "dark" else "light"
+            try {
+                var t = 0L
+                repeat(12) {
+                    scene.render(t)
+                    Thread.sleep(40)
+                    t += 150_000_000L
+                }
+                val png = scene.render(t).encodeToData(EncodedImageFormat.PNG)?.bytes
+                assertTrue(png != null && png.size > 1000, "the $tag window drew nothing")
+                println("WINDOW_SHOT $tag ${Base64.getEncoder().encodeToString(png)}")
+            } finally {
+                scene.close()
+            }
+        }
+    }
+}
+
+/** A stand-in for what the Mac's glass shows: a colourful desktop picture, blurred and tinted as the system does. */
+@Composable
+private fun Desktop(dark: Boolean, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().blur(60.dp)) {
+            drawRect(Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B))))
+            drawCircle(Color(0xFF22D3EE), radius = size.minDimension * 0.35f, center = Offset(size.width * 0.12f, size.height * 0.75f))
+            drawCircle(Color(0xFFFDE047), radius = size.minDimension * 0.22f, center = Offset(size.width * 0.2f, size.height * 0.2f))
+        }
+        // The system's material lays its own light or dark tint over the picture.
+        Box(Modifier.fillMaxSize().background(if (dark) Color(0xB31E1E1E) else Color(0xB3F2F2F2)))
+        content()
+    }
+}
+
+@Composable
+private fun TrafficLights() {
+    Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(Color(0xFFFF5F57), Color(0xFFFEBC2E), Color(0xFF28C840)).forEach {
+            Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(it))
         }
     }
 }

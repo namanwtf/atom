@@ -32,7 +32,11 @@ dependencies {
     implementation(libs.jmdns)
     runtimeOnly(libs.slf4j.nop)
     implementation(libs.compose.desktop.common)
-    implementation(libs.compose.desktop.material3)
+    implementation(libs.miuix.ui.desktop)
+    implementation(libs.miuix.preference.desktop)
+    implementation(libs.haze.jvm)
+    implementation(libs.haze.blur.jvm)
+    implementation(libs.jna)
     implementation(libs.kotlinx.coroutines.swing)
 
     testImplementation(libs.kotlin.test.junit)

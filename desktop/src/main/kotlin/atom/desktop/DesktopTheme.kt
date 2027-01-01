@@ -1,58 +1,42 @@
 package atom.desktop
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.LocalScrollbarStyle
-import androidx.compose.foundation.ScrollbarStyle
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,210 +45,305 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 
-/**
- * The window's look, after the phone app's monochrome house style: white on near-black, quiet grey cards with a faint
- * edge, green for connected and amber for what needs a look.
+/*
+ * The window's look is the phone app's: Miuix (HyperOS) colours, cards and rows, light or dark with the system, the
+ * stock Miuix blue as the accent. On a Mac and on Windows 11 the side bar is the system's frosted glass; inside the
+ * window the top bars and the message box blur what scrolls under them.
  */
-internal object Ink {
-    val Page = Color(0xFF0C0C0E)
-    val Side = Color(0xFF080809)
-    val Card = Color(0xFF17171A)
-    val CardHigh = Color(0xFF202024)
-    val Raised = Color(0xFF2A2A2F)
-    val Edge = Color(0x1FFFFFFF)
-    val Text = Color(0xFFF4F4F6)
-    val Muted = Color(0xFFA1A1AA)
-    val Faint = Color(0xFF71717A)
-    val Green = Color(0xFF3FB950)
-    val Amber = Color(0xFFF9AB00)
-    val Red = Color(0xFFFF7B72)
-}
 
-private val DesktopColors = darkColorScheme(
-    primary = Ink.Text,
-    onPrimary = Ink.Page,
-    primaryContainer = Color(0xFF26262A),
-    onPrimaryContainer = Ink.Text,
-    secondary = Ink.Muted,
-    onSecondary = Ink.Page,
-    secondaryContainer = Ink.Raised,
-    onSecondaryContainer = Ink.Text,
-    background = Ink.Page,
-    onBackground = Ink.Text,
-    surface = Ink.Page,
-    onSurface = Ink.Text,
-    surfaceVariant = Ink.CardHigh,
-    onSurfaceVariant = Ink.Muted,
-    surfaceContainerLowest = Ink.Side,
-    surfaceContainerLow = Ink.Card,
-    surfaceContainer = Ink.Card,
-    surfaceContainerHigh = Ink.CardHigh,
-    surfaceContainerHighest = Ink.Raised,
-    outline = Color(0xFF3F3F46),
-    outlineVariant = Color(0xFF2A2A2F),
-    error = Ink.Red,
-    onError = Ink.Page,
+/** Colours the Miuix scheme has no slot for, and how see-through each layer is over the system's glass. */
+@Immutable
+internal class Palette(
+    val dark: Boolean,
+    /** Behind everything: the side bar. Clear over the system's glass. */
+    val window: Color,
+    /** The main area. A little see-through over the system's glass. */
+    val page: Color,
+    /** The main area, always opaque (under frosted bars). */
+    val pageSolid: Color,
+    val card: Color,
+    /** Tiles, chips and fields inside a card. */
+    val raised: Color,
+    val text: Color,
+    val muted: Color,
+    val faint: Color,
+    val edge: Color,
+    val accent: Color,
+    val onAccent: Color,
+    /** The accent, faint, behind an accent glyph. */
+    val accentSoft: Color,
+    val green: Color,
+    val greenSoft: Color,
+    val amber: Color,
+    /** Amber for words (darker on light backgrounds, so it reads). */
+    val amberText: Color,
+    val warnFill: Color,
+    val warnEdge: Color,
+    val red: Color,
+    /** The selected place in the side bar. */
+    val selected: Color,
+    val hover: Color,
 )
 
-private val DesktopType = Typography().let { base ->
-    base.copy(
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
-        titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
-        bodyLarge = base.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
-        bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
-        bodySmall = base.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
-        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, letterSpacing = 0.sp),
-        labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.sp),
+private fun palette(dark: Boolean, glass: Boolean): Palette = if (dark) {
+    Palette(
+        dark = true,
+        window = if (glass) Color.Black.copy(alpha = 0.18f) else Color(0xFF121212),
+        page = if (glass) Color.Black.copy(alpha = 0.86f) else Color.Black,
+        pageSolid = Color.Black,
+        card = Color(0xFF242424),
+        raised = Color(0xFF2F2F2F),
+        text = Color(0xFFF2F2F2),
+        muted = Color(0xA6FFFFFF),
+        faint = Color(0x73FFFFFF),
+        edge = Color(0x1AFFFFFF),
+        accent = Color(0xFF277AF7),
+        onAccent = Color.White,
+        accentSoft = Color(0x33277AF7),
+        green = Color(0xFF3FB950),
+        greenSoft = Color(0x293FB950),
+        amber = Color(0xFFF9AB00),
+        amberText = Color(0xFFF9AB00),
+        warnFill = Color(0xFF2A2110),
+        warnEdge = Color(0x66F9AB00),
+        red = Color(0xFFFF6B5E),
+        selected = if (glass) Color.White.copy(alpha = 0.12f) else Color(0xFF242424),
+        hover = Color.White.copy(alpha = 0.06f),
+    )
+} else {
+    Palette(
+        dark = false,
+        window = if (glass) Color.White.copy(alpha = 0.10f) else Color(0xFFEDEDF0),
+        page = if (glass) Color(0xFFF7F7F7).copy(alpha = 0.90f) else Color(0xFFF7F7F7),
+        pageSolid = Color(0xFFF7F7F7),
+        card = Color.White,
+        raised = Color(0xFFF0F0F0),
+        text = Color.Black,
+        muted = Color(0x99000000),
+        faint = Color(0x73000000),
+        edge = Color(0x14000000),
+        accent = Color(0xFF3482FF),
+        onAccent = Color.White,
+        accentSoft = Color(0x1F3482FF),
+        green = Color(0xFF22A34A),
+        greenSoft = Color(0x1F22A34A),
+        amber = Color(0xFFF5A300),
+        amberText = Color(0xFFA86400),
+        warnFill = Color(0xFFFFF6E3),
+        warnEdge = Color(0x66F5A300),
+        red = Color(0xFFE94634),
+        selected = if (glass) Color.White.copy(alpha = 0.62f) else Color.White,
+        hover = Color.Black.copy(alpha = 0.04f),
     )
 }
 
-private val DesktopShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+private val LocalPalette = staticCompositionLocalOf { palette(dark = true, glass = false) }
+
+/** The window's colours, read as `Ink.Text` and so on. */
+internal object Ink {
+    val Dark: Boolean @Composable @ReadOnlyComposable get() = LocalPalette.current.dark
+    val Window: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.window
+    val Page: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.page
+    val PageSolid: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.pageSolid
+    val Card: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.card
+    val Raised: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.raised
+    val Text: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.text
+    val Muted: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
+    val Faint: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.faint
+    val Edge: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.edge
+    val Accent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
+    val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
+    val AccentSoft: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accentSoft
+    val Green: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.green
+    val GreenSoft: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.greenSoft
+    val Amber: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.amber
+    val AmberText: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.amberText
+    val WarnFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.warnFill
+    val WarnEdge: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.warnEdge
+    val Red: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.red
+    val Selected: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.selected
+    val Hover: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.hover
+}
+
+/**
+ * The Miuix type scale a step smaller for a computer screen, read at arm's length rather than in the hand: 15 for
+ * text and row titles (the phone's 17), 13 for the line under a title (the phone's 14).
+ */
+private val DesktopText = defaultTextStyles(
+    main = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    paragraph = TextStyle(fontSize = 15.sp, lineHeight = 23.sp),
+    body1 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    body2 = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    button = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+    footnote1 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 14.sp),
+    headline1 = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    headline2 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    subtitle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+    title1 = TextStyle(fontSize = 30.sp, lineHeight = 38.sp),
+    title2 = TextStyle(fontSize = 24.sp, lineHeight = 30.sp),
+    title3 = TextStyle(fontSize = 18.sp, lineHeight = 24.sp),
+    title4 = TextStyle(fontSize = 17.sp, lineHeight = 23.sp),
 )
 
-private val DesktopScrollbar = ScrollbarStyle(
-    minimalHeight = 24.dp,
-    thickness = 8.dp,
-    shape = RoundedCornerShape(4.dp),
-    hoverDurationMillis = 250,
-    unhoverColor = Color.White.copy(alpha = 0.14f),
-    hoverColor = Color.White.copy(alpha = 0.34f),
-)
+/** Text styles for the window, on top of the Miuix scale. */
+internal object Type {
+    /** A place's big title (the phone's large titles are thin, not bold). */
+    val Display: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.Normal)
+    val Headline: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Normal)
+    val Title: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Medium)
+    val RowStrong: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.Medium)
+    val Body: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.main
+    val Summary: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.body2
+    val Label: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium)
+    val Small: TextStyle @Composable @ReadOnlyComposable get() = MiuixTheme.textStyles.footnote1
+}
 
+/** Miuix light or dark, with the window's palette for [backdrop]. */
 @Composable
-internal fun DesktopTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = DesktopColors, typography = DesktopType, shapes = DesktopShapes) {
-        CompositionLocalProvider(LocalScrollbarStyle provides DesktopScrollbar, content = content)
+internal fun DesktopTheme(dark: Boolean, backdrop: Backdrop, content: @Composable () -> Unit) {
+    val controller = remember(dark) { ThemeController(if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light) }
+    MiuixTheme(controller = controller, textStyles = DesktopText) {
+        val palette = remember(dark, backdrop) { palette(dark, backdrop != Backdrop.Solid) }
+        CompositionLocalProvider(LocalPalette provides palette, content = content)
     }
+}
 
-/** A scrolling column with a scroll bar at its right edge. */
+/** A scrolling column with the Miuix scroll bar at its right edge. */
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 internal fun ScrollArea(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val scroll = rememberScrollState()
-    Box(modifier) {
+    Box(modifier.verticalScrollBar(scroll)) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll), content = content)
-        VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp))
     }
 }
 
-/** Text with the parts between ** in bold, for the names of buttons and settings. */
-internal fun bolded(text: String): AnnotatedString = buildAnnotatedString {
-    text.split("**").forEachIndexed { i, part ->
-        if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Ink.Text)) { append(part) } else append(part)
-    }
-}
-
-/** A rounded panel with a faint edge. */
+/** Text with the parts between ** in a stronger weight, for the names of buttons and settings. */
 @Composable
-internal fun Panel(
-    modifier: Modifier = Modifier,
-    color: Color = Ink.Card,
-    edge: Color = Ink.Edge,
-    padding: Dp = 20.dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(18.dp)
+internal fun bolded(text: String): AnnotatedString {
+    val strong = Ink.Text
+    return remember(text, strong) {
+        buildAnnotatedString {
+            text.split("**").forEachIndexed { i, part ->
+                if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = strong)) { append(part) } else append(part)
+            }
+        }
+    }
+}
+
+/** A Miuix group title, in the blue-grey of the phone's settings pages. */
+@Composable
+internal fun Section(text: String, modifier: Modifier = Modifier) {
+    SmallTitle(text = text, modifier = modifier, insideMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp))
+}
+
+/** A Miuix card (rows inside stack without dividers). */
+@Composable
+internal fun Group(modifier: Modifier = Modifier, color: Color = Ink.Card, padding: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(padding),
+        colors = CardDefaults.defaultColors(color = color, contentColor = Ink.Text),
+        content = content,
+    )
+}
+
+/** A card tinted amber with an amber edge, for what needs a look (ATOM asking first, a firewall in the way). */
+@Composable
+internal fun WarnCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier.clip(shape).background(color).border(1.dp, edge, shape).padding(padding),
+        modifier.fillMaxWidth().clip(shape).background(Ink.WarnFill).border(1.dp, Ink.WarnEdge, shape).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
 
-private val ButtonShape = RoundedCornerShape(12.dp)
-private val ButtonPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+private val ButtonPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
 
-/** The one main action of a place: white with dark text. */
+/** The one main action of a place: the Miuix primary button, white on blue. */
 @Composable
 internal fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     Button(
         onClick = onClick,
+        modifier = modifier.pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
         enabled = enabled,
-        shape = ButtonShape,
-        contentPadding = ButtonPadding,
-        colors = ButtonDefaults.buttonColors(disabledContainerColor = Ink.Raised, disabledContentColor = Ink.Faint),
-        modifier = modifier.defaultMinSize(minHeight = 42.dp).pointerHoverIcon(PointerIcon.Hand),
-    ) {
-        if (icon != null) {
-            Icon(icon, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+        cornerRadius = 14.dp,
+        minWidth = 0.dp,
+        minHeight = 38.dp,
+        colors = ButtonDefaults.buttonColorsPrimary(),
+        insideMargin = ButtonPadding,
+    ) { ButtonContent(text, icon) }
 }
 
-/** A quieter action next to a [MainButton]. */
+/** A quieter action: the Miuix grey button. */
 @Composable
-internal fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, color: Color = Ink.Text) {
-    OutlinedButton(
+internal fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
+    Button(
         onClick = onClick,
+        modifier = modifier.pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
         enabled = enabled,
-        shape = ButtonShape,
-        contentPadding = ButtonPadding,
-        border = BorderStroke(1.dp, if (enabled) Color(0x33FFFFFF) else Ink.Edge),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color, disabledContentColor = Ink.Faint),
-        modifier = modifier.defaultMinSize(minHeight = 42.dp).pointerHoverIcon(PointerIcon.Hand),
-    ) {
-        if (icon != null) {
-            Icon(icon, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+        cornerRadius = 14.dp,
+        minWidth = 0.dp,
+        minHeight = 38.dp,
+        colors = ButtonDefaults.buttonColors(),
+        insideMargin = ButtonPadding,
+    ) { ButtonContent(text, icon) }
 }
 
-/** A text-only action, such as Skip. */
 @Composable
-internal fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Ink.Muted, enabled: Boolean = true) {
+private fun RowScope.ButtonContent(text: String, icon: ImageVector?) {
+    if (icon != null) {
+        Icon(icon, null, Modifier.size(17.dp))
+        Spacer(Modifier.width(7.dp))
+    }
+    Text(text, style = MiuixTheme.textStyles.button, maxLines = 1)
+}
+
+/** A text-only action, such as Skip or Unlink, in the accent colour unless told otherwise. */
+@Composable
+internal fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Ink.Accent, enabled: Boolean = true) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     Box(
         modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (hovered && enabled) Color(0x14FFFFFF) else Color.Transparent)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (hovered && enabled) Ink.Hover else Color.Transparent)
             .hoverable(hover)
             .clickable(enabled = enabled, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) color else Ink.Faint)
-    }
-}
-
-/** A switch row: what it allows, in bold, and a short line under it. */
-@Composable
-internal fun SwitchRow(title: String, detail: String?, on: Boolean, change: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { change(!on) }.padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
-            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = Ink.Faint)
-        }
-        Switch(
-            checked = on,
-            onCheckedChange = change,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = Ink.Green,
-                checkedThumbColor = Color.White,
-                uncheckedTrackColor = Ink.Raised,
-                uncheckedThumbColor = Ink.Muted,
-                uncheckedBorderColor = Color(0xFF3F3F46),
-            ),
-        )
+        Text(text, style = MiuixTheme.textStyles.button, color = if (enabled) color else Ink.Faint)
     }
 }
 
@@ -274,12 +353,43 @@ internal fun Dot(color: Color, size: Dp = 8.dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).clip(CircleShape).background(color))
 }
 
-/** A glyph in a soft round tile, for the start of a card. */
+/** A glyph in a soft rounded tile, for the start of a row. */
 @Composable
-internal fun GlyphTile(icon: ImageVector, tint: Color = Ink.Text, fill: Color = Color(0x14FFFFFF), size: Dp = 40.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(fill), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(size * 0.5f), tint = tint)
+internal fun GlyphTile(icon: ImageVector, tint: Color = Ink.Accent, fill: Color = Ink.AccentSoft, size: Dp = 38.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(fill), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(size * 0.52f), tint = tint)
     }
+}
+
+/** A hairline along the bottom (or top) edge. */
+@Composable
+internal fun Modifier.hairline(top: Boolean = false): Modifier {
+    val color = Ink.Edge
+    return drawBehind {
+        val y = if (top) 0f else size.height - 0.5f
+        drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+    }
+}
+
+/**
+ * Frosted glass over what scrolls under it ([state]'s sources): a blur of the content, tinted with the page colour so
+ * text on top stays readable. Opaque page colour underneath, so the sharp content never shows through the blur.
+ */
+@Composable
+internal fun Modifier.frosted(state: HazeState): Modifier {
+    val base = Ink.PageSolid
+    val dark = Ink.Dark
+    val style = remember(base, dark) {
+        HazeBlurStyle {
+            blurEnabled(true)
+            blurRadius(28.dp)
+            noiseFactor(0f)
+            backgroundColor(base)
+            colorEffects(listOf(HazeColorEffect.tint(base.copy(alpha = if (dark) 0.70f else 0.66f))))
+            fallbackColorEffect(HazeColorEffect.tint(base.copy(alpha = 0.95f)))
+        }
+    }
+    return hazeBlur(HazeInput.Sources(state), style)
 }
 
 private val coin by lazy { appIcon() }
@@ -315,7 +425,11 @@ internal object Glyphs {
     val Wifi by lazy { stroke("Wifi", "M2.5,9a14,14 0,0 1,19 0M5.5,12.5a9.5,9.5 0,0 1,13 0M8.5,16a5,5 0,0 1,7 0M12,19.5v0.01", 1.8f) }
     val Refresh by lazy { stroke("Refresh", "M19.5,12a7.5,7.5 0,1 1,-2.2 -5.3M19.5,4.5v4h-4") }
     val Chevron by lazy { stroke("Chevron", "M7,9.5l5,5l5,-5", 1.8f) }
+    val ChevronRight by lazy { stroke("ChevronRight", "M9.5,6l6,6l-6,6", 1.8f) }
     val Arrow by lazy { stroke("Arrow", "M5,12h13M13,7l5,5l-5,5", 1.8f) }
+    val Close by lazy { stroke("Close", "M7,7l10,10M17,7L7,17", 1.6f) }
+    val Minus by lazy { stroke("Minus", "M6,12h12", 1.6f) }
+    val Expand by lazy { stroke("Expand", "M8,8l8,8M8,8v5M8,8h5M16,16v-5M16,16h-5", 1.6f) }
 
     private fun stroke(name: String, path: String, width: Float = 1.7f): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
