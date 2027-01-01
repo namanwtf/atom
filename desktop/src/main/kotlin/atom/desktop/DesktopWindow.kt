@@ -2,6 +2,10 @@ package atom.desktop
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,24 +18,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,23 +38,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -74,7 +67,7 @@ import kotlinx.coroutines.cancel
 import java.io.File
 
 /** The ATOM coin, for the window and the task bar. */
-private fun appIcon(): Painter? = runCatching {
+internal fun appIcon(): Painter? = runCatching {
     val bytes = object {}.javaClass.getResourceAsStream("/atom-icon.png")!!.use { it.readBytes() }
     BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }.getOrNull()
@@ -163,6 +156,9 @@ private fun selfTestHttps() {
 
 /** Opens ATOM's window on this computer and returns when it is closed. */
 fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = null) {
+    // A dark title bar and the app's name in the menu bar on a Mac; ignored elsewhere.
+    System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua")
+    System.setProperty("apple.awt.application.name", "ATOM")
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     // The chat here is the user at this computer: it may use the computer's own files, terminal and screen, asking in the
     // window before anything risky, whatever the phone is allowed.
@@ -174,11 +170,10 @@ fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = nu
                 onCloseRequest = ::exitApplication,
                 title = "ATOM",
                 icon = remember { appIcon() },
-                state = rememberWindowState(size = DpSize(980.dp, 680.dp)),
+                state = rememberWindowState(size = DpSize(1040.dp, 720.dp)),
             ) {
-                MaterialTheme(colorScheme = darkColorScheme()) {
-                    Surface(Modifier.fillMaxSize()) { AtomWindow(model) }
-                }
+                LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(800, 560) }
+                AtomWindow(model)
             }
         }
     } finally {
@@ -187,173 +182,167 @@ fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = nu
     }
 }
 
+/** The places in the window, picked in the side bar. */
+internal enum class Pane { Chat, Phone, Ai }
+
+/**
+ * The whole window: the first-run steps until a phone is linked and an AI chosen (or they are skipped), then a side
+ * bar with the chat, the phone and the AI. [autoPair] shows a pairing code as soon as the first-run steps open.
+ */
 @Composable
-internal fun AtomWindow(model: WindowModel) {
+internal fun AtomWindow(model: WindowModel, start: Pane = Pane.Chat, autoPair: Boolean = true) {
     val s by model.state.collectAsState()
+    var pane by remember { mutableStateOf(start) }
     var showAi by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(300.dp).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          // Everything but the AI button scrolls, so the code and the switches fit a small window.
-          Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("ATOM", fontSize = 28.sp, fontWeight = FontWeight.Light)
-            Text("This computer: ${model.computerName}", style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            Text("Your phone", fontWeight = FontWeight.SemiBold)
-            Text(
-                when {
-                    s.connected.isNotEmpty() -> "Connected to ${s.connected.joinToString()}"
-                    s.phones.isEmpty() -> "No phone linked yet. Pair one to use it from here."
-                    else -> "Not connected. On the phone: Settings > Linked devices, switch on."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            s.phones.forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.name, Modifier.weight(1f))
-                    TextButton(onClick = { model.forget(p.name) }) { Text("Unlink") }
+    var setup by remember { mutableStateOf(!s.setupSeen && (s.phones.isEmpty() || s.ai == null)) }
+    LaunchedEffect(s.question) { if (s.question != null) { setup = false; pane = Pane.Chat } }
+    DesktopTheme {
+        Surface(Modifier.fillMaxSize(), color = Ink.Page, contentColor = Ink.Text) {
+            if (setup) {
+                Setup(model, s, autoPair, chooseAi = { showAi = true }, done = { setup = false; model.finishSetup() })
+            } else {
+                Row(Modifier.fillMaxSize()) {
+                    SideBar(model, s, pane) { pane = it }
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(Ink.Edge))
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        when (pane) {
+                            Pane.Chat -> ChatPane(model, s, chooseAi = { showAi = true }, linkPhone = { pane = Pane.Phone })
+                            Pane.Phone -> PhonePane(model, s)
+                            Pane.Ai -> AiPane(model, s, chooseAi = { showAi = true })
+                        }
+                    }
                 }
             }
-            if (s.pairingCode == null) {
-                Button(onClick = { model.startPairing() }) { Text("Pair a phone") }
-            } else {
-                Qr(s.pairingCode!!, Modifier.size(220.dp))
-                Text(
-                    "In ATOM on your phone: Settings > Linked devices > Pair a computer, and scan this code. " +
-                        "It works for 5 minutes. The phone and this computer need the same Wi-Fi (or the same VPN, such as Tailscale).",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(onClick = { model.cancelPairing() }) { Text("Cancel") }
-            }
-            s.pairingNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            s.sharing?.let { sh ->
-                HorizontalDivider()
-                Text("What your phone may use here", fontWeight = FontWeight.SemiBold)
-                Share("Open links and files", sh.open) { model.setSharing(sh.copy(open = it)) }
-                Share("See files in Documents, Downloads and Desktop", sh.files) { model.setSharing(sh.copy(files = it)) }
-                if (sh.files) Share("Save files there", sh.changeFiles) { model.setSharing(sh.copy(changeFiles = it)) }
-                Share("Run terminal commands (asks on the phone every time)", sh.terminal) { model.setSharing(sh.copy(terminal = it)) }
-                Share("See this screen and click and type on it", sh.screen) { model.setSharing(sh.copy(screen = it)) }
-            }
-          }
-            OutlinedButton(onClick = { showAi = true }) {
-                Text(s.ai?.let { "AI: ${it.label}, ${it.model}" + (it.fromPhone?.let { p -> " (from $p)" } ?: "") } ?: "Choose an AI")
-            }
-            OutlinedButton(onClick = { model.useOffline() }, enabled = s.offline == null) { Text("Offline AI") }
-            s.offline?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (showAi) AiDialog(model, s.ai) { showAi = false }
         }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-        ChatPane(model, s, Modifier.weight(1f).fillMaxHeight())
-    }
-    if (showAi) AiDialog(model, s.ai) { showAi = false }
-    s.question?.let { q ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Your phone asks") },
-            text = { Text(q.action) },
-            confirmButton = { Button(onClick = { model.answer(true) }) { Text("Allow") } },
-            dismissButton = { TextButton(onClick = { model.answer(false) }) { Text("Don't allow") } },
-        )
     }
 }
 
+/** The side bar: the places, each with how it stands (the phone connected or not, the AI in use). */
 @Composable
-private fun Share(label: String, on: Boolean, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(checked = on, onCheckedChange = change)
-    }
-}
-
-@Composable
-private fun ChatPane(model: WindowModel, s: WindowModel.State, modifier: Modifier) {
-    var input by remember { mutableStateOf("") }
-    val list = rememberLazyListState()
-    LaunchedEffect(s.lines.size) { if (s.lines.isNotEmpty()) list.animateScrollToItem(s.lines.size - 1) }
-    Column(modifier.padding(16.dp)) {
-        if (s.lines.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    if (s.ai == null) "Choose an AI, then ask anything. ATOM uses your phone when it needs to."
-                    else "Ask anything, for example \"How much battery does my phone have?\"",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(s.lines) { line -> Bubble(line) }
-            }
+private fun SideBar(model: WindowModel, s: WindowModel.State, pane: Pane, go: (Pane) -> Unit) {
+    Column(Modifier.width(224.dp).fillMaxHeight().background(Ink.Side).padding(horizontal = 12.dp, vertical = 16.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Coin(34.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("ATOM", style = MaterialTheme.typography.titleLarge)
         }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val send = { model.send(input); input = "" }
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f).onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && !it.isShiftPressed) { send(); true } else false
-                },
-                placeholder = { Text(if (s.working) "ATOM is working…" else "Message ATOM") },
-                enabled = !s.working,
-            )
+        Spacer(Modifier.height(24.dp))
+        NavItem(Glyphs.Chat, "Chat", null, null, pane == Pane.Chat) { go(Pane.Chat) }
+        Spacer(Modifier.height(4.dp))
+        val (dot, status) = phoneStatus(s)
+        NavItem(Glyphs.Phone, "Phone", status, dot, pane == Pane.Phone) { go(Pane.Phone) }
+        Spacer(Modifier.height(4.dp))
+        val ai = when {
+            s.offline != null -> "Setting up offline AI…"
+            s.ai != null -> s.ai.label + s.ai.model.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+            else -> "Not chosen yet"
+        }
+        NavItem(Glyphs.Spark, "AI", ai, if (s.ai != null) Ink.Green else Ink.Amber, pane == Pane.Ai) { go(Pane.Ai) }
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Glyphs.Computer, null, Modifier.size(16.dp), tint = Ink.Faint)
             Spacer(Modifier.width(8.dp))
-            Button(onClick = send, enabled = !s.working && input.isNotBlank()) { Text("Send") }
-            if (s.lines.isNotEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { model.newChat() }, enabled = !s.working) { Text("New chat") }
+            Text(model.computerName, style = MaterialTheme.typography.bodySmall, color = Ink.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** How the phone stands, as a dot colour and a few words. */
+internal fun phoneStatus(s: WindowModel.State): Pair<Color, String> = when {
+    s.connected.isNotEmpty() -> Ink.Green to "${s.connected.joinToString()} · Connected"
+    s.phones.isEmpty() -> Ink.Faint to "No phone linked"
+    else -> Ink.Amber to "Not connected"
+}
+
+@Composable
+private fun NavItem(icon: ImageVector, title: String, status: String?, dot: Color?, selected: Boolean, onClick: () -> Unit) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val fill = when {
+        selected -> Color(0x1AFFFFFF)
+        hovered -> Color(0x0DFFFFFF)
+        else -> Color.Transparent
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(fill).hoverable(hover)
+            .clickable(onClick = onClick).pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = if (selected) Ink.Text else Ink.Muted)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) Ink.Text else Color(0xFFD4D4D8))
+            if (status != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (dot != null) {
+                        Dot(dot, 7.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
 }
 
+/** The top of a place: its name, a line on what it is for, and its actions on the right. */
 @Composable
-private fun Bubble(line: WindowModel.Line) {
-    val c = MaterialTheme.colorScheme
-    when (line.who) {
-        WindowModel.Who.Step, WindowModel.Who.Note ->
-            Text(line.text, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        else -> {
-            val you = line.who == WindowModel.Who.You
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (you) Arrangement.End else Arrangement.Start) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (you) c.primaryContainer else c.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth(0.8f, you),
-                ) { Text(line.text, Modifier.padding(12.dp)) }
-            }
+internal fun PaneHeader(title: String, subtitle: String?, actions: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 24.dp, top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
         }
+        actions()
     }
 }
 
-/** A bubble of ATOM's answer may be wide; the user's own stays at its text width. */
-private fun Modifier.fillMaxWidth(fraction: Float, wrap: Boolean): Modifier = if (wrap) this else fillMaxWidth(fraction)
-
 @Composable
-private fun AiDialog(model: WindowModel, current: DesktopAi?, close: () -> Unit) {
+internal fun AiDialog(model: WindowModel, current: DesktopAi?, close: () -> Unit) {
     val providers = atom.llm.cloud.Providers.all
-    var provider by remember { mutableStateOf(current?.provider ?: providers.first().id) }
-    var modelName by remember { mutableStateOf(current?.model ?: "") }
+    var provider by remember { mutableStateOf(current?.provider?.takeIf { atom.llm.cloud.Providers.byId(it) != null } ?: providers.first().id) }
+    var modelName by remember { mutableStateOf(current?.model.orEmpty()) }
     var key by remember { mutableStateOf("") }
     var open by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Ink.Text, unfocusedBorderColor = Color(0x33FFFFFF), focusedLabelColor = Ink.Text, cursorColor = Ink.Text,
+    )
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("The AI for chat") },
+        containerColor = Ink.CardHigh,
+        shape = RoundedCornerShape(22.dp),
+        title = { Text("Choose an AI", style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val shared = current?.shared().orEmpty()
                 if (shared.size > 1) {
-                    Text("From ${current?.fromPhone}:", style = MaterialTheme.typography.titleSmall)
+                    Text("From ${current?.fromPhone}", style = MaterialTheme.typography.titleSmall)
                     shared.forEach { p ->
                         val now = p.id == current?.provider
-                        OutlinedButton(onClick = { model.useShared(p.id); close() }, enabled = !now) {
-                            Text("${p.name}, ${p.model.ifBlank { "its usual model" }}" + if (now) " (in use)" else "")
-                        }
+                        SoftButton(
+                            "${p.name}, ${p.model.ifBlank { "its usual model" }}" + if (now) " (in use)" else "",
+                            onClick = { model.useShared(p.id); close() },
+                            enabled = !now,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    Text("Or choose another AI and paste its key:", style = MaterialTheme.typography.titleSmall)
+                    Text("Or choose another AI and paste its key", style = MaterialTheme.typography.titleSmall)
+                } else {
+                    Text("Pick a provider, then paste the key from your account with them.", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                 }
                 Box {
-                    OutlinedButton(onClick = { open = true }) {
-                        Text(atom.llm.cloud.Providers.byId(provider)?.displayName ?: provider)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.Raised).clickable { open = true }
+                            .pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Provider", style = MaterialTheme.typography.labelMedium, color = Ink.Muted)
+                            Text(atom.llm.cloud.Providers.byId(provider)?.displayName ?: provider, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Icon(Glyphs.Chevron, null, Modifier.size(20.dp), tint = Ink.Muted)
                     }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         providers.forEach { p ->
@@ -366,31 +355,41 @@ private fun AiDialog(model: WindowModel, current: DesktopAi?, close: () -> Unit)
                     onValueChange = { modelName = it },
                     label = { Text("Model") },
                     placeholder = { Text(atom.llm.cloud.Providers.byId(provider)?.defaultModel ?: "") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = key,
                     onValueChange = { key = it },
                     label = { Text("Key") },
                     visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Text("The key stays on this computer only, in ATOM's own folder.", style = MaterialTheme.typography.bodySmall)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Glyphs.Shield, null, Modifier.size(16.dp), tint = Ink.Faint)
+                    Spacer(Modifier.width(8.dp))
+                    Text("The key stays on this computer, in ATOM's own folder.", style = MaterialTheme.typography.bodySmall, color = Ink.Faint)
+                }
+                error?.let { Text(it, color = Ink.Red, style = MaterialTheme.typography.bodyMedium) }
             }
         },
-        confirmButton = {
-            Button(onClick = { error = model.saveAi(provider, modelName, key); if (error == null) close() }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+        confirmButton = { MainButton("Save", onClick = { error = model.saveAi(provider, modelName, key); if (error == null) close() }) },
+        dismissButton = { LinkButton("Cancel", onClick = close) },
     )
 }
 
 /** The pairing code as a QR code, dark on white so any phone camera reads it. */
 @Composable
-private fun Qr(text: String, modifier: Modifier) {
+internal fun Qr(text: String, modifier: Modifier) {
     val matrix = remember(text) {
-        QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 2))
+        QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 0))
     }
-    Canvas(modifier.background(Color.White)) {
+    Canvas(modifier) {
         val cell = size.minDimension / matrix.width
         for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
             if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))

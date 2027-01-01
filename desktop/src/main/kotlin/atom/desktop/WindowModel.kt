@@ -69,11 +69,13 @@ class WindowModel(
         val netCheck: NetCheck? = null,
         /** A fix for [netCheck] is running (the system is asking for the password). */
         val fixing: Boolean = false,
+        /** The first-run steps (link a phone, choose an AI) were finished or skipped once. */
+        val setupSeen: Boolean = false,
     )
 
     private val _state = MutableStateFlow(
         State(
-            phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(),
+            phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(), setupSeen = File(home, SETUP_SEEN).exists(),
             lines = ChatLog.load(home).mapNotNull { e -> runCatching { Line(Who.valueOf(e.who), e.text) }.getOrNull() },
         ),
     )
@@ -284,6 +286,12 @@ class WindowModel(
         ChatLog.save(home, lines.map { ChatLog.Entry(it.who.name, it.text) })
     }
 
+    /** Remembers that the first-run steps were done or skipped, so they do not show again. */
+    fun finishSetup() {
+        runCatching { home.mkdirs(); File(home, SETUP_SEEN).writeText("") }
+        _state.update { it.copy(setupSeen = true) }
+    }
+
     /** Starts a new chat: the kept one is deleted and ATOM forgets what was said in it. */
     fun newChat() {
         if (_state.value.working) return
@@ -295,5 +303,6 @@ class WindowModel(
     companion object {
         const val PAIRING_MS = 5 * 60_000L
         const val QUESTION_MS = 5 * 60_000L
+        private const val SETUP_SEEN = "setup-seen"
     }
 }
