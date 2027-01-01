@@ -1,4 +1,4 @@
-package atom.device.screen
+package atom.core.tool
 
 /**
  * Buttons that pay, delete or post publicly. A tap on one asks the user first, in code, whatever the model was told
@@ -8,7 +8,7 @@ package atom.device.screen
  * Matching is on the whole label (amounts and symbols removed), so "Pay ₹499" matches but "Payment methods",
  * "Delete filter" or "Post office" do not.
  */
-internal object SensitiveTaps {
+object SensitiveTaps {
     enum class Kind(val what: String) {
         Payment("This would make a payment or purchase."),
         Delete("This would delete or erase something."),
@@ -45,7 +45,7 @@ internal object SensitiveTaps {
     }
 
     /** Lower case, quotes and a trailing role dropped, amounts, currency symbols and punctuation removed. */
-    internal fun normalize(label: String): String =
+    fun normalize(label: String): String =
         label.lowercase()
             .replace(Regex("""[\p{Sc}]"""), " ")
             .replace(Regex("""\b(rs|inr|usd|eur|gbp|aed)\b\.?"""), " ")

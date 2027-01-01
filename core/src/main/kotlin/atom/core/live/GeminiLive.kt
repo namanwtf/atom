@@ -1,4 +1,4 @@
-package atom.voice.live
+package atom.core.live
 
 import atom.core.llm.ToolSpec
 import kotlinx.serialization.json.JsonArray

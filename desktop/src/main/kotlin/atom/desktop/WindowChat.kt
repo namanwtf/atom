@@ -99,6 +99,10 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
     }
     Column(Modifier.fillMaxSize()) {
         PaneHeader("Chat", null) {
+            model.startLive?.let { live ->
+                SoftButton("Live", onClick = live, icon = Glyphs.Spark)
+                if (s.lines.isNotEmpty()) Spacer(Modifier.width(8.dp))
+            }
             if (s.lines.isNotEmpty()) SoftButton("New chat", onClick = { model.newChat() }, enabled = !s.working, icon = Glyphs.NewChat)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {

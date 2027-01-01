@@ -1290,7 +1290,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
          */
         private val linkedComputerHint = "Linked computer: the user's computer is connected. For anything on it (" +
             "\"my computer\", \"my laptop\", \"my PC\", \"my Mac\", its Documents, Downloads or Desktop) use the computer_* tools " +
-            "directly; file_*, shell and terminal tools work on this phone only."
+            "directly; file_*, shell and terminal tools work on this phone only. To show the user how to do something on " +
+            "the computer, or to do it there while they watch, use computer_live when it is offered."
 
         private suspend fun buildTools(confirmAct: Boolean, shell: atom.device.ShellExecutor): List<Tool> {
             val origin = java.util.IdentityHashMap<Tool, ToolOrigin>()

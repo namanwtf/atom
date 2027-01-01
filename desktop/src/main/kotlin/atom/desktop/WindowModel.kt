@@ -40,6 +40,8 @@ class WindowModel(
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
         Chat { text, ctx, onStep -> c.send(text, ctx, onStep = onStep) }
     },
+    /** Starts ATOM Live (the chat's Live button); null hides the button. */
+    val startLive: (() -> Unit)? = null,
 ) {
     fun interface Chat {
         suspend fun send(text: String, ctx: ToolContext, onStep: (String) -> Unit): String

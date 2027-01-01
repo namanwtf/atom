@@ -1,4 +1,4 @@
-package atom.device.screen
+package atom.core.tool
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

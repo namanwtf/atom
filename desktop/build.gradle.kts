@@ -34,6 +34,11 @@ dependencies {
     implementation(libs.compose.desktop.common)
     implementation(libs.compose.desktop.material3)
     implementation(libs.kotlinx.coroutines.swing)
+    // ATOM Live: the system's own screen readers (macOS accessibility, the window in front on Windows) and the
+    // global shortcut, Esc and clicks while ATOM guides or works.
+    implementation(libs.jna)
+    implementation(libs.jna.platform)
+    implementation(libs.jnativehook)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
