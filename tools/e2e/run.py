@@ -3832,6 +3832,11 @@ def s_today_apps(res):
             offer = find("^Tell me what needs me today$")
         if not res.check(offer is not None, "the story is offered, off until the user turns it on"):
             return
+        # Found can mean half under the title bar, where a tap at its middle lands on the bar (run 53186520419):
+        # two more pulls bring the list to its very top.
+        for _ in range(2):
+            sh("input swipe 540 600 540 1800 300")
+            time.sleep(1.5)
         # A tap that lands while the list is still settling after the swipes only stops the scroll (Android's rule),
         # and on a slow emulator that is most taps. Let it settle, find the row again, tap, and check it took.
         turned_on = False
