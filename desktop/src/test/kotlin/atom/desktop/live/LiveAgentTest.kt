@@ -9,7 +9,7 @@ import atom.core.llm.LlmEvent
 import atom.core.llm.LlmRequest
 import atom.core.llm.Role
 import atom.core.llm.ToolCall
-import atom.core.tool.ToolGate
+import atom.core.agent.ToolGate
 import atom.desktop.DesktopAi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
