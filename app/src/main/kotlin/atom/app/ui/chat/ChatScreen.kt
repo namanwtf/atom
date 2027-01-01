@@ -1282,6 +1282,15 @@ private fun CharacterEmpty(character: Character) {
     }
 }
 
+/** The empty chat's greeting in the system font (the display font sets it larger; see displayStyle). */
+private val GreetingStyle = androidx.compose.ui.text.TextStyle(
+    fontFamily = atom.ui.theme.BrandFonts.Inter,
+    fontSize = 22.sp,
+    lineHeight = 28.sp,
+    fontWeight = FontWeight.Medium,
+    letterSpacing = (-0.2).sp,
+)
+
 @Composable
 private fun HomeEmpty(
     keyboardOpen: Boolean,
@@ -1305,12 +1314,10 @@ private fun HomeEmpty(
                 AtomEmblem(76.dp)
                 Spacer(Modifier.height(18.dp))
             }
+            // The greeting is a display title: Cormorant Garamond where the app's language is written in Latin letters.
             Text(
                 stringResource(R.string.chat_empty_title),
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.2).sp,
+                style = atom.ui.theme.displayStyle(GreetingStyle, scale = 1.36f),
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )

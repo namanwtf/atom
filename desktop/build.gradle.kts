@@ -64,5 +64,15 @@ distributions.named("main") {
     }
 }
 
+// ATOM's brand fonts (Inter, Cormorant Garamond, Roboto Mono): the phone app's own files, with their licence, inside
+// the jar (BrandFonts.kt reads them from atom/desktop/fonts). One copy in the repository, nothing fetched at run time.
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("ui/src/main/res/font")) {
+        include("inter.ttf", "cormorant_garamond.ttf", "roboto_mono.ttf")
+        into("atom/desktop/fonts")
+    }
+    from(rootProject.file("licenses/OFL-1.1.txt")) { into("atom/desktop/fonts") }
+}
+
 // The window test prints its pictures (WindowRenderTest).
 tasks.named<Test>("test") { testLogging { showStandardStreams = true } }

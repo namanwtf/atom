@@ -37,8 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
@@ -285,7 +288,12 @@ internal fun NetworkHelp(model: WindowModel, s: WindowModel.State) {
                 Column {
                     Text("This computer's network looks good", style = Type.RowStrong, color = Ink.Text)
                     check.addresses.firstOrNull()?.let {
-                        Text("Its address: $it", style = Type.Small, color = Ink.Muted)
+                        // The address itself in the code font, so its digits line up and read clearly.
+                        val line = buildAnnotatedString {
+                            append("Its address: ")
+                            withStyle(SpanStyle(fontFamily = BrandFonts.Mono)) { append(it) }
+                        }
+                        Text(line, style = Type.Small, color = Ink.Muted)
                     }
                 }
             }

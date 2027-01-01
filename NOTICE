@@ -46,6 +46,13 @@ Third-party software included in Atom (all GPL-3.0 compatible):
 - JetBrains Mono 2.304 (https://github.com/JetBrains/JetBrainsMono) — SIL Open Font License 1.1,
   Copyright 2020 The JetBrains Mono Project Authors; Regular and Bold TTF bundled as
   linux/src/main/res/font (licenses/OFL-1.1.txt).
+- Inter 4.001 (https://github.com/rsms/inter) — SIL Open Font License 1.1, Copyright 2020 The Inter
+  Project Authors; Cormorant Garamond 4.001 (https://github.com/CatharsisFonts/Cormorant) — SIL Open
+  Font License 1.1, Copyright 2015 the Cormorant Project Authors; Roboto Mono 3.001
+  (https://github.com/googlefonts/robotomono) — SIL Open Font License 1.1, Copyright 2015 The Roboto
+  Mono Project Authors. ATOM's brand fonts: the unmodified variable TTFs from the Google Fonts
+  repository, bundled as ui/src/main/res/font (and inside the computer app's jar as fonts/);
+  full licence text in licenses/OFL-1.1.txt.
 - Google "speech_embedding" model (Google LLC, TF-Hub / Kaggle Models google/speech-embedding) —
   Apache License 2.0. Its weights are bundled as voice/src/main/assets/wakeword/embedding_model.tflite
   for the "Hey Atom" wake word. J. Lin, K. Kilgour, D. Roblek, M. Sharifi, "Training Keyword

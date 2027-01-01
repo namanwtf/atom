@@ -412,7 +412,7 @@ private fun Composer(running: Boolean, onFocus: (Boolean) -> Unit) {
                 BasicTextField(
                     value = text,
                     onValueChange = { MiniChat.draft = it },
-                    textStyle = TextStyle(color = Warm.Text, fontSize = 14.sp, lineHeight = 20.sp),
+                    textStyle = TextStyle(fontFamily = atom.ui.theme.BrandFonts.Inter, color = Warm.Text, fontSize = 14.sp, lineHeight = 20.sp),
                     cursorBrush = SolidColor(Warm.Bolt),
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) },

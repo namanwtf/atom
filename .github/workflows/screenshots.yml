@@ -90,6 +90,7 @@ jobs:
             python3 tools/screenshots/startup_check.py pack-installed 3 || touch shots/startup_failed
             python3 tools/screenshots/capture.py dark
             python3 tools/screenshots/capture.py light
+            for tag in hi-IN zh-CN ar; do python3 tools/screenshots/capture.py locale "$tag" || echo "locale pass $tag failed"; done
             echo "=====CRASH BUFFER====="; adb logcat -d -b crash | tail -n 80; echo "=====END====="
             test ! -f shots/startup_failed
 
