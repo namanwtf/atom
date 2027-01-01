@@ -30,8 +30,22 @@ internal object GuideTool {
     private const val DEFAULT_WAIT_S = 90
     private const val MAX_WAIT_S = 180
 
-    /** After the user's tap, the screen gets this long to draw the next page before it is read. */
-    private const val AFTER_TAP_MS = 350L
+    /** After the user's tap, the screen gets this long to start drawing the next page before it is read. */
+    private const val AFTER_TAP_MS = 150L
+
+    private const val OWN_APP = "Nothing was shown: ATOM's own screen is in front, so there is nothing to point at yet. Open " +
+        "the app the steps are in with open_app first (Settings for a phone setting), call read_screen, then guide_step " +
+        "with the id of the element to tap."
+
+    private val TAP_WORDS = Regex("""^(?:now\s+|then\s+|next,?\s+)?(?:tap|press|click|select|choose|open|hit)\s+(?:on\s+)?(?:the\s+)?""", RegexOption.IGNORE_CASE)
+
+    /** The element a step names ("Tap Dark theme" -> "Dark theme"), or null when the step is not a plain tap. */
+    internal fun named(say: String): String? {
+        val m = TAP_WORDS.find(say.trim()) ?: return null
+        val name = say.trim().substring(m.range.last + 1).trim().trim('"', '“', '”', '.', '!').trim()
+            .replace(Regex("""\s+(?:button|option|tab|switch|toggle|item)$""", RegexOption.IGNORE_CASE), "")
+        return name.takeIf { it.isNotEmpty() && it.length <= 40 && it.split(' ').size <= 5 }
+    }
 
     fun create(): Tool = UiTools.ScreenTool(
         SimpleTool(
@@ -55,8 +69,14 @@ internal object GuideTool {
             val waitS = (args.optInt("wait_s") ?: DEFAULT_WAIT_S).coerceIn(5, MAX_WAIT_S)
             val chars = ctx.limits.screenTreeChars
             UiController.tool { svc ->
+                // ATOM's own chat in front: there is nothing of the app to point at yet.
+                if (UiController.frontOf(svc).first == svc.packageName) {
+                    return@tool ToolResult.error(OWN_APP)
+                }
                 val spot = try {
                     id?.let { UiController.spotOf(svc, it) }
+                        // No id, but the step names what to tap ("Tap Dark theme"): that element, when it is on screen.
+                        ?: named(say)?.let { name -> runCatching { UiController.spotOf(svc, name) }.getOrNull() }
                 } catch (e: UiError) {
                     return@tool ToolResult.error((e.message ?: "Unknown element.") + " Nothing was shown to the user.")
                 }
@@ -99,7 +119,7 @@ internal object GuideTool {
                         },
                     )
                 }
-                val end = ended ?: GuideEnd.TimedOut
+                val end: GuideEnd = ended
                 val now = if (end == GuideEnd.Tapped || end == GuideEnd.Moved) {
                     delay(AFTER_TAP_MS)
                     Accessibility.settle.awaitSettle()

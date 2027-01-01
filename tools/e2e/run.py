@@ -2043,7 +2043,7 @@ def s_guide_model(res):
         return
     res.tools = names(run)
     res.notes.append(f"rings: {[(m.get('label'), m.get('caption')) for m in marks]}")
-    res.check(bool(marks), "ATOM rang an element on the screen")
+    res.check(any(m.get("right", 0) > m.get("left", 0) for m in marks), "ATOM rang an element on the screen")
     if marks:
         words = " ".join(((m.get("label") or "") + " " + (m.get("caption") or "")) for m in marks).lower()
         res.check(any(k in words for k in ("display", "dark", "theme")), "on the way to the dark theme (Display or Dark theme)")

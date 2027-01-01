@@ -109,6 +109,8 @@ internal class AppLiveHost(private val context: Context, private val graph: AppG
     }
 
     override fun ended() {
+        // A show-me step still on screen goes with the session.
+        atom.ui.feature.GuideMarks.interrupt()
         val s = session ?: return
         session = null
         graph.tasks.lease.release(s.runId)

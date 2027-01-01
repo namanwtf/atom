@@ -141,10 +141,12 @@ private fun GuideLayer(mark: GuideMarks.Mark?, motion: Boolean) {
             Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
                 val d = density
                 val pad = 8f * d
-                val l = mark.left - origin.x - pad
-                val t = mark.top - origin.y - pad
-                val r = mark.right - origin.x + pad
-                val b = mark.bottom - origin.y + pad
+                // Kept on the screen: a full-width row gets its ring just inside the edges, not cut off by them.
+                val edge = 4f * d
+                val l = maxOf(mark.left - origin.x - pad, edge)
+                val t = maxOf(mark.top - origin.y - pad, edge)
+                val r = minOf(mark.right - origin.x + pad, size.width - edge)
+                val b = minOf(mark.bottom - origin.y + pad, size.height - edge)
                 val w = r - l
                 val h = b - t
                 val corner = if (kotlin.math.abs(w - h) < 0.4f * maxOf(w, h)) minOf(w, h) / 2f else minOf(h / 2f, 22f * d)

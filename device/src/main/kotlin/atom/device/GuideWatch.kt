@@ -48,12 +48,12 @@ object GuideWatch {
                         }
                     }
                 }.getOrNull()
-                val text = (event.text?.joinToString(" ")?.takeIf { it.isNotBlank() } ?: event.contentDescription?.toString())
+                val text = (event.text.joinToString(" ")?.takeIf { it.isNotBlank() } ?: event.contentDescription?.toString())
                 GuideEvent.Click(box, text?.trim(), pkg)
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> GuideEvent.Scrolled(pkg)
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
-                GuideEvent.Window(pkg, event.text?.joinToString(" ")?.trim()?.takeIf { it.isNotEmpty() })
+                GuideEvent.Window(pkg, event.text.joinToString(" ")?.trim()?.takeIf { it.isNotEmpty() })
             else -> null
         } ?: return
         runCatching { l(e) }

@@ -1114,7 +1114,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // the system prompt, the cached prefix, stays the same from turn to turn.
                 val preloaded = if (request.regenerate != null || tiny || smallTalk) null else atom.core.agent.ToolPreload.apply(
                     loadout,
-                    if (guideOn) listOf("guide") + routedGroups.filter { it != "guide" } else routedGroups,
+                    // Showing how needs only the pointer: tools that would act refuse anyway, and a small model
+                    // offered set_dark_mode tries it first.
+                    if (guideOn) listOf("guide") else routedGroups,
                     baseConfig,
                 ).asExchange(loadout, takenIds = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet())
                 val basePrompt = if (tiny) {
