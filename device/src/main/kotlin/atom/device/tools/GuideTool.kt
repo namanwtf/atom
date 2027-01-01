@@ -79,7 +79,14 @@ internal object GuideTool {
                     return@tool ToolResult.error(OWN_APP)
                 }
                 // The element the step names ("Tap Dark theme"), when it is on the screen now.
-                val byName = { named(say)?.let { name -> runCatching { UiController.spotOf(svc, name) }.getOrNull() } }
+                suspend fun byName(): UiController.Spot? {
+                    val name = named(say) ?: return null
+                    return try {
+                        UiController.spotOf(svc, name)
+                    } catch (_: UiError) {
+                        null
+                    }
+                }
                 val spot = when {
                     // A scroll step rings nothing: the user's own scroll ends it.
                     isScroll(say) -> null
