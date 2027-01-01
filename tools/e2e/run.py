@@ -4692,6 +4692,47 @@ def s_linked_devices(res):
     call("linked_clear")
 
 
+def s_linked_dial_back(res):
+    """lb. The phone cannot reach the computer (the code names an address where nothing answers, as behind a Mac's
+    firewall): the computer app dials the phone instead, they pair, the computer reaches the phone again by itself
+    after pairing, and reads the phone's notifications over that link. The test machine reaches the emulator's port
+    through adb forward, the way a computer on the same Wi-Fi reaches a phone."""
+    import tempfile
+    if not res.check(os.path.exists(DESKTOP), f"the computer app was built ({DESKTOP})"):
+        return
+    call("linked_clear")
+    fwd = subprocess.run(["adb", "forward", "tcp:47111", "tcp:47111"], capture_output=True, text=True, timeout=30)
+    if not res.check(fwd.returncode == 0, f"the test machine can reach the phone's port ({fwd.stderr.strip()[:200]})"):
+        return
+    try:
+        home = tempfile.mkdtemp(prefix="atom-desktop-")
+        code_file = os.path.join(home, "code.txt")
+        t0 = time.time()
+        # 10.0.2.99 is on the emulator's network, and nothing answers there.
+        p, out = desktop(home, "pair", "--host", "10.0.2.99", "--phone-at", "127.0.0.1:47111", "--code-out", code_file,
+                         "--no", "--run", "notifications_current {}")
+        if not res.check(wait_for_text(code_file, "atom-link:1?", 90), "the computer app showed a pairing code"):
+            p.kill()
+            res.notes.append(open(out).read()[-1500:])
+            return
+        paired = call("linked_pair", open(code_file).read().strip(), _timeout=150)
+        res.notes.append(f"pair: {paired} ({time.time() - t0:.0f} s from start)")
+        res.check(paired.startswith("paired"), f"the phone paired although it could not reach the computer ({paired})")
+        try:
+            p.wait(timeout=300)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        text = open(out).read()
+        res.notes.append(text[-1500:])
+        res.notes.append(f"state: {call('linked_state')}")
+        res.check("Paired with" in text, "the computer saw the phone pair")
+        res.check("Connected to" in text, "after pairing the computer reached the phone again by itself")
+        res.check("RESULT notifications_current OK" in text, "the computer read the phone's notifications over that link")
+        res.notes.append(f"session: {time.time() - t0:.0f} s")
+    finally:
+        subprocess.run(["adb", "forward", "--remove", "tcp:47111"], capture_output=True, timeout=30)
+        call("linked_clear")
+
 def s_cosmos_ai(res):
     """ck. ATOM's AI for other apps, through the real service: an app that has not been allowed is asked about in ATOM;
     "Don't allow" refuses it, "Allow" lets it ask a question about a note it sends and get an answer naming the note;
@@ -5173,6 +5214,7 @@ SCENARIOS = [
     ("st", "No AI chosen yet: the home chat offers On this phone and Online AI, and Online AI says what to do", s_start_here, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
     ("ld", "Linked devices: a computer pairs by its code, reads notifications, is refused what is off, comes back after a restart", s_linked_devices, True),
+    ("lb", "Linked devices the other way: the phone cannot reach the computer, so the computer dials the phone; they pair and link", s_linked_dial_back, True),
     ("lc", "The phone uses the linked computer: lists and reads its files, runs a terminal command only after Yes, refused outside its folders and what is off", s_linked_computer, True),
     # Optional: depends on the small model choosing the computer tools.
     ("lm", "A plain request on the phone reads a file on the linked computer and answers with what it says", s_linked_computer_task, False),

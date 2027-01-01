@@ -74,6 +74,7 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
     var copying by remember { mutableStateOf(false) }
     val notCode = stringResource(R.string.linked_not_code)
     val pairing = stringResource(R.string.linked_pairing)
+    val pairingBack = stringResource(R.string.linked_pairing_back)
     val cameraNeeded = stringResource(R.string.linked_camera_needed)
     val cameraAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scanning = true else message = cameraNeeded
@@ -90,7 +91,10 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
         message = pairing
         scope.launch {
             message = try {
-                val name = withContext(Dispatchers.IO) { LinkedService.pair(app, code) }
+                // No error yet while the computer may still dial this phone: only what is happening now.
+                val name = withContext(Dispatchers.IO) {
+                    LinkedService.pair(app, code, onWaiting = { scope.launch { if (message == pairing) message = pairingBack } })
+                }
                 justPaired = Fingerprints.hex(code.fingerprint)
                 app.getString(R.string.linked_paired, name)
             } catch (e: LinkException) {
