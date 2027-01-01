@@ -556,6 +556,12 @@ class ChatViewModel(private val graph: AppGraph) : ViewModel() {
         return true
     }
 
+    /** "Show me" under a how-to answer: ATOM shows those steps on the real screen and waits for the user's taps. */
+    fun showMe(request: String) {
+        val current = currentConversation() ?: return
+        runner.send(current, request, emptyList())
+    }
+
     /** After a run stopped at its step limit: a new run in the same conversation picks the work back up. */
     fun continueRun(prompt: String): Boolean {
         val current = currentConversation() ?: return false

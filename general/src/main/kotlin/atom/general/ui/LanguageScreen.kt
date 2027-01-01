@@ -21,7 +21,6 @@ import atom.ui.components.GroupDivider
 import atom.ui.components.GroupRow
 import atom.ui.components.LargeTitleScreen
 import atom.ui.feature.FeatureNav
-import java.util.Locale
 
 @Composable
 internal fun LanguageScreen(nav: FeatureNav) {
@@ -42,10 +41,9 @@ internal fun LanguageScreen(nav: FeatureNav) {
                 )
                 AppLanguage.available.forEach { tag ->
                     GroupDivider(inset = 18.dp)
-                    val locale = Locale.forLanguageTag(tag)
                     GroupRow(
-                        title = locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) },
-                        subtitle = locale.getDisplayName(Locale.getDefault()),
+                        title = AppLanguage.nativeName(tag),
+                        subtitle = AppLanguage.localName(tag),
                         onClick = {
                             AppLanguage.set(context, tag)
                             selected = tag

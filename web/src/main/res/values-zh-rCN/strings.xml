@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_entry_search">网页搜索与阅读</string>
+    <string name="web_entry_search_sub">搜索和网页阅读服务</string>
+    <string name="web_entry_images">AI 生成图片</string>
+    <string name="web_entry_images_sub">图片模型、密钥和默认设置</string>
+    <string name="web_entry_gallery">已生成的图片</string>
+    <string name="web_entry_gallery_sub">查看、保存和分享你的图片</string>
+    <string name="web_entry_browser">浏览器</string>
+    <string name="web_entry_browser_sub">用助手的登录状态浏览</string>
+    <string name="web_entry_sites">网站</string>
+    <string name="web_entry_sites_sub">ATOM 为你做的网站，带实时预览</string>
+</resources>

@@ -375,6 +375,7 @@
     <string name="linked_pair">Pair a computer</string>
     <string name="linked_pair_sub">On the computer, open ATOM, choose Pair a phone and scan the QR code it shows.</string>
     <string name="linked_pairing">Pairing…</string>
+    <string name="linked_pairing_back">Still trying: the computer now looks for this phone. Keep ATOM open on both.</string>
     <string name="linked_paired">Linked with %1$s</string>
     <string name="linked_pair_failed">Could not pair: %1$s</string>
     <string name="linked_setup">Copy my AI setup to %1$s</string>

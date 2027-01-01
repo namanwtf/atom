@@ -21,6 +21,8 @@ litertlm = "0.20.0"
 shizuku = "13.1.5"
 haze = "2.1.0"
 miuix = "0.9.5-rc01"
+jna = "5.18.1"
+jnativehook = "2.2.2"
 
 [libraries]
 compose-desktop-common = { module = "org.jetbrains.compose.desktop:desktop-jvm", version.ref = "composeDesktop" }
@@ -70,6 +72,15 @@ haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
 miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-android", version.ref = "miuix" }
+# The same Miuix and Haze for the computer app's window (Compose for Desktop).
+miuix-ui-desktop = { module = "top.yukonga.miuix.kmp:miuix-ui-desktop", version.ref = "miuix" }
+miuix-preference-desktop = { module = "top.yukonga.miuix.kmp:miuix-preference-desktop", version.ref = "miuix" }
+haze-jvm = { module = "dev.chrisbanes.haze:haze-jvm", version.ref = "haze" }
+haze-blur-jvm = { module = "dev.chrisbanes.haze:haze-blur-jvm", version.ref = "haze" }
+# System calls from the computer app, for the see-through window on a Mac and on Windows 11.
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
+jnativehook = { module = "com.github.kwhat:jnativehook", version.ref = "jnativehook" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

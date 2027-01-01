@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_voice_assistant_label">ATOM</string>
+    <string name="atom_speech_recognition_label">ATOM 语音识别</string>
+    <string name="atom_voice_title">ATOM</string>
+    <string name="atom_voice_listening">正在等待“Hey ATOM”</string>
+    <string name="atom_voice_paused">“Hey ATOM”已暂停：%1$s</string>
+    <string name="atom_voice_turn_off">关闭</string>
+    <string name="atom_voice_pause_hour">暂停 1 小时</string>
+    <string name="atom_voice_resume">立即聆听</string>
+    <string name="atom_voice_channel_name">“Hey ATOM”聆听</string>
+    <string name="atom_voice_channel_description">ATOM 能听到唤醒词时显示。</string>
+</resources>

@@ -28,6 +28,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -51,11 +52,17 @@ class LinkException(message: String) : Exception(message)
  * ATOM's own methods: `atom/pair` (the first message of a new phone, proving the QR code's secret), `atom/confirm`
  * (a tool on this device asks the user on the device that called it, the one the user is using) and `atom/setup` (the
  * phone sends its AI setup after the person tapped "Copy my AI setup"; served only where [onSetup] is set, never on a
- * pairing connection, and never offered to an AI as a tool).
+ * pairing connection, and never offered to an AI as a tool) and `atom/setup/ask` (the computer's "Use the same AI as
+ * my phone": the phone asks its user, on the phone, whether to send the setup; nothing is sent without that tap;
+ * served only where [onSetupAsk] is set).
  *
  * @param pairing when not null, this end waits for the other's `atom/pair` with this secret before serving anything,
  *   and closes the link on any other first message or a wrong secret.
  * @param onPaired called once that secret was proven, before the answer goes out.
+ * @param backPort where this end waits to be dialled ([DialBack]); told to the other end in `atom/pair` and
+ *   `initialize`, so a computer can dial a phone it cannot be reached from.
+ * @param onBackPort the other end said where it waits to be dialled.
+ * @param outgoing this end opened the connection.
  */
 class LinkPeer(
     input: InputStream,
@@ -67,6 +74,10 @@ class LinkPeer(
     private val onPaired: (peerName: String?) -> Unit = {},
     parent: Job? = null,
     private val onSetup: (suspend (LinkSetup) -> String)? = null,
+    private val backPort: Int? = null,
+    private val onBackPort: (Int) -> Unit = {},
+    val outgoing: Boolean = false,
+    private val onSetupAsk: (suspend () -> String)? = null,
 ) {
     private val input = DataInputStream(input.buffered())
     private val output = DataOutputStream(output.buffered())
@@ -116,11 +127,24 @@ class LinkPeer(
     suspend fun sendSetup(setup: LinkSetup): String =
         request("atom/setup", setup.toJson(), SETUP_TIMEOUT_MS).str("note") ?: "Done."
 
+    /**
+     * Asks the phone to offer its user, on the phone, to send its AI setup here ("Use the same AI as my phone"). True
+     * when the phone is asking; false when its ATOM is older and cannot (then the person taps "Copy my AI setup" on
+     * the phone). The setup itself comes later, as `atom/setup`, once the person said yes on the phone.
+     */
+    suspend fun askSetup(): Boolean = try {
+        request("atom/setup/ask", JsonObject(emptyMap()), SETUP_TIMEOUT_MS)
+        true
+    } catch (e: LinkException) {
+        if (e.message?.startsWith(UNKNOWN_METHOD) == true) false else throw e
+    }
+
     /** Proves the QR code's [secret]; the first call of a phone pairing with a computer. */
     suspend fun pair(secret: ByteArray) {
         request("atom/pair", buildJsonObject {
             put("secret", Base64.getUrlEncoder().withoutPadding().encodeToString(secret))
             put("name", deviceName)
+            backPort?.let { put(BACK_PORT, it) }
         })
     }
 
@@ -129,6 +153,7 @@ class LinkPeer(
             put("protocolVersion", PROTOCOL_VERSION)
             put("capabilities", buildJsonObject { put("tools", JsonObject(emptyMap())) })
             put("clientInfo", buildJsonObject { put("name", deviceName); put("version", "1") })
+            backPort?.let { put(BACK_PORT, it) }
         })
         peerName = (r["serverInfo"] as? JsonObject)?.str("name") ?: peerName
     }
@@ -254,6 +279,7 @@ class LinkPeer(
                 "atom/pair" -> pairWith(p)
                 "initialize" -> {
                     peerName = (p["clientInfo"] as? JsonObject)?.str("name") ?: peerName
+                    tellBackPort(p)
                     buildJsonObject {
                         put("protocolVersion", PROTOCOL_VERSION)
                         put("capabilities", buildJsonObject { put("tools", JsonObject(emptyMap())) })
@@ -279,6 +305,10 @@ class LinkPeer(
                     val handler = onSetup ?: throw NoSuchMethod(method)
                     val note = handler(LinkSetup.fromJson(p))
                     buildJsonObject { put("note", note) }
+                }
+                "atom/setup/ask" -> {
+                    val handler = onSetupAsk ?: throw NoSuchMethod(method)
+                    buildJsonObject { put("note", handler()) }
                 }
                 "atom/confirm" -> {
                     val ctx = p.str("callId")?.let(callContexts::get) ?: throw LinkException("no such call")
@@ -311,7 +341,13 @@ class LinkPeer(
         paired = true
         peerName = p.str("name")?.take(PairingCode.MAX_NAME)
         onPaired(peerName)
+        tellBackPort(p)
         return buildJsonObject { put("name", deviceName) }
+    }
+
+    private fun tellBackPort(p: JsonObject) {
+        val port = (p[BACK_PORT] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it in 1..65535 } ?: return
+        runCatching { onBackPort(port) }
     }
 
     private suspend fun serveCall(p: JsonObject): JsonObject {
@@ -362,18 +398,20 @@ class LinkPeer(
         put("_meta", buildJsonObject { put(META_SENSITIVE, false) })
     }
 
-    private class NoSuchMethod(method: String) : Exception("Unknown method $method")
+    private class NoSuchMethod(method: String) : Exception("$UNKNOWN_METHOD $method")
 
     companion object {
         const val PROTOCOL_VERSION = "2025-06-18"
         const val MAX_FRAME = 8 * 1024 * 1024
         const val DEFAULT_TIMEOUT_MS = 120_000L
         const val SETUP_TIMEOUT_MS = 30_000L
+        private const val UNKNOWN_METHOD = "Unknown method"
         const val CONFIRM_TIMEOUT_MS = 120_000L
         private const val META_RISK = "atom/risk"
         private const val META_CALL = "atom/callId"
         private const val META_SENSITIVE = "atom/sensitive"
         private const val META_OUTCOME = "atom/outcome"
+        private const val BACK_PORT = "atomBackPort"
         private val NAME = Regex("^[A-Za-z0-9_.-]{1,64}$")
         private val json = Json { ignoreUnknownKeys = true }
 

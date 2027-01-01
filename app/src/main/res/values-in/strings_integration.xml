@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_part_conversations">Percakapan</string>
+    <string name="backup_part_providers">Penyedia model dan kunci API</string>
+    <string name="backup_part_settings">Setelan aplikasi</string>
+    <string name="backup_part_memory">Memori (MEMORY.md)</string>
+    <string name="backup_part_characters">Karakter</string>
+    <string name="backup_part_voice">Setelan suara</string>
+    <string name="backup_invalid_section">Bagian file ini rusak.</string>
+    <string name="backup_unsupported_version">Bagian ini dibuat oleh ATOM versi yang lebih baru.</string>
+</resources>

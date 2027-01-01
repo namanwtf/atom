@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_device_accessibility_label">Agen ATOM</string>
+    <string name="atom_device_accessibility_summary">Membuat ATOM bisa melihat dan memakai layar saat menjalankan tugas yang Anda minta.</string>
+    <string name="atom_device_accessibility_description">ATOM membaca isi layar lalu mengetuk, mengetik, dan menggulir untuk Anda, hanya saat menjalankan tugas yang Anda mulai. Saat tidak ada tugas, ATOM tidak menerima kejadian layar apa pun. Kolom kata sandi tidak pernah dibaca. Isi layar hanya dikirim ke model AI yang Anda pilih di ATOM, di ponsel ini atau di cloud.</string>
+    <string name="atom_device_permissions">Izin</string>
+    <string name="atom_device_permissions_sub">Akses yang dimiliki ATOM, dan yang perlu perhatian</string>
+    <string name="atom_device_tool_list">Daftar alat</string>
+    <string name="atom_device_tool_list_sub">Sakelar utama dan kebutuhan tiap alat</string>
+    <string name="atom_device_changes">Riwayat perubahan</string>
+    <string name="atom_device_changes_sub">Setiap perubahan oleh ATOM, bisa dibatalkan sekali ketuk</string>
+    <string name="atom_device_power">Alat lanjutan</string>
+    <string name="atom_device_app_rules">Aturan aplikasi</string>
+    <string name="atom_device_app_rules_sub">Aplikasi yang tidak pernah dipakai ATOM, dan aplikasi yang perlu izin dulu</string>
+    <string name="atom_device_power_sub">Firewall, batas pengisian, refresh rate, boros baterai, GPS palsu</string>
+</resources>

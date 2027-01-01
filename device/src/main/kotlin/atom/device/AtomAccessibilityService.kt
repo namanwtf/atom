@@ -27,6 +27,8 @@ class AtomAccessibilityService : AccessibilityService() {
         }
         // Our own UI (chat streaming, overlays) must not keep the screen from "settling".
         if (event.packageName == packageName) return
+        // Show-me mode: a step waits for the user's own tap.
+        if (GuideWatch.watching) GuideWatch.deliver(event)
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> Accessibility.settle.signal(event.packageName?.toString())
@@ -54,7 +56,8 @@ class AtomAccessibilityService : AccessibilityService() {
         mainExecutor.execute {
             val info = serviceInfo ?: return@execute
             val appWatch = Accessibility.appOpenHook?.watching == true
-            val wanted = (if (active) ACTIVE_EVENTS else 0) or (if (appWatch) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0)
+            val wanted = (if (active) ACTIVE_EVENTS else 0) or (if (appWatch) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0) or
+                (if (GuideWatch.watching) GuideWatch.EVENTS else 0)
             if (info.eventTypes == wanted && info.notificationTimeout == NOTIFICATION_TIMEOUT_MS) return@execute
             info.eventTypes = wanted
             info.notificationTimeout = NOTIFICATION_TIMEOUT_MS

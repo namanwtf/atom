@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_empty_headline">Ada yang bisa dibantu?</string>
+    <string name="chat_cd_more">Opsi lainnya</string>
+    <string name="chat_recent">Terbaru</string>
+</resources>

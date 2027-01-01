@@ -130,6 +130,10 @@ jobs:
             mac|mac-intel)
               jpackage --type app-image "${common[@]}" --icon desktop/packaging/atom.icns \
                 --mac-package-identifier io.github.namanwtf.atom.desktop --dest out
+              # ATOM Live listens through the microphone: a Mac stops an app that does so without saying why in its
+              # Info.plist. The changed app is signed again (ad hoc), since the change breaks the first signature.
+              /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'ATOM Live hears what you say to it. Nothing is recorded or kept.'" out/ATOM.app/Contents/Info.plist
+              codesign --force --deep --sign - out/ATOM.app
               out/ATOM.app/Contents/MacOS/ATOM selftest
               jpackage --type dmg --app-image out/ATOM.app --name ATOM --app-version "$VERSION" --vendor ATOM \
                 --dest out

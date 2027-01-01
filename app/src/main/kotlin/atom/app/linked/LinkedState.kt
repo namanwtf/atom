@@ -1,7 +1,11 @@
 package atom.app.linked
 
+import atom.core.llm.ToolSpec
 import atom.core.tool.Risk
 import atom.core.tool.Tool
+import atom.core.tool.ToolContext
+import atom.core.tool.ToolResult
+import atom.core.tool.schema
 import atom.linked.Fingerprints
 import atom.linked.LinkedDevice
 import kotlinx.serialization.Serializable
@@ -76,16 +80,53 @@ internal object PhoneOffer {
     /**
      * Tools that add to the phone's memory: from a linked computer each call asks the user first (the question goes to
      * the computer, where the user is), so text the computer's AI read somewhere cannot slip into memory unseen.
-     * Rewriting or clearing memory is never offered.
+     * Rewriting or clearing memory is never offered; forgetting one exact line is ([FORGET], asked first the same way).
      */
     val ASK_FIRST: Map<String, String> = mapOf("memory_append" to "text", "engram_remember" to "fact", "engram_save" to "text")
+
+    /** Forgets one line of the phone's memory, for the computer's Memory page; made from memory_update. */
+    const val FORGET = "memory_forget"
 
     /** The tools of [all] that [allowed] groups offer; a tool that drives the screen is left out whatever its group. */
     fun select(all: List<Tool>, allowed: Set<String>): List<Tool> {
         val names = allowed.mapNotNull(Group::of).flatMap { it.tools }.toSet()
-        return all.filter { it.spec.name in names && (it.spec.name == PhoneTaskTool.NAME || !it.usesPhoneUi) }
+        val offered = all.filter { it.spec.name in names && (it.spec.name == PhoneTaskTool.NAME || !it.usesPhoneUi) }
             .distinctBy { it.spec.name }
             .map { t -> ASK_FIRST[t.spec.name]?.let { AsksFirst(t, it) } ?: t }
+        val update = all.firstOrNull { it.spec.name == "memory_update" }
+        return if (Group.MEMORY.id in allowed && update != null) offered + ForgetsOne { a, ctx -> update.run(a, ctx) } else offered
+    }
+
+    /**
+     * memory_update narrowed to taking one exact line out, asked about on every call: "Forget from the phone's
+     * memory: ...". It can only remove a line that is there, never write anything. Not a wrapper: it is its own tool
+     * and gets memory_update's run only.
+     */
+    private class ForgetsOne(private val update: suspend (JsonObject, ToolContext) -> ToolResult) : Tool {
+        override val spec = ToolSpec(
+            FORGET,
+            "Forget one thing the phone's memory keeps about the user: give one exact line as memory_read shows it. " +
+                "Asks the user first.",
+            schema { string("text", "The exact line to forget, e.g. \"- Prefers metric units\"", required = true) },
+        )
+        override val risk = Risk.Sensitive
+
+        override suspend fun approvalText(args: JsonObject): String {
+            val what = (args["text"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            return "Forget from the phone's memory: \"${if (what.length > MAX_SHOWN) what.take(MAX_SHOWN) + "…" else what}\""
+        }
+
+        override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+            val line = (args["text"] as? JsonPrimitive)?.contentOrNull?.trimEnd('\r').orEmpty()
+            if (line.isBlank() || '\n' in line) return ToolResult("Give one line to forget.", isError = true, sensitive = true)
+            // The line with its line break first, so no empty line is left behind; the last line has none.
+            val whole = update(edit(line + "\n"), ctx)
+            if (!whole.isError) return ToolResult("Forgotten.", sensitive = true)
+            val last = update(edit(line), ctx)
+            return if (last.isError) last else ToolResult("Forgotten.", sensitive = true)
+        }
+
+        private fun edit(old: String) = JsonObject(mapOf("old_text" to JsonPrimitive(old), "new_text" to JsonPrimitive("")))
     }
 
     /** [inner], asked about on every call: "Save to the phone's memory: ...". */

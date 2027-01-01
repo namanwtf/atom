@@ -148,6 +148,8 @@ internal class MessageActions(
     val onReportProblem: (() -> Unit)? = null,
     /** Opens an app screen by route (the site preview from its chat card); null hides that action. */
     val onOpenRoute: ((String) -> Unit)? = null,
+    /** "Show me" under a how-to answer: ATOM shows the steps on the real screen; null hides it. */
+    val onShowMe: (() -> Unit)? = null,
 )
 
 private const val PAGE = 40
@@ -906,6 +908,9 @@ private fun TurnActions(turn: ChatItem.Turn, actions: MessageActions, canEdit: B
         if (canEdit && branch != null && answerIndex != null) {
             ActionIcon(HomeGlyphs.Branch, stringResource(R.string.chat_branch)) { branch(turn) }
         }
+        // A how-to answered in words: ATOM can show it on the real screen instead, step by step.
+        val showMe = actions.onShowMe
+        if (showMe != null && showStats && canEdit && showMeFits(turn, actions)) ShowMeChip(showMe)
         val set = answerIndex?.let { actions.candidates[it] }
         val pick = actions.onCandidate
         if (set != null && pick != null && answerIndex != null) {
@@ -1101,6 +1106,34 @@ private fun statsPill(stats: SessionStats): String? {
     }
     val cost = if (stats.costKnown) "≈" + formatUsd(stats.costMicros) else null
     return listOfNotNull(base, cost).joinToString(" · ").ifEmpty { null }
+}
+
+/** The turn asked how to do something and was answered in words, without showing it on the screen. */
+private fun showMeFits(turn: ChatItem.Turn, actions: MessageActions): Boolean {
+    if (turn.answer.isNullOrBlank()) return false
+    val asked = actions.textAt(turn.userIndex) ?: return false
+    if (!atom.core.guide.GuideIntent.isHowTo(asked) || atom.core.guide.GuideIntent.wantsGuide(asked)) return false
+    return turn.work.none { w -> w is WorkEntry.Steps && (w.tool == atom.core.guide.GuideGate.TOOL || w.calls.any { it.name == atom.core.guide.GuideGate.TOOL }) }
+}
+
+@Composable
+private fun ShowMeChip(onClick: () -> Unit) {
+    val label = stringResource(R.string.chat_show_me)
+    Row(
+        Modifier
+            .padding(start = 16.dp, end = 8.dp)
+            .height(28.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(HomeGlyphs.ShowMe, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(5.dp))
+        Text(label, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+    }
 }
 
 @Composable

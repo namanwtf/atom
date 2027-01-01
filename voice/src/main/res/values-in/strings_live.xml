@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_title">Live</string>
+    <string name="live_subtitle">Bicara sambil ATOM melihat layar Anda dan mengerjakannya untuk Anda</string>
+    <string name="live_intro">Bicaralah dengan ATOM sambil ia melihat layar dan menjalankan ponsel Anda, dengan model mana pun yang Anda pilih. Bicara kapan saja, bahkan saat ia bekerja: tambahkan sesuatu, ubah pikiran, atau ucapkan “berhenti”. Buka aplikasi apa pun: ATOM tetap mendengarkan dan tahu Anda di aplikasi mana. Sesi berakhir setelah 10 menit.</string>
+    <string name="live_privacy">Live bisa dipakai dengan semua model yang didukung ATOM: DeepSeek, Kimi, OpenRouter, model di ponsel Anda, Gemini, OpenAI, dan lainnya. ATOM mendengar Anda dengan pengenalan suaranya sendiri, melihat layar saat perlu, dan menjawab dengan suara. Dengan kunci Gemini atau OpenAI, ATOM juga bisa bicara secara real-time: suara dan layar Anda dialirkan ke penyedia itu dengan kunci Anda sendiri. Saat kamera aktif, ATOM mengirim apa yang dilihat kamera belakang, bukan layar, hanya saat layar Live terbuka. Aplikasi yang memblokir tangkapan layar, seperti aplikasi bank, tidak pernah dikirim. Pembayaran dan kata sandi tetap di tangan Anda.</string>
+    <string name="live_engine_realtime">Suara real-time</string>
+    <string name="live_engine_chat">Model pilihan Anda</string>
+    <string name="live_start">Mulai Live</string>
+    <string name="live_camera_on">Tampilkan kamera</string>
+    <string name="live_camera_off">Kembali ke layar</string>
+    <string name="live_stop">Hentikan</string>
+    <string name="live_connecting">Menyambungkan…</string>
+    <string name="live_listening">Mendengarkan</string>
+    <string name="live_talking">Berbicara</string>
+    <string name="live_working">Bekerja: %1$s</string>
+    <string name="live_time_left">Sisa %1$d:%2$02d</string>
+    <string name="live_you">Anda</string>
+    <string name="live_atom">ATOM</string>
+    <string name="live_end_stopped">Live berakhir.</string>
+    <string name="live_end_time">Live berakhir setelah 10 menit.</string>
+    <string name="live_end_quiet">Live berakhir setelah 2 menit hening, untuk menghemat baterai.</string>
+    <string name="live_end_no_key">Suara real-time butuh kunci API Anda untuk model yang dipilih.</string>
+    <string name="live_end_no_mic">Live butuh mikrofon. Izinkan lalu coba lagi.</string>
+    <string name="live_end_no_model">Kunci Gemini ini tidak bisa memakai model suara langsung.</string>
+    <string name="live_end_failed">Live berhenti: %1$s</string>
+    <string name="live_open_settings">Setelan suara</string>
+    <string name="live_notification_title">ATOM Live</string>
+    <string name="live_notification_text">Mendengarkan dan melihat layar</string>
+    <string name="live_pal_hint">ATOM Live. Ketuk untuk bisukan atau nyalakan suara, tahan untuk berhenti, seret untuk memindahkan.</string>
+    <string name="live_muted">Dibisukan: ketuk matahari untuk menyalakan suara</string>
+</resources>

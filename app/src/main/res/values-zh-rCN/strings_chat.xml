@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_empty_headline">有什么可以帮你？</string>
+    <string name="chat_cd_more">更多选项</string>
+    <string name="chat_recent">最近</string>
+</resources>

@@ -530,6 +530,50 @@ internal object UiController {
         else -> null
     }
 
+    /** Where an element is for show-me mode's ring: its box on screen, its text, its app and its window's title. */
+    internal class Spot(val box: Box, val label: String?, val pkg: String?, val title: String?, val screen: Box)
+
+    /** The element [id] of the latest read (or named by its text), for show-me mode's ring; throws a [UiError] the model can act on. */
+    suspend fun spotOf(svc: AccessibilityService, id: String): Spot = withContext(ui) {
+        val n = resolve(svc, id)
+        @Suppress("DEPRECATION")
+        val label = (n.text?.takeUnless { n.isShowingHintText } ?: n.contentDescription)?.toString()?.replace(Regex("\\s+"), " ")?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: lastLabels[keyOf(id)]?.takeIf { it.isNotBlank() }
+            // A row found by its text reports no text itself: the words inside it, or the name it was found by.
+            ?: textBelow(n) ?: id.trim().takeIf { ElementNames.isName(it) }
+        val screen = screenBox(svc)
+        val title = runCatching { svc.windows.firstOrNull { it.id == n.windowId }?.title?.toString() }.getOrNull()
+        Spot(n.box().clampTo(screen), label?.take(60), n.packageName?.toString(), title, screen)
+    }
+
+    /** The first text or description inside [n] (a row's title), a few levels down; call on [ui]. */
+    private fun textBelow(n: AccessibilityNodeInfo, depth: Int = 0): String? {
+        if (depth > 3) return null
+        for (i in 0 until n.childCount) {
+            val c = n.getChild(i) ?: continue
+            try {
+                @Suppress("DEPRECATION")
+                val own = (c.text?.takeUnless { c.isShowingHintText } ?: c.contentDescription)?.toString()?.replace(Regex("\\s+"), " ")?.trim()
+                val t = own?.takeIf { it.isNotEmpty() } ?: textBelow(c, depth + 1)
+                if (t != null) return t
+            } finally {
+                c.release()
+            }
+        }
+        return null
+    }
+
+    /** The app in front and its window's title, for a show-me step with nothing to ring. */
+    suspend fun frontOf(svc: AccessibilityService): Pair<String?, String?> = withContext(ui) {
+        val root = svc.rootInActiveWindow ?: return@withContext null to null
+        try {
+            val title = runCatching { svc.windows.firstOrNull { it.id == root.windowId }?.title?.toString() }.getOrNull()
+            root.packageName?.toString() to title
+        } finally {
+            root.release()
+        }
+    }
+
     /**
      * Shows the run overlay's pointer on what is about to be tapped and waits until it got there ([TapPointer]); a
      * no-op while the overlay is not listening (no run on screen, overlays not allowed).

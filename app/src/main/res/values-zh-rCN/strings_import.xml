@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_summary">已从旧版 ATOM 导入：%1$s、%2$s（%3$s、%4$s）。</string>
+    <plurals name="import_conversations">
+        <item quantity="other">%d 个对话</item>
+    </plurals>
+    <plurals name="import_providers">
+        <item quantity="other">%d 个服务商</item>
+    </plurals>
+    <plurals name="import_keys">
+        <item quantity="other">%d 个 API 密钥</item>
+    </plurals>
+    <plurals name="import_sign_ins">
+        <item quantity="other">%d 个登录</item>
+    </plurals>
+    <string name="import_selection">你的默认模型已转移过来。</string>
+    <string name="import_memory">你的长期记忆已转移过来。</string>
+    <string name="import_memory_failed">这次没能转移你之前的记忆。ATOM 下次启动时会再试；在此之前旧记忆会保留。</string>
+    <string name="import_memory_too_large">你之前的记忆太大，无法合并。请在“记忆”中缩短 ATOM 的记忆，之后 ATOM 会重试。</string>
+    <string name="import_sign_in_again">请重新登录：%1$s。</string>
+    <plurals name="import_failed_providers">
+        <item quantity="other">有 %d 个服务商无法读取；再次导入会重试。</item>
+    </plurals>
+    <plurals name="import_failed_conversations">
+        <item quantity="other">有 %d 个对话无法读取；再次导入会重试。</item>
+    </plurals>
+    <plurals name="import_failed_sign_ins">
+        <item quantity="other">这次有 %d 个登录无法读取；再次导入会重试。</item>
+    </plurals>
+    <plurals name="import_without_tool_details">
+        <item quantity="other">有 %d 个对话的部分工具步骤只保留了简短预览。</item>
+    </plurals>
+    <plurals name="import_truncated">
+        <item quantity="other">有 %d 条很长的消息被缩短了。</item>
+    </plurals>
+    <plurals name="import_damaged">
+        <item quantity="other">有 %d 条损坏的消息被导入为空消息。</item>
+    </plurals>
+    <plurals name="import_images_skipped">
+        <item quantity="other">有 %d 张图片无法保留，已标记为 [image]。</item>
+    </plurals>
+    <plurals name="import_characters">
+        <item quantity="other">有 %d 个角色聊天被导入为普通聊天。</item>
+    </plurals>
+    <string name="import_not_included">未导入：MCP 服务器、技能、定时任务和其他设置。全部导入成功后，旧应用的文件会保留 7 天，然后连同这些内容一起删除（也可以在“设置 &gt; 数据备份”中提前删除）。</string>
+    <string name="import_nothing">这台手机上没有找到旧版 ATOM 的数据。</string>
+    <string name="import_error">导入提前中止了（%1$s）。已导入的内容会保留；下次启动或再次导入时会继续。</string>
+    <string name="import_error_space">没有足够的存储空间存放临时副本</string>
+    <string name="import_busy">已经有导入正在进行。</string>
+    <string name="import_notice_interrupted">已中断</string>
+    <string name="import_notice_retry">模型请求已重试</string>
+    <string name="import_notice_compaction">之前的消息在这里做了总结</string>
+    <string name="import_notice_detail">%1$s：%2$s</string>
+</resources>

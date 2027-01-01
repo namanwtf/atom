@@ -32,8 +32,16 @@ dependencies {
     implementation(libs.jmdns)
     runtimeOnly(libs.slf4j.nop)
     implementation(libs.compose.desktop.common)
-    implementation(libs.compose.desktop.material3)
+    implementation(libs.miuix.ui.desktop)
+    implementation(libs.miuix.preference.desktop)
+    implementation(libs.haze.jvm)
+    implementation(libs.haze.blur.jvm)
+    implementation(libs.jna)
     implementation(libs.kotlinx.coroutines.swing)
+    // ATOM Live: the system's own screen readers (macOS accessibility, the window in front on Windows) and the
+    // global shortcut, Esc and clicks while ATOM guides or works.
+    implementation(libs.jna.platform)
+    implementation(libs.jnativehook)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

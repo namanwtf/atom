@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_title">Signaler un problème</string>
+    <string name="report_intro">ATOM met ce qu\'il sait du problème dans un seul fichier texte : versions, étapes et erreurs de la dernière exécution, plantages récents et son propre journal. Les clés, jetons et données personnelles sont exclus. Relisez-le, puis partagez-le avec la personne qui vous aide. Rien n\'est envoyé automatiquement.</string>
+    <string name="report_note_label">Que s\'est-il passé ? (facultatif)</string>
+    <string name="report_section_include">Inclure</string>
+    <string name="report_include_screenshot">Capture d\'écran</string>
+    <string name="report_include_screenshot_captured">L\'écran depuis lequel vous signalez</string>
+    <string name="report_include_screenshot_picked">L\'image que vous avez choisie</string>
+    <string name="report_include_screenshot_none">Choisissez une image, par exemple une capture que vous avez faite</string>
+    <string name="report_choose_image">Choisir une autre image</string>
+    <string name="report_include_conversation">Cette conversation</string>
+    <string name="report_include_conversation_sub">Vos messages et les réponses d\'ATOM, sans clés ni jetons</string>
+    <string name="report_include_conversation_none">Aucune conversation à inclure</string>
+    <string name="report_section_preview">Aperçu</string>
+    <string name="report_preparing">Préparation du rapport…</string>
+    <string name="report_failed">Impossible de préparer le rapport : %1$s</string>
+    <string name="report_share">Partager le rapport</string>
+    <string name="report_share_title">Partager le rapport de problème</string>
+    <string name="report_share_subject">Rapport de problème ATOM %1$s</string>
+    <string name="report_share_failed">Aucune app ne peut recevoir le rapport.</string>
+    <string name="report_screenshot_cd">Capture à joindre</string>
+    <string name="chat_report_problem">Signaler un problème</string>
+</resources>

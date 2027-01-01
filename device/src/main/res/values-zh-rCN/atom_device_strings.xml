@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_device_accessibility_label">ATOM 助手</string>
+    <string name="atom_device_accessibility_summary">让 ATOM 在执行你交代的任务时查看并操作屏幕。</string>
+    <string name="atom_device_accessibility_description">ATOM 会读取屏幕上的内容，并替你点按、输入和滚动，但只在执行你发起的任务时才这样做。没有任务运行时，它不接收任何屏幕事件。密码框的内容永远不会被读取。屏幕内容只会发送给你在 ATOM 中选择的 AI 模型，可能在这台手机上，也可能在云端。</string>
+    <string name="atom_device_permissions">权限</string>
+    <string name="atom_device_permissions_sub">ATOM 拥有的权限，以及需要处理的事项</string>
+    <string name="atom_device_tool_list">工具列表</string>
+    <string name="atom_device_tool_list_sub">总开关，以及每个工具需要什么</string>
+    <string name="atom_device_changes">更改记录</string>
+    <string name="atom_device_changes_sub">ATOM 做过的每项更改，一键撤销</string>
+    <string name="atom_device_power">高级工具</string>
+    <string name="atom_device_app_rules">应用规则</string>
+    <string name="atom_device_app_rules_sub">ATOM 永不使用的应用，以及需要先询问的应用</string>
+    <string name="atom_device_power_sub">防火墙、充电上限、刷新率、耗电、GPS 模拟</string>
+</resources>

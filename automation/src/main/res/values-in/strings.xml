@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_tasks_title">Tugas terjadwal</string>
+    <string name="automation_tasks_subtitle">Jalankan ATOM sesuai jadwal</string>
+    <string name="automation_rules_title">Otomatisasi</string>
+    <string name="automation_rules_subtitle">Jelaskan sekali; berjalan saat ada kejadian di ponsel</string>
+    <string name="automation_channel_results">Hasil tugas terjadwal</string>
+    <string name="automation_channel_results_desc">Hasil tugas terjadwal dan otomatisasi</string>
+    <string name="automation_channel_alerts">Peringatan tugas terjadwal</string>
+    <string name="automation_channel_alerts_desc">Kegagalan, jeda otomatis, dan tugas yang menunggu Anda membuka kunci</string>
+    <string name="automation_channel_listening">Otomatisasi mendengarkan</string>
+    <string name="automation_channel_listening_desc">Tampil saat otomatisasi menunggu kejadian di ponsel</string>
+    <string name="routines_section">Rutinitas siap pakai</string>
+    <string name="routines_footer">Masing-masing terbuka sudah terisi: periksa, lalu ketuk Simpan. Anda bisa mengubah apa saja dulu.</string>
+    <string name="routines_empty_title">Belum ada tugas terjadwal</string>
+    <string name="routines_empty_body">Mulai dengan rutinitas siap pakai. Terbuka sudah terisi, jadi Anda cukup mengetuk Simpan.</string>
+    <string name="routine_morning_title">Ringkasan pagi</string>
+    <string name="routine_morning_when">Hari kerja pukul 7.45</string>
+    <string name="routine_morning_blurb">Kalender, cuaca, dan notifikasi penting</string>
+    <string name="routine_morning_prompt">Beri saya ringkasan pagi. 1) Acara kalender hari ini dengan jam dan tempatnya. 2) Cuaca di tempat saya hari ini: suhu tertinggi dan terendah, serta hujan atau angin yang perlu diketahui. 3) Notifikasi sejak semalam yang perlu saya tindak lanjuti (pesan dari orang, pengiriman, tagihan, peringatan keamanan); lewati promosi dan pembaruan aplikasi biasa. Dahulukan yang mendesak. Kurang dari 12 baris.</string>
+    <string name="routine_price_title">Pantau harga</string>
+    <string name="routine_price_when">Setiap hari pukul 10.00</string>
+    <string name="routine_price_blurb">Memberi tahu saat harga turun</string>
+    <string name="routine_price_name">Pantau harga: %1$s</string>
+    <string name="routine_price_prompt">Periksa harga terkini %1$s di %2$s. Pakai halaman toko itu sendiri dan baca harga barangnya, bukan ongkos kirim atau tambahan. Jika tidak ada hasil sebelumnya untuk dibandingkan, balas dengan harga saat ini, mata uang, dan tautannya. Jika ada, bandingkan: saat harga sekarang lebih rendah, mulai balasan dengan \"Harga turun:\" dan sebutkan harga lama, harga baru, dan tautannya. Saat harganya sama atau lebih tinggi, atau harga tidak ditemukan, balas persis %3$s.</string>
+    <string name="routine_price_ask_title">Apa yang harus dipantau ATOM?</string>
+    <string name="routine_price_ask_summary">ATOM memeriksa sekali sehari dan hanya memberi tahu saat harga turun.</string>
+    <string name="routine_price_what">Barang, misalnya model headphone</string>
+    <string name="routine_price_where">Di mana: nama toko atau tautan</string>
+    <string name="routine_price_continue">Lanjutkan</string>
+    <string name="routine_cancel">Batal</string>
+    <string name="routine_cleanup_title">Bersih-bersih ponsel mingguan</string>
+    <string name="routine_cleanup_when">Setiap Minggu pukul 19.30</string>
+    <string name="routine_cleanup_blurb">File besar, aplikasi tak terpakai, dan unduhan, sebagai laporan</string>
+    <string name="routine_cleanup_prompt">Buat laporan bersih-bersih ponsel mingguan saya. Ini hanya laporan: jangan menghapus, memindahkan, mencopot, atau mengubah apa pun, dan jangan menawarkan untuk melakukannya di jalannya tugas ini. Daftar: 1) File terbesar di ponsel (hingga 10, dengan ukuran dan folder). 2) Aplikasi yang tidak saya buka dalam 30 hari terakhir, dengan ruang yang dipakai masing-masing. 3) Isi folder Download: jumlah file, total ukuran, dan yang paling lama. 4) Sisa penyimpanan kosong. Akhiri dengan daftar singkat yang bisa saya hapus; saya akan memutuskan dan meminta sendiri.</string>
+    <string name="routine_evening_title">Rangkuman malam</string>
+    <string name="routine_evening_when">Setiap hari pukul 20.30</string>
+    <string name="routine_evening_blurb">Notifikasi terlewat dan acara pertama besok</string>
+    <string name="routine_evening_prompt">Beri saya rangkuman malam. 1) Notifikasi hari ini yang mungkin terlewat, dikelompokkan per aplikasi, dengan orang yang menulis ke saya lebih dulu; lewati promosi. 2) Acara kalender pertama besok, dengan jam dan tempatnya. Singkat saja.</string>
+</resources>

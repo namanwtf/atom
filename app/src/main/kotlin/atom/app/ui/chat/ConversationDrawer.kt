@@ -182,7 +182,7 @@ internal fun ConversationDrawer(
                 item(key = "workbench") { Workbench(activeModel, callbacks) }
             }
             if (rows.isEmpty()) {
-                item(key = "empty") { EmptyList(searching = query.isNotBlank()) }
+                item(key = "empty") { EmptyList(searching = query.isNotBlank(), onNewChat = callbacks.onNewChat) }
             }
             if (grouped == null) {
                 items(rows, key = { "q" + it.summary.id }) { row ->
@@ -338,9 +338,12 @@ private fun Workbench(activeModel: String?, callbacks: DrawerCallbacks) {
 }
 
 @Composable
-private fun EmptyList(searching: Boolean) {
+private fun EmptyList(searching: Boolean, onNewChat: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(top = 36.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // With no chats yet, the whole card starts one: its hint says "tap the new chat button", and a tap on the words
+    // themselves does what they ask instead of nothing.
+    val tap = if (searching) Modifier else Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onNewChat)
+    Column(Modifier.fillMaxWidth().then(tap).padding(top = 36.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (searching) {
             Box(Modifier.size(44.dp).background(colors.surfaceContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                 Icon(ChatGlyphs.Search, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)

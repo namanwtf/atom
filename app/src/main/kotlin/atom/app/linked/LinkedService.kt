@@ -28,6 +28,8 @@ import atom.app.agent.RunTools
 import atom.app.graph
 import atom.core.tool.Tool
 import atom.device.DeviceTools
+import atom.linked.DialBack
+import atom.linked.DialBackListener
 import atom.linked.Fingerprints
 import atom.linked.LinkDialer
 import atom.linked.LinkPeer
@@ -48,6 +50,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLSocket
 
 /**
  * Keeps this phone linked with its computers while Settings > Linked devices is on (docs/V5.md). The phone dials
@@ -56,6 +59,8 @@ import java.util.concurrent.ConcurrentHashMap
  * [PING_MS]); a computer that is off is tried again when the network changes and at growing gaps up to [MAX_GAP_MS].
  * With the screen off, a computer that is off is tried again only when the network changes or the screen comes on
  * ([LinkRetry]): a computer left off overnight cost a connection try and a network search every 5 minutes all night.
+ * A computer this phone cannot reach (its firewall, a VPN there) can dial the phone instead ([PhoneInbox]): that link
+ * is used just like one the phone made.
  */
 class LinkedService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -63,6 +68,15 @@ class LinkedService : Service() {
     /** Bumped when the network comes back or the service is started again: every waiting loop tries at once. */
     private val wake = MutableStateFlow(0L)
     private var network: ConnectivityManager.NetworkCallback? = null
+
+    /** Where linked computers dial this phone; null until it is open, or when it cannot listen. */
+    @Volatile
+    private var inbox: DialBackListener? = null
+
+    /** A link a computer made by dialling this phone, waiting for that computer's loop to take it. */
+    private class Link(val peer: LinkPeer, val closed: CompletableDeferred<String>)
+
+    private val arrivals = ConcurrentHashMap<String, Link>()
     private val screenOn = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             wake.update { it + 1 }
@@ -86,10 +100,26 @@ class LinkedService : Service() {
             network = cb
         }
         runCatching { ContextCompat.registerReceiver(this, screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED) }
+        PhoneInbox.onLinked = ::incoming
+        scope.launch {
+            val opened = PhoneInbox.open(this@LinkedService)
+            if (isActive) inbox = opened else if (opened != null) PhoneInbox.release()
+        }
         scope.launch { LinkedStore.state(this@LinkedService).collect { s -> if (s != null) sync(s) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_COPY_SETUP) {
+            val fp = intent.getStringExtra(EXTRA_COMPUTER).orEmpty()
+            runCatching { getSystemService(NotificationManager::class.java)?.cancel(SETUP_NOTIFICATION_ID) }
+            scope.launch {
+                runCatching { sendSetup(this@LinkedService, fp) }.onFailure { e ->
+                    Log.i(TAG, "AI setup not copied: ${e.javaClass.simpleName}")
+                    setupNotice(getString(R.string.linked_setup_failed, e.message ?: e.javaClass.simpleName), null)
+                }
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_TURN_OFF) {
             LinkedStore.update(this) { it.copy(on = false) }
             stopSelf()
@@ -102,6 +132,10 @@ class LinkedService : Service() {
     override fun onDestroy() {
         network?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         runCatching { unregisterReceiver(screenOn) }
+        if (PhoneInbox.onLinked == ::incoming) PhoneInbox.onLinked = null
+        inbox?.let { inbox = null; PhoneInbox.release() }
+        arrivals.values.forEach { it.peer.close("Linked devices turned off") }
+        arrivals.clear()
         peers.values.forEach { it.close("Linked devices turned off") }
         peers.clear()
         status.value = emptyMap()
@@ -130,17 +164,52 @@ class LinkedService : Service() {
         refreshNotification()
     }
 
+    /**
+     * A linked computer dialled this phone ([PhoneInbox]): once the link works it replaces the one this phone had with
+     * that computer (which is then most likely dead, since the computer dialled again) and the computer's loop takes it.
+     */
+    private fun incoming(socket: SSLSocket, fingerprint: ByteArray) {
+        scope.launch {
+            val hex = Fingerprints.hex(fingerprint)
+            val s = LinkedStore.get(this@LinkedService)
+            val c = s.computers.firstOrNull { it.fingerprint == hex }
+            if (!s.on || c == null) {
+                runCatching { socket.close() }
+                return@launch
+            }
+            val closed = CompletableDeferred<String>()
+            val peer = runCatching {
+                LinkDialer.accepted(socket, phoneName(this@LinkedService), offered(c.name), inbox?.port, { askForSetup(c) }) { closed.complete(it) }
+            }.onFailure { Log.i(TAG, "${c.name} called, but the link did not start: ${it.message}") }.getOrNull() ?: return@launch
+            Log.i(TAG, "${c.name} dialled this phone")
+            arrivals.put(hex, Link(peer, closed))?.peer?.close("the computer dialled again")
+            peers[hex]?.takeIf { it !== peer }?.close("the computer dialled this phone")
+            wake.update { it + 1 }
+        }
+    }
+
     private suspend fun keepLinked(fp: String) {
         var gap = FIRST_GAP_MS
         while (scope.isActive) {
             val c = LinkedStore.get(this).computers.firstOrNull { it.fingerprint == fp } ?: return
             val device = c.device() ?: return
-            setStatus(fp, Status.Connecting)
-            val closed = CompletableDeferred<String>()
-            val peer = runCatching {
-                LinkDialer.connect(c.host, c.port, device, PhoneKey.get(), phoneName(this), offered(c.name)) { closed.complete(it) }
-            }.onFailure { Log.i(TAG, "${c.name} not reached: ${it.message}") }.getOrNull()
-            if (peer != null) {
+            // The computer may have dialled this phone meanwhile: that link is taken first.
+            var link = arrivals.remove(fp)
+            if (link == null) {
+                setStatus(fp, Status.Connecting)
+                val closed = CompletableDeferred<String>()
+                link = runCatching {
+                    LinkDialer.connect(c.host, c.port, device, PhoneKey.get(), phoneName(this), offered(c.name), inbox?.port, { askForSetup(c) }) { closed.complete(it) }
+                }.onFailure { Log.i(TAG, "${c.name} not reached: ${it.message}") }.getOrNull()?.let { Link(it, closed) }
+                // It dialled this phone while this phone dialled it: one link is enough, the computer's.
+                arrivals.remove(fp)?.let { theirs ->
+                    link?.peer?.close("the computer dialled this phone")
+                    link = theirs
+                }
+            }
+            val peer = link?.peer
+            val closed = link?.closed
+            if (peer != null && closed != null) {
                 peers[fp] = peer
                 connectedAt[fp] = System.currentTimeMillis()
                 gap = FIRST_GAP_MS
@@ -152,6 +221,7 @@ class LinkedService : Service() {
                         .onFailure { peer.close("no answer") }
                 }
                 peers.remove(fp, peer)
+                if (arrivals.containsKey(fp)) continue
             } else {
                 // The saved address did not answer: the computer may have a new one on this network.
                 val moved = LinkedFinder.find(this, fp)?.takeIf { (h, p) -> h != c.host || p != c.port }
@@ -163,6 +233,8 @@ class LinkedService : Service() {
             }
             setStatus(fp, Status.Offline)
             val seen = wake.value
+            // A computer's call that came in just now is taken at once, whatever the wait.
+            if (arrivals.containsKey(fp)) continue
             val wait = LinkRetry.waitMs(gap, getSystemService(PowerManager::class.java)?.isInteractive != false)
             if (wait == null) wake.first { it != seen } else withTimeoutOrNull(wait) { wake.first { it != seen } }
             gap = LinkRetry.next(gap)
@@ -185,6 +257,38 @@ class LinkedService : Service() {
     private fun setStatus(fp: String, st: Status) {
         status.update { it + (fp to st) }
         refreshNotification()
+    }
+
+    /**
+     * The computer's "Use the same AI as my phone": this phone asks its user with a notification, and only their tap on
+     * Copy sends the setup (the same as "Copy my AI setup" in Settings > Linked devices). Nothing is sent from here.
+     */
+    private fun askForSetup(c: Computer): String {
+        setupNotice(getString(R.string.linked_setup_sub, c.name), c)
+        return "The phone is asking."
+    }
+
+    /** The notification about copying the AI setup: asking about [c], or (without [c]) saying what went wrong. */
+    private fun setupNotice(text: String, c: Computer?) {
+        val open = PendingIntent.getActivity(
+            this, 2, atom.app.ui.MainActivity.routeIntent(this, LINKED_ROUTE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val b = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(atom.ui.R.drawable.ic_stat_atom)
+            .setContentTitle(if (c != null) getString(R.string.linked_setup, c.name) else getString(R.string.linked_channel))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+        if (c != null) {
+            val copy = PendingIntent.getService(
+                this, 3, Intent(this, LinkedService::class.java).setAction(ACTION_COPY_SETUP).putExtra(EXTRA_COMPUTER, c.fingerprint),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, getString(R.string.linked_setup_button), copy)
+        }
+        runCatching { getSystemService(NotificationManager::class.java)?.notify(SETUP_NOTIFICATION_ID, b.build()) }
     }
 
     private fun refreshNotification() {
@@ -230,6 +334,9 @@ class LinkedService : Service() {
         private const val CHANNEL = "linked_devices"
         private const val NOTIFICATION_ID = 4710
         private const val ACTION_TURN_OFF = "atom.app.linked.TURN_OFF"
+        private const val ACTION_COPY_SETUP = "atom.app.linked.COPY_SETUP"
+        private const val EXTRA_COMPUTER = "computer"
+        private const val SETUP_NOTIFICATION_ID = 4711
         const val PING_MS = 10 * 60_000L
         private const val PING_TIMEOUT_MS = 20_000L
         private const val FIRST_GAP_MS = 15_000L
@@ -304,23 +411,33 @@ class LinkedService : Service() {
          * Pairs with the computer in [code] (from its QR code): proves the code, saves the computer and turns Linked
          * devices on. Returns the computer's name; throws [atom.linked.LinkException] with a plain reason otherwise.
          */
-        suspend fun pair(context: Context, code: PairingCode): String {
+        suspend fun pair(context: Context, code: PairingCode, onWaiting: () -> Unit = {}): String {
             val app = context.applicationContext
-            // The code can list several of the computer's addresses; the one that answered is kept for reconnecting.
-            val paired = try {
-                LinkDialer.pairAt(code, PhoneKey.get(), phoneName(app), { emptyList() })
-            } catch (e: atom.linked.LinkException) {
-                // No address answered: say why from this phone's own network (a VPN, no Wi-Fi, another network).
-                if (e.message?.startsWith(LinkDialer.UNREACHABLE) != true) throw e
-                throw atom.linked.LinkException(atom.linked.LinkAdvice.unreachable(PhoneNetwork.read(app), code.hosts))
+            // While it pairs, the phone also waits for the computer to dial it, in case the computer's firewall or a
+            // VPN there keeps the phone out ([DialBack]); it tells that computer where over mDNS.
+            val inbox = PhoneInbox.open(app)
+            val announced = inbox?.let { PhoneInbox.announce(app, DialBack.instanceName(code.secret), it.port) }
+            try {
+                // The code can list several of the computer's addresses; the one that answered is kept for reconnecting.
+                val paired = try {
+                    LinkDialer.pairAt(code, PhoneKey.get(), phoneName(app), { emptyList() }, back = inbox, onWaiting = onWaiting)
+                } catch (e: atom.linked.LinkException) {
+                    // Neither way worked: say why from this phone's own network (a VPN, no Wi-Fi, another network).
+                    if (e.message?.startsWith(LinkDialer.UNREACHABLE) != true) throw e
+                    throw atom.linked.LinkException(atom.linked.LinkAdvice.unreachable(PhoneNetwork.read(app), code.hosts))
+                }
+                val peer = paired.peer
+                val name = (peer.peerName ?: code.name).take(PairingCode.MAX_NAME)
+                peer.close("paired")
+                if (paired.dialledBack) Log.i(TAG, "paired with $name: the computer dialled this phone")
+                val now = System.currentTimeMillis()
+                LinkedStore.update(app) { it.with(Computer(name, Fingerprints.hex(code.fingerprint), paired.host, code.port, now, now)) }
+                sync(app)
+                return name
+            } finally {
+                announced?.close()
+                if (inbox != null) PhoneInbox.release()
             }
-            val peer = paired.peer
-            val name = (peer.peerName ?: code.name).take(PairingCode.MAX_NAME)
-            peer.close("paired")
-            val now = System.currentTimeMillis()
-            LinkedStore.update(app) { it.with(Computer(name, Fingerprints.hex(code.fingerprint), paired.host, code.port, now, now)) }
-            sync(app)
-            return name
         }
 
         fun phoneName(context: Context): String =

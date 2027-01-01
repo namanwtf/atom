@@ -173,12 +173,17 @@ class DesktopChat(
             append("Your tools run on the phone. Use them when the user asks about the phone or wants something done on it; ")
         }
         append("otherwise just answer. ")
+        if (offered.any { it.spec.name == "computer_task_create" }) {
+            append("For a reminder or a job at a time or on a repeat that the user asks for here (\"remind me at 6pm\", \"every morning tell me the news\"), ")
+            append("use computer_task_create; it runs while ATOM is open on this computer. If they want it on the phone instead, use phone_task if you have it. ")
+        }
         if (offered.any { it.spec.name == "phone_task" }) {
             append("For anything that needs the phone's apps, such as texting or calling someone, use phone_task with the user's request in plain words; the phone's own ATOM does it. ")
         }
         if (offered.any { it.spec.name == "memory_read" || it.spec.name == "engram_search" }) {
             append("The user's memory is on the phone: before answering about the user themselves (their preferences, the people in their life, their plans), ")
             append("look it up with memory_read or engram_search. When the user tells you something worth keeping, save it with memory_append or engram_remember; the user is asked first. ")
+            if (offered.any { it.spec.name == "memory_forget" }) append("When they ask you to forget something, use memory_forget with the exact line from memory_read. ")
         }
         if (offered.none { !it.spec.name.startsWith("computer_") }) {
             append("The phone offers no tools right now; say so if the user asks for something on the phone. ")

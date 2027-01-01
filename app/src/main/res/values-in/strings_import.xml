@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_summary">Diimpor dari ATOM lama: %1$s, %2$s (%3$s, %4$s).</string>
+    <plurals name="import_conversations">
+        <item quantity="other">%d percakapan</item>
+    </plurals>
+    <plurals name="import_providers">
+        <item quantity="other">%d penyedia</item>
+    </plurals>
+    <plurals name="import_keys">
+        <item quantity="other">%d kunci API</item>
+    </plurals>
+    <plurals name="import_sign_ins">
+        <item quantity="other">%d akun masuk</item>
+    </plurals>
+    <string name="import_selection">Model bawaan Anda sudah dipindahkan.</string>
+    <string name="import_memory">Memori jangka panjang Anda sudah dipindahkan.</string>
+    <string name="import_memory_failed">Memori lama Anda belum bisa dipindahkan kali ini. ATOM mencoba lagi saat mulai berikutnya; memori lama disimpan sampai saat itu.</string>
+    <string name="import_memory_too_large">Memori lama Anda terlalu besar untuk digabung. Persingkat memori ATOM di Memori, lalu ATOM akan mencoba lagi.</string>
+    <string name="import_sign_in_again">Masuk lagi: %1$s.</string>
+    <plurals name="import_failed_providers">
+        <item quantity="other">%d penyedia tidak bisa dibaca; impor lagi akan mencobanya ulang.</item>
+    </plurals>
+    <plurals name="import_failed_conversations">
+        <item quantity="other">%d percakapan tidak bisa dibaca; impor lagi akan mencobanya ulang.</item>
+    </plurals>
+    <plurals name="import_failed_sign_ins">
+        <item quantity="other">%d akun masuk tidak bisa dibaca kali ini; impor lagi akan mencobanya ulang.</item>
+    </plurals>
+    <plurals name="import_without_tool_details">
+        <item quantity="other">%d percakapan hanya menyimpan pratinjau singkat dari beberapa langkah alat.</item>
+    </plurals>
+    <plurals name="import_truncated">
+        <item quantity="other">%d pesan yang sangat panjang dipersingkat.</item>
+    </plurals>
+    <plurals name="import_damaged">
+        <item quantity="other">%d pesan rusak diimpor dalam keadaan kosong.</item>
+    </plurals>
+    <plurals name="import_images_skipped">
+        <item quantity="other">%d gambar tidak bisa disimpan dan ditandai [image].</item>
+    </plurals>
+    <plurals name="import_characters">
+        <item quantity="other">%d obrolan karakter diimpor sebagai obrolan biasa.</item>
+    </plurals>
+    <string name="import_not_included">Tidak diimpor: server MCP, skill, tugas terjadwal, dan setelan lain. File aplikasi lama tetap ada 7 hari setelah impor yang memindahkan semuanya, lalu dihapus bersama semua itu (lebih cepat dari Setelan, Cadangan data).</string>
+    <string name="import_nothing">Tidak ada data ATOM lama di ponsel ini.</string>
+    <string name="import_error">Impor berhenti lebih awal (%1$s). Yang sudah diimpor tetap disimpan; impor berlanjut saat mulai berikutnya atau saat Anda mengimpor lagi.</string>
+    <string name="import_error_space">ruang penyimpanan tidak cukup untuk salinan sementara</string>
+    <string name="import_busy">Sudah ada impor yang berjalan.</string>
+    <string name="import_notice_interrupted">Terputus</string>
+    <string name="import_notice_retry">Permintaan ke model dicoba ulang</string>
+    <string name="import_notice_compaction">Pesan sebelumnya diringkas di sini</string>
+    <string name="import_notice_detail">%1$s: %2$s</string>
+</resources>

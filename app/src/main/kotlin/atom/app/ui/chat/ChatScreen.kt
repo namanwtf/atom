@@ -392,6 +392,7 @@ fun ChatScreen(
             }
         },
         onOpenRoute = onOpenRoute,
+        onShowMe = if (state.characterChat) null else { { vm.showMe(context.getString(R.string.chat_show_me_request)) } },
     )
 
     val mic: @Composable () -> Unit = micSlot ?: {

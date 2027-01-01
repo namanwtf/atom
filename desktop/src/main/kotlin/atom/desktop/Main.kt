@@ -53,6 +53,10 @@ fun main(argv: Array<String>) {
             println("ATOM self-test passed")
             exitProcess(0)
         }
+        "glasscheck" -> {
+            glassCheck(args.positional.getOrNull(0) ?: "glass-real")
+            exitProcess(0)
+        }
         "window", null -> {
             if (args.command == null && java.awt.GraphicsEnvironment.isHeadless()) {
                 println(USAGE)
@@ -245,6 +249,12 @@ private fun openHub(args: Args, home: File, book: PhoneBook, name: String, shari
         DesktopKey.load(home), book, name, args.value("--port")?.toInt() ?: Hub.DEFAULT_PORT,
         announce = !args.flag("--no-announce"),
         tools = ComputerTools({ sharing.get() }, computerName = name)::offered,
+        // Not in the usage text: the phone tests give the address where the test phone waits to be dialled.
+        alsoTry = args.values("--phone-at").mapNotNull { at ->
+            val port = at.substringAfterLast(':').toIntOrNull()?.takeIf { it in 1..65535 }
+            val host = at.substringBeforeLast(':', "")
+            if (port == null || host.isBlank()) null else host to port
+        },
     ).also { hub -> hub.onSetup = { phone, setup -> DesktopAi.applySetup(home, phone, setup).note.also(::println) } }
 
 private class Args(list: List<String>) {

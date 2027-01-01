@@ -57,6 +57,8 @@
 
     <string name="chat_edited">बदला गया</string>
     <string name="chat_copy_answer">जवाब कॉपी करें</string>
+    <string name="chat_show_me">मुझे दिखाओ</string>
+    <string name="chat_show_me_request">मेरी स्क्रीन पर दिखाओ कैसे करना है।</string>
     <string name="chat_stats_pill">TTFT %1$s · %2$s tok/s</string>
     <string name="chat_stats_ttft">TTFT %1$s</string>
     <string name="chat_stats_speed">%1$s tok/s</string>

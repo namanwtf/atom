@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_context_listener_label">ATOM 通知记录</string>
+    <string name="atom_context_health_rationale">ATOM 与你的健康数据</string>
+    <string name="atom_context_history">通知记录</string>
+    <string name="atom_context_history_sub">最近 7 天，只保存在这台手机上</string>
+</resources>

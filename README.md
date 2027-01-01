@@ -170,7 +170,17 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.67, the current release**
+**4.0.68, the current release**
+
+- **A see-through computer window in the phone's style:** the computer app now looks like the phone app (miuix), light or dark with your computer, with real frosted glass on a Mac and Windows 11 glass on Windows.
+- **ATOM Live on the computer:** press ⌘⇧Space on a Mac (Ctrl+Alt+Space elsewhere) or the Live button, then talk or type while ATOM uses the computer for you, or have it show you where to click. Esc stops it.
+- **Show me how, on the phone:** ask "show me how" and ATOM rings the exact button on the screen and says one short step; you tap it yourself, and ATOM points at the next one. It changes nothing for you while this is on.
+- **The computer reaches the phone:** when the phone cannot reach the computer (a firewall or a network setting), the computer connects to the phone instead, with the same code and the same encryption.
+- **More on the computer:** a Tasks page for reminders and jobs on the computer, a Memory page (one memory with the phone, with Forget), past chats, an easy offline AI download, and "Use my phone's AI" to copy the phone's AI setup after a tap on the phone.
+- **Four more languages on the phone:** ATOM's screens now come in Chinese, Arabic (right to left), French and Indonesian, as well as English, Hindi, Spanish and Portuguese.
+- **Faster simple requests:** "hi" gets a quick answer with a tiny request, and "Open Settings" opens it without asking the AI.
+
+**4.0.67**
 
 - **Pairing says what blocks the phone:** when the phone cannot reach your computer, it says why: a VPN on the phone (with where Proton VPN's Allow LAN connections setting is), no Wi-Fi, or the phone and the computer on different networks.
 - **The computer checks its side:** next to the pairing code, ATOM on a Mac or Windows computer shows whether its firewall or a VPN keeps the phone out, and lets ATOM through the firewall with one click (the computer asks for its password).

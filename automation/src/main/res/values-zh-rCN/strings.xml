@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_tasks_title">定时任务</string>
+    <string name="automation_tasks_subtitle">按计划运行 ATOM</string>
+    <string name="automation_rules_title">自动化</string>
+    <string name="automation_rules_subtitle">描述一次，手机事件发生时自动运行</string>
+    <string name="automation_channel_results">定时任务结果</string>
+    <string name="automation_channel_results_desc">定时任务和自动化的结果</string>
+    <string name="automation_channel_alerts">定时任务提醒</string>
+    <string name="automation_channel_alerts_desc">失败、自动暂停，以及等你解锁的任务</string>
+    <string name="automation_channel_listening">自动化监听中</string>
+    <string name="automation_channel_listening_desc">自动化等待手机事件时显示</string>
+    <string name="routines_section">现成的流程</string>
+    <string name="routines_footer">每个打开时都已填好：检查一下，然后点按“保存”。你也可以先修改任何内容。</string>
+    <string name="routines_empty_title">还没有定时任务</string>
+    <string name="routines_empty_body">从一个现成的流程开始。打开时已填好，你只需点按“保存”。</string>
+    <string name="routine_morning_title">早间简报</string>
+    <string name="routine_morning_when">工作日 7:45</string>
+    <string name="routine_morning_blurb">日程、天气和紧急通知</string>
+    <string name="routine_morning_prompt">给我早间简报。1）今天的日程，包括时间和地点。2）我所在地今天的天气：最高和最低气温，以及值得注意的雨或风。3）从昨晚到现在需要我处理的通知（别人发来的消息、快递、账单、安全提醒）；跳过促销和普通的应用更新。紧急的事放在最前面。不超过 12 行。</string>
+    <string name="routine_price_title">价格监控</string>
+    <string name="routine_price_when">每天 10:00</string>
+    <string name="routine_price_blurb">降价时告诉你</string>
+    <string name="routine_price_name">价格监控：%1$s</string>
+    <string name="routine_price_prompt">查看 %1$s 在 %2$s 的当前价格。使用商店自己的页面，读取商品本身的价格，不要算运费或附加项。如果没有之前的结果可以比较，就回复当前价格、币种和链接。如果有，就比较：价格比之前低时，回复以“降价：”开头，并给出原价、新价格和链接。价格相同、更高或找不到价格时，只回复 %3$s。</string>
+    <string name="routine_price_ask_title">要 ATOM 监控什么？</string>
+    <string name="routine_price_ask_summary">ATOM 每天检查一次，只在降价时告诉你。</string>
+    <string name="routine_price_what">商品，比如某款耳机</string>
+    <string name="routine_price_where">在哪里：商店名称或链接</string>
+    <string name="routine_price_continue">继续</string>
+    <string name="routine_cancel">取消</string>
+    <string name="routine_cleanup_title">每周手机清理</string>
+    <string name="routine_cleanup_when">每周日 19:30</string>
+    <string name="routine_cleanup_blurb">大文件、不用的应用和下载内容，生成一份报告</string>
+    <string name="routine_cleanup_prompt">生成我的每周手机清理报告。这只是报告：不要删除、移动、卸载或更改任何东西，这次运行中也不要主动提出去做。列出：1）手机上最大的文件（最多 10 个，附大小和文件夹）。2）最近 30 天我没打开过的应用，以及各自占用的空间。3）“下载”里有什么：文件数量、总大小和最旧的文件。4）剩余的可用存储空间。最后简短列出我可以删除的东西；我会自己决定并问你。</string>
+    <string name="routine_evening_title">晚间回顾</string>
+    <string name="routine_evening_when">每天 20:30</string>
+    <string name="routine_evening_blurb">错过的通知和明天的第一个日程</string>
+    <string name="routine_evening_prompt">给我晚间回顾。1）今天我可能错过的通知，按应用分组，先列出给我发消息的人；跳过促销。2）明天的第一个日程，附时间和地点。保持简短。</string>
+</resources>

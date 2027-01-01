@@ -27,6 +27,7 @@ internal object StepCaption {
             "scroll" -> "Scrolling ${a["direction"] ?: ""}".trim()
             "swipe" -> "Swiping"
             "read_screen" -> "Reading the screen"
+            "guide_step" -> q(a["say"], 28) ?: "Showing you where to tap"
             "global_action" -> when (a["action"]) {
                 "back" -> "Going back"
                 "home" -> "Going home"

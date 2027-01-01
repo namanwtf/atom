@@ -1895,6 +1895,175 @@ def s_tap_pointer(res):
     res.check(after.get("listening") is False, "the pointer listens no more once the run is over")
 
 
+def guide_state():
+    return state().get("guide") or {}
+
+
+def wait_guide_mark(timeout, before_shown):
+    """The show-me step on screen once a new one is up (read from the app's state, never a UI dump: a dump would hold
+    ATOM's accessibility service off while the step waits for the tap), or None."""
+    end = time.time() + timeout
+    while time.time() < end:
+        g = guide_state()
+        m = g.get("mark")
+        if m and g.get("shown", 0) > before_shown:
+            return m
+        time.sleep(0.4)
+    return None
+
+
+def guide_in_background(args):
+    """guide_step run through the debug hook on its own thread (it waits for the user's tap); returns a dict that gets
+    the result text and how long the call took."""
+    out = {}
+
+    def go():
+        t0 = time.time()
+        out["text"] = run_tool("guide_step", args)
+        out["s"] = round(time.time() - t0, 2)
+
+    th = threading.Thread(target=go, daemon=True)
+    th.start()
+    out["thread"] = th
+    return out
+
+
+def s_guide(res):
+    """gd. Show me how: guide_step rings one element on the real screen, ATOM taps nothing, and the step ends when the
+    user taps that element (an adb tap stands in for the finger): the result says so and carries the next screen.
+    A second step ends at once when the user speaks (measured), and a third when nobody taps in time. No model."""
+    if not ensure_accessibility(wait_s=10):
+        res.check(False, "accessibility service connected")
+        return
+    fresh_settings()
+    log("  open: " + run_tool("open_app", {"app": "Settings"})[:160])
+    time.sleep(2)
+    screen = run_tool("read_screen")
+    log("  read: " + screen[:200].replace("\n", " "))
+    g0 = guide_state()
+    aims0 = pointer_state().get("aims", 0)
+    # Step 1: ring "Network & internet", then the user's own tap on it.
+    job = guide_in_background({"id": "Network & internet", "say": "Tap Network & internet", "wait_s": 60})
+    t0 = time.time()
+    mark = wait_guide_mark(20, g0.get("shown", 0))
+    if not res.check(mark is not None, "a ring came up on the screen"):
+        job["thread"].join(70)
+        res.notes.append("guide_step: " + (job.get("text") or "")[:300])
+        return
+    res.notes.append(f"ring up after {time.time() - t0:.1f}s on {mark.get('label')!r} at {mark['left']},{mark['top']},{mark['right']},{mark['bottom']}")
+    res.check("network" in (mark.get("label") or "").lower(), "the ring is on Network & internet")
+    res.check(mark["right"] > mark["left"] and mark["bottom"] > mark["top"], "the ring has the element's bounds")
+    time.sleep(2.5)
+    capture.shot_only("e2e_gd_ring")
+    still = guide_state().get("mark")
+    res.check(still is not None and still.get("seq") == mark.get("seq"), "the ring waits (nothing moved on by itself)")
+    res.check(pointer_state().get("aims", 0) == aims0, "ATOM aimed no tap of its own")
+    x, y = (mark["left"] + mark["right"]) // 2, (mark["top"] + mark["bottom"]) // 2
+    t_tap = time.time()
+    sh(f"input tap {x} {y}")
+    job["thread"].join(40)
+    text = job.get("text") or ""
+    log("  step 1: " + text[:400].replace("\n", " "))
+    res.notes.append(f"step 1 result back {time.time() - t_tap:.1f}s after the adb tap was sent (adb round trips included); "
+                     f"in the app, {guide_state().get('lastHandOffMs')} ms from the tap seen to the next screen read")
+    res.check(text.startswith("ok: Step 1 done"), "the step ended when the user tapped the ringed element")
+    res.check("fresh ids" in text, "the result carries the next screen")
+    g1 = guide_state()
+    res.check(g1.get("mark") is None, "the ring is gone after the tap")
+    res.check(g1.get("stepsDone", 0) > g0.get("stepsDone", 0), f"counted as done ({g1.get('lastEnd')})")
+
+    # Step 2: the user speaks while the step waits: it ends at once.
+    job = guide_in_background({"say": "Scroll down a little", "wait_s": 60})
+    mark = wait_guide_mark(20, g1.get("shown", 0))
+    if res.check(mark is not None, "the second step came up"):
+        time.sleep(1.0)
+        t_say = time.time()
+        log("  interrupt: " + call("guide_interrupt", "just do it"))
+        job["thread"].join(30)
+        text = job.get("text") or ""
+        took = time.time() - t_say
+        log("  step 2: " + text[:300].replace("\n", " "))
+        res.notes.append(f"step 2 result back {took:.2f}s after the words were sent (adb round trips included); "
+                         f"in the app, {guide_state().get('lastHandOffMs')} ms from the words to the hand-off")
+        res.check(re.match(r"ok: Step \d+ stopped", text) is not None and "just do it" in text, "the step stopped and passed on what the user said")
+        res.check(guide_state().get("mark") is None, "the ring is gone at once")
+
+    # Step 3: nobody taps: the step ends on its own after its time.
+    g2 = guide_state()
+    job = guide_in_background({"say": "Tap anything", "wait_s": 5})
+    job["thread"].join(40)
+    text = job.get("text") or ""
+    log("  step 3: " + text[:300].replace("\n", " "))
+    res.check("did not tap" in text and "within 5 s" in text, "a step nobody taps ends after its time")
+    res.check(guide_state().get("lastEnd") == "timed out" and guide_state().get("shown", 0) > g2.get("shown", 0), "and says so")
+    sh("input keyevent KEYCODE_HOME")
+
+
+GUIDE_PROMPT = "Show me how to turn on dark mode"
+
+
+def s_guide_model(res):
+    """gm (optional: depends on the small test model). "Show me how to turn on dark mode" from Settings: ATOM rings an
+    element on the real screen (Display, Dark theme...) instead of tapping, and the dark theme stays as it was. The
+    harness taps up to two rings as the user would, then stops the run."""
+    sh("cmd uimode night no")
+    fresh_settings()
+    run_tool("open_app", {"app": "Settings"})
+    time.sleep(2)
+    if not state().get("accessibility"):
+        ensure_accessibility(wait_s=10)
+    g0 = guide_state()
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send_prompt(GUIDE_PROMPT)
+    start = time.time()
+    # The chat opened over Settings for the prompt: the model opens Settings again and rings an element there.
+    marks = []
+    shown = g0.get("shown", 0)
+    run = None
+    while time.time() - start < PACE.scale(TASK_PART_S) and len(marks) < 2:
+        run = w.poll()
+        g = guide_state()
+        m = g.get("mark")
+        if m and g.get("shown", 0) > shown:
+            shown = g.get("shown", 0)
+            marks.append(m)
+            log(f"  ring {len(marks)} after {time.time() - start:.0f}s: {m.get('label')!r} \"{m.get('caption')}\" at {m['left']},{m['top']},{m['right']},{m['bottom']}")
+            if len(marks) == 1:
+                capture.shot_only("e2e_gm_ring")
+            time.sleep(1.5)
+            if m.get("right", 0) > m.get("left", 0):
+                sh(f"input tap {(m['left'] + m['right']) // 2} {(m['top'] + m['bottom']) // 2}")
+            else:
+                sh("input swipe 540 1700 540 900 400")
+        if run and not run["active"]:
+            break
+        time.sleep(1)
+    if run and run["active"]:
+        log("  stopping the run: " + call("stop", run["conversationId"]))
+        run = w.wait(90, res.key)
+    if run is None:
+        res.check(False, "no run started")
+        return
+    res.tools = names(run)
+    res.notes.append(f"rings: {[(m.get('label'), m.get('caption')) for m in marks]}")
+    res.check(any(m.get("right", 0) > m.get("left", 0) for m in marks), "ATOM rang an element on the screen")
+    if marks:
+        words = " ".join(((m.get("label") or "") + " " + (m.get("caption") or "")) for m in marks).lower()
+        res.check(any(k in words for k in ("display", "dark", "theme")), "on the way to the dark theme (Display or Dark theme)")
+    acted = [c for c in run.get("toolCalls", []) if c["name"] in ("tap", "long_press", "type_text", "set_dark_mode", "set_toggle", "swipe", "scroll")
+             and not c.get("isError")]
+    res.check(not acted, f"ATOM tapped or changed nothing itself ({[c['name'] for c in acted]})")
+    refused = [c for c in run.get("toolCalls", []) if (c.get("result") or "").startswith("Not done: show-me mode")]
+    if refused:
+        res.notes.append(f"{len(refused)} acting calls refused by show-me mode")
+    night = sh("cmd uimode night").strip()
+    res.notes.append(f"dark theme after: {night}")
+    sh("cmd uimode night no")
+    sh("input keyevent KEYCODE_HOME")
+
+
 def boot_receiver_enabled():
     """True when the system would deliver BOOT_COMPLETED to Atom's receiver (only enabled receivers are listed)."""
     out = sh("cmd package query-receivers --components -a android.intent.action.BOOT_COMPLETED")
@@ -4127,25 +4296,38 @@ def s_hindi(res):
 
 
 def s_languages(res):
-    """lg. ATOM in Spanish and Portuguese, no model: for each, with the app's language set (as Android's per-app
-    language page does), Settings > Advanced shows that language's own words, read from the shipped translation, and
-    setting it back brings English back."""
+    """lg. ATOM in Spanish, Portuguese, Chinese, Arabic and Indonesian, no model: for each, with the app's language set
+    (as Android's per-app language page does), Settings > Advanced shows that language's own words, read from the
+    shipped translation, and setting it back brings English back. Indonesian is set once by its new code "id" and
+    once by Android's old "in": both must show the values-in words. Chinese and Arabic (right to left) also get
+    pictures of the chat's first screen and of the language list, which names each language in its own words."""
     import xml.etree.ElementTree as ET
     here = os.path.dirname(os.path.abspath(__file__))
     res_dir = os.path.join(here, "..", "..", "app", "src", "main", "res")
+    general_dir = os.path.join(here, "..", "..", "general", "src", "main", "res")
 
-    def words(folder):
-        root = ET.parse(os.path.join(res_dir, folder, "strings_settings.xml")).getroot()
+    def words(folder, base=res_dir, file="strings_settings.xml"):
+        root = ET.parse(os.path.join(base, folder, file)).getroot()
         return {e.get("name"): "".join(e.itertext()).strip() for e in root if e.tag == "string"}
 
     english = words("values")
     keys = ["adv_title", "adv_auto", "adv_section_model", "adv_section_time", "adv_section_learned"]
+    # (tag set on the phone, resource folder, codes Android may report back, pictures too)
+    cases = [
+        ("es", "values-es", ("es",), False),
+        ("pt", "values-pt", ("pt",), False),
+        ("zh-CN", "values-zh-rCN", ("zh-CN", "zh-Hans-CN"), True),
+        ("ar", "values-ar", ("ar",), True),
+        ("id", "values-in", ("id", "in"), False),
+        ("in", "values-in", ("id", "in"), False),
+    ]
     try:
-        for tag in ("es", "pt"):
-            want = words(f"values-{tag}")
+        for tag, folder, reported, pictures in cases:
+            want = words(folder)
             sh(f"cmd locale set-app-locales {PKG} --locales {tag}")
             time.sleep(2)
-            res.check(tag in sh(f"cmd locale get-app-locales {PKG}"), f"Android has {tag} for ATOM")
+            got = sh(f"cmd locale get-app-locales {PKG}")
+            res.check(any(r in got for r in reported), f"Android has {tag} for ATOM")
             launch("settings-advanced", wait=5)
             shown = " | ".join(on_screen())
             shot(f"e2e_{res.key}_{tag}")
@@ -4153,6 +4335,27 @@ def s_languages(res):
             res.notes.append(f"{tag}: " + ", ".join(want.get(k, "?") for k in found)[:200])
             res.check(len(found) >= 2, f"Settings > Advanced is in {tag} ({len(found)} of {len(keys)} known lines)")
             res.check(app_alive(), f"app alive in {tag}")
+            if pictures:
+                general = words(folder, general_dir, "strings.xml")
+                launch("general/language", wait=5)
+                listed = " | ".join(on_screen())
+                shot(f"e2e_{res.key}_{tag}_language")
+                names = ["中文", "العربية", "Français", "Bahasa Indonesia"]
+                res.check(all(n in listed for n in names), f"the language list names each new language in its own words ({tag})")
+                res.check(general.get("language_title", "?") in listed, f"the language list's title is in {tag}")
+                # Back to the chat's first screen (ATOM reopens on the page it last showed): Back until its
+                # greeting, in this language, is on screen.
+                hint = words(folder, file="strings_runtime.xml").get("chat_empty_title", "?")
+                for _ in range(4):
+                    if hint in " | ".join(on_screen()):
+                        break
+                    if PKG not in resumed_activity():
+                        launch(wait=4)
+                        continue
+                    capture.back(wait=2)
+                shot(f"e2e_{res.key}_{tag}_chat")
+                res.check(hint in " | ".join(on_screen()), f"the chat's first screen is in {tag}")
+                res.check(app_alive(), f"app alive on the chat screen in {tag}")
             sh("input keyevent KEYCODE_HOME")
             time.sleep(1)
     finally:
@@ -4525,6 +4728,47 @@ def s_linked_devices(res):
     res.notes.append(f"reconnect session: {time.time() - t1:.0f} s")
     call("linked_clear")
 
+
+def s_linked_dial_back(res):
+    """lb. The phone cannot reach the computer (the code names an address where nothing answers, as behind a Mac's
+    firewall): the computer app dials the phone instead, they pair, the computer reaches the phone again by itself
+    after pairing, and reads the phone's notifications over that link. The test machine reaches the emulator's port
+    through adb forward, the way a computer on the same Wi-Fi reaches a phone."""
+    import tempfile
+    if not res.check(os.path.exists(DESKTOP), f"the computer app was built ({DESKTOP})"):
+        return
+    call("linked_clear")
+    fwd = subprocess.run(["adb", "forward", "tcp:47111", "tcp:47111"], capture_output=True, text=True, timeout=30)
+    if not res.check(fwd.returncode == 0, f"the test machine can reach the phone's port ({fwd.stderr.strip()[:200]})"):
+        return
+    try:
+        home = tempfile.mkdtemp(prefix="atom-desktop-")
+        code_file = os.path.join(home, "code.txt")
+        t0 = time.time()
+        # 10.0.2.99 is on the emulator's network, and nothing answers there.
+        p, out = desktop(home, "pair", "--host", "10.0.2.99", "--phone-at", "127.0.0.1:47111", "--code-out", code_file,
+                         "--no", "--run", "notifications_current {}")
+        if not res.check(wait_for_text(code_file, "atom-link:1?", 90), "the computer app showed a pairing code"):
+            p.kill()
+            res.notes.append(open(out).read()[-1500:])
+            return
+        paired = call("linked_pair", open(code_file).read().strip(), _timeout=150)
+        res.notes.append(f"pair: {paired} ({time.time() - t0:.0f} s from start)")
+        res.check(paired.startswith("paired"), f"the phone paired although it could not reach the computer ({paired})")
+        try:
+            p.wait(timeout=300)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        text = open(out).read()
+        res.notes.append(text[-1500:])
+        res.notes.append(f"state: {call('linked_state')}")
+        res.check("Paired with" in text, "the computer saw the phone pair")
+        res.check("Connected to" in text, "after pairing the computer reached the phone again by itself")
+        res.check("RESULT notifications_current OK" in text, "the computer read the phone's notifications over that link")
+        res.notes.append(f"session: {time.time() - t0:.0f} s")
+    finally:
+        subprocess.run(["adb", "forward", "--remove", "tcp:47111"], capture_output=True, timeout=30)
+        call("linked_clear")
 
 def s_cosmos_ai(res):
     """ck. ATOM's AI for other apps, through the real service: an app that has not been allowed is asked about in ATOM;
@@ -4954,6 +5198,9 @@ SCENARIOS = [
     ("v1", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
     ("v2", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
     ("p1", "Show where ATOM taps: the pointer is aimed before each tap, then stops", s_tap_pointer),
+    ("gd", "Show me how: a ring on the element, the user's own tap ends the step, speaking stops it", s_guide),
+    # Optional: whether the small test model rings the right element is its own choice.
+    ("gm", "Show me how to turn on dark mode: ATOM points, the user taps", s_guide_model, False),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
     # Pro-user day: phone turned, app killed, stopped and continued, offline, alarms, updates, permissions denied,
@@ -4997,13 +5244,14 @@ SCENARIOS = [
     ("r3", "Muscle memory: a request of the same shape runs the learned steps with the new word filled in", s_learned_blank, True),
     ("zy", "Learned steps: each one shows in Settings and can be forgotten alone", s_learned_steps, True),
     ("hn", "ATOM in Hindi: Settings in Devanagari, back to English after", s_hindi, True),
-    ("lg", "ATOM in Spanish and Portuguese: Settings in each, back to English after", s_languages, True),
+    ("lg", "ATOM in Spanish, Portuguese, Chinese, Arabic and Indonesian: Settings in each, back to English after", s_languages, True),
     ("rs", "Shared steps: share a routine, add one after seeing every step, refuse odd steps", s_shared_routine, True),
     ("zz", "Spoken phone task at the quick pace: actions return the screen, the task is done and timed", s_spoken_quick, True),
     ("ck", "AI for other apps: asked in ATOM, refused, allowed, answered from the note sent, logged, switched off", s_cosmos_ai, True),
     ("st", "No AI chosen yet: the home chat offers On this phone and Online AI, and Online AI says what to do", s_start_here, True),
     ("eg", "Engram on the same phone: found, key checked, linked, its locked answer in plain words", s_engram_link, True),
     ("ld", "Linked devices: a computer pairs by its code, reads notifications, is refused what is off, comes back after a restart", s_linked_devices, True),
+    ("lb", "Linked devices the other way: the phone cannot reach the computer, so the computer dials the phone; they pair and link", s_linked_dial_back, True),
     ("lc", "The phone uses the linked computer: lists and reads its files, runs a terminal command only after Yes, refused outside its folders and what is off", s_linked_computer, True),
     # Optional: depends on the small model choosing the computer tools.
     ("lm", "A plain request on the phone reads a file on the linked computer and answers with what it says", s_linked_computer_task, False),
@@ -6614,9 +6862,9 @@ def setup():
 # unmeasured scenario counts as SHARD_DEFAULT_SECONDS.
 SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
-    "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
+    "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "gd": 90, "gm": 480, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
-    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "ej": 300, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
+    "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 150, "zz": 300, "ck": 120, "eg": 40, "ej": 300, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
     "ra": 150, "rb": 180, "rc": 150, "wa": 240, "wb": 240, "wc": 180,
     "b1": 120, "b2": 180, "b3": 90, "b4": 150, "b5": 180, "b6": 240, "b7": 200, "b8": 180, "b9": 150, "b10": 120,

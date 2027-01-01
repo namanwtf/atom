@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_part_conversations">对话</string>
+    <string name="backup_part_providers">模型服务商和 API 密钥</string>
+    <string name="backup_part_settings">应用设置</string>
+    <string name="backup_part_memory">记忆（MEMORY.md）</string>
+    <string name="backup_part_characters">角色</string>
+    <string name="backup_part_voice">语音设置</string>
+    <string name="backup_invalid_section">文件的这一部分已损坏。</string>
+    <string name="backup_unsupported_version">这一部分由更新版本的 ATOM 生成。</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_device_accessibility_label">وكيل ATOM</string>
+    <string name="atom_device_accessibility_summary">يتيح لـ ATOM رؤية الشاشة والتحكم بها أثناء تنفيذ مهمة طلبتها.</string>
+    <string name="atom_device_accessibility_description">يقرأ ATOM ما على الشاشة وينقر ويكتب ويمرّر نيابةً عنك، فقط أثناء تنفيذ مهمة بدأتها أنت. عندما لا تعمل أي مهمة لا يستقبل أي أحداث من الشاشة. لا تُقرأ حقول كلمات المرور أبدًا. يُرسَل محتوى الشاشة فقط إلى نموذج الذكاء الاصطناعي الذي اخترته في ATOM، على هذا الهاتف أو في السحابة.</string>
+    <string name="atom_device_permissions">الأذونات</string>
+    <string name="atom_device_permissions_sub">ما يملكه ATOM من وصول، وما يحتاج إلى انتباهك</string>
+    <string name="atom_device_tool_list">قائمة الأدوات</string>
+    <string name="atom_device_tool_list_sub">المفاتيح الرئيسية وما تحتاجه كل أداة</string>
+    <string name="atom_device_changes">سجل التغييرات</string>
+    <string name="atom_device_changes_sub">كل تغيير أجراه ATOM، مع تراجع بنقرة واحدة</string>
+    <string name="atom_device_power">أدوات متقدمة</string>
+    <string name="atom_device_app_rules">قواعد التطبيقات</string>
+    <string name="atom_device_app_rules_sub">تطبيقات لا يستخدمها ATOM أبدًا، وتطبيقات يسأل قبل استخدامها</string>
+    <string name="atom_device_power_sub">جدار الحماية، حد الشحن، معدل التحديث، استهلاك البطارية، تزييف GPS</string>
+</resources>
