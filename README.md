@@ -177,6 +177,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 - **Show me how, on the phone:** ask "show me how" and ATOM rings the exact button on the screen and says one short step; you tap it yourself, and ATOM points at the next one. It changes nothing for you while this is on.
 - **The computer reaches the phone:** when the phone cannot reach the computer (a firewall or a network setting), the computer connects to the phone instead, with the same code and the same encryption.
 - **More on the computer:** a Tasks page for reminders and jobs on the computer, a Memory page (one memory with the phone, with Forget), past chats, an easy offline AI download, and "Use my phone's AI" to copy the phone's AI setup after a tap on the phone.
+- **Four more languages on the phone:** ATOM's screens now come in Chinese, Arabic (right to left), French and Indonesian, as well as English, Hindi, Spanish and Portuguese.
 - **Faster simple requests:** "hi" gets a quick answer with a tiny request, and "Open Settings" opens it without asking the AI.
 
 **4.0.67**
