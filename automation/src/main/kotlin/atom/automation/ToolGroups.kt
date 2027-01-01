@@ -56,6 +56,7 @@ object ToolGroups {
         group("skills", "skill_write", "skill_install_github")
         group("subagents", "spawn_subagent", "spawn_subagents_parallel", "subagent_save", "subagent_delete")
         group("characters", "list_characters")
+        group("guide", "guide_step")
     }
 
     /** One line per group for the loader's catalog. */
@@ -80,6 +81,7 @@ object ToolGroups {
         "subagents" to "hand self-contained tasks to helpers with a fresh context, up to 4 in parallel",
         "automation" to "scheduled tasks and \"when X happens, do Y\" automations",
         "characters" to "list characters",
+        "guide" to "show me how: ring the next element on the user's screen and wait for their own tap, step by step",
     )
 
     /**

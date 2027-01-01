@@ -92,6 +92,11 @@ internal object HomeGlyphs {
         stroke("Lightbulb", "M9,18h6M10,21h4M12,3a6,6 0,0 0,-3.6,10.8c0.6,0.5 1.1,1.3 1.1,2.2h5c0,-0.9 0.5,-1.7 1.1,-2.2A6,6 0,0 0,12 3z", 1.7f)
     }
 
+    /** A finger's tap inside a ring: "Show me" (ATOM rings where to tap on the real screen). */
+    val ShowMe: ImageVector by lazy {
+        stroke("ShowMe", "M12,3.5a8.5,8.5 0,1 1,-0.01,0zM12,8a4,4 0,1 1,-0.01,0zM12,11.2a0.8,0.8 0,1 1,-0.01,0z", 1.7f)
+    }
+
     val Checklist: ImageVector by lazy {
         stroke("Checklist", "M4,6.5l1.5,1.5l3,-3M4,13.5l1.5,1.5l3,-3M11.5,7h8.5M11.5,14h8.5M11.5,19.5h8.5", 1.7f)
     }

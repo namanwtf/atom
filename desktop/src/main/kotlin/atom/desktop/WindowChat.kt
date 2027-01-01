@@ -1,6 +1,5 @@
 package atom.desktop
 
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -13,8 +12,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -29,20 +30,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.VerticalScrollbar
-import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,13 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -64,8 +58,19 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 
 /** Prompts that show what ATOM can do; a click puts one in the box. */
 private val Examples = listOf(
@@ -75,16 +80,27 @@ private val Examples = listOf(
     "Find the biggest files in my Downloads",
 )
 
+/** The chat's reading width: lines longer than this are hard to follow. */
+private val ChatWidth = 760.dp
+
 /**
  * The chat: the user's words and ATOM's answers as bubbles, what ATOM did on the phone as quiet steps, notes in the
  * middle, ATOM's question before a risky step as a card above the box, and the box itself (Enter sends, Shift+Enter
- * starts a new line).
+ * starts a new line). The top bar and the box are frosted glass: the chat scrolls under them, blurred.
  */
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
-internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> Unit, linkPhone: () -> Unit) {
+internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, chooseAi: () -> Unit, linkPhone: () -> Unit) {
     var input by remember { mutableStateOf(TextFieldValue("")) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Words from another place (a task to make): into the box, ready to finish and send.
+    LaunchedEffect(s.draft) {
+        val d = s.draft ?: return@LaunchedEffect
+        input = TextFieldValue(d, TextRange(d.length))
+        model.draft(null)
+        runCatching { focus.requestFocus() }
+    }
     val list = rememberLazyListState()
     val rows = s.lines.size + if (s.working) 1 else 0
     LaunchedEffect(rows) { if (rows > 0) list.animateScrollToItem(rows - 1) }
@@ -97,13 +113,16 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
         model.send(input.text)
         input = TextFieldValue("")
     }
-    Column(Modifier.fillMaxSize()) {
-        PaneHeader("Chat", null) {
-            if (s.lines.isNotEmpty()) SoftButton("New chat", onClick = { model.newChat() }, enabled = !s.working, icon = Glyphs.NewChat)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    val glass = rememberHazeState()
+    val density = LocalDensity.current
+    var barHeight by remember { mutableIntStateOf(0) }
+    var dockHeight by remember { mutableIntStateOf(0) }
+    val top = with(density) { barHeight.toDp() }
+    val bottom = with(density) { dockHeight.toDp() }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().hazeSource(glass)) {
             if (s.lines.isEmpty() && !s.working) {
-                EmptyChat(s, chooseAi, linkPhone) {
+                EmptyChat(s, top, bottom, chooseAi, linkPhone) {
                     input = TextFieldValue(it, TextRange(it.length))
                     runCatching { focus.requestFocus() }
                 }
@@ -112,88 +131,112 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
                     Modifier.fillMaxSize(),
                     state = list,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 32.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = top + 16.dp, bottom = bottom + 16.dp),
                 ) {
                     itemsIndexed(s.lines) { i, line ->
                         val before = s.lines.getOrNull(i - 1)?.who
                         val gap = when {
                             i == 0 -> 0.dp
                             line.who == WindowModel.Who.Step && (before == WindowModel.Who.Step || before == WindowModel.Who.You) -> 6.dp
-                            else -> 16.dp
+                            else -> 18.dp
                         }
-                        Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = gap)) { Line(line) }
+                        Box(Modifier.widthIn(max = ChatWidth).fillMaxWidth().padding(top = gap)) { Line(line) }
                     }
                     if (s.working) {
-                        item { Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = 16.dp)) { Working() } }
+                        item { Box(Modifier.widthIn(max = ChatWidth).fillMaxWidth().padding(top = 18.dp)) { Working() } }
                     }
                 }
-                // Lines fade out under the header instead of being cut.
-                Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Ink.Page, Ink.Page.copy(alpha = 0f)))))
-                VerticalScrollbar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp))
             }
         }
+        if (s.lines.isNotEmpty() || s.working) {
+            VerticalScrollBar(
+                rememberScrollBarAdapter(list),
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = top + 4.dp, bottom = bottom + 4.dp, end = 2.dp),
+            )
+        }
+        // The top bar: the place's name and a fresh start.
+        Row(
+            Modifier.fillMaxWidth().onSizeChanged { barHeight = it.height }.frosted(glass).hairline()
+                .padding(start = 28.dp, end = 20.dp, top = chrome.top).height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Chat", style = Type.Title, color = Ink.Text, modifier = Modifier.weight(1f))
+            // ATOM Live: talk or type while ATOM uses this computer, or shows you where to click.
+            model.startLive?.let { live ->
+                SoftButton("Live", onClick = live, icon = Glyphs.Spark)
+                if (s.lines.isNotEmpty()) Spacer(Modifier.width(8.dp))
+            }
+            if (s.lines.isNotEmpty()) SoftButton("New chat", onClick = { model.newChat() }, enabled = !s.working, icon = Glyphs.NewChat)
+        }
+        // The dock: ATOM's question, when it asks, and the box.
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(bottom = 16.dp, top = 8.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { dockHeight = it.height }.frosted(glass).hairline(top = true)
+                .padding(horizontal = 32.dp).padding(top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             s.question?.let { q ->
-                Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(bottom = 12.dp)) { Approval(q.action, model::answer) }
+                Box(Modifier.widthIn(max = ChatWidth).fillMaxWidth().padding(bottom = 12.dp)) { Approval(q.action, model::answer) }
             }
-            Composer(input, { input = it }, send, s.working, focus, Modifier.widthIn(max = 760.dp).fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Text("Enter sends · Shift+Enter starts a new line", style = MaterialTheme.typography.labelMedium, color = Ink.Faint)
+            Composer(input, { input = it }, send, s.working, focus, Modifier.widthIn(max = ChatWidth).fillMaxWidth())
+            Spacer(Modifier.height(7.dp))
+            Text("Enter sends · Shift+Enter starts a new line", style = Type.Small, color = Ink.Faint)
         }
     }
 }
 
 @Composable
-private fun EmptyChat(s: WindowModel.State, chooseAi: () -> Unit, linkPhone: () -> Unit, pick: (String) -> Unit) {
+private fun EmptyChat(
+    s: WindowModel.State,
+    top: androidx.compose.ui.unit.Dp,
+    bottom: androidx.compose.ui.unit.Dp,
+    chooseAi: () -> Unit,
+    linkPhone: () -> Unit,
+    pick: (String) -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-      val visible = maxHeight
-      ScrollArea(Modifier.fillMaxSize()) {
-       Box(Modifier.fillMaxWidth().heightIn(min = visible), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Coin(64.dp)
-            Spacer(Modifier.height(18.dp))
-            Text("What should ATOM do?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Ask in your own words. ATOM uses your phone and this computer when it needs to.",
-                style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(24.dp))
-            when {
-                s.ai == null -> Hint(Glyphs.Spark, "Choose an AI first, so ATOM can answer.", "Choose an AI", chooseAi)
-                s.phones.isEmpty() -> Hint(Glyphs.Phone, "No phone linked. ATOM can still use this computer.", "Link a phone", linkPhone)
-                else -> Unit
-            }
-            if (s.ai == null || s.phones.isEmpty()) Spacer(Modifier.height(16.dp))
-            Examples.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { e -> Example(e, Modifier.weight(1f).fillMaxHeight()) { pick(e) } }
+        val visible = maxHeight
+        ScrollArea(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().heightIn(min = visible).padding(top = top, bottom = bottom), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Coin(64.dp)
+                    Spacer(Modifier.height(18.dp))
+                    Text("What should ATOM do?", style = Type.Headline, color = Ink.Text, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Ask in your own words. ATOM uses your phone and this computer when it needs to.",
+                        style = Type.Body, color = Ink.Muted, textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    when {
+                        s.ai == null -> Hint(Glyphs.Spark, "Choose an AI first, so ATOM can answer.", "Choose an AI", chooseAi)
+                        s.phones.isEmpty() -> Hint(Glyphs.Phone, "No phone linked. ATOM can still use this computer.", "Link a phone", linkPhone)
+                        else -> Unit
+                    }
+                    if (s.ai == null || s.phones.isEmpty()) Spacer(Modifier.height(14.dp))
+                    Examples.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { e -> Example(e, Modifier.weight(1f).fillMaxHeight()) { pick(e) } }
+                        }
+                    }
                 }
             }
         }
-       }
-      }
     }
 }
 
 @Composable
-private fun Hint(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, action: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink.Card).border(1.dp, Ink.Edge, RoundedCornerShape(16.dp))
-            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = Ink.Amber)
-        Spacer(Modifier.width(12.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        MainButton(action, onClick = onClick)
+private fun Hint(icon: ImageVector, text: String, action: String, onClick: () -> Unit) {
+    Group {
+        Row(Modifier.padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlyphTile(icon, tint = Ink.AmberText, fill = Ink.Amber.copy(alpha = 0.16f), size = 34.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(text, style = Type.Summary, color = Ink.Text, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            MainButton(action, onClick = onClick)
+        }
     }
 }
 
@@ -202,14 +245,13 @@ private fun Example(text: String, modifier: Modifier, onClick: () -> Unit) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(if (hovered) Ink.CardHigh else Ink.Card)
-            .border(1.dp, Ink.Edge, RoundedCornerShape(16.dp)).hoverable(hover).clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand).padding(16.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).background(Ink.Card).background(if (hovered) Ink.Hover else Color.Transparent)
+            .hoverable(hover).clickable(onClick = onClick).pointerHoverIcon(PointerIcon.Hand).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(text, style = Type.Summary, color = Ink.Text, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Icon(Glyphs.Arrow, null, Modifier.size(16.dp), tint = if (hovered) Ink.Text else Ink.Faint)
+        Icon(Glyphs.Arrow, null, Modifier.size(16.dp), tint = if (hovered) Ink.Accent else Ink.Faint)
     }
 }
 
@@ -220,35 +262,32 @@ private val AtomShape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp)
 private fun Line(line: WindowModel.Line) {
     when (line.who) {
         WindowModel.Who.You -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.padding(start = 96.dp).clip(YouShape).background(Color(0xFF2C2C31)).padding(horizontal = 16.dp, vertical = 11.dp)) {
-                SelectionContainer { Text(line.text, style = MaterialTheme.typography.bodyLarge) }
+            Box(Modifier.padding(start = 96.dp).clip(YouShape).background(Ink.Accent).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                SelectionContainer { Text(line.text, style = Type.Body, color = Ink.OnAccent) }
             }
         }
         WindowModel.Who.Atom -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Coin(30.dp)
             Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier.padding(end = 64.dp).clip(AtomShape).background(Ink.Card).border(1.dp, Ink.Edge, AtomShape)
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
-            ) {
-                SelectionContainer { Text(line.text, style = MaterialTheme.typography.bodyLarge) }
+            Box(Modifier.padding(end = 64.dp).clip(AtomShape).background(Ink.Card).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                SelectionContainer { Text(line.text, style = Type.Body, color = Ink.Text) }
             }
         }
         WindowModel.Who.Step -> Row(Modifier.fillMaxWidth().padding(start = 40.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 1.dp).size(18.dp).clip(CircleShape).background(Ink.Green.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(top = 1.dp).size(18.dp).clip(CircleShape).background(Ink.GreenSoft), contentAlignment = Alignment.Center) {
                 Icon(Glyphs.Check, null, Modifier.size(11.dp), tint = Ink.Green)
             }
             Spacer(Modifier.width(10.dp))
-            SelectionContainer { Text(line.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
+            SelectionContainer { Text(line.text, style = Type.Summary, color = Ink.Muted) }
         }
         WindowModel.Who.Note -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.clip(RoundedCornerShape(12.dp)).background(Ink.Raised).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Icon(Glyphs.Info, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Ink.Faint)
+                Icon(Glyphs.Info, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Ink.Muted)
                 Spacer(Modifier.width(8.dp))
-                SelectionContainer { Text(line.text, style = MaterialTheme.typography.bodySmall, color = Ink.Muted) }
+                SelectionContainer { Text(line.text, style = Type.Small, color = Ink.Muted) }
             }
         }
     }
@@ -263,15 +302,15 @@ private fun Working() {
         Coin(30.dp)
         Spacer(Modifier.width(10.dp))
         Row(
-            Modifier.clip(AtomShape).background(Ink.Card).border(1.dp, Ink.Edge, AtomShape).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.clip(AtomShape).background(Ink.Card).padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(3) { i ->
                 val near = 1f - (kotlin.math.abs(phase - i - 0.5f).coerceAtMost(1.5f) / 1.5f)
-                Box(Modifier.padding(horizontal = 2.dp).size(7.dp).alpha(0.3f + 0.7f * near).clip(CircleShape).background(Ink.Text))
+                Box(Modifier.padding(horizontal = 2.dp).size(7.dp).alpha(0.3f + 0.7f * near).clip(CircleShape).background(Ink.Accent))
             }
             Spacer(Modifier.width(10.dp))
-            Text("Working on it…", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+            Text("Working on it…", style = Type.Summary, color = Ink.Muted)
         }
     }
 }
@@ -279,13 +318,13 @@ private fun Working() {
 /** ATOM asks before a risky step; nothing happens until the user answers. */
 @Composable
 private fun Approval(action: String, answer: (Boolean) -> Unit) {
-    Panel(Modifier.fillMaxWidth(), color = Color(0xFF1F1A0E), edge = Ink.Amber.copy(alpha = 0.45f), padding = 18.dp) {
+    WarnCard {
         Row(verticalAlignment = Alignment.Top) {
-            Icon(Glyphs.Shield, null, Modifier.size(22.dp), tint = Ink.Amber)
+            GlyphTile(Glyphs.Shield, tint = Ink.AmberText, fill = Ink.Amber.copy(alpha = 0.18f), size = 34.dp)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("ATOM asks first", style = MaterialTheme.typography.titleSmall, color = Ink.Amber)
-                Text(action, style = MaterialTheme.typography.bodyLarge)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("ATOM asks first", style = Type.Label, color = Ink.AmberText)
+                Text(action, style = Type.Body, color = Ink.Text)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
@@ -300,18 +339,18 @@ private fun Composer(value: TextFieldValue, change: (TextFieldValue) -> Unit, se
     val text = value.text
     val shape = RoundedCornerShape(24.dp)
     Row(
-        modifier.clip(shape).background(Ink.Card).border(1.dp, Color(0x29FFFFFF), shape).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        modifier.clip(shape).background(Ink.Card).border(1.dp, Ink.Edge, shape).padding(start = 20.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        Box(Modifier.weight(1f).heightIn(min = 40.dp).padding(vertical = 9.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.weight(1f).heightIn(min = 38.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) {
-                Text(if (working) "ATOM is working…" else "Message ATOM", style = MaterialTheme.typography.bodyLarge, color = Ink.Faint)
+                Text(if (working) "ATOM is working…" else "Message ATOM", style = Type.Body, color = Ink.Faint)
             }
             BasicTextField(
                 value = value,
                 onValueChange = change,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.Text),
-                cursorBrush = SolidColor(Ink.Text),
+                textStyle = Type.Body.copy(color = Ink.Text),
+                cursorBrush = SolidColor(Ink.Accent),
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {
                     if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && !it.isShiftPressed) { send(); true } else false
@@ -321,11 +360,11 @@ private fun Composer(value: TextFieldValue, change: (TextFieldValue) -> Unit, se
         Spacer(Modifier.width(8.dp))
         val ready = !working && text.isNotBlank()
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(if (ready) Ink.Text else Ink.Raised)
+            Modifier.size(38.dp).clip(CircleShape).background(if (ready) Ink.Accent else Ink.Raised)
                 .clickable(enabled = ready, onClick = send).pointerHoverIcon(if (ready) PointerIcon.Hand else PointerIcon.Default),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Glyphs.ArrowUp, "Send", Modifier.size(20.dp), tint = if (ready) Ink.Page else Ink.Faint)
+            Icon(Glyphs.ArrowUp, "Send", Modifier.size(19.dp), tint = if (ready) Ink.OnAccent else Ink.Faint)
         }
     }
 }

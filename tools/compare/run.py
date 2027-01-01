@@ -399,27 +399,77 @@ def configure_provider(label):
 # ------------------------------------------------------------------ tasks
 
 
+# Whole labels only: an answer or a hint that merely mentions "the menu" or "the new chat button" is not the button
+# (the 2027-01 comparison tapped the drawer's "Tap the new chat button above..." hint, stayed in the drawer and typed
+# "hi" into its search box, so no request ever reached the model).
+NEW_CHAT = r"^New (chat|conversation)$|^New$"
+DRAWER = r"^(Conversations|Conversation history|Open drawer|Open menu|Menu|Chats)$"
+DRAWER_OPEN = r"^Search( conversations| chats)?$|^No conversations yet$|^No matching conversations$"
+
+
+def clickable(pattern, ns=None):
+    """The first clickable node whose whole text or description matches [pattern]."""
+    ns = ns if ns is not None else nodes()
+    rx = re.compile(pattern, re.I)
+    for n in ns:
+        if n.clickable and n.bounds[2] > n.bounds[0] and (rx.search(n.text.strip()) or rx.search(n.desc.strip())):
+            return n
+    return find(pattern, ns, clickable_first=True)
+
+
+def drawer_open(ns=None):
+    ns = ns if ns is not None else nodes()
+    return any(n.edit and re.search(r"search", n.text + " " + n.hint + " " + n.desc, re.I) for n in ns) or find(DRAWER_OPEN, ns) is not None
+
+
 def new_chat():
     launch_app(3)
-    n = find(r"^New (chat|conversation)$|^New$", clickable_first=True)
+    n = clickable(NEW_CHAT)
     if n:
         tap_node(n, 2)
-        return True
-    drawer = find(r"^Conversations$|Conversation history|Open drawer|Menu", clickable_first=True)
-    if drawer:
-        tap_node(drawer, 2)
-        n = find(r"New (chat|conversation)", clickable_first=True)
-        if n:
-            tap_node(n, 2)
+        if not drawer_open():
             return True
         back()
+    drawer = clickable(DRAWER)
+    if drawer:
+        tap_node(drawer, 2)
+        ns = nodes()
+        n = clickable(NEW_CHAT, ns)
+        if n:
+            tap_node(n, 2)
+        if drawer_open():
+            # Still in the list: leave it, so the message goes to the chat's own field, not the list's search.
+            back()
+        return n is not None
     log("  no new-chat button found; using the current chat")
+    return False
+
+
+def wait_idle(timeout=240):
+    """Waits until the app runs nothing (no Stop button): a task still retrying must not take the next one's
+    message, or share its chat. Stops it after [timeout] seconds."""
+    start = time.time()
+    while time.time() - start < timeout:
+        if PKG not in foreground():
+            return True
+        stop = find(r"^Stop$|Stop (task|generating|run)")
+        if stop is None:
+            return True
+        time.sleep(5)
+    stop = find(r"^Stop$|Stop (task|generating|run)", clickable_first=True)
+    if stop:
+        log("  the last task was still running; stopping it")
+        tap_node(stop, 3)
     return False
 
 
 def send(prompt):
     ns = nodes()
-    box = [n for n in ns if n.edit]
+    if drawer_open(ns):
+        back()
+        ns = nodes()
+    # Never the conversation list's search field: only the chat's own message field.
+    box = [n for n in ns if n.edit and not re.search(r"search", n.text + " " + n.hint + " " + n.desc, re.I)]
     if not box:
         screen_report("no-composer")
         return False
@@ -455,7 +505,8 @@ def approve_pending():
 
 def wait_done(label, since, timeout, until=None):
     """Waits until the model's latest answer has no tool calls and no request followed it for QUIET_S. A question the
-    app asks before an action ("Allow this action?") is answered with Allow once the run has waited 10 s on it."""
+    app asks before an action ("Allow this action?") is answered with Allow once the run has waited 10 s on it. A last
+    request that failed counts as the end only once the app stopped trying again (no Stop button)."""
     start = time.time()
     seen = 0
     while time.time() - start < timeout:
@@ -470,7 +521,8 @@ def wait_done(label, since, timeout, until=None):
         if es:
             last = es[-1]
             if not last.get("tool_calls") and time.time() - last.get("t_end", 0) > QUIET_S:
-                return es, True
+                if not last.get("error") or PKG not in foreground() or find(r"^Stop$|Stop (task|generating|run)") is None:
+                    return es, True
             if last.get("tool_calls") and time.time() - last.get("t_end", 0) > 10:
                 approve_pending()
         if not app_alive():
@@ -567,23 +619,30 @@ def t_shell(ctx):
     return bool(called) and "42" in ctx["answer"], f"shell calls {called or 'none'}; answer has 42: {'42' in ctx['answer']}"
 
 
+def settings_in_front(es):
+    """Done for "Open the Settings app" once Settings is in front: an app may open it with no model call at all."""
+    return foreground() == "com.android.settings"
+
+
 TASKS = [
-    # key, prompt, pre, check
+    # key, prompt, pre, check, done (optional: the phone shows the task is done, with or without a model request)
     ("hi", "hi", None, t_hi),
     ("dnd", "Turn on Do Not Disturb.", t_dnd_pre, t_dnd),
     ("notification", "What was my last notification about?", t_notif_pre, t_notif),
     ("schedule", "Every day at 9am remind me to drink water.", t_sched_pre, t_sched),
     ("web", "Read the page https://example.com and tell me what it says.", None, t_web),
-    ("open_app", "Open the Settings app.", None, t_open),
+    ("open_app", "Open the Settings app.", None, t_open, settings_in_front),
     ("shell", "Run the shell command echo $((6*7)) and tell me the output.", None, t_shell),
 ]
 
 
-def run_task(label, key, prompt, pre, check):
+def run_task(label, key, prompt, pre, check, done=None):
     tag = f"{label}-{key}"
     log(f"===== {tag}: {prompt!r} =====")
     set_label(tag)
     adb("logcat", "-b", "crash", "-c")
+    launch_app(3)
+    wait_idle()
     new_chat()
     ctx = {}
     if pre:
@@ -592,10 +651,11 @@ def run_task(label, key, prompt, pre, check):
         launch_app(3)
     t0 = time.time()
     sent = send(prompt)
-    es, finished = wait_done(tag, t0 - 1, TASK_TIMEOUT) if sent else ([], False)
+    es, finished = wait_done(tag, t0 - 1, TASK_TIMEOUT, until=done) if sent else ([], False)
     t1 = max([e.get("t_end", t0) for e in es] or [time.time()])
     ctx.update(calls=all_calls(es), answer=final_text(es))
-    ok, why = check(ctx) if es else (False, "no request reached the model")
+    # A task the phone itself shows done (Settings in front) is judged by the phone, model request or not.
+    ok, why = check(ctx) if es or (done and finished) else (False, "no request reached the model")
     crashes = crash_lines()
     shot(f"{label}_task_{key}")
     res = {
@@ -740,17 +800,17 @@ def main():
 
     save()
     if result["configured"]:
-        for key, prompt, pre, check in TASKS:
+        for key, prompt, pre, check, *rest in TASKS:
             # Two tasks in a row with no request at all mean the phone cannot reach the model (as on 31 Dec, when
             # every task then waited its full time and the job ran out). Say so and stop instead of waiting hours.
-            if len(tasks) >= 2 and all(t.get("requests") == 0 for t in tasks[-2:]):
+            if len(tasks) >= 2 and all(t.get("requests") == 0 and not t.get("passed") for t in tasks[-2:]):
                 why = "not run: the first two tasks reached no model, so the phone cannot reach it"
                 log(f"{key}: {why}")
                 tasks.append({"task": key, "passed": False, "why": why})
                 save()
                 continue
             try:
-                tasks.append(run_task(label, key, prompt, pre, check))
+                tasks.append(run_task(label, key, prompt, pre, check, *rest))
             except Exception as e:  # one harness problem must not hide the other tasks
                 log(f"harness error in {key}: {type(e).__name__}: {e}")
                 tasks.append({"task": key, "passed": False, "why": f"harness error: {e}"})

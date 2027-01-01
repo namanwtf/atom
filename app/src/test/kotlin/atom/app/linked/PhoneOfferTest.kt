@@ -68,8 +68,41 @@ class PhoneOfferTest {
     fun memoryIsOffOnlyUntilSwitchedOnAndNeverRewrittenOrCleared() {
         assertFalse("memory" in PhoneOffer.DEFAULT_ON)
         assertFalse("memory_read" in names(PhoneOffer.DEFAULT_ON))
+        assertFalse(PhoneOffer.FORGET in names(PhoneOffer.DEFAULT_ON))
         val offered = names(setOf("memory"))
-        assertEquals(setOf("memory_read", "memory_append", "engram_search", "engram_remember"), offered)
+        // memory_update and memory_clear themselves never go out; forgetting one line does.
+        assertEquals(setOf("memory_read", "memory_append", "engram_search", "engram_remember", PhoneOffer.FORGET), offered)
+    }
+
+    @Test
+    fun forgettingFromTheComputerAsksFirstAndOnlyTakesOneLineOut() = runBlocking {
+        val edits = mutableListOf<JsonObject>()
+        val update = object : Tool {
+            override val spec = ToolSpec("memory_update", "update", JsonObject(emptyMap()))
+            override val risk = Risk.Act
+            override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
+                edits += args
+                // Only the last line of the file: it has no line break after it.
+                val old = (args["old_text"] as kotlinx.serialization.json.JsonPrimitive).content
+                return if (old.endsWith("\n")) ToolResult("not found", isError = true) else ToolResult("Memory updated.")
+            }
+        }
+        val forget = PhoneOffer.select(all.filter { it.spec.name != "memory_update" } + update, setOf("memory")).first { it.spec.name == PhoneOffer.FORGET }
+        val args = buildJsonObject { put("text", "- Prefers window seats") }
+        assertEquals(Risk.Sensitive, forget.riskFor(args))
+        assertEquals("Forget from the phone's memory: \"- Prefers window seats\"", forget.approvalText(args))
+        val ctx = object : ToolContext {
+            override val taskId = "t"
+            override suspend fun confirm(action: String) = true
+        }
+        val r = forget.run(args, ctx)
+        assertFalse(r.isError)
+        assertEquals("Forgotten.", r.text)
+        assertEquals(listOf("- Prefers window seats\n", "- Prefers window seats"), edits.map { (it["old_text"] as kotlinx.serialization.json.JsonPrimitive).content })
+        assertTrue(edits.all { (it["new_text"] as kotlinx.serialization.json.JsonPrimitive).content.isEmpty() })
+        // More than one line is never taken.
+        assertTrue(forget.run(buildJsonObject { put("text", "a\nb") }, ctx).isError)
+        assertEquals(2, edits.size)
     }
 
     @Test

@@ -35,6 +35,15 @@ class WindowModel(
     private val localAi: LocalAi = LocalAi(),
     /** Finds what may keep a phone from reaching this computer (firewall, VPN); tests pass one with fake answers. */
     private val netChecker: NetChecker = NetChecker(),
+    /** Starts ATOM Live (the chat's Live button); null hides the button. */
+    val startLive: (() -> Unit)? = null,
+    /** Shows a reminder or a finished task in the system's notifications. */
+    private val notify: (title: String, text: String) -> Unit = { t, x -> Notify.show(t, x) },
+    /** Makes the chat a scheduled task runs in (fresh, without the window's chat); tests pass a scripted one. */
+    private val makeTaskChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
+        val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
+        Chat { text, ctx, onStep -> c.send(text, ctx, onStep = onStep) }
+    },
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
@@ -71,12 +80,57 @@ class WindowModel(
         val fixing: Boolean = false,
         /** The first-run steps (link a phone, choose an AI) were finished or skipped once. */
         val setupSeen: Boolean = false,
+        /** This computer's scheduled tasks and reminders, and which are running now. */
+        val tasks: List<DesktopTask> = emptyList(),
+        val runningTasks: Set<String> = emptySet(),
+        /** Earlier chats, newest first. */
+        val pastChats: List<PastChats.Chat> = emptyList(),
+        /** What the phone remembers about the user, as the Memory page shows it. */
+        val memory: MemoryView = MemoryView(),
+        /** Offline AI on this computer: Ollama, its models, and a download going on. */
+        val local: LocalView = LocalView(),
+        /** Words put in the chat box from another place (a task to make), taken once by the chat. */
+        val draft: String? = null,
+        /** Asking the phone for its AI setup: what happens now, or null. */
+        val aiAsk: String? = null,
+    )
+
+    enum class MemoryProblem { NoPhone, Away, NotShared, Failed }
+
+    /**
+     * The Memory page: [items] once read (null before), from the phone [from]; [canForget] when the phone can forget
+     * an item from here; [problem] and [note] say what is in the way or what just happened.
+     */
+    data class MemoryView(
+        val loading: Boolean = false,
+        val items: List<PhoneMemory.Item>? = null,
+        val from: String? = null,
+        val canForget: Boolean = false,
+        val problem: MemoryProblem? = null,
+        val note: String? = null,
+    )
+
+    /**
+     * Offline AI: [checked] once ATOM looked for Ollama, [ollama] whether it answers, [installed] its models; while a
+     * model downloads, [downloading] names it with [done] of [total] bytes in.
+     */
+    data class LocalView(
+        val checked: Boolean = false,
+        val ollama: Boolean = false,
+        val installed: List<LocalAi.Installed> = emptyList(),
+        val downloading: String? = null,
+        val done: Long = 0,
+        val total: Long = 0,
+        val note: String? = null,
+        val memoryGb: Long? = null,
     )
 
     private val _state = MutableStateFlow(
         State(
             phones = book.all(), ai = DesktopAi.load(home), sharing = sharingStore?.get(), setupSeen = File(home, SETUP_SEEN).exists(),
             lines = ChatLog.load(home).mapNotNull { e -> runCatching { Line(Who.valueOf(e.who), e.text) }.getOrNull() },
+            pastChats = PastChats.all(home),
+            local = LocalView(memoryGb = LocalAi.memoryGb()),
         ),
     )
     val state: StateFlow<State> = _state.asStateFlow()
@@ -87,7 +141,13 @@ class WindowModel(
     val computerName: String get() = hub.name
     val shortKey: String get() = Fingerprints.short(hub.fingerprint)
 
+    /** This computer's tasks: they run while the window is open, with the window's AI and tools. */
+    val tasks = DesktopTasks(home, scope, run = { runTask(it) }, remind = { title, text -> reminded(title, text) })
+
     init {
+        _state.update { it.copy(tasks = tasks.tasks.value) }
+        scope.launch { tasks.tasks.collect { t -> _state.update { it.copy(tasks = t) } } }
+        scope.launch { tasks.running.collect { r -> _state.update { it.copy(runningTasks = r) } } }
         hub.onSetup = { phone, setup -> takeSetup(phone, setup) }
         scope.launch {
             hub.live.collect { peers ->
@@ -129,7 +189,12 @@ class WindowModel(
                 it.copy(
                     pairingCode = null,
                     phones = book.all(),
-                    pairingNote = if (device != null) "Paired with ${device.name}." else "The code ran out. Make a new one to try again.",
+                    pairingNote = when {
+                        device == null -> "The code ran out. Make a new one to try again."
+                        // The phone could not get in, so this computer dialled it: say so, the firewall may still be on.
+                        hub.pairedByDialling -> "Paired with ${device.name}. This computer reached the phone itself."
+                        else -> "Paired with ${device.name}."
+                    },
                 )
             }
         }
@@ -156,6 +221,7 @@ class WindowModel(
 
     fun cancelPairing() {
         pairing?.cancel()
+        hub.closePairing()
         _state.update { it.copy(pairingCode = null, pairingNote = null) }
     }
 
@@ -169,43 +235,12 @@ class WindowModel(
         val applied = DesktopAi.applySetup(home, phone, setup)
         if (applied.ai != null) {
             chat = null
-            _state.update { it.copy(ai = applied.ai) }
+            _state.update { it.copy(ai = applied.ai, aiAsk = null) }
+        } else {
+            _state.update { it.copy(aiAsk = null) }
         }
         note(applied.note)
         return applied.note
-    }
-
-    /**
-     * Switches chat to offline AI on this computer: uses a model Ollama already has, or downloads [LocalAi.DEFAULT_MODEL]
-     * with progress. Without Ollama, says where to get it.
-     */
-    fun useOffline() {
-        if (_state.value.offline != null) return
-        _state.update { it.copy(offline = "Looking for offline AI on this computer…") }
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val models = localAi.models()
-                    ?: return@withContext "To use AI without internet here, install Ollama from ${LocalAi.DOWNLOAD_PAGE}, open it, then press Offline AI again."
-                val model = models.firstOrNull { it == LocalAi.DEFAULT_MODEL } ?: models.firstOrNull { it.startsWith("qwen3") }
-                    ?: LocalAi.DEFAULT_MODEL.also { m ->
-                        var shown = -1
-                        localAi.pull(m) { f ->
-                            val pct = (f * 100).toInt().coerceIn(0, 100)
-                            if (pct != shown) {
-                                shown = pct
-                                _state.update { it.copy(offline = "Downloading $m for offline use: $pct%") }
-                            }
-                        }?.let { problem -> return@withContext problem }
-                    }
-                val ai = localAi.ai(model)
-                DesktopAi.save(home, ai)
-                chat = null
-                _state.update { it.copy(ai = ai) }
-                "Offline AI ready: $model. Chats now stay on this computer."
-            }
-            _state.update { it.copy(offline = null) }
-            note(result)
-        }
     }
 
     /** Switches to another AI the phone shared ("Copy my AI setup"). */
@@ -256,7 +291,7 @@ class WindowModel(
     }
 
     private fun chatFor(ai: DesktopAi): Chat =
-        chat ?: makeChat(ai, { ownTools() + phoneTools() }, _state.value.connected.firstOrNull() ?: "phone").also { chat = it }
+        chat ?: makeChat(ai, { ownTools() + tasks.tools() + phoneTools() }, _state.value.connected.firstOrNull() ?: "phone").also { chat = it }
 
     private var tools: List<Tool> = emptyList()
     private var toolsFrom: Any? = null
@@ -294,15 +329,209 @@ class WindowModel(
         _state.update { it.copy(setupSeen = true) }
     }
 
-    /** Starts a new chat: the kept one is deleted and ATOM forgets what was said in it. */
+    /** Starts a new chat: the one open now goes to the past chats, where it can be opened again. */
     fun newChat() {
         if (_state.value.working) return
+        keepCurrent()
         ChatLog.clear(home)
         chat = null
-        _state.update { it.copy(lines = emptyList()) }
+        _state.update { it.copy(lines = emptyList(), pastChats = PastChats.all(home)) }
+    }
+
+    /** Opens a past chat to carry on with it; the one open now goes to the past chats. */
+    fun openChat(id: String) {
+        if (_state.value.working) return
+        val picked = PastChats.take(home, id) ?: return
+        keepCurrent()
+        ChatLog.save(home, picked.lines)
+        chat = null
+        _state.update { s ->
+            s.copy(
+                lines = picked.lines.mapNotNull { e -> runCatching { Line(Who.valueOf(e.who), e.text) }.getOrNull() },
+                pastChats = PastChats.all(home),
+            )
+        }
+    }
+
+    fun deleteChat(id: String) {
+        PastChats.delete(home, id)
+        _state.update { it.copy(pastChats = PastChats.all(home)) }
+    }
+
+    private fun keepCurrent() {
+        PastChats.keep(home, _state.value.lines.map { ChatLog.Entry(it.who.name, it.text) })
+    }
+
+    /** Puts [text] in the chat box (for a task to make from the Tasks page); the chat takes it once. */
+    fun draft(text: String?) = _state.update { it.copy(draft = text) }
+
+    // ---- tasks ---------------------------------------------------------------------------------------------------
+
+    /** A task's run: the window's AI with this computer's tools and the phone's, in a chat of its own. */
+    private suspend fun runTask(task: DesktopTask): String {
+        val ai = _state.value.ai ?: throw IllegalStateException("No AI is chosen on this computer. Choose one on the AI page.")
+        val c = makeTaskChat(ai, { ownTools() + phoneTools() }, _state.value.connected.firstOrNull() ?: "phone")
+        return c.send("This is the scheduled task \"${task.name}\", running now. Do it and answer with the result: ${task.prompt}", context) { }
+    }
+
+    /** A reminder's time, or a task that finished: the system's notification and a line in the chat. */
+    private fun reminded(title: String, text: String) {
+        runCatching { notify(title, text) }
+        note(if (title == "Reminder") "Reminder: $text" else "Task \"$title\" ran: ${text.take(300)}")
+    }
+
+    // ---- memory --------------------------------------------------------------------------------------------------
+
+    /** Reads what the phone remembers, for the Memory page. */
+    fun loadMemory() {
+        if (_state.value.memory.loading) return
+        _state.update { it.copy(memory = it.memory.copy(loading = true, note = null)) }
+        scope.launch {
+            val view = withContext(Dispatchers.IO) { runCatching { readMemory() }.getOrElse { MemoryView(problem = MemoryProblem.Failed, note = it.message) } }
+            _state.update { it.copy(memory = view) }
+        }
+    }
+
+    private suspend fun readMemory(): MemoryView {
+        if (book.all().isEmpty()) return MemoryView(problem = MemoryProblem.NoPhone)
+        val (name, peer) = hub.phone(timeoutMs = 3_000) ?: return MemoryView(problem = MemoryProblem.Away)
+        val offered = peer.remoteTools("")
+        val read = offered.firstOrNull { it.spec.name == PhoneMemory.READ } ?: return MemoryView(from = name, problem = MemoryProblem.NotShared)
+        val items = mutableListOf<PhoneMemory.Item>()
+        var offset: Int? = 1
+        var section: String? = null
+        var pages = 0
+        while (offset != null && pages < MEMORY_PAGES) {
+            val args = kotlinx.serialization.json.buildJsonObject {
+                put("offset", kotlinx.serialization.json.JsonPrimitive(offset))
+                put("limit", kotlinx.serialization.json.JsonPrimitive(400))
+            }
+            val r = read.run(args, context)
+            if (r.isError) return MemoryView(from = name, problem = MemoryProblem.Failed, note = r.text)
+            val page = PhoneMemory.parse(r.text, section)
+            items += page.items
+            offset = page.nextOffset
+            section = page.section
+            pages++
+        }
+        return MemoryView(
+            items = items.distinctBy { (it.line == null) to it.text.lowercase() },
+            from = name,
+            canForget = offered.any { it.spec.name == PhoneMemory.FORGET },
+        )
+    }
+
+    /** Takes [item] out of the phone's memory; the user said yes in the window already. */
+    fun forgetMemory(item: PhoneMemory.Item) {
+        val line = item.line ?: return
+        scope.launch {
+            val said = withContext(Dispatchers.IO) {
+                runCatching {
+                    val peer = hub.phone(timeoutMs = 3_000)?.second ?: return@runCatching "Your phone is not connected, so nothing was forgotten."
+                    val forget = peer.remoteTools("").firstOrNull { it.spec.name == PhoneMemory.FORGET }
+                        ?: return@runCatching "Your phone cannot forget from here. Update ATOM on the phone, or forget it there."
+                    val r = forget.run(kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(line)) }, yes)
+                    if (r.isError) "Not forgotten: ${r.text}" else null
+                }.getOrElse { "Not forgotten: ${it.message}" }
+            }
+            _state.update { s ->
+                val m = s.memory
+                s.copy(memory = if (said == null) m.copy(items = m.items?.filter { it != item }, note = "Forgotten: ${item.text}") else m.copy(note = said))
+            }
+        }
+    }
+
+    /** For what the user already said yes to in the window (forgetting an item): the phone's own question is yes. */
+    private val yes = object : ToolContext {
+        override val taskId = "desktop-memory"
+        override suspend fun confirm(action: String) = true
+    }
+
+    // ---- the phone's AI ------------------------------------------------------------------------------------------
+
+    /** "Use the same AI as my phone": the phone asks its user to send its AI setup here; it then arrives by itself. */
+    fun askPhoneAi() {
+        if (_state.value.aiAsk == ASKING) return
+        _state.update { it.copy(aiAsk = ASKING) }
+        scope.launch {
+            val said = withContext(Dispatchers.IO) {
+                runCatching {
+                    val peer = hub.phone(timeoutMs = 3_000)?.second ?: return@runCatching "Your phone is not connected. Open ATOM on the phone and try again."
+                    if (peer.askSetup()) "Now tap Copy on your phone, in ATOM's message. It is set up here by itself."
+                    else "On your phone, open Settings › Linked devices and tap Copy my AI setup."
+                }.getOrElse { "Your phone did not answer: ${it.message}" }
+            }
+            _state.update { if (it.aiAsk == ASKING) it.copy(aiAsk = said) else it }
+        }
+    }
+
+    // ---- offline AI ----------------------------------------------------------------------------------------------
+
+    @Volatile
+    private var stopDownload = false
+
+    /** Looks for Ollama and the models it has. */
+    fun checkOffline() {
+        scope.launch {
+            val have = withContext(Dispatchers.IO) { localAi.installed() }
+            _state.update { it.copy(local = it.local.copy(checked = true, ollama = have != null, installed = have.orEmpty())) }
+        }
+    }
+
+    /** Uses [model] for chat: at once when Ollama has it, else after downloading it with progress (stoppable). */
+    fun useOfflineModel(model: String) {
+        if (_state.value.local.downloading != null) return
+        stopDownload = false
+        _state.update { it.copy(local = it.local.copy(downloading = model, done = 0, total = 0, note = null), offline = "Getting $model ready…") }
+        scope.launch {
+            val problem = withContext(Dispatchers.IO) {
+                val have = localAi.installed() ?: return@withContext "Ollama is not running. Open it, or get it from ${LocalAi.DOWNLOAD_PAGE}."
+                if (have.none { it.name == model }) {
+                    var shown = -1
+                    localAi.download(model, { stopDownload }) { done, total ->
+                        val pct = (done * 100 / total).toInt()
+                        _state.update { it.copy(local = it.local.copy(done = done, total = total)) }
+                        if (pct != shown) {
+                            shown = pct
+                            _state.update { it.copy(offline = "Downloading $model: $pct%") }
+                        }
+                    }?.let { return@withContext it }
+                }
+                null
+            }
+            val installed = withContext(Dispatchers.IO) { localAi.installed() }
+            if (problem == null) {
+                val ai = localAi.ai(model)
+                DesktopAi.save(home, ai)
+                chat = null
+                _state.update { it.copy(ai = ai) }
+                note("Offline AI ready: $model. Chats now stay on this computer.")
+            }
+            _state.update {
+                it.copy(
+                    offline = null,
+                    local = it.local.copy(
+                        downloading = null, note = problem, checked = true, ollama = installed != null,
+                        installed = installed ?: it.local.installed,
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Stops the download going on. */
+    fun stopOfflineDownload() {
+        stopDownload = true
+    }
+
+    // Last, once everything the runs use is in place: tasks due now may start at once.
+    init {
+        tasks.start()
     }
 
     companion object {
+        private const val MEMORY_PAGES = 10
+        private const val ASKING = "Asking your phone…"
         const val PAIRING_MS = 5 * 60_000L
         const val QUESTION_MS = 5 * 60_000L
         private const val SETUP_SEEN = "setup-seen"

@@ -95,7 +95,29 @@ class ComputerTools(
             if (s.open) add(openTool)
             if (s.terminal) add(terminal)
             if (s.screen) screenTools?.let { addAll(it.tools) }
+            if (s.screen && !local && atom.desktop.live.DesktopLive.controller != null) add(liveTool)
         }
+    }
+
+    // ---- live ------------------------------------------------------------------------------------------------
+
+    /** The phone starts ATOM Live here ("On my computer, show me how to…"); the user carries on at the computer. */
+    private val liveTool = tool(
+        "computer_live",
+        "Start ATOM Live on $here, with the user sitting at it: ATOM shows them how to do something there step by step, " +
+            "with a highlight on each place to click (mode \"guide\"), or does it while they watch (mode \"do\"). Use it " +
+            "when the user wants something shown or done on their computer, e.g. \"on my computer, show me how to…\". " +
+            "The user talks, types and answers questions there, on the computer.",
+        Risk.Act,
+        schema {
+            string("request", "What to show or do, in the user's words", required = true)
+            string("mode", "guide to show how, do to do it", enum = listOf("guide", "do"))
+        },
+    ) { args, _ ->
+        val live = atom.desktop.live.DesktopLive.controller ?: return@tool ToolResult.error("ATOM Live is not open on $computerName.")
+        val request = args.string("request").trim().ifEmpty { return@tool ToolResult.error("Say what to show or do.") }
+        val mode = if (args.optString("mode") == "do") atom.desktop.live.LiveMode.Do else atom.desktop.live.LiveMode.Guide
+        ToolResult.ok(live.fromPhone(request, mode, "the phone"))
     }
 
     // ---- files -----------------------------------------------------------------------------------------------

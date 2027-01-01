@@ -1,9 +1,6 @@
-package atom.voice
+package atom.core.live
 
 import atom.core.llm.ToolSpec
-import atom.voice.live.GeminiLive
-import atom.voice.live.LiveEvent
-import atom.voice.live.OpenAiRealtime
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
