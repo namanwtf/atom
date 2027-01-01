@@ -70,4 +70,14 @@ class TimedReminderTest {
         // Only the latest request counts.
         assertNull(TimedReminder.insteadForRequest("Every day at 9am remind me to drink water.\nAt 9am turn on Wi-Fi", "At 9:00 AM, turn on Wi-Fi"))
     }
+
+    // Phone test e, run 53134241628: the model's sentence kept "remind me" but lost "every day", so read on its own it
+    // gave a reminder for once. The user's own request says every day, and it is read first.
+    @Test fun theUsersEveryDayIsKeptWhenTheModelsSentenceDropsIt() {
+        val words = "Every day at 9am remind me to drink water."
+        val sentence = "When I wake up at 9:00 AM, remind me to drink water."
+        assertTrue("That runs once" in assertNotNull(TimedReminder.instead(sentence)))
+        val text = assertNotNull(TimedReminder.insteadForRequest(words, sentence))
+        assertTrue("daily 09:00" in text && "That runs once" !in text, text)
+    }
 }
