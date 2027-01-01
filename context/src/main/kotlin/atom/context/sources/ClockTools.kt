@@ -99,15 +99,17 @@ internal class ClockTools(context: Context) {
         // A clock app shows a running timer as an ongoing notification. When one can be watched and none shows up,
         // the silent start did not take (some clock apps ignore it): open the clock's own timer screen instead and
         // say so, rather than claiming a timer that is not running.
-        when (timerShowing(asked)) {
+        // A slow phone can take several seconds to post the clock's notification: wait up to 10 s before deciding
+        // the silent start did not take, so a timer that is running is not started a second time on its screen.
+        when (timerShowing(asked, FIRST_WAIT_MS)) {
             false -> {
                 val ui = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s).putExtra(AlarmClock.EXTRA_SKIP_UI, false)
                 label?.let { ui.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
-                if (start(ui) && timerShowing(asked) == true) return@CtxTool remembered(s, label)
+                if (start(ui) && timerShowing(asked, SCREEN_WAIT_MS) == true) return@CtxTool remembered(s, label)
                 return@CtxTool ToolResult.ok(
                     "Asked the clock app for a ${When.duration(s * 1000L)} timer, but no running timer showed up (unconfirmed). " +
-                        "The clock app's timer screen is open: read the screen, and if the timer is not counting down, set " +
-                        "${When.duration(s * 1000L)} there and tap Start.",
+                        "The clock app's timer screen is open: read the screen once. If a timer is counting down, it is set: " +
+                        "say so and stop. Only if none is, set ${When.duration(s * 1000L)} there and tap Start.",
                 )
             }
             else -> Unit
@@ -119,10 +121,10 @@ internal class ClockTools(context: Context) {
      * Whether a clock app now shows a running timer: an ongoing notification posted since [since], from any app but
      * ATOM. Null when ATOM cannot see notifications, so nothing can be said either way.
      */
-    private suspend fun timerShowing(since: Long): Boolean? {
+    private suspend fun timerShowing(since: Long, waitMs: Long): Boolean? {
         val listener = AtomNotificationListener.instance ?: return null
-        repeat(8) {
-            delay(500)
+        repeat((waitMs / POLL_MS).toInt().coerceAtLeast(1)) {
+            delay(POLL_MS)
             val seen = runCatching { listener.activeNotifications.orEmpty().toList() }.getOrNull() ?: return null
             if (seen.any { it.packageName != app.packageName && it.isOngoing && it.postTime >= since - 1_000L }) return true
         }
@@ -309,5 +311,8 @@ internal class ClockTools(context: Context) {
 
     private companion object {
         const val MAX_SAVED = 30
+        const val POLL_MS = 500L
+        const val FIRST_WAIT_MS = 10_000L
+        const val SCREEN_WAIT_MS = 6_000L
     }
 }
