@@ -165,7 +165,7 @@ internal fun PairingPanel(model: WindowModel, s: WindowModel.State, cancel: (() 
             }
             maxWidth >= 420.dp -> Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Column(Modifier.width(200.dp)) { CodeCard(model, s, cancel, 200.dp) }
+                    Column(Modifier.width(216.dp)) { CodeCard(model, s, cancel, 216.dp) }
                     Column(Modifier.weight(1f)) { PhoneSteps() }
                 }
                 NetworkHelp(model, s)

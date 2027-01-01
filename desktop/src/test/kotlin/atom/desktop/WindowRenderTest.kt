@@ -161,6 +161,7 @@ class WindowRenderTest {
         }
         empty.finishSetup()
         shot("chat-empty", empty)
+        shot("ai-dialog", empty, start = Pane.Ai, aiDialog = true)
 
         // A linked and connected phone, a chat with steps, ATOM working and asking before a risky step.
         val (chat, chatHub) = model("chat", makeChat = scripted) { home, _ -> chatHistory(home) }
@@ -180,8 +181,8 @@ class WindowRenderTest {
         shot("small-phone", more, 800, 560, Pane.Phone)
     }
 
-    private fun shot(name: String, model: WindowModel, width: Int = 1040, height: Int = 720, start: Pane = Pane.Chat) {
-        val scene = ImageComposeScene(width, height) { AtomWindow(model, start = start, autoPair = false) }
+    private fun shot(name: String, model: WindowModel, width: Int = 1040, height: Int = 720, start: Pane = Pane.Chat, aiDialog: Boolean = false) {
+        val scene = ImageComposeScene(width, height) { AtomWindow(model, start = start, autoPair = false, aiDialog = aiDialog) }
         try {
             var t = 0L
             repeat(12) {

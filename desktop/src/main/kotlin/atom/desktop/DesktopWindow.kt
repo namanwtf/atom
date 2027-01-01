@@ -187,13 +187,14 @@ internal enum class Pane { Chat, Phone, Ai }
 
 /**
  * The whole window: the first-run steps until a phone is linked and an AI chosen (or they are skipped), then a side
- * bar with the chat, the phone and the AI. [autoPair] shows a pairing code as soon as the first-run steps open.
+ * bar with the chat, the phone and the AI. [autoPair] shows a pairing code as soon as the first-run steps open;
+ * [aiDialog] opens with the AI choice showing.
  */
 @Composable
-internal fun AtomWindow(model: WindowModel, start: Pane = Pane.Chat, autoPair: Boolean = true) {
+internal fun AtomWindow(model: WindowModel, start: Pane = Pane.Chat, autoPair: Boolean = true, aiDialog: Boolean = false) {
     val s by model.state.collectAsState()
     var pane by remember { mutableStateOf(start) }
-    var showAi by remember { mutableStateOf(false) }
+    var showAi by remember { mutableStateOf(aiDialog) }
     var setup by remember { mutableStateOf(!s.setupSeen && (s.phones.isEmpty() || s.ai == null)) }
     LaunchedEffect(s.question) { if (s.question != null) { setup = false; pane = Pane.Chat } }
     DesktopTheme {
