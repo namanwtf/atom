@@ -256,8 +256,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
     fun send(conversation: Conversation?, text: String, attachments: List<Attachment>, source: RunSource = RunSource.Chat): String? {
         if (text.isBlank() && attachments.isEmpty()) return null
         val id = conversation?.id ?: Conversation.newId()
-        val busy = synchronized(lock) { executions.containsKey(id) }
-        if (busy) {
+        val running = synchronized(lock) { executions[id] }
+        if (running != null) {
+            // Show-me mode waits for the user's tap: a message typed meanwhile ends the step now and is read at once.
+            if (attachments.isEmpty() && running.guiding && atom.ui.feature.GuideMarks.waiting) {
+                queue(id).add(text.trim(), steer = true)
+                atom.ui.feature.GuideMarks.interrupt(text)
+                return id
+            }
             val images = attachments.count { it.kind == AttachmentKind.Image }
             val queued = queue(id).add(text.trim(), attachments.map { it.path }, hasImages = images > 0, imageCount = images)
             queuedAttachments["$id#${queued.id}"] = attachments
@@ -406,6 +412,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             return
         }
         queue(conversationId).add(text.trim(), steer = true)
+        // A show-me step waiting for the user's tap ends at once, so the run reads this now.
+        if (synchronized(lock) { executions[conversationId] }?.guiding == true) atom.ui.feature.GuideMarks.interrupt(text)
     }
 
     /** "Send now" for a queued message; starts a turn right away when nothing runs. */
@@ -452,7 +460,9 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
 
     /** Cancels the run; whatever finished so far is kept. */
     override fun stop(conversationId: String) {
-        synchronized(lock) { executions[conversationId] }?.job?.cancel()
+        val e = synchronized(lock) { executions[conversationId] }
+        if (e?.guiding == true) atom.ui.feature.GuideMarks.interrupt()
+        e?.job?.cancel()
     }
 
     fun stopAll() {
@@ -819,6 +829,16 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         private val stored = ArrayList<StoredMessage>()
         private val view = ArrayList<Int>()
         private val pendingSteer = ArrayDeque<QueuedMessage>()
+
+        /** Show-me mode for this run ([atom.core.guide.GuideRun]): on while the user is shown how, off after "just do it". */
+        private val guide = atom.core.guide.GuideRun(on = false)
+
+        /** Whether this run guided the user at any point: such a run teaches no steps. */
+        @Volatile
+        private var guided = false
+
+        /** True while this run is in show-me mode. */
+        val guiding: Boolean get() = guide.on
         private var turnStart = 0
         private var stats = atom.core.agent.SessionStats()
         private var contextTokens: Int? = null
@@ -894,6 +914,11 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             override fun drainSteering(): List<ChatMessage> {
                 val messages = queue(id).drainSteering()
                 pendingSteer.addAll(messages)
+                // "Just do it" hands the work back to ATOM; "show me" mid-run turns show-me mode on.
+                messages.lastOrNull { it.text.isNotBlank() }?.let { m ->
+                    guide.on = atom.core.guide.GuideIntent.guideFor(m.text, spoken, guiding = guide.on)
+                    if (guide.on) guided = true
+                }
                 return messages.map { m ->
                     val atts = takeQueuedAttachments(id, m)
                     pendingAttachments.addLast(atts)
@@ -940,6 +965,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
         /** The text of this turn's request: the new prompt, or the last user message when resuming. */
         private fun smartPrompt(): String =
             request.prompt ?: stored.lastOrNull { it.message.role == Role.User }?.message?.text.orEmpty()
+
+        /** Whether the turn before this one showed the user how (it called guide_step): "ok", "next" then go on showing. */
+        private fun guidedBefore(): Boolean {
+            val lastUser = stored.indexOfLast { it.message.role == Role.User }
+            if (lastUser <= 0) return false
+            val before = stored.subList(0, lastUser)
+            val prevUser = before.indexOfLast { it.message.role == Role.User }
+            return before.drop(prevUser + 1).any { e -> e.message.toolCalls.any { it.name == atom.core.guide.GuideGate.TOOL } }
+        }
 
         /** The user's requests before this turn's, newest first (this turn's own message is already stored). */
         private fun earlierRequests(): List<String> =
@@ -1008,9 +1042,22 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     request = request.prompt ?: history.messages.lastOrNull { it.role == Role.User }?.text.orEmpty(),
                     recentTools = history.messages.takeLast(RECENT_FOR_ROUTING).flatMap { m -> m.toolCalls.map { it.name } },
                 )
+                // "Show me how": ATOM rings each element on the real screen and the user taps it; every tool that would
+                // act refuses in code (GuideGate). A tiny model has no room for it, and a character stays in its story.
+                val tinyEngine = engine.onDevice && engine.tinyModel
+                val guideOn = character == null && request.regenerate == null && !tinyEngine && learnsFrom(request.source) &&
+                    (atom.core.guide.GuideIntent.guideFor(smartPrompt(), spoken, guiding = guidedBefore()) ||
+                        smartPrompt().trim() == app.getString(atom.app.R.string.chat_show_me_request))
+                guide.on = guideOn
+                if (guideOn) guided = true
+                // A first message that only greets or thanks ("hi") needs no tool: a short prompt and no tool list, so
+                // even a small model answers in seconds instead of reading the whole agent prompt first.
+                val smallTalk = character == null && request.regenerate == null && !guideOn && request.prompt != null &&
+                    earlierRequests().isEmpty() && stored.none { it.message.role == Role.Assistant } &&
+                    atom.core.agent.SmallTalk.matches(request.prompt.orEmpty())
                 // A question to answer in words ("What is 2 plus 2?") keeps the phone as it is: the tools that drive the
                 // screen refuse and say to answer. Their specs stay the same, so the prompt's cached part does too.
-                val plainQuestion = character == null && request.regenerate == null &&
+                val plainQuestion = character == null && request.regenerate == null && !guideOn &&
                     atom.core.agent.PlainQuestion.matches(request.prompt.orEmpty(), routedGroups)
 
                 val shell = graph.shell()
@@ -1041,8 +1088,8 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 val tinyTools = if (!tiny) emptyList<Tool>() else TinyModel.toolsFor(tools, TinyModel.groupFor(routedGroups)) { t ->
                     ToolGroups.groupsOf(t.spec.name, t.spec.description)
                 }
-                val registry = ToolRegistry(if (tiny) tinyTools else loadout.all)
-                val exposure: ToolExposure = if (tiny) ToolExposure.All(registry) else loadout
+                val registry = ToolRegistry(if (smallTalk) emptyList() else if (tiny) tinyTools else loadout.all)
+                val exposure: ToolExposure = if (tiny || smallTalk) ToolExposure.All(registry) else loadout
                 val autoCompact = settings.autoCompaction
                 // A thinking request gets room for its reasoning as well as the answer (RoutedEngine.cloudOutputTokens).
                 val baseConfig = engine.agentConfig(systemPrompt = "", tools = registry.specs, slowApprovals = settings.confirmActTools, effort = reasoningSetting, limits = limits)
@@ -1058,18 +1105,22 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                     // not show is caught and said; an on-device model skips it, as it would take too long. Each action is
                     // still checked on the phone, and an unconfirmed one is still reported as such; approvals unchanged.
                     .let { c -> if (spoken) c.copy(verify = c.verify.copy(finalCheck = c.verify.finalCheck && !engine.onDevice, maxNudges = 0)) else c }
+                    // Showing how changes nothing on the phone, so there is no result to check; a greeting has none either.
+                    .let { c -> if (guideOn || smallTalk) c.copy(verify = c.verify.copy(finalCheck = false, maxNudges = 0)) else c }
                     .copy(contextWindow = window, autoCompact = autoCompact, ownPackage = app.packageName)
                 // The groups the request most likely needs are loaded now, so the model rarely has to call
                 // enable_tools first (small models almost never do). The load goes into the conversation as an
                 // enable_tools call with its result (and the groups' notes): it persists with the conversation and
                 // the system prompt, the cached prefix, stays the same from turn to turn.
-                val preloaded = if (request.regenerate != null || tiny) null else atom.core.agent.ToolPreload.apply(
+                val preloaded = if (request.regenerate != null || tiny || smallTalk) null else atom.core.agent.ToolPreload.apply(
                     loadout,
-                    routedGroups,
+                    if (guideOn) listOf("guide") + routedGroups.filter { it != "guide" } else routedGroups,
                     baseConfig,
                 ).asExchange(loadout, takenIds = stored.flatMap { m -> m.message.toolCalls.map { it.id } }.toSet())
                 val basePrompt = if (tiny) {
                     TinyModel.systemPrompt(withTools = tinyTools.isNotEmpty(), today = SystemPrompt.today())
+                } else if (smallTalk) {
+                    atom.core.agent.SmallTalk.systemPrompt(SystemPrompt.today())
                 } else {
                     SystemPrompt.build(
                         tier = shell.tier,
@@ -1078,12 +1129,14 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                         onDemandTools = loadout.loader != null,
                     )
                 }
-                val systemPrompt = character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() }
-                    ?: if (spoken && !tiny) basePrompt + "\n\n" + SystemPrompt.SPOKEN else basePrompt
+                val systemPrompt = (
+                    character?.let { basePrompt + "\n\n" + it.prompt.systemWithPostHistory() }
+                        ?: if (spoken && !tiny) basePrompt + "\n\n" + SystemPrompt.SPOKEN else basePrompt
+                    ).let { p -> if (guideOn) p + "\n\n" + atom.core.guide.GuideIntent.PROMPT else p }
                 // The clock time rides on the latest user message, so the system prompt (and the cached prefix) stays
                 // the same all day. Character chats keep their own framing.
                 // Steps that worked for a similar request before (LearnedSteps) go with this request only, as a hint.
-                val learned = if (character == null && request.regenerate == null && learnsFrom(request.source)) {
+                val learned = if (character == null && request.regenerate == null && learnsFrom(request.source) && !guideOn && !smallTalk) {
                     request.prompt?.let { p -> runCatching { LearnedSteps.match(p, LearnedSteps.load(learnedFile())) }.getOrNull() }
                 } else {
                     null
@@ -1110,11 +1163,15 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 // Settings app and ...") gets that app opened before the model's first call.
                 // A task another app of the suite handed over with a message the person already approved there: ATOM
                 // sends exactly that first, so the model cannot change it on the way.
-                val replay = atom.app.link.AgentLinkHost.firstStep(request.conversationId, taken)
-                    ?: learnedReplay ?: openingFor(request, character == null, taken)
-                    // Or a request that gives one web address ("summarize the top story on https://...") gets the page
-                    // opened first, so the model reads it instead of searching the web for it.
-                    ?: pageFor(request, character == null && !tiny, taken, routedGroups, registry)
+                val replay = if (guideOn || smallTalk) {
+                    null
+                } else {
+                    atom.app.link.AgentLinkHost.firstStep(request.conversationId, taken)
+                        ?: learnedReplay ?: openingFor(request, character == null, taken)
+                        // Or a request that gives one web address ("summarize the top story on https://...") gets the page
+                        // opened first, so the model reads it instead of searching the web for it.
+                        ?: pageFor(request, character == null && !tiny, taken, routedGroups, registry)
+                }
                 // A replay tells the model itself what it did and what comes next, so the hint goes only without one.
                 val messages = if (character == null) {
                     LearnedSteps.withHint(SystemPrompt.withTime(history.messages, history.storedIndex.map { stored.getOrNull(it)?.createdAt }), learned?.takeIf { learnedReplay == null }?.let(LearnedSteps::hint))
@@ -1153,7 +1210,10 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
                 }
 
                 stats = stats.withTurn()
-                Agent(engine.engine, registry, config, exposure).run(messages, toolContext, control, preloaded, replay).collect { handle(it) }
+                // Show-me mode rides on the run's context, so the tool gate sees it on every call.
+                withContext(guide) {
+                    Agent(engine.engine, registry, config, exposure).run(messages, toolContext, control, preloaded, replay).collect { handle(it) }
+                }
                 settle(RunOutcome.Completed)
             } catch (e: CancellationException) {
                 withContext(NonCancellable) {
@@ -1660,7 +1720,7 @@ class TaskRunner(private val app: Application, private val graph: AppGraph) : Ag
             }
             // A phone task checked and found done teaches its steps for next time (LearnedSteps).
             if (outcome == RunOutcome.Completed && verdict?.status == atom.core.agent.TaskStatus.Verified && request.regenerate == null &&
-                learnsFrom(request.source)
+                learnsFrom(request.source) && !guided
             ) {
                 request.prompt?.let { prompt -> learn(prompt, stored.drop(turnStart.coerceIn(0, stored.size))) }
             }

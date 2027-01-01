@@ -159,6 +159,8 @@ class E2eProvider : ContentProvider() {
                 graph.tasks.liveRuns.value.values.filter { !it.active }.forEach { graph.tasks.clearFinished(it.conversation.id) }
                 "cleared"
             }
+            // "Show me how": ends the step waiting on screen as the user's words would ([arg]); "true" when one waited.
+            "guide_interrupt" -> atom.ui.feature.GuideMarks.interrupt(arg).toString()
             "stop" -> {
                 // The same broadcast the running-task notification's Stop button sends.
                 val intent = Intent(ctx, TaskActionReceiver::class.java)
@@ -678,6 +680,17 @@ class E2eProvider : ContentProvider() {
         return MatrixCursor(arrayOf("json")).apply { addRow(arrayOf(state().toString())) }
     }
 
+    private fun guideMark(m: atom.ui.feature.GuideMarks.Mark?): Any = m?.let {
+        JSONObject().put("left", it.left).put("top", it.top).put("right", it.right).put("bottom", it.bottom)
+            .put("label", it.label ?: JSONObject.NULL).put("caption", it.caption).put("step", it.step).put("seq", it.seq)
+    } ?: JSONObject.NULL
+
+    private fun guideState(): JSONObject {
+        val g = atom.ui.feature.GuideMarks
+        return JSONObject().put("shown", g.shown).put("stepsDone", g.stepsDone).put("interrupted", g.interrupted)
+            .put("mark", guideMark(g.mark.value)).put("last", guideMark(g.last)).put("lastEnd", g.lastEnd ?: JSONObject.NULL)
+    }
+
     private fun state(): JSONObject {
         val ctx = context ?: error("no context")
         val graph = ctx.graph
@@ -691,6 +704,8 @@ class E2eProvider : ContentProvider() {
             put("now", System.currentTimeMillis())
             // "Show where ATOM taps": whether the run overlay listens for taps now, and how many it was shown.
             put("tapPointer", JSONObject().put("listening", atom.ui.feature.TapPointer.listening).put("aims", atom.ui.feature.TapPointer.aims))
+            // "Show me how": the step ringed on screen now (and the last one), and how many were shown, done and cut short.
+            put("guide", guideState())
             put("selection", settings.selection?.toString() ?: JSONObject.NULL)
             put("onboarded", settings.onboarded)
             put(

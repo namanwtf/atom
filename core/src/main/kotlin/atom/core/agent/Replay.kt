@@ -41,6 +41,20 @@ class Replay(
         }
 
     /**
+     * ATOM's own answer when the replayed steps were the whole request and each one worked, so no model call is needed
+     * after them; null otherwise (the model answers, or takes over). Only for a request that was just "open <app>":
+     * the app is in front and that was all it asked, so a model turn (minutes with a small model on a phone) would only
+     * say so. [done] as in [noteAfter].
+     */
+    fun answerAfter(done: List<String>): String? {
+        if (!opening || rest.isNotEmpty() || steps.size != 1 || done.size != 1) return null
+        val step = done.single()
+        if (!step.startsWith(OPENED) || step.endsWith(FAILED)) return null
+        val app = step.removePrefix(OPENED).trim()
+        return if (app.isEmpty()) null else "$app is open."
+    }
+
+    /**
      * Whether step [result] worked well enough to go on. A page's text is someone else's words, so only an error
      * counts against it there; an action's result is read for its outcome ([worked]).
      */
@@ -195,6 +209,7 @@ class Replay(
             }
         }
 
+        private const val OPENED = "open the app "
         private const val SEND = "send "
         private const val PAGE = "open the page "
         private const val FAILED = " (this one did not work)"

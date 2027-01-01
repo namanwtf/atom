@@ -530,6 +530,31 @@ internal object UiController {
         else -> null
     }
 
+    /** Where an element is for show-me mode's ring: its box on screen, its text, its app and its window's title. */
+    internal class Spot(val box: Box, val label: String?, val pkg: String?, val title: String?, val screen: Box)
+
+    /** The element [id] of the latest read (or named by its text), for show-me mode's ring; throws a [UiError] the model can act on. */
+    suspend fun spotOf(svc: AccessibilityService, id: String): Spot = withContext(ui) {
+        val n = resolve(svc, id)
+        @Suppress("DEPRECATION")
+        val label = (n.text?.takeUnless { n.isShowingHintText } ?: n.contentDescription)?.toString()?.replace(Regex("\\s+"), " ")?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: lastLabels[keyOf(id)]?.takeIf { it.isNotBlank() }
+        val screen = screenBox(svc)
+        val title = runCatching { svc.windows.firstOrNull { it.id == n.windowId }?.title?.toString() }.getOrNull()
+        Spot(n.box().clampTo(screen), label?.take(60), n.packageName?.toString(), title, screen)
+    }
+
+    /** The app in front and its window's title, for a show-me step with nothing to ring. */
+    suspend fun frontOf(svc: AccessibilityService): Pair<String?, String?> = withContext(ui) {
+        val root = svc.rootInActiveWindow ?: return@withContext null to null
+        try {
+            val title = runCatching { svc.windows.firstOrNull { it.id == root.windowId }?.title?.toString() }.getOrNull()
+            root.packageName?.toString() to title
+        } finally {
+            root.release()
+        }
+    }
+
     /**
      * Shows the run overlay's pointer on what is about to be tapped and waits until it got there ([TapPointer]); a
      * no-op while the overlay is not listening (no run on screen, overlays not allowed).

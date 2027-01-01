@@ -101,6 +101,34 @@ class ReplayTest {
     }
 
     @Test
+    fun aRequestToOnlyOpenAnAppIsAnsweredWithNoModelCall() = runTest {
+        val phone = Phone()
+        val engine = answers(2)
+        val replay = assertNotNull(Replay.opening("Settings"))
+        val events = Agent(engine, phone.registry(), AgentConfig("m", "system"))
+            .run(listOf(ChatMessage.user("Open the Settings app.")), FixedContext(), replay = replay).toList()
+        assertEquals(listOf("open_app Settings"), phone.done)
+        assertEquals(0, engine.requests.size)
+        val done = events.filterIsInstance<AgentEvent.Done>().single()
+        assertEquals("Settings is open.", done.finalText)
+        // The answer is kept with the conversation, after the step it reports.
+        assertEquals(listOf(Role.Assistant, Role.Tool, Role.Assistant), done.newMessages.map { it.role })
+        assertEquals("Settings is open.", done.newMessages.last().text)
+    }
+
+    @Test
+    fun theModelStillAnswersWhenMoreWasAskedOrOpeningFailed() {
+        val more = assertNotNull(Replay.opening("Settings", left = "tap Wi-Fi and then type home"))
+        assertNull(more.answerAfter(listOf("open the app Settings", "tap \"Wi-Fi\"")))
+        val only = assertNotNull(Replay.opening("Settings"))
+        assertEquals("Settings is open.", only.answerAfter(listOf("open the app Settings")))
+        assertNull(only.answerAfter(listOf("open the app Settings (this one did not work)")))
+        assertNull(only.answerAfter(emptyList()))
+        // Learned steps (not an opening) always end with the model.
+        assertNull(assertNotNull(Replay.of(listOf("open the app Settings"))).answerAfter(listOf("open the app Settings")))
+    }
+
+    @Test
     fun theModelTakesOverAtTheFirstStepThatDoesNotWork() = runTest {
         val phone = Phone(failTapOn = "Network & internet")
         val engine = answers(4)

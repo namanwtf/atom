@@ -41,7 +41,7 @@ class ToolGroupsTest {
         "automation_list", "automation_set_enabled", "automation_delete", "memory_read", "memory_append", "memory_update",
         "memory_clear", "skill_read", "skill_install_github", "skill_write", "spawn_subagent", "spawn_subagents_parallel",
         "subagent_save", "subagent_delete", "search_history", "release_phone_control",
-        "site_create", "site_write", "site_read", "site_list", "site_delete_file", "site_preview",
+        "site_create", "site_write", "site_read", "site_list", "site_delete_file", "site_preview", "guide_step",
     )
 
     @Test

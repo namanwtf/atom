@@ -118,6 +118,7 @@ internal object OverlayRuntime {
             RunHub.start()
             Bubble.sync()
             atom.overlay.live.LivePal.start()
+            atom.overlay.run.GuideOverlay.start()
         }
     }
 

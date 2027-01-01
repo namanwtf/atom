@@ -63,6 +63,8 @@
     <!-- Messages -->
     <string name="chat_edited">Edited</string>
     <string name="chat_copy_answer">Copy answer</string>
+    <string name="chat_show_me">Show me</string>
+    <string name="chat_show_me_request">Show me how on my screen.</string>
     <string name="chat_stats_pill">TTFT %1$s · %2$s tok/s</string>
     <string name="chat_stats_ttft">TTFT %1$s</string>
     <string name="chat_stats_speed">%1$s tok/s</string>

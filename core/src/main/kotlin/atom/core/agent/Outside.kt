@@ -347,6 +347,8 @@ object ToolGate {
         firstCallSteer: () -> Boolean = { false },
         describe: () -> String,
     ): ToolResult? {
+        // Show-me mode: the user taps, not ATOM. Checked first, so nothing is asked for a step that will not run.
+        atom.core.guide.GuideGate.check(name, tool, args)?.let { return ToolResult.error(it) }
         policy?.let { rule -> rule(tool, args, ctx)?.let { return it } }
         for (rule in policies) rule(tool, args, ctx)?.let { return it }
         // A message or call to someone the user never named asks first, whatever the tool's own risk. A message when

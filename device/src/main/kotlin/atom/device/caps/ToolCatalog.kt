@@ -78,8 +78,8 @@ object ToolCatalog {
         register(
             ToolGroupInfo(
                 "screen", "Screens and controls",
-                "Read the screen, tap, long-press, swipe, scroll, type, keys, panels and waiting. Every action is checked by observing the screen again.",
-                listOf("read_screen", "tap", "long_press", "swipe", "scroll", "type_text", "global_action", "press_key", "open_panel", "wait"),
+                "Read the screen, tap, long-press, swipe, scroll, type, keys, panels and waiting. Every action is checked by observing the screen again. Show me how: ring the next thing to tap and wait for your own tap.",
+                listOf("read_screen", "tap", "long_press", "swipe", "scroll", "type_text", "global_action", "press_key", "open_panel", "wait", "guide_step"),
                 Needs.Accessibility, setOf(ToolSwitch.DeviceDirect), 10,
             ),
             ToolGroupInfo(

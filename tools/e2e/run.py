@@ -1892,6 +1892,173 @@ def s_tap_pointer(res):
     res.check(after.get("listening") is False, "the pointer listens no more once the run is over")
 
 
+def guide_state():
+    return state().get("guide") or {}
+
+
+def wait_guide_mark(timeout, before_shown):
+    """The show-me step on screen once a new one is up (read from the app's state, never a UI dump: a dump would hold
+    ATOM's accessibility service off while the step waits for the tap), or None."""
+    end = time.time() + timeout
+    while time.time() < end:
+        g = guide_state()
+        m = g.get("mark")
+        if m and g.get("shown", 0) > before_shown:
+            return m
+        time.sleep(0.4)
+    return None
+
+
+def guide_in_background(args):
+    """guide_step run through the debug hook on its own thread (it waits for the user's tap); returns a dict that gets
+    the result text and how long the call took."""
+    out = {}
+
+    def go():
+        t0 = time.time()
+        out["text"] = run_tool("guide_step", args)
+        out["s"] = round(time.time() - t0, 2)
+
+    th = threading.Thread(target=go, daemon=True)
+    th.start()
+    out["thread"] = th
+    return out
+
+
+def s_guide(res):
+    """gd. Show me how: guide_step rings one element on the real screen, ATOM taps nothing, and the step ends when the
+    user taps that element (an adb tap stands in for the finger): the result says so and carries the next screen.
+    A second step ends at once when the user speaks (measured), and a third when nobody taps in time. No model."""
+    if not ensure_accessibility(wait_s=10):
+        res.check(False, "accessibility service connected")
+        return
+    fresh_settings()
+    log("  open: " + run_tool("open_app", {"app": "Settings"})[:160])
+    time.sleep(2)
+    screen = run_tool("read_screen")
+    log("  read: " + screen[:200].replace("\n", " "))
+    g0 = guide_state()
+    aims0 = pointer_state().get("aims", 0)
+    # Step 1: ring "Network & internet", then the user's own tap on it.
+    job = guide_in_background({"id": "Network & internet", "say": "Tap Network & internet", "wait_s": 60})
+    t0 = time.time()
+    mark = wait_guide_mark(20, g0.get("shown", 0))
+    if not res.check(mark is not None, "a ring came up on the screen"):
+        job["thread"].join(70)
+        res.notes.append("guide_step: " + (job.get("text") or "")[:300])
+        return
+    res.notes.append(f"ring up after {time.time() - t0:.1f}s on {mark.get('label')!r} at {mark['left']},{mark['top']},{mark['right']},{mark['bottom']}")
+    res.check("network" in (mark.get("label") or "").lower(), "the ring is on Network & internet")
+    res.check(mark["right"] > mark["left"] and mark["bottom"] > mark["top"], "the ring has the element's bounds")
+    time.sleep(2.5)
+    capture.shot_only("e2e_gd_ring")
+    still = guide_state().get("mark")
+    res.check(still is not None and still.get("seq") == mark.get("seq"), "the ring waits (nothing moved on by itself)")
+    res.check(pointer_state().get("aims", 0) == aims0, "ATOM aimed no tap of its own")
+    x, y = (mark["left"] + mark["right"]) // 2, (mark["top"] + mark["bottom"]) // 2
+    t_tap = time.time()
+    sh(f"input tap {x} {y}")
+    job["thread"].join(40)
+    text = job.get("text") or ""
+    log("  step 1: " + text[:400].replace("\n", " "))
+    res.notes.append(f"step 1 ended {time.time() - t_tap:.1f}s after the tap")
+    res.check(text.startswith("ok: Step 1 done"), "the step ended when the user tapped the ringed element")
+    res.check("fresh ids" in text, "the result carries the next screen")
+    g1 = guide_state()
+    res.check(g1.get("mark") is None, "the ring is gone after the tap")
+    res.check(g1.get("stepsDone", 0) > g0.get("stepsDone", 0), f"counted as done ({g1.get('lastEnd')})")
+
+    # Step 2: the user speaks while the step waits: it ends at once.
+    job = guide_in_background({"say": "Scroll down a little", "wait_s": 60})
+    mark = wait_guide_mark(20, g1.get("shown", 0))
+    if res.check(mark is not None, "the second step came up"):
+        time.sleep(1.0)
+        t_say = time.time()
+        log("  interrupt: " + call("guide_interrupt", "just do it"))
+        job["thread"].join(30)
+        text = job.get("text") or ""
+        took = time.time() - t_say
+        log("  step 2: " + text[:300].replace("\n", " "))
+        res.notes.append(f"step 2 ended {took:.2f}s after the user spoke (adb round trips included)")
+        res.check(re.match(r"ok: Step \d+ stopped", text) is not None and "just do it" in text, "the step stopped and passed on what the user said")
+        res.check(guide_state().get("mark") is None, "the ring is gone at once")
+
+    # Step 3: nobody taps: the step ends on its own after its time.
+    g2 = guide_state()
+    job = guide_in_background({"say": "Tap anything", "wait_s": 5})
+    job["thread"].join(40)
+    text = job.get("text") or ""
+    log("  step 3: " + text[:300].replace("\n", " "))
+    res.check("did not tap" in text and "within 5 s" in text, "a step nobody taps ends after its time")
+    res.check(guide_state().get("lastEnd") == "timed out" and guide_state().get("shown", 0) > g2.get("shown", 0), "and says so")
+    sh("input keyevent KEYCODE_HOME")
+
+
+GUIDE_PROMPT = "Show me how to turn on dark mode"
+
+
+def s_guide_model(res):
+    """gm (optional: depends on the small test model). "Show me how to turn on dark mode" from Settings: ATOM rings an
+    element on the real screen (Display, Dark theme...) instead of tapping, and the dark theme stays as it was. The
+    harness taps up to two rings as the user would, then stops the run."""
+    sh("cmd uimode night no")
+    fresh_settings()
+    run_tool("open_app", {"app": "Settings"})
+    time.sleep(2)
+    if not state().get("accessibility"):
+        ensure_accessibility(wait_s=10)
+    g0 = guide_state()
+    known = run_ids()
+    w = Watch(known)
+    freeze_clock()
+    send_prompt(GUIDE_PROMPT)
+    start = time.time()
+    # The chat opened over Settings for the prompt: the model opens Settings again and rings an element there.
+    marks = []
+    shown = g0.get("shown", 0)
+    run = None
+    while time.time() - start < PACE.scale(TASK_PART_S) and len(marks) < 2:
+        run = w.poll()
+        g = guide_state()
+        m = g.get("mark")
+        if m and g.get("shown", 0) > shown:
+            shown = g.get("shown", 0)
+            marks.append(m)
+            log(f"  ring {len(marks)} after {time.time() - start:.0f}s: {m.get('label')!r} \"{m.get('caption')}\" at {m['left']},{m['top']},{m['right']},{m['bottom']}")
+            if len(marks) == 1:
+                capture.shot_only("e2e_gm_ring")
+            time.sleep(1.5)
+            if m.get("right", 0) > m.get("left", 0):
+                sh(f"input tap {(m['left'] + m['right']) // 2} {(m['top'] + m['bottom']) // 2}")
+            else:
+                sh("input swipe 540 1700 540 900 400")
+        if run and not run["active"]:
+            break
+        time.sleep(1)
+    if run and run["active"]:
+        log("  stopping the run: " + call("stop", run["conversationId"]))
+        run = w.wait(90, res.key)
+    if run is None:
+        res.check(False, "no run started")
+        return
+    res.tools = names(run)
+    res.notes.append(f"rings: {[(m.get('label'), m.get('caption')) for m in marks]}")
+    res.check(bool(marks), "ATOM rang an element on the screen")
+    if marks:
+        words = " ".join(((m.get("label") or "") + " " + (m.get("caption") or "")) for m in marks).lower()
+        res.check(any(k in words for k in ("display", "dark", "theme")), "on the way to the dark theme (Display or Dark theme)")
+    acted = [c for c in run.get("toolCalls", []) if c["name"] in ("tap", "long_press", "type_text", "set_dark_mode", "set_toggle", "swipe", "scroll")
+             and not c.get("isError")]
+    res.check(not acted, f"ATOM tapped or changed nothing itself ({[c['name'] for c in acted]})")
+    refused = [c for c in run.get("toolCalls", []) if (c.get("result") or "").startswith("Not done: show-me mode")]
+    if refused:
+        res.notes.append(f"{len(refused)} acting calls refused by show-me mode")
+    night = sh("cmd uimode night").strip()
+    res.notes.append(f"dark theme after: {night}")
+    sh("cmd uimode night no")
+    sh("input keyevent KEYCODE_HOME")
+
+
 def boot_receiver_enabled():
     """True when the system would deliver BOOT_COMPLETED to Atom's receiver (only enabled receivers are listed)."""
     out = sh("cmd package query-receivers --components -a android.intent.action.BOOT_COMPLETED")
@@ -4951,6 +5118,9 @@ SCENARIOS = [
     ("v1", "Verify and recover: a dropped tap is retried another way, then checked", s_verify_recover),
     ("v2", "Verify: when no tap lands, the answer says what it could not confirm", s_verify_unconfirmed),
     ("p1", "Show where ATOM taps: the pointer is aimed before each tap, then stops", s_tap_pointer),
+    ("gd", "Show me how: a ring on the element, the user's own tap ends the step, speaking stops it", s_guide),
+    # Optional: whether the small test model rings the right element is its own choice.
+    ("gm", "Show me how to turn on dark mode: ATOM points, the user taps", s_guide_model, False),
     # Optional: a small model may not manage a whole site; a failure is reported but does not fail the job.
     ("p", "Make a website: one page that says hello", s_site, False),
     # Pro-user day: phone turned, app killed, stopped and continued, offline, alarms, updates, permissions denied,
@@ -6611,7 +6781,7 @@ def setup():
 # unmeasured scenario counts as SHARD_DEFAULT_SECONDS.
 SHARD_SECONDS = {
     "g": 19, "c": 149, "d": 220, "e": 174, "b": 378, "o": 176, "a": 257, "f": 252, "h": 67, "i": 2, "j": 5, "q": 3,
-    "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "p": 434, "t": 110, "u": 493,
+    "k": 21, "r": 205, "s": 522, "m": 167, "n": 804, "v1": 456, "v2": 455, "p1": 437, "gd": 90, "gm": 480, "p": 434, "t": 110, "u": 493,
     "v": 430, "w": 101, "x": 307, "y": 31, "z": 419, "za": 480, "zb": 693, "zc": 456, "zd": 27, "ze": 467, "zf": 24,
     "zg": 548, "zh": 172, "zi": 20, "zj": 278, "zk": 571, "zl": 310, "zm": 66, "zn": 71, "sm": 600, "zs": 90, "zt": 60, "zu": 240, "zv": 70, "zw": 30, "zx": 120, "zy": 40, "rs": 60, "hn": 40, "lg": 60, "zz": 300, "ck": 120, "eg": 40, "ej": 300, "bh": 40, "l": 58, "mc": 150, "bt": 900, "yv": 120, "st": 40, "ld": 120, "lc": 90, "lm": 400,
     # Real-app tasks with a strong model service (estimates, seeding and checks included).
