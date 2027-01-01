@@ -138,7 +138,7 @@
     <string name="chat_regenerate">Régénérer</string>
     <string name="chat_regenerate_title">Régénérer cette réponse ?</string>
     <plurals name="chat_regenerate_text">
-        <item quantity="one">Le tour suivant (%d) sera supprimé.</item>
+        <item quantity="one">%d tour suivant sera supprimé.</item>
         <item quantity="many">Les %d tours suivants seront supprimés.</item>
         <item quantity="other">Les %d tours suivants seront supprimés.</item>
     </plurals>

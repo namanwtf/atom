@@ -4340,10 +4340,18 @@ def s_languages(res):
                 names = ["中文", "العربية", "Français", "Bahasa Indonesia"]
                 res.check(all(n in listed for n in names), f"the language list names each new language in its own words ({tag})")
                 res.check(general.get("language_title", "?") in listed, f"the language list's title is in {tag}")
-                sh("input keyevent KEYCODE_HOME")
-                time.sleep(1)
-                launch(wait=5)
+                # Back to the chat's first screen (ATOM reopens on the page it last showed): Back until the
+                # composer's hint, in this language, is on screen.
+                hint = words(folder, file="strings_runtime.xml").get("composer_hint", "?")
+                for _ in range(4):
+                    if hint in " | ".join(on_screen()):
+                        break
+                    if PKG not in resumed_activity():
+                        launch(wait=4)
+                        continue
+                    capture.back(wait=2)
                 shot(f"e2e_{res.key}_{tag}_chat")
+                res.check(hint in " | ".join(on_screen()), f"the chat's first screen is in {tag}")
                 res.check(app_alive(), f"app alive on the chat screen in {tag}")
             sh("input keyevent KEYCODE_HOME")
             time.sleep(1)
