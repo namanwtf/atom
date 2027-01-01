@@ -66,8 +66,9 @@ object LinuxTools {
     }
 
     /** What the model is told when [runEnv] moved a command to Android's shell. */
-    internal const val FELL_BACK_NOTE = "Linux is not installed, so this ran in Android's own shell (toybox tools). " +
-        "If a command needs Linux packages, ask the user to open ATOM's Linux screen and tap Install."
+    internal const val FELL_BACK_NOTE = "Linux is not installed, so this ran in Android's own shell; the output above is " +
+        "the real result, so answer from it. Only if it says a command was not found, tell the user that command needs " +
+        "Linux: ATOM's Linux screen, Install."
 
     /** Keeps the head and the tail: errors and summaries usually sit at the end. */
     /**
