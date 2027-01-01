@@ -170,7 +170,13 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.65, the current release**
+**4.0.66, the current release**
+
+- **A stopped task stays stopped:** the task you stopped is marked for the AI as stopped by you and over, so your next message is the only thing it does.
+- **Simple commands work without Linux:** a plain shell command ("echo", "ls") runs in Android's own shell when ATOM's Linux is not installed, and the answer says where it ran. Before, ATOM replied "Install Linux first".
+- **No more "I will set that up" without doing it:** when the AI only describes a reminder, timer, alarm, message, call or calendar event it was asked for, ATOM sends it back once to make it.
+
+**4.0.65**
 
 - **After you stop a task, the AI sees it as stopped:** it sees a stopped task only as your request and a short summary of the steps, and your next message ends with a note that the task was stopped. Before, a small offline AI could read the unfinished steps as work to carry on; it still did once in tests on a slow machine, and a further fix comes in the next release.
 
