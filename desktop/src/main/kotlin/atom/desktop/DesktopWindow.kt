@@ -236,6 +236,23 @@ fun glassCheck(name: String = "glass-real") {
         val model = WindowModel(dir, book, hub, scope, SharingStore(File(dir, "sharing.json")))
         model.finishSetup()
         println("GLASS plan ${NativeGlass.plan()} on ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
+        // Bright stripes behind the window, so the picture shows whether the side bar lets them through, blurred.
+        val behind = runCatching {
+            java.awt.Frame().apply {
+                isUndecorated = true
+                setBounds(0, 0, 1280, 900)
+                add(object : java.awt.Canvas() {
+                    override fun paint(g: java.awt.Graphics) {
+                        val colors = listOf(java.awt.Color(0xE53935), java.awt.Color(0xFDD835), java.awt.Color(0x43A047), java.awt.Color(0x1E88E5))
+                        for (i in 0 until 40) {
+                            g.color = colors[i % colors.size]
+                            g.fillRect(i * 48, 0, 48, height)
+                        }
+                    }
+                })
+                isVisible = true
+            }
+        }.getOrNull()
         openWindow(model) { window, backdrop, close ->
             kotlinx.coroutines.delay(5_000)
             println("GLASS backdrop ${backdrop()}")
@@ -248,6 +265,7 @@ fun glassCheck(name: String = "glass-real") {
             }.onFailure { println("GLASS no picture: $it") }
             close()
         }
+        behind?.dispose()
     } finally {
         scope.cancel()
         hub.stop()

@@ -202,7 +202,7 @@ class WindowRenderTest {
 
         // As on a Mac with the system's glass behind the side bar and the traffic lights in the title bar strip.
         shot("glass-chat", chat, glass = true)
-        shot("glass-phone", chat, start = Pane.Phone, glass = true)
+        shot("glass-phone", more, start = Pane.Phone, glass = true)
     }
 
     private fun shot(
