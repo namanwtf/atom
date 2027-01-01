@@ -53,6 +53,10 @@ fun main(argv: Array<String>) {
             println("ATOM self-test passed")
             exitProcess(0)
         }
+        "glasscheck" -> {
+            glassCheck(args.positional.getOrNull(0) ?: "glass-real")
+            exitProcess(0)
+        }
         "window", null -> {
             if (args.command == null && java.awt.GraphicsEnvironment.isHeadless()) {
                 println(USAGE)

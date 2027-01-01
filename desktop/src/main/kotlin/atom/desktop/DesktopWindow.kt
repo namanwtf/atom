@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -164,31 +165,83 @@ private fun selfTestHttps() {
 
 /** Opens ATOM's window on this computer and returns when it is closed. */
 fun runWindow(home: File, book: PhoneBook, hub: Hub, sharing: SharingStore? = null) {
-    // The Mac's menu bar shows the app's name, and the title bar follows the system's light or dark look.
-    System.setProperty("apple.awt.application.appearance", "system")
-    System.setProperty("apple.awt.application.name", "ATOM")
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     // The chat here is the user at this computer: it may use the computer's own files, terminal and screen, asking in the
     // window before anything risky, whatever the phone is allowed.
     val own = ComputerTools({ Sharing(files = true, changeFiles = true, open = true, terminal = true, screen = true) }, computerName = hub.name, local = true)
     val model = WindowModel(home, book, hub, scope, sharing, own::offered)
-    val plan = NativeGlass.plan()
     try {
-        application {
-            val state = rememberWindowState(size = DpSize(1040.dp, 720.dp))
-            val icon = remember { appIcon() }
-            when (plan) {
-                Backdrop.Vibrancy -> MacWindow(model, state, icon, ::exitApplication)
-                Backdrop.Mica -> WindowsWindow(model, state, icon, ::exitApplication)
-                Backdrop.Solid -> Window(onCloseRequest = ::exitApplication, title = TITLE, icon = icon, state = state) {
-                    LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(800, 560) }
-                    AtomWindow(model)
-                }
+        openWindow(model)
+    } finally {
+        scope.cancel()
+        hub.stop()
+    }
+}
+
+/**
+ * Opens the window for [model] with the system's glass where there is one. [probe], when given, is called once the
+ * window is on screen, with the window and what is behind it now; it may close the app.
+ */
+internal fun openWindow(model: WindowModel, probe: (suspend (ComposeWindow, () -> Backdrop, () -> Unit) -> Unit)? = null) {
+    // The Mac's menu bar shows the app's name, and the title bar follows the system's light or dark look.
+    System.setProperty("apple.awt.application.appearance", "system")
+    System.setProperty("apple.awt.application.name", "ATOM")
+    val plan = NativeGlass.plan()
+    application {
+        val state = rememberWindowState(size = DpSize(1040.dp, 720.dp))
+        val icon = remember { appIcon() }
+        when (plan) {
+            Backdrop.Vibrancy -> MacWindow(model, state, icon, ::exitApplication, probe)
+            Backdrop.Mica -> WindowsWindow(model, state, icon, ::exitApplication, probe)
+            Backdrop.Solid -> Window(onCloseRequest = ::exitApplication, title = TITLE, icon = icon, state = state) {
+                LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(800, 560) }
+                if (probe != null) LaunchedEffect(window) { probe(window, { Backdrop.Solid }, ::exitApplication) }
+                AtomWindow(model)
             }
+        }
+    }
+}
+
+/**
+ * Not in the usage text: opens the real window with a sample chat for a few seconds, prints what is behind it and a
+ * picture of the screen where it is (WINDOW_SHOT, PNG in base64), and closes. Run on a real Mac or Windows computer to
+ * check the system's glass, which the off-screen pictures cannot show.
+ */
+fun glassCheck(name: String = "glass-real") {
+    val dir = java.nio.file.Files.createTempDirectory("atom-glass").toFile()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val book = PhoneBook(File(dir, "phones.json"))
+    val hub = Hub(DesktopKey.load(dir), book, "Glass check", 0)
+    try {
+        book.add(atom.linked.LinkedDevice("Pixel 8", ByteArray(32) { it.toByte() }))
+        DesktopAi.save(dir, DesktopAi("openai", "gpt-4.1", "sk-test"))
+        ChatLog.save(
+            dir,
+            listOf(
+                ChatLog.Entry("You", "How much battery does my phone have?"),
+                ChatLog.Entry("Step", "Checked the battery on Pixel 8"),
+                ChatLog.Entry("Atom", "Your Pixel 8 is at 64% and charging."),
+            ),
+        )
+        val model = WindowModel(dir, book, hub, scope, SharingStore(File(dir, "sharing.json")))
+        model.finishSetup()
+        println("GLASS plan ${NativeGlass.plan()} on ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
+        openWindow(model) { window, backdrop, close ->
+            kotlinx.coroutines.delay(5_000)
+            println("GLASS backdrop ${backdrop()}")
+            runCatching {
+                val at = window.locationOnScreen
+                val shot = java.awt.Robot().createScreenCapture(java.awt.Rectangle(at.x, at.y, window.width, window.height))
+                val out = java.io.ByteArrayOutputStream()
+                javax.imageio.ImageIO.write(shot, "png", out)
+                println("WINDOW_SHOT $name ${java.util.Base64.getEncoder().encodeToString(out.toByteArray())}")
+            }.onFailure { println("GLASS no picture: $it") }
+            close()
         }
     } finally {
         scope.cancel()
         hub.stop()
+        dir.deleteTreeNoFollow()
     }
 }
 
@@ -201,7 +254,13 @@ private const val TITLE = "ATOM"
  * the window by, so the window always works.
  */
 @Composable
-private fun MacWindow(model: WindowModel, state: WindowState, icon: Painter?, close: () -> Unit) {
+private fun MacWindow(
+    model: WindowModel,
+    state: WindowState,
+    icon: Painter?,
+    close: () -> Unit,
+    probe: (suspend (ComposeWindow, () -> Backdrop, () -> Unit) -> Unit)?,
+) {
     Window(onCloseRequest = close, title = TITLE, icon = icon, state = state, undecorated = true, transparent = true) {
         var backdrop by remember { mutableStateOf(Backdrop.Solid) }
         var failed by remember { mutableStateOf(false) }
@@ -235,6 +294,7 @@ private fun MacWindow(model: WindowModel, state: WindowState, icon: Painter?, cl
                 w.removeWindowStateListener(events)
             }
         }
+        if (probe != null) LaunchedEffect(window) { probe(window, { backdrop }, close) }
         val fullScreen = state.placement == WindowPlacement.Fullscreen
         val chrome = when {
             fullScreen -> Chrome.None
@@ -274,7 +334,13 @@ private fun Light(color: Color, label: String, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun WindowsWindow(model: WindowModel, state: WindowState, icon: Painter?, close: () -> Unit) {
+private fun WindowsWindow(
+    model: WindowModel,
+    state: WindowState,
+    icon: Painter?,
+    close: () -> Unit,
+    probe: (suspend (ComposeWindow, () -> Backdrop, () -> Unit) -> Unit)?,
+) {
     var ready by remember { mutableStateOf(false) }
     // transparent stays true: Compose may only switch it before the window opens, and [WinGlass.prepare] has done so.
     androidx.compose.ui.awt.SwingWindow(
@@ -300,6 +366,7 @@ private fun WindowsWindow(model: WindowModel, state: WindowState, icon: Painter?
                 Backdrop.Solid
             }
         }
+        if (probe != null) LaunchedEffect(window) { probe(window, { backdrop }, close) }
         AtomWindow(model, dark = dark, backdrop = backdrop)
     }
 }
