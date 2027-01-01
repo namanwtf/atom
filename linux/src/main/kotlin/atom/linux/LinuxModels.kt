@@ -76,6 +76,9 @@ data class CommandResult(
     val timedOut: Boolean = false,
 )
 
+/** Where a one-shot command runs; [fellBack] when it asked for Linux but no distro is ready, so Android's shell runs it. */
+data class RunEnv(val env: ShellEnv, val fellBack: Boolean)
+
 /** Where a terminal, command or job runs. */
 enum class ShellEnv(val label: String) {
     /** /system/bin/sh as the app user. */

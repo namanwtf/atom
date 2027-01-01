@@ -51,8 +51,23 @@ object LinuxTools {
         else -> null
     }
 
-    internal const val ENV_HELP = "Where to run: \"linux\" (the installed distro, as root inside it; default), " +
+    internal const val ENV_HELP = "Where to run: \"linux\" (the installed distro, as root inside it; default, and Android's shell while Linux is not installed), " +
         "\"android\" (the phone's /system/bin/sh as the app user) or \"root\" (Android root shell via su)."
+
+    /**
+     * Where a one-shot command runs: the env named by [value], except that "linux" (or no env) runs in Android's own
+     * shell while no distro is ready, instead of failing. Simple commands (echo, arithmetic, ls, cat, grep, sed) work
+     * there, so a plain request does not wait for an install. Null for an unknown env name.
+     */
+    internal fun runEnv(value: String?, state: LinuxState): RunEnv? {
+        val env = parseEnv(value) ?: return null
+        val noDistro = state is LinuxState.NotInstalled || state is LinuxState.Failed || state is LinuxState.Installing
+        return if (env == ShellEnv.Linux && noDistro) RunEnv(ShellEnv.Android, fellBack = true) else RunEnv(env, fellBack = false)
+    }
+
+    /** What the model is told when [runEnv] moved a command to Android's shell. */
+    internal const val FELL_BACK_NOTE = "Linux is not installed, so this ran in Android's own shell (toybox tools). " +
+        "If a command needs Linux packages, ask the user to open ATOM's Linux screen and tap Install."
 
     /** Keeps the head and the tail: errors and summaries usually sit at the end. */
     /**
@@ -152,10 +167,17 @@ private class RunTool(private val app: Context) : Tool, PerCallRisk {
     override val risk = Risk.Sensitive
 
     // Every command asks, or runs under the task's grant (see ShellRisk.AUTO_RUN_PROVEN).
-    override fun riskFor(args: JsonObject): Risk = LinuxTools.commandRisk(app, args.optString("command").orEmpty(), args.optString("env"))
+    override fun riskFor(args: JsonObject): Risk = LinuxTools.commandRisk(app, args.optString("command").orEmpty(), envName(args))
 
     override fun approvalRequest(args: JsonObject): ApprovalRequest =
-        LinuxTools.commandApproval(app, args.optString("command").orEmpty(), args.optString("env"))
+        LinuxTools.commandApproval(app, args.optString("command").orEmpty(), envName(args))
+
+    /** The env the command will really run in, so the approval names the right shell. */
+    private fun envName(args: JsonObject): String? {
+        val raw = args.optString("env")
+        val run = LinuxTools.runEnv(raw, LinuxEnv.get(app).state.value) ?: return raw
+        return if (run.fellBack) "android" else raw
+    }
     // timeout_s goes up to 600; the command enforces its own limit, this only has to outlast it.
     override val timeoutMs: Long = 615_000
     override val spec = ToolSpec(
@@ -163,7 +185,8 @@ private class RunTool(private val app: Context) : Tool, PerCallRisk {
         description = "Run one shell command and wait for it. In Linux you are root inside the distro: install software " +
             "with `apk add` (Alpine) or `apt-get install -y` (Debian); git, curl, jq, rg, fd, sqlite are there after the " +
             "base tools; /workspace is your private working folder and /sdcard the phone's shared storage. Each call is a " +
-            "fresh login shell (chain with &&). For long work use terminal_job_start; for interactive programs use terminal_session.",
+            "fresh login shell (chain with &&). Without Linux installed it runs in Android's own shell, which is enough for " +
+            "simple commands. For long work use terminal_job_start; for interactive programs use terminal_session.",
         parameters = schema {
             string("command", "The sh command line.", required = true)
             string("env", LinuxTools.ENV_HELP, enum = listOf("linux", "android", "root"))
@@ -173,9 +196,11 @@ private class RunTool(private val app: Context) : Tool, PerCallRisk {
 
     override suspend fun run(args: JsonObject, ctx: ToolContext): ToolResult {
         val command = args.string("command")
-        val env = LinuxTools.parseEnv(args.optString("env")) ?: return ToolResult.error("Unknown env; use linux, android or root.")
-        val timeout = (args.optInt("timeout_s") ?: 120).coerceIn(1, 600) * 1_000L
         val linux = LinuxEnv.get(app)
+        val run = LinuxTools.runEnv(args.optString("env"), linux.state.value)
+            ?: return ToolResult.error("Unknown env; use linux, android or root.")
+        val env = run.env
+        val timeout = (args.optInt("timeout_s") ?: 120).coerceIn(1, 600) * 1_000L
         val r = when (env) {
             ShellEnv.Linux -> {
                 LinuxTools.linuxProblem(linux)?.let { return ToolResult.error(it) }
@@ -199,6 +224,7 @@ private class RunTool(private val app: Context) : Tool, PerCallRisk {
             // Without All files access, Android leaves other apps' files out of what ATOM's shell sees in shared
             // storage: an empty `ls` or `find` there is not proof that nothing is there. Root sees everything.
             if (env != ShellEnv.Root && SharedStorage.mentions(command)) append(SharedStorage.note(app, "Seeing other apps' files in shared storage"))
+            if (run.fellBack) append("\n(").append(LinuxTools.FELL_BACK_NOTE).append(')')
         }
         return ToolResult(body, isError = r.exitCode != 0)
     }
