@@ -1,3 +1,52 @@
+# ATOM 4.0.66 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.66 brings
+
+- **A stopped task stays stopped.** The request of a task you stopped now reaches the AI marked "stopped by the
+  user, this request is over", so your next message is the only thing it does.
+- **Simple commands work without Linux.** A plain shell command runs in Android's own shell when ATOM's Linux is
+  not installed, instead of the reply "Install Linux first".
+- **No more "I will set that up" without doing it.** When the AI only describes a reminder, timer, alarm, message,
+  call or calendar event it was asked for, ATOM sends it back once to make it.
+- For testing only: the comparison with the old app now grades the AI's answer, not the chat title.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests | 23336b5d, 1 Jan 03:11 to 03:22 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | 23336b5d, 1 Jan 03:11 to 03:55 UTC | passed |
+| Full phone tests, group 1 | 23336b5d, 1 Jan 03:11 to 04:49 UTC | 17 of 19 passed, 3 of 4 optional; x and r2 failed (below); a skipped (the Linux terminal); ej skipped (it needs Engram installed) |
+| Full phone tests, group 2 | 23336b5d, 1 Jan 03:11 to 05:22 UTC | 19 of 21 passed, 1 of 3 optional; u, zu, zo (optional) and zr (optional) failed (below) |
+| Full phone tests, group 3 | 23336b5d, 1 Jan 03:11 to 04:37 UTC | 23 of 24 passed, 1 of 1 optional; f failed (below) |
+| x, f and r2 again | 23336b5d, 1 Jan 04:53 to 05:17 UTC | f passed in 32 s, r2 in 90 s; x failed again (below) |
+| u, zu, zo and zr again | 23336b5d, 1 Jan 05:25 to 05:50 UTC | all passed: u 442 s, zu 87 s, zo 152 s, zr 27 s |
+| Comparison with the old app | 23336b5d, 1 Jan 03:11 to 06:01 UTC | ran to the end; see below |
+
+- **v** (stop a task, then send a new message), the test the stop fix is for, passed in the full run (695 s); it
+  failed in 4.0.65's full run.
+- **x** (alarm at 7:30 and a 5-minute timer): the alarm was set and verified both times. The timer was started in
+  the clock app, but ATOM did not see the clock's notification in time, said the timer was unconfirmed and opened
+  the clock app, and the small test AI then kept tapping there until the time limit. This is not new: the same
+  happened in 4.0.62's tests, and this release does not touch timers. A fix (the timer is confirmed by a new clock
+  notification instead of by the time of day, which the tests set back before each request) is being tested for
+  the next release.
+- **r2** (saved steps replayed) and **f** (stop from the notification): failed once on a machine at half speed
+  and passed on the rerun; this release does not touch either.
+- **u, zu, zo, zr**: group 2 ran on a machine at a third to half of the usual speed (6 to 11 words a second
+  read, usual 20). u lost its connection to the test AI right after the app was killed and reopened; zu, zo and
+  zr timed out or found the Messages app slow. All four passed on the rerun.
+- **Comparison:** the new app passed 3 of 8 tasks (Do Not Disturb, the daily reminder and the stop test) and the
+  old app 1 of 8 (the stop test). The new app's shell task now ran the command in Android's shell, but the small
+  test AI read the note about Linux as a failure; the next release rewords the note. The notification and web
+  tasks were the test AI's choices, and "hi" and open-Settings got no request to the AI in time on this slow
+  machine (the same happened to the old app's first tasks).
+
+Result: ready
+
 # ATOM 4.0.65 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
