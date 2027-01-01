@@ -21,7 +21,7 @@ litertlm = "0.20.0"
 shizuku = "13.1.5"
 haze = "2.1.0"
 miuix = "0.9.5-rc01"
-jna = "5.15.0"
+jna = "5.18.1"
 jnativehook = "2.2.2"
 
 [libraries]

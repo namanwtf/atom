@@ -40,6 +40,30 @@ import java.awt.geom.Area
 object DesktopLive {
     @Volatile
     var controller: LiveController? = null
+
+    /** Makes the session for the app's window; [ai] is the AI chosen in the window. */
+    fun open(scope: kotlinx.coroutines.CoroutineScope, ai: () -> atom.desktop.DesktopAi?): LiveController =
+        LiveController(scope, ai).also { controller = it }
+
+    /** The window's Live button: ATOM's own window steps aside, so ATOM sees the user's apps, and Live starts. */
+    fun startFromWindow() {
+        val live = controller ?: return
+        java.awt.EventQueue.invokeLater {
+            java.awt.Frame.getFrames().filter { it.isVisible && it.title == "ATOM" }.forEach { it.extendedState = it.extendedState or java.awt.Frame.ICONIFIED }
+        }
+        live.start()
+    }
+
+    fun close() {
+        controller?.end()
+        controller = null
+    }
+}
+
+/** Live's windows for the session [DesktopLive.open] made; nothing when there is none. */
+@Composable
+fun LiveWindows() {
+    DesktopLive.controller?.let { LiveWindows(it) }
 }
 
 /** The primary screen's size and top-left corner in points. */

@@ -7,6 +7,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,8 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -144,19 +146,19 @@ private fun Header(ui: LiveUi, actions: LiveActions, frozenAt: Float?) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(status(ui).uppercase(), color = statusColor(ui), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp)
+                LText(status(ui).uppercase(), color = statusColor(ui), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp)
                 if (ui.question == null) {
                     Spacer(Modifier.width(8.dp))
                     ModeChips(ui.mode, actions)
                 }
             }
             Spacer(Modifier.height(2.dp))
-            Text(
+            LText(
                 ui.doing ?: ui.said.ifBlank { Captions.waiting(ui) },
                 color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
             if (ui.heard.isNotBlank()) {
-                Text("You: ${ui.heard}", color = Glass.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                LText("You: ${ui.heard}", color = Glass.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -198,7 +200,7 @@ private fun ModeChips(mode: LiveMode, actions: LiveActions) {
     Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x14FFFFFF)).padding(2.dp)) {
         listOf(LiveMode.Do to "Do it", LiveMode.Guide to "Show me").forEach { (m, label) ->
             val on = m == mode
-            Text(
+            LText(
                 label,
                 color = if (on) Color(0xFF111114) else Glass.Muted,
                 fontSize = 10.5.sp,
@@ -218,7 +220,7 @@ private fun RoundButton(icon: ImageVector, label: String, tint: Color, fill: Col
         Modifier.size(36.dp).clip(CircleShape).background(fill).clickable(onClickLabel = label, onClick = onClick).pointerHoverIcon(PointerIcon.Hand),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, Modifier.size(18.dp), tint = tint)
+        LIcon(icon, label, Modifier.size(18.dp), tint = tint)
     }
 }
 
@@ -229,22 +231,22 @@ private fun PillButton(text: String, primary: Boolean, modifier: Modifier = Modi
             .clickable(onClick = onClick).pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (primary) Color(0xFF111114) else Glass.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        LText(text, color = if (primary) Color(0xFF111114) else Glass.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun QuestionCard(q: LiveQuestion, actions: LiveActions) {
     Column(Modifier.fillMaxWidth().clip(Glass.Inner).background(Color(0x1FFFC65C)).border(1.dp, Color(0x40FFC65C), Glass.Inner).padding(14.dp)) {
-        Text(q.action, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (q.reason.isNotBlank()) Text(q.reason, color = Glass.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        LText(q.action, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (q.reason.isNotBlank()) LText(q.reason, color = Glass.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("Don't", primary = false, modifier = Modifier.weight(1f)) { actions.answer(false) }
             PillButton("Allow", primary = true, modifier = Modifier.weight(1f)) { actions.answer(true) }
         }
         Spacer(Modifier.height(6.dp))
-        Text("Only a click here says yes.", color = Glass.Faint, fontSize = 11.sp)
+        LText("Only a click here says yes.", color = Glass.Faint, fontSize = 11.sp)
     }
 }
 
@@ -255,10 +257,10 @@ private fun GuideCard(g: GuideMark, actions: LiveActions) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(26.dp).clip(CircleShape).background(Glass.Warm), contentAlignment = Alignment.Center) {
-            Text("${g.step}", color = Color(0xFF3A2406), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            LText("${g.step}", color = Color(0xFF3A2406), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
-        Text("Click the lit-up spot", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        LText("Click the lit-up spot", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
         PillButton("Just do it", primary = false) { actions.mode(LiveMode.Do) }
         Spacer(Modifier.width(6.dp))
@@ -273,8 +275,8 @@ private fun ProblemCard(p: LiveProblem, actions: LiveActions) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(p.what, color = Glass.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(p.fix, color = Glass.Muted, fontSize = 12.sp)
+            LText(p.what, color = Glass.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            LText(p.fix, color = Glass.Muted, fontSize = 12.sp)
         }
         p.pane?.let { pane ->
             Spacer(Modifier.width(8.dp))
@@ -295,11 +297,11 @@ private fun TypeBox(ui: LiveUi, typed: String, onTyped: (String) -> Unit, action
         Modifier.fillMaxWidth().clip(Glass.Inner).background(Color(0x12FFFFFF)).border(1.dp, Color(0x1AFFFFFF), Glass.Inner).padding(start = 14.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(LiveGlyphs.Keyboard, null, Modifier.size(16.dp), tint = Glass.Faint)
+        LIcon(LiveGlyphs.Keyboard, null, Modifier.size(16.dp), tint = Glass.Faint)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (typed.isEmpty()) {
-                Text(if (ui.mode == LiveMode.Guide) "Type what you want to learn…" else "Type to ATOM…", color = Glass.Faint, fontSize = 14.sp)
+                LText(if (ui.mode == LiveMode.Guide) "Type what you want to learn…" else "Type to ATOM…", color = Glass.Faint, fontSize = 14.sp)
             }
             BasicTextField(
                 value = typed,
@@ -320,7 +322,7 @@ private fun TypeBox(ui: LiveUi, typed: String, onTyped: (String) -> Unit, action
             Modifier.size(32.dp).clip(CircleShape).background(if (typed.isBlank()) Glass.Chip else Glass.Text).clickable { send() }.pointerHoverIcon(PointerIcon.Hand),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(LiveGlyphs.Send, "Send", Modifier.size(16.dp), tint = if (typed.isBlank()) Glass.Faint else Color(0xFF111114))
+            LIcon(LiveGlyphs.Send, "Send", Modifier.size(16.dp), tint = if (typed.isBlank()) Glass.Faint else Color(0xFF111114))
         }
     }
 }
@@ -328,9 +330,9 @@ private fun TypeBox(ui: LiveUi, typed: String, onTyped: (String) -> Unit, action
 @Composable
 private fun Footer(ui: LiveUi) {
     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(LiveGlyphs.Lock, null, Modifier.size(12.dp), tint = Glass.Faint)
+        LIcon(LiveGlyphs.Lock, null, Modifier.size(12.dp), tint = Glass.Faint)
         Spacer(Modifier.width(6.dp))
-        Text(
+        LText(
             "Nothing of your screen or voice is kept · ${ui.shortcut} ends · Esc stops",
             color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
@@ -369,7 +371,7 @@ fun ControlFrame(shortcut: String, modifier: Modifier = Modifier, pulse: Boolean
         ) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(Glass.Warm.copy(alpha = glow)))
             Spacer(Modifier.width(8.dp))
-            Text("ATOM is using your computer · Esc stops", color = Glass.Text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            LText("ATOM is using your computer · Esc stops", color = Glass.Text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -439,12 +441,12 @@ fun GuideLayer(mark: GuideMark, screenW: Int, screenH: Int, modifier: Modifier =
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(Glass.Warm), contentAlignment = Alignment.Center) {
-                Text("${mark.step}", color = Color(0xFF3A2406), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                LText("${mark.step}", color = Color(0xFF3A2406), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(mark.caption, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Your turn · or say “just do it”", color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                LText(mark.caption, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                LText("Your turn · or say “just do it”", color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -470,4 +472,34 @@ fun guideRects(mark: GuideMark, sw: Int, sh: Int): List<IntArray> {
         intArrayOf(place.arrowToX - 10, arrowTop, 20, arrowH),
         intArrayOf(place.bubbleX - 4, place.bubbleY - 4, BUBBLE_W + 8, BUBBLE_H + 8),
     )
+}
+
+/** Text in the overlay, drawn with the foundation alone so it looks the same whatever theme the window uses. */
+@Composable
+internal fun LText(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    BasicText(
+        text,
+        modifier,
+        style = TextStyle(color = color, fontSize = fontSize, fontWeight = fontWeight, lineHeight = lineHeight, letterSpacing = letterSpacing),
+        overflow = overflow,
+        softWrap = softWrap,
+        maxLines = maxLines,
+    )
+}
+
+/** A line glyph in one colour. */
+@Composable
+internal fun LIcon(icon: ImageVector, description: String?, modifier: Modifier = Modifier, tint: Color) {
+    Image(icon, description, modifier, colorFilter = ColorFilter.tint(tint))
 }

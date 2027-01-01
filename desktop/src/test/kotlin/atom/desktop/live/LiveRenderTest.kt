@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
@@ -24,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import atom.desktop.DesktopTheme
 import org.jetbrains.skia.EncodedImageFormat
 import java.util.Base64
 import kotlin.test.Test
@@ -61,23 +59,23 @@ class LiveRenderTest {
                         Spacer(Modifier.width(8.dp))
                     }
                     Spacer(Modifier.width(16.dp))
-                    Text("Notes", color = Color(0xFF333333), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    LText("Notes", color = Color(0xFF333333), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.size(width = 96.dp, height = 28.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFFFD60A)), contentAlignment = Alignment.Center) {
-                        Text("New Note", color = Color(0xFF3A2E00), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        LText("New Note", color = Color(0xFF3A2E00), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Column(Modifier.padding(24.dp)) {
-                    Text("Shopping list", color = Color(0xFF111111), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    LText("Shopping list", color = Color(0xFF111111), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
-                    listOf("Milk", "Bread", "Tomatoes", "Coffee beans").forEach { Text("•  $it", color = Color(0xFF444444), fontSize = 15.sp) }
+                    listOf("Milk", "Bread", "Tomatoes", "Coffee beans").forEach { LText("•  $it", color = Color(0xFF444444), fontSize = 15.sp) }
                 }
             }
         }
     }
 
     private fun shot(name: String, width: Int = 1280, height: Int = 800, content: @Composable () -> Unit) {
-        val scene = ImageComposeScene(width, height) { DesktopTheme { content() } }
+        val scene = ImageComposeScene(width, height) { content() }
         try {
             var t = 0L
             repeat(8) {
