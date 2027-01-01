@@ -1,3 +1,66 @@
+# ATOM 4.0.68 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine, and Mac, Windows and Linux machines for the computer app), never
+on a personal computer.
+
+## What 4.0.68 brings
+
+- **A see-through computer window.** The computer app now looks like the phone app, light or dark with your
+  computer, with real frosted glass on a Mac and Windows 11 glass on Windows.
+- **ATOM Live on the computer.** Press Cmd+Shift+Space on a Mac (Ctrl+Alt+Space elsewhere) or the Live button,
+  then talk or type while ATOM uses the computer for you, or have it show you where to click. Esc stops it.
+- **Show me how.** On the phone, ask "show me how" and ATOM rings the exact button and says one short step; you
+  tap it yourself, and ATOM points at the next one. It changes nothing for you while this is on.
+- **The computer reaches the phone.** When the phone cannot reach the computer (a firewall or a network setting),
+  the computer connects to the phone instead, with the same code and the same encryption.
+- **More on the computer.** Tasks, Memory and Past chats pages; a choice of offline AI; and "Use my phone's AI",
+  which sets the computer up with the AI already chosen on the phone.
+- **Faster simple requests.** "hi" gets a quick answer with a tiny request, and "Open Settings" opens it without
+  asking the AI.
+- **Four more languages on the phone:** Chinese, Arabic (with the screens mirrored), French and Indonesian.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests and the computer app's self-test | bf7eb22e, 1 Jan 16:52 to 17:08 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | bf7eb22e, 1 Jan 16:52 to 17:34 UTC | passed |
+| Offline AI model check | bf7eb22e, 1 Jan 16:52 to 16:55 UTC | passed |
+| Full phone tests, group 1 | bf7eb22e, 1 Jan 16:52 to 17:59 UTC | 19 of 21 passed, 2 of 3 optional; zl and lc failed (below); a skipped (the Linux terminal); ej skipped (it needs Engram installed) |
+| Full phone tests, group 2 | bf7eb22e, 1 Jan 16:52 to 17:58 UTC | 25 of 26 passed; v failed (below) |
+| Full phone tests, group 3 | bf7eb22e, 1 Jan 16:52 to 19:15 UTC | 14 of 19 passed, 6 of 6 optional; zh and zu failed, en, bh and l not run (below) |
+| The failed and unrun tests again | bf7eb22e, 1 Jan 19:16 to 19:49 UTC | 7 of 8 passed: v, zl, lc, zh, en, bh and l; zu failed (below) |
+| zu and lc with the two test fixes | next release's branch df68d431, 1 Jan 19:50 to 20:09 UTC | both passed |
+| Comparison with the old app | bf7eb22e, 1 Jan 16:53 to 18:25 UTC | ran to the end; new app 7 of 8, old app 5 of 8 (below) |
+
+- **Group 3 ran on a slow machine:** the test AI read about 6 words a second (usual 20), so the group used its
+  130-minute budget before en, bh and l could start.
+- **zh** (a message typed while a task runs is queued): on that slow machine the first task ran for 41 minutes and
+  did not end. It failed the same way on a slow machine in 4.0.67; it passed on the rerun (641 s). This release
+  does not touch it. **en**, **bh** and **l** passed on the rerun.
+- **zu** (Today across apps): every check passed except the last tap on "Tell me what needs me today", twice.
+  The picture shows why: the row sat half under the Today title bar, so the test's tap hit the bar. The test now
+  scrolls Today to its top first; with that fix zu passed (96 s, first tap). The fix is in the next release; this
+  release does not touch Today.
+- **v** (stop, then carry on in the same chat): after the stop, the small test AI locked the phone's screen instead
+  of answering, and ran out of time. It passed on the rerun (432 s).
+- **zl** (conversation list): the small test AI searched the web for "pineapple" instead of replying with the word,
+  and then the list did not open in three taps. It passed on the rerun (371 s).
+- **lc** (the phone uses the computer): the test asked for the computer's file list a moment before the phone had
+  received the computer's list of tools. Reading a file, refusing a file outside the shared folders, and asking
+  before a terminal command all passed. It passed on the rerun (23 s), and with the test now waiting for the tools
+  (the fix is in the next release) it passed again (25 s).
+- **Comparison:** the new app passed "hi", Do Not Disturb, the daily reminder, the web page, open Settings, the shell
+  sum and the stop test; it missed only the last-notification task, where the small test AI said it would look and
+  did not. The old app passed "hi", Do Not Disturb, open Settings, the shell sum and the stop test. Idle for 10
+  minutes with the screen off, the new app used 118 ms of processor time and held no wake locks.
+- **New tests in this release that passed:** gd (Show me how: the ring, your own tap, speaking stops it), gm (show
+  me how to turn on dark mode), p1 (the pointer before each tap), lb (the computer dials the phone), ld (pairing by
+  code) and lg (Chinese, Arabic and the other languages in Settings).
+
+Result: ready
+
 # ATOM 4.0.67 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
