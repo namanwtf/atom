@@ -52,7 +52,9 @@ class LinkException(message: String) : Exception(message)
  * ATOM's own methods: `atom/pair` (the first message of a new phone, proving the QR code's secret), `atom/confirm`
  * (a tool on this device asks the user on the device that called it, the one the user is using) and `atom/setup` (the
  * phone sends its AI setup after the person tapped "Copy my AI setup"; served only where [onSetup] is set, never on a
- * pairing connection, and never offered to an AI as a tool).
+ * pairing connection, and never offered to an AI as a tool) and `atom/setup/ask` (the computer's "Use the same AI as
+ * my phone": the phone asks its user, on the phone, whether to send the setup; nothing is sent without that tap;
+ * served only where [onSetupAsk] is set).
  *
  * @param pairing when not null, this end waits for the other's `atom/pair` with this secret before serving anything,
  *   and closes the link on any other first message or a wrong secret.
@@ -75,6 +77,7 @@ class LinkPeer(
     private val backPort: Int? = null,
     private val onBackPort: (Int) -> Unit = {},
     val outgoing: Boolean = false,
+    private val onSetupAsk: (suspend () -> String)? = null,
 ) {
     private val input = DataInputStream(input.buffered())
     private val output = DataOutputStream(output.buffered())
@@ -123,6 +126,18 @@ class LinkPeer(
     /** Sends the phone's AI setup; returns what the other device says it did, in plain words. */
     suspend fun sendSetup(setup: LinkSetup): String =
         request("atom/setup", setup.toJson(), SETUP_TIMEOUT_MS).str("note") ?: "Done."
+
+    /**
+     * Asks the phone to offer its user, on the phone, to send its AI setup here ("Use the same AI as my phone"). True
+     * when the phone is asking; false when its ATOM is older and cannot (then the person taps "Copy my AI setup" on
+     * the phone). The setup itself comes later, as `atom/setup`, once the person said yes on the phone.
+     */
+    suspend fun askSetup(): Boolean = try {
+        request("atom/setup/ask", JsonObject(emptyMap()), SETUP_TIMEOUT_MS)
+        true
+    } catch (e: LinkException) {
+        if (e.message?.startsWith(UNKNOWN_METHOD) == true) false else throw e
+    }
 
     /** Proves the QR code's [secret]; the first call of a phone pairing with a computer. */
     suspend fun pair(secret: ByteArray) {
@@ -291,6 +306,10 @@ class LinkPeer(
                     val note = handler(LinkSetup.fromJson(p))
                     buildJsonObject { put("note", note) }
                 }
+                "atom/setup/ask" -> {
+                    val handler = onSetupAsk ?: throw NoSuchMethod(method)
+                    buildJsonObject { put("note", handler()) }
+                }
                 "atom/confirm" -> {
                     val ctx = p.str("callId")?.let(callContexts::get) ?: throw LinkException("no such call")
                     buildJsonObject { put("approved", ctx.confirm(p.str("action") ?: "an action on the linked device")) }
@@ -379,13 +398,14 @@ class LinkPeer(
         put("_meta", buildJsonObject { put(META_SENSITIVE, false) })
     }
 
-    private class NoSuchMethod(method: String) : Exception("Unknown method $method")
+    private class NoSuchMethod(method: String) : Exception("$UNKNOWN_METHOD $method")
 
     companion object {
         const val PROTOCOL_VERSION = "2025-06-18"
         const val MAX_FRAME = 8 * 1024 * 1024
         const val DEFAULT_TIMEOUT_MS = 120_000L
         const val SETUP_TIMEOUT_MS = 30_000L
+        private const val UNKNOWN_METHOD = "Unknown method"
         const val CONFIRM_TIMEOUT_MS = 120_000L
         private const val META_RISK = "atom/risk"
         private const val META_CALL = "atom/callId"

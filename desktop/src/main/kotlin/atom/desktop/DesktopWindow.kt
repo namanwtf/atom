@@ -93,12 +93,22 @@ fun selfTest() {
         try {
             val model = WindowModel(dir, book, hub, scope, SharingStore(File(dir, "sharing.json")))
             model.startPairing("127.0.0.1")
-            // Light and dark, as the window follows the system.
+            // Light and dark, as the window follows the system; then every place in the side bar, and offline AI.
             for (dark in listOf(false, true)) {
                 val scene = androidx.compose.ui.ImageComposeScene(800, 560) { AtomWindow(model, dark = dark) }
                 try {
                     val png = scene.render().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
                     check(png != null && png.size > 1000) { "the window drew nothing" }
+                } finally {
+                    scene.close()
+                }
+            }
+            model.finishSetup()
+            for (pane in Pane.entries) {
+                val scene = androidx.compose.ui.ImageComposeScene(800, 560) { AtomWindow(model, start = pane, autoPair = false, offlineDialog = pane == Pane.Ai) }
+                try {
+                    val png = scene.render().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
+                    check(png != null && png.size > 1000) { "the ${pane.name} page drew nothing" }
                 } finally {
                     scene.close()
                 }
@@ -424,7 +434,7 @@ internal class Chrome(val top: Dp = 0.dp, val strip: (@Composable () -> Unit)? =
 }
 
 /** The places in the window, picked in the side bar. */
-internal enum class Pane { Chat, Phone, Ai }
+internal enum class Pane { Chat, Chats, Tasks, Memory, Phone, Ai }
 
 /**
  * The whole window: the first-run steps until a phone is linked and an AI chosen (or they are skipped), then a side
@@ -438,6 +448,7 @@ internal fun AtomWindow(
     start: Pane = Pane.Chat,
     autoPair: Boolean = true,
     aiDialog: Boolean = false,
+    offlineDialog: Boolean = false,
     dark: Boolean = isSystemInDarkTheme(),
     backdrop: Backdrop = Backdrop.Solid,
     chrome: Chrome = Chrome.None,
@@ -445,13 +456,17 @@ internal fun AtomWindow(
     val s by model.state.collectAsState()
     var pane by remember { mutableStateOf(start) }
     var showAi by remember { mutableStateOf(aiDialog) }
+    var showOffline by remember { mutableStateOf(offlineDialog) }
     var setup by remember { mutableStateOf(!s.setupSeen && (s.phones.isEmpty() || s.ai == null)) }
     LaunchedEffect(s.question) { if (s.question != null) { setup = false; pane = Pane.Chat } }
     DesktopTheme(dark, backdrop) {
         Box(Modifier.fillMaxSize().background(Ink.Window)) {
             if (setup) {
                 Box(Modifier.fillMaxSize().background(Ink.Page)) {
-                    Setup(model, s, autoPair, chrome, chooseAi = { showAi = true }, done = { setup = false; model.finishSetup() })
+                    Setup(
+                        model, s, autoPair, chrome, chooseAi = { showAi = true }, chooseOffline = { showOffline = true },
+                        done = { setup = false; model.finishSetup() },
+                    )
                 }
             } else {
                 Row(Modifier.fillMaxSize()) {
@@ -459,8 +474,11 @@ internal fun AtomWindow(
                     Box(Modifier.weight(1f).fillMaxHeight().background(Ink.Page)) {
                         when (pane) {
                             Pane.Chat -> ChatPane(model, s, chrome, chooseAi = { showAi = true }, linkPhone = { pane = Pane.Phone })
+                            Pane.Chats -> ChatsPane(model, s, chrome, openChat = { pane = Pane.Chat })
+                            Pane.Tasks -> TasksPane(model, s, chrome, newTask = { model.draft(NEW_TASK_DRAFT); pane = Pane.Chat })
+                            Pane.Memory -> MemoryPane(model, s, chrome, linkPhone = { pane = Pane.Phone })
                             Pane.Phone -> PhonePane(model, s, chrome)
-                            Pane.Ai -> AiPane(model, s, chrome, chooseAi = { showAi = true })
+                            Pane.Ai -> AiPane(model, s, chrome, chooseAi = { showAi = true }, chooseOffline = { showOffline = true })
                         }
                         // The edge between the side bar and the page.
                         Box(Modifier.width(1.dp).fillMaxHeight().background(Ink.Edge))
@@ -469,6 +487,7 @@ internal fun AtomWindow(
             }
             chrome.strip?.let { strip -> Box(Modifier.fillMaxWidth().height(chrome.top)) { strip() } }
             AiDialog(model, s.ai, showAi) { showAi = false }
+            OfflineDialog(model, s, showOffline) { showOffline = false }
         }
     }
 }
@@ -485,6 +504,17 @@ private fun SideBar(model: WindowModel, s: WindowModel.State, pane: Pane, chrome
         Spacer(Modifier.height(20.dp))
         NavItem(Glyphs.Chat, Color(0xFF3482FF), "Chat", null, null, pane == Pane.Chat) { go(Pane.Chat) }
         Spacer(Modifier.height(2.dp))
+        NavItem(Glyphs.History, Color(0xFF5E9CE6), "Past chats", null, null, pane == Pane.Chats) { go(Pane.Chats) }
+        Spacer(Modifier.height(2.dp))
+        val tasks = when {
+            s.runningTasks.isNotEmpty() -> "Running now…"
+            s.tasks.isEmpty() -> null
+            else -> s.tasks.count { it.enabled && it.nextRunAt != null }.let { if (it == 1) "1 planned" else "$it planned" }
+        }
+        NavItem(Glyphs.Clock, Color(0xFFFF9500), "Tasks", tasks, null, pane == Pane.Tasks) { go(Pane.Tasks) }
+        Spacer(Modifier.height(2.dp))
+        NavItem(Glyphs.Memory, Color(0xFFFF4F79), "Memory", null, null, pane == Pane.Memory) { go(Pane.Memory) }
+        Spacer(Modifier.height(14.dp))
         val (dot, status) = phoneStatus(s)
         NavItem(Glyphs.Phone, Color(0xFF30B158), "Phone", status, dot, pane == Pane.Phone) { go(Pane.Phone) }
         Spacer(Modifier.height(2.dp))

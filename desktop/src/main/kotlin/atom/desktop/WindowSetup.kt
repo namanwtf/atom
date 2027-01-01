@@ -50,7 +50,15 @@ import top.yukonga.miuix.kmp.basic.Text
  * computer), then choose an AI. Either step can be skipped; [done] leaves for the chat.
  */
 @Composable
-internal fun Setup(model: WindowModel, s: WindowModel.State, autoPair: Boolean, chrome: Chrome, chooseAi: () -> Unit, done: () -> Unit) {
+internal fun Setup(
+    model: WindowModel,
+    s: WindowModel.State,
+    autoPair: Boolean,
+    chrome: Chrome,
+    chooseAi: () -> Unit,
+    chooseOffline: () -> Unit,
+    done: () -> Unit,
+) {
     var step by remember { mutableStateOf(if (s.phones.isEmpty()) 1 else 2) }
     LaunchedEffect(s.phones.size) { if (s.phones.isNotEmpty() && step == 1) step = 2 }
     LaunchedEffect(step) { if (step == 1 && autoPair && s.pairingCode == null) model.startPairing() }
@@ -104,7 +112,7 @@ internal fun Setup(model: WindowModel, s: WindowModel.State, autoPair: Boolean, 
                             MainButton("Start chatting", onClick = done, icon = Glyphs.Chat)
                         }
                     } else {
-                        AiOptions(model, s, chooseAi)
+                        AiOptions(model, s, chooseAi, chooseOffline)
                         Spacer(Modifier.height(24.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             if (s.phones.isEmpty()) LinkButton("Back", onClick = { step = 1 })
@@ -332,57 +340,67 @@ private fun ProblemCard(model: WindowModel, s: WindowModel.State, p: NetCheck.Pr
     }
 }
 
-/** The ways to get an AI: from the phone, with a key, or offline on this computer. */
+/**
+ * The ways to get an AI: the same as the phone's (one tap here, one on the phone), with a key, or offline on this
+ * computer.
+ */
 @Composable
-internal fun AiOptions(model: WindowModel, s: WindowModel.State, chooseAi: () -> Unit) {
+internal fun AiOptions(model: WindowModel, s: WindowModel.State, chooseAi: () -> Unit, chooseOffline: () -> Unit) {
     val phone: @Composable (Modifier) -> Unit = { m ->
+        val on = s.connected.isNotEmpty()
         Option(
-            m, Glyphs.Phone, "From your phone",
-            if (s.phones.isEmpty()) "Link your phone first. Then copy the AI you already set up there."
-            else "On your phone: **Settings › Linked devices › Copy my AI setup**. It shows up here by itself.",
+            m, Glyphs.Phone, "Same as my phone",
+            when {
+                s.phones.isEmpty() -> "Link your phone first. Then use the AI you already set up there, keys and all."
+                on -> "Use the AI and keys your phone already has. You say yes on the phone."
+                else -> "On your phone: **Settings › Linked devices › Copy my AI setup**. It shows up here by itself."
+            },
         ) {
-            if (s.phones.isNotEmpty()) {
-                val on = s.connected.isNotEmpty()
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(if (on) Ink.Green else Ink.Amber, 7.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (on) "${s.connected.first()} is connected" else "Your phone is not connected",
-                        style = Type.Small, color = Ink.Muted,
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (on) {
+                    MainButton("Use the same AI as my phone", onClick = { model.askPhoneAi() }, enabled = s.aiAsk == null || !s.aiAsk.endsWith("…"))
+                } else if (s.phones.isNotEmpty()) {
+                    Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Dot(Ink.Amber, 7.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Your phone is not connected", style = Type.Small, color = Ink.Muted)
+                    }
                 }
+                s.aiAsk?.let { Text(it, style = Type.Small, color = Ink.Muted) }
             }
         }
     }
     val key: @Composable (Modifier) -> Unit = { m ->
         Option(m, Glyphs.Key, "With your own key", "OpenAI, Gemini, OpenRouter and more. Paste the key from your account.") {
-            MainButton("Enter a key", onClick = chooseAi)
+            if (s.connected.isEmpty()) MainButton("Enter a key", onClick = chooseAi) else SoftButton("Enter a key", onClick = chooseAi)
         }
     }
     val offline: @Composable (Modifier) -> Unit = { m ->
-        Option(m, Glyphs.Chip, "Offline", "Free and private: runs on this computer with Ollama. A large download the first time.") {
+        val pick = LocalAi.recommended(s.local.memoryGb)
+        Option(m, Glyphs.Chip, "Offline", "Free and private: runs on this computer. A download of about ${pick.gb} GB the first time.") {
             if (s.offline != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     InfiniteProgressIndicator(color = Ink.Muted, size = 16.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(s.offline, style = Type.Small, color = Ink.Muted)
+                    Text(s.offline, style = Type.Small, color = Ink.Muted, modifier = Modifier.weight(1f))
+                    LinkButton("Show", onClick = chooseOffline)
                 }
             } else {
-                SoftButton("Use offline AI", onClick = { model.useOffline() })
+                SoftButton("Choose a model", onClick = chooseOffline)
             }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 700.dp) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                key(Modifier.weight(1f).fillMaxHeight())
                 phone(Modifier.weight(1f).fillMaxHeight())
+                key(Modifier.weight(1f).fillMaxHeight())
                 offline(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                key(Modifier.fillMaxWidth())
                 phone(Modifier.fillMaxWidth())
+                key(Modifier.fillMaxWidth())
                 offline(Modifier.fillMaxWidth())
             }
         }

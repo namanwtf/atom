@@ -49,7 +49,7 @@ private val ReadingWidth = 820.dp
  */
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
-private fun LargeTitlePane(title: String, chrome: Chrome, actions: @Composable RowScope.() -> Unit = {}, content: LazyListScope.() -> Unit) {
+internal fun LargeTitlePane(title: String, chrome: Chrome, actions: @Composable RowScope.() -> Unit = {}, content: LazyListScope.() -> Unit) {
     val behavior = MiuixScrollBehavior()
     val glass = rememberHazeState()
     val list = rememberLazyListState()
@@ -87,19 +87,19 @@ private fun LargeTitlePane(title: String, chrome: Chrome, actions: @Composable R
 }
 
 /** One block of a place, no wider than [ReadingWidth]. */
-private fun LazyListScope.block(content: @Composable () -> Unit) {
+internal fun LazyListScope.block(content: @Composable () -> Unit) {
     item { Box(Modifier.widthIn(max = ReadingWidth).fillMaxWidth()) { content() } }
 }
 
 /** The line under a place's title, saying what it is for. */
 @Composable
-private fun Lead(text: String) {
+internal fun Lead(text: String) {
     Text(text, style = Type.Body, color = Ink.Muted, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
 }
 
 /** A quiet note under a card: a glyph and a line or two of small text. */
 @Composable
-private fun Footnote(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier) {
+internal fun Footnote(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, modifier: Modifier = Modifier) {
     Row(modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {
         Icon(icon, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Ink.Faint)
         Spacer(Modifier.width(8.dp))
@@ -185,11 +185,11 @@ internal fun PhonePane(model: WindowModel, s: WindowModel.State, chrome: Chrome)
     }
 }
 
-private fun day(ms: Long): String = runCatching { SimpleDateFormat("d MMM yyyy").format(Date(ms)) }.getOrDefault("")
+internal fun day(ms: Long): String = runCatching { SimpleDateFormat("d MMM yyyy").format(Date(ms)) }.getOrDefault("")
 
 /** The AI for chat: the one in use and the ways to change it. */
 @Composable
-internal fun AiPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, chooseAi: () -> Unit) {
+internal fun AiPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, chooseAi: () -> Unit, chooseOffline: () -> Unit) {
     LargeTitlePane("AI", chrome) {
         block { Lead("What understands you and answers in the chat.") }
         if (s.ai != null) {
@@ -207,7 +207,7 @@ internal fun AiPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, ch
                 }
             }
         }
-        block { AiOptions(model, s, chooseAi) }
+        block { AiOptions(model, s, chooseAi, chooseOffline) }
         block { Footnote(Glyphs.Shield, "Keys stay on this computer. With offline AI, chats never leave it.", Modifier.padding(top = 16.dp)) }
     }
 }

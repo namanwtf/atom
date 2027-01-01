@@ -109,6 +109,17 @@ class LinkedService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_COPY_SETUP) {
+            val fp = intent.getStringExtra(EXTRA_COMPUTER).orEmpty()
+            runCatching { getSystemService(NotificationManager::class.java)?.cancel(SETUP_NOTIFICATION_ID) }
+            scope.launch {
+                runCatching { sendSetup(this@LinkedService, fp) }.onFailure { e ->
+                    Log.i(TAG, "AI setup not copied: ${e.javaClass.simpleName}")
+                    setupNotice(getString(R.string.linked_setup_failed, e.message ?: e.javaClass.simpleName), null)
+                }
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_TURN_OFF) {
             LinkedStore.update(this) { it.copy(on = false) }
             stopSelf()
@@ -168,7 +179,7 @@ class LinkedService : Service() {
             }
             val closed = CompletableDeferred<String>()
             val peer = runCatching {
-                LinkDialer.accepted(socket, phoneName(this@LinkedService), offered(c.name), inbox?.port) { closed.complete(it) }
+                LinkDialer.accepted(socket, phoneName(this@LinkedService), offered(c.name), inbox?.port, { askForSetup(c) }) { closed.complete(it) }
             }.onFailure { Log.i(TAG, "${c.name} called, but the link did not start: ${it.message}") }.getOrNull() ?: return@launch
             Log.i(TAG, "${c.name} dialled this phone")
             arrivals.put(hex, Link(peer, closed))?.peer?.close("the computer dialled again")
@@ -188,7 +199,7 @@ class LinkedService : Service() {
                 setStatus(fp, Status.Connecting)
                 val closed = CompletableDeferred<String>()
                 link = runCatching {
-                    LinkDialer.connect(c.host, c.port, device, PhoneKey.get(), phoneName(this), offered(c.name), inbox?.port) { closed.complete(it) }
+                    LinkDialer.connect(c.host, c.port, device, PhoneKey.get(), phoneName(this), offered(c.name), inbox?.port, { askForSetup(c) }) { closed.complete(it) }
                 }.onFailure { Log.i(TAG, "${c.name} not reached: ${it.message}") }.getOrNull()?.let { Link(it, closed) }
                 // It dialled this phone while this phone dialled it: one link is enough, the computer's.
                 arrivals.remove(fp)?.let { theirs ->
@@ -248,6 +259,38 @@ class LinkedService : Service() {
         refreshNotification()
     }
 
+    /**
+     * The computer's "Use the same AI as my phone": this phone asks its user with a notification, and only their tap on
+     * Copy sends the setup (the same as "Copy my AI setup" in Settings > Linked devices). Nothing is sent from here.
+     */
+    private fun askForSetup(c: Computer): String {
+        setupNotice(getString(R.string.linked_setup_sub, c.name), c)
+        return "The phone is asking."
+    }
+
+    /** The notification about copying the AI setup: asking about [c], or (without [c]) saying what went wrong. */
+    private fun setupNotice(text: String, c: Computer?) {
+        val open = PendingIntent.getActivity(
+            this, 2, atom.app.ui.MainActivity.routeIntent(this, LINKED_ROUTE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val b = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(atom.ui.R.drawable.ic_stat_atom)
+            .setContentTitle(if (c != null) getString(R.string.linked_setup, c.name) else getString(R.string.linked_channel))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+        if (c != null) {
+            val copy = PendingIntent.getService(
+                this, 3, Intent(this, LinkedService::class.java).setAction(ACTION_COPY_SETUP).putExtra(EXTRA_COMPUTER, c.fingerprint),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, getString(R.string.linked_setup_button), copy)
+        }
+        runCatching { getSystemService(NotificationManager::class.java)?.notify(SETUP_NOTIFICATION_ID, b.build()) }
+    }
+
     private fun refreshNotification() {
         runCatching { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification()) }
     }
@@ -291,6 +334,9 @@ class LinkedService : Service() {
         private const val CHANNEL = "linked_devices"
         private const val NOTIFICATION_ID = 4710
         private const val ACTION_TURN_OFF = "atom.app.linked.TURN_OFF"
+        private const val ACTION_COPY_SETUP = "atom.app.linked.COPY_SETUP"
+        private const val EXTRA_COMPUTER = "computer"
+        private const val SETUP_NOTIFICATION_ID = 4711
         const val PING_MS = 10 * 60_000L
         private const val PING_TIMEOUT_MS = 20_000L
         private const val FIRST_GAP_MS = 15_000L

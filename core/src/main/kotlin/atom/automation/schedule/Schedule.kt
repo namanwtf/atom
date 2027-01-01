@@ -12,6 +12,11 @@ import java.time.ZonedDateTime
 import java.time.format.TextStyle
 import java.util.Locale
 
+/*
+ * Pure scheduling (no Android), in core so the phone's scheduled tasks and the computer app's share one set of rules:
+ * the same schedule words, the same next-run times, the same quiet hours and catch-up after a missed time.
+ */
+
 /** When something repeats. Times are wall-clock in the device's current zone, so travel and DST follow the user. */
 @Serializable
 sealed interface Schedule {

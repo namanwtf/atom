@@ -430,6 +430,15 @@ internal object Glyphs {
     val Close by lazy { stroke("Close", "M7,7l10,10M17,7L7,17", 1.6f) }
     val Minus by lazy { stroke("Minus", "M6,12h12", 1.6f) }
     val Expand by lazy { stroke("Expand", "M8,8l8,8M8,8v5M8,8h5M16,16v-5M16,16h-5", 1.6f) }
+    val Search by lazy { stroke("Search", "M10.5,4a6.5,6.5 0,1 1,0 13a6.5,6.5 0,1 1,0 -13zM15.3,15.3L20,20", 1.8f) }
+    val Clock by lazy { stroke("Clock", "M12,3a9,9 0,1 1,0 18a9,9 0,1 1,0 -18zM12,7.5V12l3,2") }
+    val History by lazy { stroke("History", "M4.5,12a7.5,7.5 0,1 0,2.2 -5.3M4.5,4.5v3.5h3.5M12,8v4l2.5,1.5") }
+    val Memory by lazy { stroke("Memory", "M9,18h6M10,21h4M12,3a6,6 0,0 1,3.5 10.9c-0.6,0.5 -1,1.2 -1,2V16h-5v-0.1c0,-0.8 -0.4,-1.5 -1,-2A6,6 0,0 1,12 3z") }
+    val Trash by lazy { stroke("Trash", "M4.5,7h15M9.5,7V4.5h5V7M6.5,7l1,13h9l1,-13M10,11v5.5M14,11v5.5") }
+    val Play by lazy { stroke("Play", "M8,5.5v13l10,-6.5z") }
+    val Pause by lazy { stroke("Pause", "M8.5,5.5v13M15.5,5.5v13", 2f) }
+    val Bell by lazy { stroke("Bell", "M6,16.5V11a6,6 0,0 1,12 0v5.5l1.5,1.5h-15zM10,20.5h4") }
+    val Download by lazy { stroke("Download", "M12,4v11M7.5,10.5L12,15l4.5,-4.5M5,19.5h14", 1.8f) }
 
     private fun stroke(name: String, path: String, width: Float = 1.7f): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)

@@ -335,9 +335,11 @@ object LinkDialer {
         deviceName: String,
         tools: () -> List<Tool>,
         backPort: Int? = null,
+        /** The computer asks for this phone's AI setup: ask the person on the phone; returns what was done. */
+        onSetupAsk: (suspend () -> String)? = null,
         onClose: (String) -> Unit = {},
     ): LinkPeer {
-        val peer = open(host, port, PinnedTls.Trust.only(device.fingerprint), key, deviceName, tools, onClose, backPort)
+        val peer = open(host, port, PinnedTls.Trust.only(device.fingerprint), key, deviceName, tools, onClose, backPort, onSetupAsk)
         try {
             peer.initialize()
         } catch (e: Exception) {
@@ -356,9 +358,10 @@ object LinkDialer {
         deviceName: String,
         tools: () -> List<Tool>,
         backPort: Int? = null,
+        onSetupAsk: (suspend () -> String)? = null,
         onClose: (String) -> Unit = {},
     ): LinkPeer {
-        val peer = peerOn(socket, deviceName, tools, onClose, backPort, outgoing = false)
+        val peer = peerOn(socket, deviceName, tools, onClose, backPort, outgoing = false, onSetupAsk = onSetupAsk)
         try {
             withTimeout(LinkListener.HANDSHAKE_MS.toLong()) { peer.initialize() }
         } catch (e: Exception) {
@@ -368,11 +371,19 @@ object LinkDialer {
         return peer
     }
 
-    private fun peerOn(socket: SSLSocket, deviceName: String, tools: () -> List<Tool>, onClose: (String) -> Unit, backPort: Int?, outgoing: Boolean): LinkPeer =
+    private fun peerOn(
+        socket: SSLSocket,
+        deviceName: String,
+        tools: () -> List<Tool>,
+        onClose: (String) -> Unit,
+        backPort: Int?,
+        outgoing: Boolean,
+        onSetupAsk: (suspend () -> String)? = null,
+    ): LinkPeer =
         LinkPeer(socket.inputStream, socket.outputStream, deviceName, tools, onClose = { reason ->
             runCatching { socket.close() }
             onClose(reason)
-        }, backPort = backPort, outgoing = outgoing).start()
+        }, backPort = backPort, outgoing = outgoing, onSetupAsk = onSetupAsk).start()
 
     /**
      * Opens [hosts] side by side and keeps the first that connects; a late one is closed. Blocking connects cannot be
@@ -429,6 +440,7 @@ object LinkDialer {
         tools: () -> List<Tool>,
         onClose: (String) -> Unit,
         backPort: Int?,
+        onSetupAsk: (suspend () -> String)? = null,
     ): LinkPeer =
         withContext(Dispatchers.IO) {
             val ctx = PinnedTls.context(key, trust)
@@ -447,6 +459,6 @@ object LinkDialer {
             LinkPeer(socket.inputStream, socket.outputStream, deviceName, tools, onClose = { reason ->
                 runCatching { socket.close() }
                 onClose(reason)
-            }, backPort = backPort, outgoing = true).start()
+            }, backPort = backPort, outgoing = true, onSetupAsk = onSetupAsk).start()
         }
 }

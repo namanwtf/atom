@@ -177,6 +177,32 @@ class LinkTest {
     }
 
     @Test
+    fun theComputerCanAskThePhoneForItsSetupAndAnOlderPhoneSaysItCannot() = runBlocking {
+        val pc = computer(listOf(echo))
+        try {
+            val phoneKs = newKey("phone")
+            LinkDialer.pair(pc.listener.openPairing("127.0.0.1"), phoneKs, "Test phone", { emptyList() }).close()
+            var asked = 0
+            val linked = LinkDialer.connect(
+                "127.0.0.1", pc.listener.port, LinkedDevice("Test computer", pc.fingerprint), phoneKs, "Test phone", { emptyList() },
+                onSetupAsk = { asked++; "Asking on the phone." },
+            )
+            val toPhone = withTimeout(5_000) { while (pc.peers.size < 2) kotlinx.coroutines.delay(20); pc.peers.last() }
+            assertTrue(toPhone.askSetup())
+            assertEquals(1, asked)
+            linked.close()
+
+            // A phone from before atom/setup/ask: not an error, just false.
+            val older = LinkDialer.connect("127.0.0.1", pc.listener.port, LinkedDevice("Test computer", pc.fingerprint), phoneKs, "Test phone", { emptyList() })
+            val toOlder = withTimeout(5_000) { while (pc.peers.size < 3) kotlinx.coroutines.delay(20); pc.peers.last() }
+            assertFalse(toOlder.askSetup())
+            older.close()
+        } finally {
+            pc.listener.stop()
+        }
+    }
+
+    @Test
     fun aSetupOutsideTheLimitsIsRefused() {
         val ok = SetupProvider("x", "X", "OpenAiChat", "https://x.example/v1", "x", "m", "k")
         assertEquals(LinkSetup(chosen = ok), LinkSetup.fromJson(LinkSetup(chosen = ok).toJson()))

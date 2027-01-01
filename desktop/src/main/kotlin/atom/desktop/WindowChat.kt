@@ -94,6 +94,13 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
     var input by remember { mutableStateOf(TextFieldValue("")) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Words from another place (a task to make): into the box, ready to finish and send.
+    LaunchedEffect(s.draft) {
+        val d = s.draft ?: return@LaunchedEffect
+        input = TextFieldValue(d, TextRange(d.length))
+        model.draft(null)
+        runCatching { focus.requestFocus() }
+    }
     val list = rememberLazyListState()
     val rows = s.lines.size + if (s.working) 1 else 0
     LaunchedEffect(rows) { if (rows > 0) list.animateScrollToItem(rows - 1) }
