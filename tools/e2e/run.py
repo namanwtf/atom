@@ -1961,7 +1961,8 @@ def s_guide(res):
     job["thread"].join(40)
     text = job.get("text") or ""
     log("  step 1: " + text[:400].replace("\n", " "))
-    res.notes.append(f"step 1 ended {time.time() - t_tap:.1f}s after the tap")
+    res.notes.append(f"step 1 result back {time.time() - t_tap:.1f}s after the adb tap was sent (adb round trips included); "
+                     f"in the app, {guide_state().get('lastHandOffMs')} ms from the tap seen to the next screen read")
     res.check(text.startswith("ok: Step 1 done"), "the step ended when the user tapped the ringed element")
     res.check("fresh ids" in text, "the result carries the next screen")
     g1 = guide_state()
@@ -1979,7 +1980,8 @@ def s_guide(res):
         text = job.get("text") or ""
         took = time.time() - t_say
         log("  step 2: " + text[:300].replace("\n", " "))
-        res.notes.append(f"step 2 ended {took:.2f}s after the user spoke (adb round trips included)")
+        res.notes.append(f"step 2 result back {took:.2f}s after the words were sent (adb round trips included); "
+                         f"in the app, {guide_state().get('lastHandOffMs')} ms from the words to the hand-off")
         res.check(re.match(r"ok: Step \d+ stopped", text) is not None and "just do it" in text, "the step stopped and passed on what the user said")
         res.check(guide_state().get("mark") is None, "the ring is gone at once")
 

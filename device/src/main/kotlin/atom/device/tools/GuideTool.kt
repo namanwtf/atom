@@ -37,7 +37,12 @@ internal object GuideTool {
         "the app the steps are in with open_app first (Settings for a phone setting), call read_screen, then guide_step " +
         "with the id of the element to tap."
 
+    private val SCROLL = Regex("""^(?:now\s+|then\s+|next,?\s+)?(?:scroll|swipe)\b""", RegexOption.IGNORE_CASE)
+
     private val TAP_WORDS = Regex("""^(?:now\s+|then\s+|next,?\s+)?(?:tap|press|click|select|choose|open|hit)\s+(?:on\s+)?(?:the\s+)?""", RegexOption.IGNORE_CASE)
+
+    /** Whether a step asks the user to scroll ("Scroll down a little"). */
+    internal fun isScroll(say: String): Boolean = SCROLL.containsMatchIn(say.trim())
 
     /** The element a step names ("Tap Dark theme" -> "Dark theme"), or null when the step is not a plain tap. */
     internal fun named(say: String): String? {
@@ -73,12 +78,18 @@ internal object GuideTool {
                 if (UiController.frontOf(svc).first == svc.packageName) {
                     return@tool ToolResult.error(OWN_APP)
                 }
-                val spot = try {
-                    id?.let { UiController.spotOf(svc, it) }
-                        // No id, but the step names what to tap ("Tap Dark theme"): that element, when it is on screen.
-                        ?: named(say)?.let { name -> runCatching { UiController.spotOf(svc, name) }.getOrNull() }
-                } catch (e: UiError) {
-                    return@tool ToolResult.error((e.message ?: "Unknown element.") + " Nothing was shown to the user.")
+                // The element the step names ("Tap Dark theme"), when it is on the screen now.
+                val byName = { named(say)?.let { name -> runCatching { UiController.spotOf(svc, name) }.getOrNull() } }
+                val spot = when {
+                    // A scroll step rings nothing: the user's own scroll ends it.
+                    isScroll(say) -> null
+                    id == null -> byName()
+                    else -> try {
+                        UiController.spotOf(svc, id)
+                    } catch (e: UiError) {
+                        // An old or wrong id: the element the step names still counts, else nothing is shown.
+                        byName() ?: return@tool ToolResult.error((e.message ?: "Unknown element.") + " Nothing was shown to the user.")
+                    }
                 }
                 val screen = spot?.screen ?: UiController.screenBox(svc)
                 val (pkg, title) = if (spot != null) spot.pkg to spot.title else UiController.frontOf(svc)
@@ -95,6 +106,7 @@ internal object GuideTool {
                 val whole = GuideBox(screen.left, screen.top, screen.right, screen.bottom)
                 GuideWatch.start { event -> GuideCheck.done(target, event, whole)?.let { done.complete(it) } }
                 var said: String? = null
+                var endedAt = 0L
                 var ended: GuideEnd? = null
                 try {
                     ended = withTimeoutOrNull(waitS * 1_000L) {
@@ -107,6 +119,7 @@ internal object GuideTool {
                         }
                     } ?: GuideEnd.TimedOut
                 } finally {
+                    endedAt = android.os.SystemClock.elapsedRealtime()
                     GuideWatch.stop()
                     GuideMarks.clear(
                         mark,
@@ -127,6 +140,7 @@ internal object GuideTool {
                 } else {
                     null
                 }
+                GuideMarks.lastHandOffMs = android.os.SystemClock.elapsedRealtime() - endedAt
                 ToolResult.ok(GuideCheck.resultText(end, step, spot?.label ?: say, now, waitS, said))
             }
         },

@@ -61,6 +61,12 @@ object GuideMarks {
     @Volatile var lastEnd: String? = null
         private set
 
+    /**
+     * How long the last step took from the moment it ended (the user's tap seen, their words heard) until ATOM had the
+     * next screen read and handed it on, in ms; for the end-to-end checks.
+     */
+    @Volatile var lastHandOffMs: Long = -1
+
     /** The number of the next step in the guide of task [taskId]; a new task starts at 1. */
     @Synchronized
     fun nextStep(taskId: String): Int {

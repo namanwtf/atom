@@ -688,7 +688,7 @@ class E2eProvider : ContentProvider() {
     private fun guideState(): JSONObject {
         val g = atom.ui.feature.GuideMarks
         return JSONObject().put("shown", g.shown).put("stepsDone", g.stepsDone).put("interrupted", g.interrupted)
-            .put("mark", guideMark(g.mark.value)).put("last", guideMark(g.last)).put("lastEnd", g.lastEnd ?: JSONObject.NULL)
+            .put("mark", guideMark(g.mark.value)).put("last", guideMark(g.last)).put("lastEnd", g.lastEnd ?: JSONObject.NULL).put("lastHandOffMs", g.lastHandOffMs)
     }
 
     private fun state(): JSONObject {

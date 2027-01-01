@@ -103,7 +103,8 @@ object GuideIntent {
     val PROMPT = """
         Show-me mode is on: the user wants to learn how to do this on their own phone, not to have it done. Do not tap,
         type, scroll or change settings yourself; those tools refuse in this mode. Instead:
-        1. If the screen is not the right app, open it with open_app, then call read_screen.
+        1. First open the app the steps are in with open_app (Settings for a phone setting; ATOM's own chat is not
+           it), then call read_screen.
         2. Call guide_step with the id of the ONE element the user should tap next and a short step to say ("Tap
            Display"). It rings that element on the real screen and waits until the user taps it.
         3. Its result shows the new screen with fresh ids: call guide_step again for the next element, one at a time.
