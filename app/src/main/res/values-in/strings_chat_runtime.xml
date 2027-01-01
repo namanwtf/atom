@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_stop_reading">Berhenti membaca</string>
+    <string name="chat_candidate_previous">Balasan sebelumnya</string>
+    <string name="chat_candidate_next">Balasan berikutnya</string>
+    <string name="chat_edit_in_place_title">Edit pesan</string>
+    <string name="chat_edit_in_place_text">Pesan berubah di tempatnya. Giliran berikutnya tetap seperti semula.</string>
+    <string name="action_save_edit">Simpan</string>
+    <plurals name="chat_subagents_chip">
+        <item quantity="other">%d subagen</item>
+    </plurals>
+    <string name="chat_subagents_title">Subagen</string>
+    <string name="chat_subagents_empty">Tidak ada subagen yang berjalan di tugas ini.</string>
+    <string name="subagent_status_running">Berjalan</string>
+    <string name="subagent_status_done">Selesai</string>
+    <string name="subagent_status_partial">Selesai sebagian</string>
+    <string name="subagent_status_failed">Gagal</string>
+    <string name="subagent_status_cancelled">Dibatalkan</string>
+    <string name="subagent_steps">%1$d langkah · %2$s masuk · %3$s keluar</string>
+    <string name="subagent_prompt">Tugas</string>
+    <string name="subagent_result">Hasil</string>
+</resources>

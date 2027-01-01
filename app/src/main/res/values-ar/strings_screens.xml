@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="models_progress_short">%1$d%% · %2$s</string>
+    <string name="models_from_links">مضافة من روابط</string>
+    <string name="models_more">نماذج أخرى</string>
+    <string name="models_downloads">التنزيلات</string>
+    <string name="models_choose_from_list">الاختيار من القائمة</string>
+    <string name="models_test_connection">اختبار الاتصال</string>
+    <string name="settings_behaviour">السلوك</string>
+    <string name="settings_theme">السمة</string>
+    <string name="settings_system">النظام</string>
+    <string name="settings_shell_row">الوصول إلى الطرفية</string>
+    <string name="settings_shell_not_checked">لم يُفحص</string>
+    <string name="settings_tier_root">روت</string>
+    <string name="settings_tier_shizuku">Shizuku</string>
+    <string name="settings_tier_app">التطبيق</string>
+    <string name="settings_terminal_row">الطرفية</string>
+    <string name="settings_terminal_row_desc">شغّل الأوامر بمستوى الطرفية الحالي</string>
+    <string name="settings_linux_row">Linux</string>
+    <string name="settings_linux_row_desc">Alpine أو Debian، بنقرة واحدة</string>
+    <string name="settings_voice">الصوت</string>
+    <string name="settings_hey_atom_on">مفعّل</string>
+    <string name="settings_license_row">الترخيص</string>
+</resources>

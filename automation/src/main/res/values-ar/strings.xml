@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_tasks_title">المهام المجدولة</string>
+    <string name="automation_tasks_subtitle">شغّل ATOM حسب جدول</string>
+    <string name="automation_rules_title">الأتمتة</string>
+    <string name="automation_rules_subtitle">صِفها مرة واحدة؛ وتعمل عند أحداث الهاتف</string>
+    <string name="automation_channel_results">نتائج المهام المجدولة</string>
+    <string name="automation_channel_results_desc">نتائج المهام المجدولة والأتمتة</string>
+    <string name="automation_channel_alerts">تنبيهات المهام المجدولة</string>
+    <string name="automation_channel_alerts_desc">الإخفاقات والإيقاف التلقائي والمهام التي تنتظر فتح القفل</string>
+    <string name="automation_channel_listening">الأتمتة تستمع</string>
+    <string name="automation_channel_listening_desc">يظهر بينما تنتظر الأتمتة أحداث الهاتف</string>
+    <string name="routines_section">روتينات جاهزة</string>
+    <string name="routines_footer">كل واحد يُفتح معبّأً: راجعه ثم انقر على حفظ. يمكنك تغيير أي شيء أولًا.</string>
+    <string name="routines_empty_title">لا توجد مهام مجدولة بعد</string>
+    <string name="routines_empty_body">ابدأ بروتين جاهز. يُفتح معبّأً، فلا تحتاج إلا إلى النقر على حفظ.</string>
+    <string name="routine_morning_title">ملخص الصباح</string>
+    <string name="routine_morning_when">أيام العمل الساعة 7:45</string>
+    <string name="routine_morning_blurb">التقويم والطقس والإشعارات العاجلة</string>
+    <string name="routine_morning_prompt">أعطني ملخص الصباح. 1) أحداث تقويم اليوم مع أوقاتها وأماكنها. 2) الطقس حيث أكون اليوم: العظمى والصغرى، والمطر أو الرياح إن كانت تستحق الذكر. 3) الإشعارات منذ الليلة الماضية التي تحتاج إلى تصرف مني (رسائل من أشخاص، توصيلات، فواتير، تنبيهات أمنية)؛ وتجاهل العروض وتحديثات التطبيقات المعتادة. ابدأ بأي أمر عاجل. اجعله أقل من 12 سطرًا.</string>
+    <string name="routine_price_title">مراقبة السعر</string>
+    <string name="routine_price_when">كل يوم الساعة 10:00</string>
+    <string name="routine_price_blurb">يخبرك عندما ينخفض السعر</string>
+    <string name="routine_price_name">مراقبة السعر: %1$s</string>
+    <string name="routine_price_prompt">تحقق من السعر الحالي لـ %1$s في %2$s. استخدم صفحة المتجر نفسه واقرأ سعر المنتج ذاته، وليس الشحن أو الإضافات. إذا لم تكن هناك نتيجة سابقة للمقارنة، فأجب بالسعر الحالي والعملة والرابط. وإن وُجدت، فقارن: عندما يكون السعر الآن أقل، ابدأ ردك بـ \"انخفض السعر:\" واذكر السعر القديم والجديد والرابط. وعندما يكون مساويًا أو أعلى، أو تعذّر العثور على السعر، فأجب بـ %3$s حرفيًا.</string>
+    <string name="routine_price_ask_title">ماذا يراقب ATOM؟</string>
+    <string name="routine_price_ask_summary">يتحقق ATOM مرة في اليوم ولا يخبرك إلا عندما ينخفض السعر.</string>
+    <string name="routine_price_what">المنتج، مثل طراز سماعات</string>
+    <string name="routine_price_where">أين: اسم متجر أو رابط</string>
+    <string name="routine_price_continue">متابعة</string>
+    <string name="routine_cancel">إلغاء</string>
+    <string name="routine_cleanup_title">تنظيف الهاتف الأسبوعي</string>
+    <string name="routine_cleanup_when">أيام الأحد الساعة 19:30</string>
+    <string name="routine_cleanup_blurb">الملفات الكبيرة والتطبيقات غير المستخدمة والتنزيلات، في تقرير</string>
+    <string name="routine_cleanup_prompt">أعدّ تقرير تنظيف هاتفي الأسبوعي. هذا تقرير فقط: لا تحذف أو تنقل أو تلغِ تثبيت أو تغيّر أي شيء، ولا تعرض فعل ذلك في هذا التشغيل. اذكر: 1) أكبر الملفات على الهاتف (حتى 10، مع الحجم والمجلد). 2) التطبيقات التي لم أفتحها في آخر 30 يومًا، ومساحة كل منها. 3) ما في التنزيلات: عدد الملفات وحجمها الكلي وأقدمها. 4) المساحة الفارغة المتبقية. اختم بقائمة قصيرة بما يمكنني إزالته؛ وسأقرر وأطلب منك بنفسي.</string>
+    <string name="routine_evening_title">ملخص المساء</string>
+    <string name="routine_evening_when">كل يوم الساعة 20:30</string>
+    <string name="routine_evening_blurb">الإشعارات الفائتة وأول حدث غدًا</string>
+    <string name="routine_evening_prompt">أعطني ملخص المساء. 1) إشعارات اليوم التي ربما فاتتني، مجمّعة حسب التطبيق، مع الأشخاص الذين راسلوني أولًا؛ وتجاهل العروض. 2) أول حدث في تقويم الغد، مع وقته ومكانه. اجعله قصيرًا.</string>
+</resources>

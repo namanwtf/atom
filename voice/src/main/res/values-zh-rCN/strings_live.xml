@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_title">实时</string>
+    <string name="live_subtitle">边说话，ATOM 边看你的屏幕并替你完成</string>
+    <string name="live_intro">在 ATOM 看着你的屏幕、操作你的手机时和它对话，使用你选择的任何模型。随时都可以说话，即使它正在工作：补充内容、改变主意或说“停”。去任何应用都行：ATOM 会一直听着，并知道你在哪个应用里。一次会话 10 分钟后结束。</string>
+    <string name="live_privacy">实时功能适用于 ATOM 支持的所有模型：DeepSeek、Kimi、OpenRouter、手机上的模型、Gemini、OpenAI 等。ATOM 用自己的语音识别听你说话，需要时查看屏幕，并出声回答。有 Gemini 或 OpenAI 密钥时，它还能实时对话：你的声音和屏幕会用你自己的密钥传给该服务商。开启相机时，ATOM 发送后置相机看到的画面而不是屏幕，且只在实时界面打开时。禁止截图的应用（比如银行应用）永远不会被发送。付款和密码由你自己掌握。</string>
+    <string name="live_engine_realtime">实时语音</string>
+    <string name="live_engine_chat">你选择的模型</string>
+    <string name="live_start">开始实时对话</string>
+    <string name="live_camera_on">显示相机画面</string>
+    <string name="live_camera_off">回到屏幕</string>
+    <string name="live_stop">停止</string>
+    <string name="live_connecting">正在连接…</string>
+    <string name="live_listening">正在听</string>
+    <string name="live_talking">正在说</string>
+    <string name="live_working">工作中：%1$s</string>
+    <string name="live_time_left">剩余 %1$d:%2$02d</string>
+    <string name="live_you">你</string>
+    <string name="live_atom">ATOM</string>
+    <string name="live_end_stopped">实时对话已结束。</string>
+    <string name="live_end_time">实时对话在 10 分钟后结束。</string>
+    <string name="live_end_quiet">安静了 2 分钟，为了省电，实时对话已结束。</string>
+    <string name="live_end_no_key">实时语音需要所选模型的 API 密钥。</string>
+    <string name="live_end_no_mic">实时对话需要麦克风。请允许后重试。</string>
+    <string name="live_end_no_model">这个 Gemini 密钥无法使用实时语音模型。</string>
+    <string name="live_end_failed">实时对话已停止：%1$s</string>
+    <string name="live_open_settings">语音设置</string>
+    <string name="live_notification_title">ATOM 实时</string>
+    <string name="live_notification_text">正在听并查看屏幕</string>
+    <string name="live_pal_hint">ATOM 实时。点按静音或取消静音，长按停止，拖动可移动。</string>
+    <string name="live_muted">已静音：点按太阳图标取消静音</string>
+</resources>

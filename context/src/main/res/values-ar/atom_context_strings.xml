@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atom_context_listener_label">سجل إشعارات ATOM</string>
+    <string name="atom_context_health_rationale">ATOM وبياناتك الصحية</string>
+    <string name="atom_context_history">سجل الإشعارات</string>
+    <string name="atom_context_history_sub">آخر 7 أيام، محفوظة على هذا الهاتف فقط</string>
+</resources>

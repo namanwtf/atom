@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_summary">تم الاستيراد من ATOM السابق: %1$s، %2$s (%3$s، %4$s).</string>
+    <plurals name="import_conversations">
+        <item quantity="zero">%d محادثة</item>
+        <item quantity="one">محادثة واحدة</item>
+        <item quantity="two">محادثتان</item>
+        <item quantity="few">%d محادثات</item>
+        <item quantity="many">%d محادثة</item>
+        <item quantity="other">%d محادثة</item>
+    </plurals>
+    <plurals name="import_providers">
+        <item quantity="zero">%d مزوّد</item>
+        <item quantity="one">مزوّد واحد</item>
+        <item quantity="two">مزوّدان</item>
+        <item quantity="few">%d مزوّدين</item>
+        <item quantity="many">%d مزوّدًا</item>
+        <item quantity="other">%d مزوّد</item>
+    </plurals>
+    <plurals name="import_keys">
+        <item quantity="zero">%d مفتاح API</item>
+        <item quantity="one">مفتاح API واحد</item>
+        <item quantity="two">مفتاحا API</item>
+        <item quantity="few">%d مفاتيح API</item>
+        <item quantity="many">%d مفتاح API</item>
+        <item quantity="other">%d مفتاح API</item>
+    </plurals>
+    <plurals name="import_sign_ins">
+        <item quantity="zero">%d تسجيل دخول</item>
+        <item quantity="one">تسجيل دخول واحد</item>
+        <item quantity="two">تسجيلا دخول</item>
+        <item quantity="few">%d تسجيلات دخول</item>
+        <item quantity="many">%d تسجيل دخول</item>
+        <item quantity="other">%d تسجيل دخول</item>
+    </plurals>
+    <string name="import_selection">تم نقل نموذجك الافتراضي.</string>
+    <string name="import_memory">تم نقل ذاكرتك طويلة المدى.</string>
+    <string name="import_memory_failed">تعذّر نقل ذاكرتك السابقة هذه المرة. يحاول ATOM مجددًا عند البدء التالي؛ وتبقى الذاكرة القديمة حتى ذلك الحين.</string>
+    <string name="import_memory_too_large">ذاكرتك السابقة كبيرة جدًا للدمج. اختصر ذاكرة ATOM في الذاكرة، وسيحاول ATOM مجددًا.</string>
+    <string name="import_sign_in_again">سجّل الدخول مجددًا: %1$s.</string>
+    <plurals name="import_failed_providers">
+        <item quantity="zero">تعذّرت قراءة %d مزوّد؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="one">تعذّرت قراءة مزوّد واحد؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="two">تعذّرت قراءة مزوّدين اثنين؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="few">تعذّرت قراءة %d مزوّدين؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="many">تعذّرت قراءة %d مزوّدًا؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="other">تعذّرت قراءة %d مزوّد؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+    </plurals>
+    <plurals name="import_failed_conversations">
+        <item quantity="zero">تعذّرت قراءة %d محادثة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="one">تعذّرت قراءة محادثة واحدة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="two">تعذّرت قراءة محادثتين؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="few">تعذّرت قراءة %d محادثات؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="many">تعذّرت قراءة %d محادثة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="other">تعذّرت قراءة %d محادثة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+    </plurals>
+    <plurals name="import_failed_sign_ins">
+        <item quantity="zero">تعذّرت قراءة %d تسجيل دخول هذه المرة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="one">تعذّرت قراءة تسجيل دخول واحد هذه المرة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="two">تعذّرت قراءة تسجيلَي دخول هذه المرة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="few">تعذّرت قراءة %d تسجيلات دخول هذه المرة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="many">تعذّرت قراءة %d تسجيل دخول هذه المرة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+        <item quantity="other">تعذّرت قراءة %d تسجيل دخول هذه المرة؛ الاستيراد مرة أخرى يعيد المحاولة.</item>
+    </plurals>
+    <plurals name="import_without_tool_details">
+        <item quantity="zero">احتفظت %d محادثة بمعاينات قصيرة فقط لبعض خطوات الأدوات.</item>
+        <item quantity="one">احتفظت محادثة واحدة بمعاينات قصيرة فقط لبعض خطوات الأدوات.</item>
+        <item quantity="two">احتفظت محادثتان بمعاينات قصيرة فقط لبعض خطوات الأدوات.</item>
+        <item quantity="few">احتفظت %d محادثات بمعاينات قصيرة فقط لبعض خطوات الأدوات.</item>
+        <item quantity="many">احتفظت %d محادثة بمعاينات قصيرة فقط لبعض خطوات الأدوات.</item>
+        <item quantity="other">احتفظت %d محادثة بمعاينات قصيرة فقط لبعض خطوات الأدوات.</item>
+    </plurals>
+    <plurals name="import_truncated">
+        <item quantity="zero">تم اختصار %d رسالة طويلة جدًا.</item>
+        <item quantity="one">تم اختصار رسالة واحدة طويلة جدًا.</item>
+        <item quantity="two">تم اختصار رسالتين طويلتين جدًا.</item>
+        <item quantity="few">تم اختصار %d رسائل طويلة جدًا.</item>
+        <item quantity="many">تم اختصار %d رسالة طويلة جدًا.</item>
+        <item quantity="other">تم اختصار %d رسالة طويلة جدًا.</item>
+    </plurals>
+    <plurals name="import_damaged">
+        <item quantity="zero">استُوردت %d رسالة تالفة فارغة.</item>
+        <item quantity="one">استُوردت رسالة تالفة واحدة فارغة.</item>
+        <item quantity="two">استُوردت رسالتان تالفتان فارغتين.</item>
+        <item quantity="few">استُوردت %d رسائل تالفة فارغة.</item>
+        <item quantity="many">استُوردت %d رسالة تالفة فارغة.</item>
+        <item quantity="other">استُوردت %d رسالة تالفة فارغة.</item>
+    </plurals>
+    <plurals name="import_images_skipped">
+        <item quantity="zero">تعذّر الاحتفاظ بـ %d صورة وعُلّمت بـ [image].</item>
+        <item quantity="one">تعذّر الاحتفاظ بصورة واحدة وعُلّمت بـ [image].</item>
+        <item quantity="two">تعذّر الاحتفاظ بصورتين وعُلّمتا بـ [image].</item>
+        <item quantity="few">تعذّر الاحتفاظ بـ %d صور وعُلّمت بـ [image].</item>
+        <item quantity="many">تعذّر الاحتفاظ بـ %d صورة وعُلّمت بـ [image].</item>
+        <item quantity="other">تعذّر الاحتفاظ بـ %d صورة وعُلّمت بـ [image].</item>
+    </plurals>
+    <plurals name="import_characters">
+        <item quantity="zero">استُوردت %d محادثة شخصيات كمحادثات عادية.</item>
+        <item quantity="one">استُوردت محادثة شخصية واحدة كمحادثة عادية.</item>
+        <item quantity="two">استُوردت محادثتا شخصيات كمحادثتين عاديتين.</item>
+        <item quantity="few">استُوردت %d محادثات شخصيات كمحادثات عادية.</item>
+        <item quantity="many">استُوردت %d محادثة شخصيات كمحادثات عادية.</item>
+        <item quantity="other">استُوردت %d محادثة شخصيات كمحادثات عادية.</item>
+    </plurals>
+    <string name="import_not_included">لم يُستورد: خوادم MCP والمهارات والمهام المجدولة وإعدادات أخرى. تبقى ملفات التطبيق القديم 7 أيام بعد استيراد نقل كل شيء، ثم تُزال مع تلك العناصر (أو أسرع من الإعدادات، نسخ البيانات احتياطيًا).</string>
+    <string name="import_nothing">لم يُعثر على بيانات من ATOM السابق على هذا الهاتف.</string>
+    <string name="import_error">توقف الاستيراد مبكرًا (%1$s). يُحتفظ بما استُورد؛ ويستمر عند البدء التالي أو عند الاستيراد مرة أخرى.</string>
+    <string name="import_error_space">لا توجد مساحة تخزين كافية لنسخة مؤقتة</string>
+    <string name="import_busy">هناك استيراد قيد التشغيل بالفعل.</string>
+    <string name="import_notice_interrupted">تمت المقاطعة</string>
+    <string name="import_notice_retry">أعيدت محاولة طلب النموذج</string>
+    <string name="import_notice_compaction">تم تلخيص الرسائل السابقة هنا</string>
+    <string name="import_notice_detail">%1$s: %2$s</string>
+</resources>

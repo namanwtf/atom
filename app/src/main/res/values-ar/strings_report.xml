@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_title">الإبلاغ عن مشكلة</string>
+    <string name="report_intro">يضع ATOM ما يعرفه عن المشكلة في ملف نصي واحد: الإصدارات، وخطوات آخر تشغيل وأخطاؤه، والأعطال الأخيرة، وسجله الخاص. تُستبعد المفاتيح والرموز والبيانات الشخصية. راجعه، ثم شاركه مع من يساعدك. لا يُرسَل شيء تلقائيًا.</string>
+    <string name="report_note_label">ماذا حدث؟ (اختياري)</string>
+    <string name="report_section_include">تضمين</string>
+    <string name="report_include_screenshot">لقطة شاشة</string>
+    <string name="report_include_screenshot_captured">الشاشة التي أبلغت منها</string>
+    <string name="report_include_screenshot_picked">الصورة التي اخترتها</string>
+    <string name="report_include_screenshot_none">اختر صورة، مثل لقطة شاشة التقطتها</string>
+    <string name="report_choose_image">اختر صورة أخرى</string>
+    <string name="report_include_conversation">هذه المحادثة</string>
+    <string name="report_include_conversation_sub">رسائلك وردود ATOM، مع إزالة المفاتيح والرموز</string>
+    <string name="report_include_conversation_none">لا توجد محادثة لتضمينها</string>
+    <string name="report_section_preview">معاينة</string>
+    <string name="report_preparing">جارٍ تجهيز التقرير…</string>
+    <string name="report_failed">تعذّر تجهيز التقرير: %1$s</string>
+    <string name="report_share">مشاركة التقرير</string>
+    <string name="report_share_title">مشاركة تقرير المشكلة</string>
+    <string name="report_share_subject">تقرير مشكلة في ATOM %1$s</string>
+    <string name="report_share_failed">لا يوجد تطبيق يستطيع استلام التقرير.</string>
+    <string name="report_screenshot_cd">لقطة شاشة للإرفاق</string>
+    <string name="chat_report_problem">الإبلاغ عن مشكلة</string>
+</resources>
