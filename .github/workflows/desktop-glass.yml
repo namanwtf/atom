@@ -1,0 +1,62 @@
+name: Computer app glass check
+
+# Opens the computer app's real window on each system for a few seconds, light and then dark, and prints what is
+# behind it and a picture of it to the log: the see-through window (the system's glass) that the off-screen pictures
+# cannot show. Runs on a push to a test/glass-* branch only.
+on:
+  push:
+    branches: ["test/glass-*"]
+
+permissions: {}
+
+jobs:
+  glass:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, windows-2025, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the app's files
+        run: ./gradlew :desktop:installDist --stacktrace
+      - name: Open the window (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          app=desktop/build/install/atom-desktop/bin/atom-desktop
+          sw_vers || true
+          defaults write -g AppleInterfaceStyle -string Light || true
+          defaults delete -g AppleInterfaceStyle || true
+          "$app" glasscheck glass-mac-light
+          defaults write -g AppleInterfaceStyle -string Dark
+          "$app" glasscheck glass-mac-dark
+          ATOM_GLASS=off "$app" glasscheck glass-mac-off
+      - name: Open the window (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          [System.Environment]::OSVersion.Version
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value 1 -Type DWord
+          desktop\build\install\atom-desktop\bin\atom-desktop.bat glasscheck glass-win-light
+          Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value 0 -Type DWord
+          desktop\build\install\atom-desktop\bin\atom-desktop.bat glasscheck glass-win-dark
+      - name: Open the window (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb >/dev/null
+          xvfb-run -a -s "-screen 0 1280x800x24" desktop/build/install/atom-desktop/bin/atom-desktop glasscheck glass-linux
