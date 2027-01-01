@@ -162,7 +162,7 @@ internal fun ScrollArea(modifier: Modifier = Modifier, content: @Composable BoxS
 /** Text with the parts between ** in bold, for the names of buttons and settings. */
 internal fun bolded(text: String): AnnotatedString = buildAnnotatedString {
     text.split("**").forEachIndexed { i, part ->
-        if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(part) } else append(part)
+        if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Ink.Text)) { append(part) } else append(part)
     }
 }
 

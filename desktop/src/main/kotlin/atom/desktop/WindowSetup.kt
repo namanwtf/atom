@@ -336,8 +336,20 @@ internal fun AiOptions(model: WindowModel, s: WindowModel.State, chooseAi: () ->
         Option(
             m, Glyphs.Phone, "From your phone",
             if (s.phones.isEmpty()) "Link your phone first. Then copy the AI you already set up there."
-            else "On your phone: Settings › Linked devices › Copy my AI setup. It shows up here by itself.",
-        ) {}
+            else "On your phone: **Settings › Linked devices › Copy my AI setup**. It shows up here by itself.",
+        ) {
+            if (s.phones.isNotEmpty()) {
+                val on = s.connected.isNotEmpty()
+                Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(if (on) Ink.Green else Ink.Amber, 7.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (on) "${s.connected.first()} is connected" else "Your phone is not connected",
+                        style = MaterialTheme.typography.bodySmall, color = Ink.Muted,
+                    )
+                }
+            }
+        }
     }
     val key: @Composable (Modifier) -> Unit = { m ->
         Option(m, Glyphs.Key, "With your own key", "OpenAI, Gemini, OpenRouter and more. Paste the key from your account.") {
@@ -385,7 +397,7 @@ private fun Option(
     Panel(modifier) {
         GlyphTile(icon)
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        Text(bolded(detail), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
         Spacer(Modifier.weight(1f))
         action()
     }
