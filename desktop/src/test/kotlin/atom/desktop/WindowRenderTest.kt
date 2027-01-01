@@ -245,14 +245,18 @@ class WindowRenderTest {
     private fun sampleTasks(home: File) {
         val now = System.currentTimeMillis()
         val hour = 3_600_000L
+        fun next(s: Schedule) = s.next(java.time.Instant.ofEpochMilli(now), java.time.ZoneId.systemDefault())?.toEpochMilli()
+        val water = Schedule.Daily(15 * 60)
+        val news = Schedule.Weekdays(8 * 60)
+        val mum = Schedule.Once(now + 30 * hour)
         val list = listOf(
-            DesktopTask("t1", "Drink water", "Drink a glass of water", Schedule.Daily(15 * 60), reminder = true, nextRunAt = now + 2 * hour, createdAt = now),
+            DesktopTask("t1", "Drink water", "Drink a glass of water", water, reminder = true, nextRunAt = next(water), createdAt = now),
             DesktopTask(
-                "t2", "Morning news", "Tell me the top three news stories", Schedule.Weekdays(8 * 60), nextRunAt = now + 20 * hour,
+                "t2", "Morning news", "Tell me the top three news stories", news, nextRunAt = next(news),
                 lastRunAt = now - 4 * hour, createdAt = now,
                 lastResult = "Rain comes back to the north this weekend. The new bridge opens on Monday. Tickets for the summer concerts go on sale Friday.",
             ),
-            DesktopTask("t3", "Call Mum", "Call Mum", Schedule.Once(now + 30 * hour), reminder = true, enabled = false, nextRunAt = now + 30 * hour, createdAt = now),
+            DesktopTask("t3", "Call Mum", "Call Mum", mum, reminder = true, enabled = false, nextRunAt = next(mum), createdAt = now),
         )
         File(home, "tasks.json").writeText(Json.encodeToString(ListSerializer(DesktopTask.serializer()), list))
     }

@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -313,12 +318,17 @@ internal fun OfflineDialog(model: WindowModel, s: WindowModel.State, show: Boole
     WindowDialog(
         show = show,
         title = "Offline AI",
-        summary = "Runs on this computer with the free Ollama app. Nothing you say leaves it.",
+        summary = "Free and private: it runs on this computer.",
         onDismissRequest = close,
         largeScreen = true,
         maxWidth = 520.dp,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Fits a small window: what does not fit scrolls.
+        val room = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - 190.dp
+        Column(
+            Modifier.heightIn(max = room.coerceAtLeast(240.dp)).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             when {
                 !local.checked -> Row(verticalAlignment = Alignment.CenterVertically) {
                     InfiniteProgressIndicator(color = Ink.Muted, size = 16.dp)
@@ -336,6 +346,7 @@ internal fun OfflineDialog(model: WindowModel, s: WindowModel.State, show: Boole
                         SoftButton("Check again", onClick = { model.checkOffline() }, icon = Glyphs.Refresh)
                     }
                 }
+                local.downloading != null -> Unit
                 else -> {
                     val best = LocalAi.recommended(local.memoryGb)
                     LocalAi.CHOICES.forEach { c ->
@@ -367,28 +378,32 @@ internal fun OfflineDialog(model: WindowModel, s: WindowModel.State, show: Boole
             local.downloading?.let { name ->
                 Group(color = Ink.Raised, padding = 16.dp) {
                     val fraction = if (local.total > 0) (local.done.toFloat() / local.total).coerceIn(0f, 1f) else 0f
-                    Text(if (local.total > 0) "Downloading $name" else "Getting $name ready…", style = Type.Label, color = Ink.Text)
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (local.total > 0) "${LocalAi.size(local.done)} of ${LocalAi.size(local.total)} · ${(fraction * 100).toInt()}%" else "Starting…",
-                            style = Type.Small, color = Ink.Muted, modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text("Downloading $name", style = Type.RowStrong, color = Ink.Text)
+                            Text(
+                                if (local.total > 0) "${LocalAi.size(local.done)} of ${LocalAi.size(local.total)} · ${(fraction * 100).toInt()}%" else "Starting…",
+                                style = Type.Summary, color = Ink.Muted,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
                         SoftButton("Stop", onClick = { model.stopOfflineDownload() })
                     }
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    Text("You can close this. The download goes on while ATOM is open.", style = Type.Small, color = Ink.Muted)
                 }
             }
             local.note?.let { Text(it, style = Type.Summary, color = if (it == LocalAi.STOPPED) Ink.Muted else Ink.Red, modifier = Modifier.padding(horizontal = 4.dp)) }
-            local.memoryGb?.let { gb ->
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (local.memoryGb != null) {
                     Icon(Glyphs.Chip, null, Modifier.size(15.dp), tint = Ink.Faint)
                     Spacer(Modifier.width(8.dp))
-                    Text("This computer has $gb GB of memory.", style = Type.Small, color = Ink.Muted)
+                    Text("This computer has ${local.memoryGb} GB of memory.", style = Type.Small, color = Ink.Muted, modifier = Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
                 SoftButton("Close", onClick = close)
             }
         }
@@ -398,7 +413,7 @@ internal fun OfflineDialog(model: WindowModel, s: WindowModel.State, show: Boole
 @Composable
 private fun ModelRow(title: String, detail: String, badge: String?, primary: Boolean, busy: Boolean, enabled: Boolean, room: Boolean, use: () -> Unit) {
     Group(color = Ink.Raised) {
-        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = Type.RowStrong, color = Ink.Text)

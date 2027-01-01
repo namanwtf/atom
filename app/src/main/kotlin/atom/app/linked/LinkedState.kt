@@ -94,14 +94,15 @@ internal object PhoneOffer {
             .distinctBy { it.spec.name }
             .map { t -> ASK_FIRST[t.spec.name]?.let { AsksFirst(t, it) } ?: t }
         val update = all.firstOrNull { it.spec.name == "memory_update" }
-        return if (Group.MEMORY.id in allowed && update != null) offered + ForgetsOne(update) else offered
+        return if (Group.MEMORY.id in allowed && update != null) offered + ForgetsOne { a, ctx -> update.run(a, ctx) } else offered
     }
 
     /**
      * memory_update narrowed to taking one exact line out, asked about on every call: "Forget from the phone's
-     * memory: ...". It can only remove a line that is there, never write anything.
+     * memory: ...". It can only remove a line that is there, never write anything. Not a wrapper: it is its own tool
+     * and gets memory_update's run only.
      */
-    private class ForgetsOne(private val update: Tool) : Tool {
+    private class ForgetsOne(private val update: suspend (JsonObject, ToolContext) -> ToolResult) : Tool {
         override val spec = ToolSpec(
             FORGET,
             "Forget one thing the phone's memory keeps about the user: give one exact line as memory_read shows it. " +
@@ -119,9 +120,9 @@ internal object PhoneOffer {
             val line = (args["text"] as? JsonPrimitive)?.contentOrNull?.trimEnd('\r').orEmpty()
             if (line.isBlank() || '\n' in line) return ToolResult("Give one line to forget.", isError = true, sensitive = true)
             // The line with its line break first, so no empty line is left behind; the last line has none.
-            val whole = update.run(edit(line + "\n"), ctx)
+            val whole = update(edit(line + "\n"), ctx)
             if (!whole.isError) return ToolResult("Forgotten.", sensitive = true)
-            val last = update.run(edit(line), ctx)
+            val last = update(edit(line), ctx)
             return if (last.isError) last else ToolResult("Forgotten.", sensitive = true)
         }
 

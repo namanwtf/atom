@@ -358,7 +358,7 @@ internal fun AiOptions(model: WindowModel, s: WindowModel.State, chooseAi: () ->
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (on) {
-                    MainButton("Use the same AI as my phone", onClick = { model.askPhoneAi() }, enabled = s.aiAsk == null || !s.aiAsk.endsWith("…"))
+                    MainButton("Use my phone's AI", onClick = { model.askPhoneAi() }, enabled = s.aiAsk == null || !s.aiAsk.endsWith("…"))
                 } else if (s.phones.isNotEmpty()) {
                     Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Dot(Ink.Amber, 7.dp)
