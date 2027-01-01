@@ -2389,8 +2389,8 @@ def s_alarm_timer(res):
     res.check(bool(calls), f"set_timer called ({names(run)})")
     res.check(any(re.search(r'"seconds"\s*:\s*300\b', c.get("args", "")) for c in calls), f"for 300 s ({[c.get('args') for c in calls]})")
     res.check(any(not c.get("isError") for c in calls), "the clock app took the timer")
-    clock = sh("dumpsys notification --noredact | grep -iE 'deskclock|timer' | head -5")
-    res.notes.append(f"clock notifications: {clock.strip()[:200]}")
+    clock = sh("dumpsys notification --noredact | grep -iE -A3 'pkg=com.google.android.deskclock' | grep -iE 'pkg=|flags=|ongoing' | head -8")
+    res.notes.append(f"clock notifications: {' | '.join(l.strip()[:160] for l in clock.strip().splitlines())}")
     shot(f"e2e_{res.key}_timer")
     # Leave no ringing alarm or timer for later scenarios.
     call("run_tool", json.dumps({"name": "change_alarm", "args": {"action": "dismiss_timer"}}))
