@@ -12,21 +12,57 @@ object ClaimedAction {
     private const val I = """\bI(?:'ve| have)?\s+(?:just\s+|now\s+|also\s+|successfully\s+)?"""
     private const val A = """(?:a|an|the|your)?\s*(?:[\w:.-]+\s+){0,3}"""
     private const val DONE = """(?:has been|have been|is now|is|was)\s+(?:successfully\s+)?"""
+    /** A promise of the same ("I will schedule a reminder"), which a small model writes and then ends the turn. */
+    private const val WILL = """\bI(?:'ll| will| am going to|'m going to)\s+(?:now\s+|just\s+|also\s+|go ahead and\s+)?"""
+    private const val WILL_BE = """(?:has been|have been|is now|is|was|will be|will now be)\s+(?:successfully\s+)?"""
 
-    private class Claim(val pattern: Regex, val tools: List<String>)
+    /** [done] says it happened; [will] promises it, and counts only in a sentence that does not wait for the user. */
+    private class Claim(val done: Regex, val will: Regex, val tools: List<String>)
 
-    private fun claim(vararg patterns: String, tools: List<String>) =
-        Claim(Regex(patterns.joinToString("|"), RegexOption.IGNORE_CASE), tools)
+    private fun claim(vararg done: String, will: String, tools: List<String>) =
+        Claim(Regex(done.joinToString("|"), RegexOption.IGNORE_CASE), Regex(will, RegexOption.IGNORE_CASE), tools)
 
     private val CLAIMS = listOf(
-        claim("${I}(?:set|started|created)\\s+(?:up\\s+)?${A}timer\\b", "\\btimer\\b[^.!?\\n]{0,40}\\b${DONE}(?:set|started|running)\\b", tools = listOf("set_timer")),
-        claim("${I}(?:set|created|scheduled)\\s+(?:up\\s+)?${A}alarm\\b", "\\balarm\\b[^.!?\\n]{0,40}\\b${DONE}set\\b", tools = listOf("set_alarm", "change_alarm")),
-        claim("${I}(?:sent|texted)\\b", "\\b(?:message|text|sms)\\b[^.!?\\n]{0,40}\\b${DONE}sent\\b", tools = listOf("send_message", "reply_to_notification", "share_to_app")),
-        claim("${I}(?:called|dialed|dialled)\\b", "\\bcall\\b[^.!?\\n]{0,40}\\b${DONE}(?:placed|started|made)\\b", tools = listOf("phone_call")),
-        claim("${I}(?:added|created|scheduled|put)\\s+${A}(?:event|meeting|appointment)\\b", "\\b(?:event|meeting|appointment)\\b[^.!?\\n]{0,40}\\b${DONE}(?:added|created|scheduled)\\b", tools = listOf("calendar_create", "calendar_update")),
+        claim(
+            "${I}(?:set|started|created)\\s+(?:up\\s+)?${A}timer\\b", "\\btimer\\b[^.!?\\n]{0,40}\\b${DONE}(?:set|started|running)\\b",
+            will = "${WILL}(?:set|start|create)\\s+(?:up\\s+)?${A}timer\\b",
+            tools = listOf("set_timer"),
+        ),
+        claim(
+            "${I}(?:set|created|scheduled)\\s+(?:up\\s+)?${A}alarm\\b", "\\balarm\\b[^.!?\\n]{0,40}\\b${DONE}set\\b",
+            will = "${WILL}(?:set|create|schedule)\\s+(?:up\\s+)?${A}alarm\\b",
+            tools = listOf("set_alarm", "change_alarm"),
+        ),
+        claim(
+            "${I}(?:sent|texted)\\b", "\\b(?:message|text|sms)\\b[^.!?\\n]{0,40}\\b${DONE}sent\\b",
+            will = "${WILL}(?:send|text)\\b",
+            tools = listOf("send_message", "reply_to_notification", "share_to_app"),
+        ),
+        claim(
+            "${I}(?:called|dialed|dialled)\\b", "\\bcall\\b[^.!?\\n]{0,40}\\b${DONE}(?:placed|started|made)\\b",
+            will = "${WILL}(?:call|dial|ring)\\s+(?!you\\b)",
+            tools = listOf("phone_call"),
+        ),
+        claim(
+            "${I}(?:added|created|scheduled|put)\\s+${A}(?:event|meeting|appointment)\\b", "\\b(?:event|meeting|appointment)\\b[^.!?\\n]{0,40}\\b${DONE}(?:added|created|scheduled)\\b",
+            will = "${WILL}(?:add|create|schedule|put)\\s+${A}(?:event|meeting|appointment)\\b",
+            tools = listOf("calendar_create", "calendar_update"),
+        ),
+        // A reminder or a scheduled task: "I will schedule a reminder … Here is the task I will create … This task will be
+        // created" with no call at all (comparison run 53031175063, new app, "Every day at 9am remind me to drink water").
+        // An alarm, a timer or a calendar event that ran counts as the reminder too.
+        claim(
+            "${I}(?:set|created|scheduled|added)\\s+(?:up\\s+)?${A}(?:reminder|scheduled task|automation|routine)\\b",
+            "\\b(?:reminder|scheduled task|automation|routine)\\b[^.!?\\n]{0,40}\\b${WILL_BE}(?:set|created|scheduled|added)\\b",
+            "\\bthe (?:task|reminder) I(?:'ll| will) (?:create|set up|schedule)\\b",
+            will = "${WILL}(?:set|create|schedule|add)\\s+(?:up\\s+)?${A}(?:reminder|scheduled task|automation|routine)\\b",
+            tools = listOf("scheduled_task_create", "automation_create", "set_alarm", "set_timer", "calendar_create"),
+        ),
     )
 
     private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
+    /** A step that waits for the user ("I'll send it once you confirm"): left to the user, not a missed call. */
+    private val WAITS = Regex("""\b(?:once you|if you|after you|when you|as soon as you|confirm|let me know)\b""", RegexOption.IGNORE_CASE)
     private val NOT_DONE = Regex("""\b(?:not|never|couldn't|could not|can't|cannot|unable|failed|didn't|did not|won't)\b""", RegexOption.IGNORE_CASE)
 
     /**
@@ -35,10 +71,11 @@ object ClaimedAction {
      */
     fun unrun(answer: String, offered: Set<String>, ran: Set<String>): String? {
         val sentences = answer.split(SENTENCE_END).map { it.trim() }.filter { it.isNotEmpty() && !it.endsWith("?") && !NOT_DONE.containsMatchIn(it) }
+        val promises = sentences.filterNot { WAITS.containsMatchIn(it) }
         for (c in CLAIMS) {
             val tool = c.tools.firstOrNull { it in offered } ?: continue
             if (c.tools.any { it in ran }) continue
-            if (sentences.any { c.pattern.containsMatchIn(it) }) return tool
+            if (sentences.any { c.done.containsMatchIn(it) } || promises.any { c.will.containsMatchIn(it) }) return tool
         }
         return null
     }
@@ -54,6 +91,8 @@ object ClaimedAction {
         "phone_call" to "start the call",
         "calendar_create" to "add the event",
         "calendar_update" to "change the event",
+        "scheduled_task_create" to "set up the reminder",
+        "automation_create" to "set up the automation",
     )
 
     /**
@@ -188,6 +227,6 @@ object ClaimedAction {
     }
 
     fun note(tool: String): String =
-        "Your reply says this is done, but $tool did not run in this turn, so it has not happened. Call $tool now with " +
+        "Your reply says this is done or will be done, but $tool did not run in this turn, so it has not happened. Call $tool now with " +
             "the details from the request. Then tell the user in one plain sentence what the tool reported."
 }
