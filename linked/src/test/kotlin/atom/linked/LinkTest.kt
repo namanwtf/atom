@@ -87,8 +87,8 @@ class LinkTest {
         val kinds: CopyOnWriteArrayList<Boolean>,
     )
 
-    private fun computer(tools: List<Tool>, onSetup: (suspend (ByteArray, LinkSetup) -> String)? = null): Computer {
-        val ks = newKey("computer")
+    private fun computer(tools: List<Tool>, onSetup: (suspend (ByteArray, LinkSetup) -> String)? = null, keyName: String = "computer"): Computer {
+        val ks = newKey(keyName)
         val known = CopyOnWriteArrayList<LinkedDevice>()
         val peers = CopyOnWriteArrayList<LinkPeer>()
         val kinds = CopyOnWriteArrayList<Boolean>()
@@ -375,7 +375,7 @@ class LinkTest {
         val back = DialBackListener(phoneKs, linked = { listOf(pc.fingerprint) }, onLinked = { socket, _ ->
             calls.launch { runCatching { LinkDialer.accepted(socket, "Test phone", { emptyList() }) }.onSuccess { got.complete(it) } }
         }).start(0, loopback)
-        val stranger = computer(listOf(echo))
+        val stranger = computer(listOf(echo), keyName = "stranger-computer")
         try {
             LinkDialer.pair(pc.listener.openPairing("127.0.0.1"), phoneKs, "Test phone", { emptyList() }).close()
             assertEquals(1, pc.known.size)
@@ -405,7 +405,7 @@ class LinkTest {
     @Test
     fun withoutTheCodesSecretNoDeviceGetsInEitherWay() = runBlocking {
         val pc = computer(listOf(echo))
-        val stranger = computer(listOf(echo))
+        val stranger = computer(listOf(echo), keyName = "stranger-computer")
         val phoneKs = newKey("phone")
         val back = DialBackListener(phoneKs).start(0, loopback)
         val fakeKs = newKey("fake-phone")
