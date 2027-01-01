@@ -325,6 +325,11 @@ private fun MacWindow(
                 w.removeWindowStateListener(events)
             }
         }
+        // No answer from the system in time: ATOM's own window buttons, so the window can always be closed and moved.
+        LaunchedEffect(window) {
+            kotlinx.coroutines.delay(3_000)
+            if (backdrop != Backdrop.Vibrancy) failed = true
+        }
         if (probe != null) LaunchedEffect(window) { probe(window, { backdrop }, close) }
         val fullScreen = state.placement == WindowPlacement.Fullscreen
         val chrome = when {
