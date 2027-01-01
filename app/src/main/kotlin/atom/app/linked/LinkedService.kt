@@ -307,7 +307,13 @@ class LinkedService : Service() {
         suspend fun pair(context: Context, code: PairingCode): String {
             val app = context.applicationContext
             // The code can list several of the computer's addresses; the one that answered is kept for reconnecting.
-            val paired = LinkDialer.pairAt(code, PhoneKey.get(), phoneName(app), { emptyList() })
+            val paired = try {
+                LinkDialer.pairAt(code, PhoneKey.get(), phoneName(app), { emptyList() })
+            } catch (e: atom.linked.LinkException) {
+                // No address answered: say why from this phone's own network (a VPN, no Wi-Fi, another network).
+                if (e.message?.startsWith(LinkDialer.UNREACHABLE) != true) throw e
+                throw atom.linked.LinkException(atom.linked.LinkAdvice.unreachable(PhoneNetwork.read(app), code.hosts))
+            }
             val peer = paired.peer
             val name = (peer.peerName ?: code.name).take(PairingCode.MAX_NAME)
             peer.close("paired")
