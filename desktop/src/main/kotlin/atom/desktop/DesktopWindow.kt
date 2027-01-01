@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -187,8 +188,11 @@ internal fun openWindow(model: WindowModel, probe: (suspend (ComposeWindow, () -
     System.setProperty("apple.awt.application.appearance", "system")
     System.setProperty("apple.awt.application.name", "ATOM")
     val plan = NativeGlass.plan()
+    // Windows: no white painted under the drawing surface, so its see-through pixels show the system's glass.
+    if (plan == Backdrop.Mica) System.setProperty("sun.awt.noerasebackground", "true")
+    val size = startSize()
     application {
-        val state = rememberWindowState(size = DpSize(1040.dp, 720.dp))
+        val state = rememberWindowState(size = size)
         val icon = remember { appIcon() }
         when (plan) {
             Backdrop.Vibrancy -> MacWindow(model, state, icon, ::exitApplication, probe)
@@ -201,6 +205,12 @@ internal fun openWindow(model: WindowModel, probe: (suspend (ComposeWindow, () -
         }
     }
 }
+
+/** 1040 by 720, or less on a small screen, never under the smallest size the window works at (800 by 560). */
+private fun startSize(): DpSize = runCatching {
+    val room = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    DpSize(minOf(1040, room.width - 32).coerceAtLeast(800).dp, minOf(720, room.height - 32).coerceAtLeast(560).dp)
+}.getOrDefault(DpSize(1040.dp, 720.dp))
 
 /**
  * Not in the usage text: opens the real window with a sample chat for a few seconds, prints what is behind it and a
@@ -264,11 +274,13 @@ private fun MacWindow(
     Window(onCloseRequest = close, title = TITLE, icon = icon, state = state, undecorated = true, transparent = true) {
         var backdrop by remember { mutableStateOf(Backdrop.Solid) }
         var failed by remember { mutableStateOf(false) }
-        DisposableEffect(window) {
+        val dark = isSystemInDarkTheme()
+        val darkNow by rememberUpdatedState(dark)
+        DisposableEffect(window, dark) {
             val w = window
             w.minimumSize = java.awt.Dimension(800, 560)
             val restyle = {
-                MacGlass.apply(w, TITLE) { ok ->
+                MacGlass.apply(w, TITLE, darkNow) { ok ->
                     javax.swing.SwingUtilities.invokeLater {
                         if (ok) {
                             backdrop = Backdrop.Vibrancy
@@ -301,7 +313,7 @@ private fun MacWindow(
             failed -> Chrome(top = 28.dp, strip = { MacButtons(this, state, close) })
             else -> Chrome(top = 28.dp)
         }
-        AtomWindow(model, backdrop = backdrop, chrome = chrome)
+        AtomWindow(model, dark = dark, backdrop = backdrop, chrome = chrome)
     }
 }
 
@@ -549,7 +561,6 @@ internal fun AiDialog(model: WindowModel, current: DesktopAi?, show: Boolean, cl
                 value = modelName,
                 onValueChange = { modelName = it },
                 label = if (usual.isNotBlank()) "Model (empty: $usual)" else "Model",
-                useLabelAsPlaceholder = true,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -557,7 +568,6 @@ internal fun AiDialog(model: WindowModel, current: DesktopAi?, show: Boolean, cl
                 value = key,
                 onValueChange = { key = it },
                 label = "Key",
-                useLabelAsPlaceholder = true,
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),

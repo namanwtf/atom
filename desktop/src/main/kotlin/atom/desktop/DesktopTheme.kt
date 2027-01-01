@@ -85,7 +85,7 @@ internal class Palette(
     val dark: Boolean,
     /** Behind everything: the side bar. Clear over the system's glass. */
     val window: Color,
-    /** The main area. A little see-through over the system's glass. */
+    /** The main area: opaque, so long text stays easy to read; only the side bar lets the glass through. */
     val page: Color,
     /** The main area, always opaque (under frosted bars). */
     val pageSolid: Color,
@@ -117,7 +117,7 @@ private fun palette(dark: Boolean, glass: Boolean): Palette = if (dark) {
     Palette(
         dark = true,
         window = if (glass) Color.Black.copy(alpha = 0.18f) else Color(0xFF121212),
-        page = if (glass) Color.Black.copy(alpha = 0.86f) else Color.Black,
+        page = Color.Black,
         pageSolid = Color.Black,
         card = Color(0xFF242424),
         raised = Color(0xFF2F2F2F),
@@ -142,7 +142,7 @@ private fun palette(dark: Boolean, glass: Boolean): Palette = if (dark) {
     Palette(
         dark = false,
         window = if (glass) Color.White.copy(alpha = 0.10f) else Color(0xFFEDEDF0),
-        page = if (glass) Color(0xFFF7F7F7).copy(alpha = 0.90f) else Color(0xFFF7F7F7),
+        page = Color(0xFFF7F7F7),
         pageSolid = Color(0xFFF7F7F7),
         card = Color.White,
         raised = Color(0xFFF0F0F0),
@@ -382,10 +382,10 @@ internal fun Modifier.frosted(state: HazeState): Modifier {
     val style = remember(base, dark) {
         HazeBlurStyle {
             blurEnabled(true)
-            blurRadius(28.dp)
+            blurRadius(24.dp)
             noiseFactor(0f)
             backgroundColor(base)
-            colorEffects(listOf(HazeColorEffect.tint(base.copy(alpha = if (dark) 0.70f else 0.66f))))
+            colorEffects(listOf(HazeColorEffect.tint(base.copy(alpha = if (dark) 0.76f else 0.74f))))
             fallbackColorEffect(HazeColorEffect.tint(base.copy(alpha = 0.95f)))
         }
     }

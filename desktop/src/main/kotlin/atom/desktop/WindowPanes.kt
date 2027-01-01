@@ -58,7 +58,8 @@ private fun LargeTitlePane(title: String, chrome: Chrome, actions: @Composable R
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(Modifier.fillMaxWidth().frosted(glass)) {
-                Spacer(Modifier.height(chrome.top))
+                // Under the Mac's title bar strip, or a little room above the bar's buttons.
+                Spacer(Modifier.height(if (chrome.top > 0.dp) chrome.top else 6.dp))
                 TopAppBar(
                     title = title,
                     color = Color.Transparent,

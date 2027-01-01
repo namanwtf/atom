@@ -158,11 +158,11 @@ internal object MacGlass {
     }.getOrDefault(false)
 
     /** Styles the window titled [title] on the main thread and reports whether it worked. Safe to call again. */
-    fun apply(window: java.awt.Window, title: String, done: (Boolean) -> Unit) {
+    fun apply(window: java.awt.Window, title: String, dark: Boolean, done: (Boolean) -> Unit) {
         val width = window.width.toDouble()
         val height = window.height.toDouble()
         try {
-            MacMain.post { done(runCatching { style(title, width, height) }.getOrDefault(false)) }
+            MacMain.post { done(runCatching { style(title, width, height, dark) }.getOrDefault(false)) }
         } catch (_: Throwable) {
             done(false)
         }
@@ -181,7 +181,7 @@ internal object MacGlass {
         return if (count == 1L) ObjC.send(windows, "objectAtIndex:", 0L) else 0L
     }
 
-    private fun style(title: String, width: Double, height: Double): Boolean {
+    private fun style(title: String, width: Double, height: Double, dark: Boolean): Boolean {
         val window = find(title)
         if (window == 0L) return false
         val needed = listOf(
@@ -197,6 +197,12 @@ internal object MacGlass {
         ObjC.send(window, "setOpaque:", 0)
         ObjC.send(window, "setBackgroundColor:", ObjC.send(ObjC.cls("NSColor"), "clearColor"))
         ObjC.send(window, "setHasShadow:", 1)
+        // The glass and the traffic lights light or dark as ATOM is, whatever the app-wide setting says.
+        if (ObjC.responds(window, "setAppearance:")) {
+            val name = ObjC.send(ObjC.cls("NSString"), "stringWithUTF8String:", if (dark) "NSAppearanceNameDarkAqua" else "NSAppearanceNameAqua")
+            val look = if (name != 0L) ObjC.send(ObjC.cls("NSAppearance"), "appearanceNamed:", name) else 0L
+            if (look != 0L) ObjC.send(window, "setAppearance:", look)
+        }
         // The blur view goes into the frame view (the content view's parent), under the content view: the content
         // view itself stays AWT's own, untouched. A new title style can swap the frame view, so this is re-checked.
         val content = ObjC.send(window, "contentView")
@@ -257,6 +263,10 @@ internal object WinGlass {
         window.isTransparent = true
         window.background = java.awt.Color(0, 0, 0)
         window.isUndecorated = false
+        // Black, not the toolkit's white, under the drawing surface: black is what the system shows as see-through.
+        window.rootPane.background = java.awt.Color(0, 0, 0)
+        window.contentPane.background = java.awt.Color(0, 0, 0)
+        window.layeredPane.background = java.awt.Color(0, 0, 0)
         true
     }.getOrElse {
         runCatching { window.background = java.awt.Color(0, 0, 0) }
