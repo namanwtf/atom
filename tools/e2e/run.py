@@ -4592,6 +4592,11 @@ class LinkedComputer:
         if not res.check(wait_for_text(self.out, "Connected to", 120), "the phone connected to the computer"):
             res.notes.append(open(self.out).read()[-1500:])
             return None
+        # The computer prints "Connected to" when its side is up; the phone gets the computer's tool list a moment
+        # later. The first check ran before it arrived once ("no tool computer_files_list", run 53168952863).
+        deadline = time.time() + 30
+        while time.time() < deadline and run_tool("computer_file_read", {"path": ""}).startswith("no tool"):
+            time.sleep(1)
         return self
 
     def __exit__(self, *exc):
