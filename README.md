@@ -170,12 +170,16 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.64, the current release**
+**4.0.65, the current release**
+
+- **After you stop a task, the AI sees it as stopped:** it sees a stopped task only as your request and a short summary of the steps, and your next message ends with a note that the task was stopped. Before, a small offline AI could read the unfinished steps as work to carry on; it still did once in tests on a slow machine, and a further fix comes in the next release.
+
+**4.0.64**
 
 - **"Hey ATOM" no longer listens at night:** with the screen off it does not listen, even while charging, unless you switch on "While charging" in Settings > Speech. Before, a phone charging overnight kept the microphone open all night.
 - **Pause for 1 hour:** the "Listening for Hey ATOM" notification and Settings > Speech have a button that releases the microphone at once for an hour; **Listen now** turns it back on.
 - **A linked computer that is off costs no battery at night:** with the phone's screen off, ATOM no longer tries to reach it every 5 minutes; it tries again when the network changes or the screen comes on.
-- **After you stop a task, ATOM tells the AI it was stopped,** so your next message is taken as a new request. In tests a small offline AI still sometimes went back to the stopped task; a fuller fix is being tested for the next release.
+- **After you stop a task, ATOM tells the AI it was stopped.**
 
 **4.0.63**
 
