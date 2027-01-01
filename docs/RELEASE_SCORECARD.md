@@ -1,3 +1,45 @@
+# ATOM 4.0.65 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
+plus a small AI model running on the same machine), never on a personal computer.
+
+## What 4.0.65 brings
+
+- **After you stop a task, the AI sees it as stopped.** The AI now sees a stopped task only as your request and a
+  short summary of its steps, without the unfinished steps and without the line "Send a message to continue" (that
+  line is for you; a small AI took it as an order). Your next message ends with a note that the task was stopped.
+  A small offline AI still went back to the stopped task once on a slow machine (see v below); a further fix is
+  being tested for the next release.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI, with the new unit tests | 908860cf, 31 Dec 23:47 to 23:58 UTC | passed; failed only the check that this scorecard is written |
+| App screenshots | 908860cf, 31 Dec 23:47 to 1 Jan 00:32 UTC | passed |
+| Full phone tests, group 1 | 908860cf, 31 Dec 23:47 to 1 Jan 01:17 UTC | 18 of 19 passed, 2 of 4 optional; r2 and lm (optional) failed (below); a skipped (the Linux terminal); ej skipped (it needs Engram installed) |
+| Full phone tests, group 2 | 908860cf, 31 Dec 23:47 to 1 Jan 00:55 UTC | all passed (21 of 21, 3 of 3 optional) |
+| Full phone tests, group 3 | 908860cf, 31 Dec 23:47 to 1 Jan 01:48 UTC | 23 of 24 passed, 1 of 1 optional; v failed (below) |
+| r2 and v again | 908860cf, 1 Jan 02:25 to 02:45 UTC | both passed: r2 89 s, v 383 s |
+| Comparison with the old app | 908860cf, 31 Dec 23:47 to 1 Jan 02:24 UTC | ran to the end; see below |
+
+- **r2** (saved steps replayed): ATOM replayed the saved steps and opened Network & internet; the tap reported no
+  visible change on a machine running at half speed, and the small test AI then tapped Back. r2 passed on 4.0.64
+  and this release does not touch replayed steps. It passed on the rerun in 89 s.
+- **lm** (read a file on a linked computer, optional): the small test AI looked for the file on the phone, then
+  searched the web, instead of reading the computer's file. It is the test AI's choice of tool.
+- **v** (stop a task, then send a new message): asked to reply OK, the small test AI replied OK and then went on
+  with the stopped task, on a machine at half speed (its first reply took 30 minutes). It passed on the rerun in
+  383 s, and it passed earlier on the same fix (22:45 to 23:26 UTC). The next release marks the stopped request
+  itself as stopped for the AI.
+- **Comparison:** the new app passed 5 of 8 tasks (Do Not Disturb, the daily reminder, reading a web page, opening
+  Settings, and the stop test) and the old app 2 of 8 (Do Not Disturb and the stop test). On 4.0.64 it was 3 of 8
+  for the new app and 5 of 8 for the old one; the differences are mostly the small test AI's choices. The new app
+  failed the shell task (no reply came back in time; the next release also runs simple commands without Linux) and
+  the notification task. Neither app passed "hi": no request reached the AI in 20 minutes in either app.
+
+Result: ready
+
 # ATOM 4.0.64 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator

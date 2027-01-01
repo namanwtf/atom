@@ -172,7 +172,7 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 **4.0.65, the current release**
 
-- **After you stop a task, your next message is a new request:** the AI now sees a stopped task only as your request and a short summary of the steps, and your next message ends with a note that the task was stopped. Before, a small offline AI could read the unfinished steps as work to carry on.
+- **After you stop a task, the AI sees it as stopped:** it sees a stopped task only as your request and a short summary of the steps, and your next message ends with a note that the task was stopped. Before, a small offline AI could read the unfinished steps as work to carry on; it still did once in tests on a slow machine, and a further fix comes in the next release.
 
 **4.0.64**
 
