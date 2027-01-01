@@ -491,7 +491,11 @@ internal fun LText(
     BasicText(
         text,
         modifier,
-        style = TextStyle(color = color, fontSize = fontSize, fontWeight = fontWeight, lineHeight = lineHeight, letterSpacing = letterSpacing),
+        // Lines a little apart, as the window's own text: the foundation's default sits them tight.
+        style = TextStyle(
+            color = color, fontSize = fontSize, fontWeight = fontWeight, letterSpacing = letterSpacing,
+            lineHeight = if (lineHeight == TextUnit.Unspecified) fontSize * 1.35f else lineHeight,
+        ),
         overflow = overflow,
         softWrap = softWrap,
         maxLines = maxLines,
