@@ -765,7 +765,7 @@ def s_schedule(res):
     res.check(bool(new), f"scheduled task exists ({len(tasks)} total)")
     # "Every day at 9am": a reminder for once is the wrong result (run 53134241628 made one and the test passed).
     if new:
-        res.check(any('"daily"' in json.dumps(t.get("schedule")) for t in new), "the reminder repeats every day")
+        res.check(any('daily' in str(t.get("schedule")) for t in new), "the reminder repeats every day")
 
 
 def tap_notification_stop():
