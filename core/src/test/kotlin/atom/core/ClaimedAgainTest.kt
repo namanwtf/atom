@@ -171,9 +171,10 @@ class ClaimedAgainTest {
     }
 
     @Test
-    fun theECaseTheRedirectsExactCallIsMadeByAtomAfterTwoClaims() = runTest {
-        // Phone test e, run 53101733413 and its rerun: automation_create answered with the exact scheduled_task_create
-        // call, and the model then twice said the reminder will be created without making it. ATOM makes it itself.
+    fun theECaseTheRedirectsExactCallIsMadeByAtomRightAway() = runTest {
+        // Phone test e, runs 53101733413 and 53115942350: automation_create answered with the exact
+        // scheduled_task_create call, and the small model spent its slow replies saying it will make it. ATOM now
+        // makes it right after that turn, as a visible step, and the model answers from the result.
         val redirect = "This is a reminder at a time, so it is a scheduled task, not an automation. Nothing was saved and the " +
             "user was not asked. Call scheduled_task_create now with these arguments: " +
             "{\"name\":\"Drink water\",\"schedule\":\"daily 09:00\",\"prompt\":\"Remind me to drink water\"}"
@@ -184,15 +185,14 @@ class ClaimedAgainTest {
                 "can pause, change or delete it under Scheduled Tasks in the menu, or just ask you. Never show the id or a tool name to the user.",
             error = false,
         )
-        val claimed = "I will create a scheduled task to remind you to drink water every day at 9:00 AM."
+        val answer = "Your daily reminder to drink water at 9:00 is set. You can change it under Scheduled Tasks in the menu."
         val engine = ScriptedEngine(
             listOf(
                 listOf(
                     LlmEvent.ToolCallReady(ToolCall("c1", "automation_create", "{\"sentence\":\"When I wake up at 9:00 AM, remind me to drink water.\"}")),
                     LlmEvent.Finished(FinishReason.ToolCalls),
                 ),
-                say(claimed),
-                say(claimed),
+                say(answer),
             ),
         )
         val events = Agent(engine, ToolRegistry(listOf(automation, task)), AgentConfig("m", "system"))
@@ -200,11 +200,17 @@ class ClaimedAgainTest {
         assertEquals(1, task.runs)
         assertEquals("{\"name\":\"Drink water\",\"schedule\":\"daily 09:00\",\"prompt\":\"Remind me to drink water\"}", task.args.single())
         assertTrue(events.filterIsInstance<AgentEvent.ToolFinished>().any { it.call.name == "scheduled_task_create" })
-        val done = events.filterIsInstance<AgentEvent.Done>().single()
+        assertEquals(2, engine.requests.size)
+        assertEquals(answer, events.filterIsInstance<AgentEvent.Done>().single().finalText)
+    }
+
+    @Test
+    fun theReminderAnswerNamesItAndItsSchedule() {
+        val result = "Created \"Drink water\" (Daily at 09:00), id 89d7702d. Next run: Tomorrow 09:00.\nTell the user in plain words."
         assertEquals(
             "I've set up the reminder \"Drink water\" (Daily at 09:00). You can pause, change or delete it under Scheduled Tasks " +
                 "in the menu, or just ask me.",
-            done.finalText,
+            ClaimedAction.answerFrom("scheduled_task_create", "{}", result, resultError = false),
         )
     }
 

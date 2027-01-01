@@ -503,6 +503,9 @@ class Agent(
             // Set when the model made a call again after it was told that call keeps coming back the same
             // ([RepeatedCalls]): the run ends with this answer, and the calls left in the turn are not run.
             var repeatedEnd: String? = null
+            // ATOM's own redirect from automation_create gave the exact scheduled_task_create call: ATOM makes it
+            // itself after this turn's calls, instead of waiting for the model to copy it (ClaimedAction.redirectArgs).
+            var redirected: String? = null
             repeats.nextReply()
             for (call in turn.calls) {
                 control.checkpoint()
@@ -526,6 +529,9 @@ class Agent(
                         firstCallSteer = { !state.steeredToCall.also { state.steeredToCall = true } },
                     ).also { repeats.after(call, tools[call.name], it) }
                 }
+                if (result.isError && redirected == null) {
+                    redirected = ClaimedAction.redirectArgs(REDIRECT_TARGET, listOf(call.name to result.text))
+                }
                 if (Replay.idsOutOfDate(result)) idsOutOfDate = true
                 if (!result.isError && actsOnScreen(tools[call.name]) && call.name !in UnsavedForm.TYPING) moved = true
                 trust.taint.record(call.name, tools[call.name]?.let(Egress::isMcp) == true, result)
@@ -547,6 +553,11 @@ class Agent(
                 return@flow
             }
             if (cut.isNotEmpty()) append(state, ChatMessage.user(cutCallNote(cut)).copy(midTurn = true), MessageInfo(internal = true))
+            // A small model given the exact call spent a whole slow reply saying it will make it, then ran out of time
+            // (phone test e, run 53115942350): the reminder the user asked for is made now, and the model answers from it.
+            redirected?.let { args ->
+                if (tools[REDIRECT_TARGET] != null && REDIRECT_TARGET !in checks.ran) readItself(state, REDIRECT_TARGET, ctx, control, trust, checks, args)
+            }
 
             val verdict = guard.after(turn.calls, results)
             // Screen reads that show only screens already seen ([SeenScreens]): a nudge to finish, then the end.
@@ -1329,6 +1340,9 @@ class Agent(
         const val WRAP_UP =
             "Reply to the user now: what you did, what you found, what's left, and how they can continue " +
                 "(for example by asking you to carry on)."
+
+        /** The tool ATOM's own redirect names with its exact arguments, which ATOM then calls itself. */
+        private const val REDIRECT_TARGET = "scheduled_task_create"
 
         /** The result of each call left in a reply after the run ended for repeating itself ([RepeatedCalls]). */
         const val NOT_RUN_REPEATED =
