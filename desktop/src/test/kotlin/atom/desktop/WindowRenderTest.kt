@@ -165,12 +165,12 @@ class WindowRenderTest {
         // A linked and connected phone, a chat with steps, ATOM working and asking before a risky step.
         val (chat, chatHub) = model("chat", makeChat = scripted) { home, _ -> chatHistory(home) }
         connectPhone(chat, chatHub)
+        shot("phone", chat, start = Pane.Phone)
+        shot("ai", chat, start = Pane.Ai)
         chat.send("Turn on Do Not Disturb until 6 pm")
         waitFor("the question") { chat.state.value.question != null }
         shot("chat", chat)
         shot("small-chat", chat, 800, 560)
-        shot("phone", chat, start = Pane.Phone)
-        shot("ai", chat, start = Pane.Ai)
 
         // Linking another phone from the phone place, in a small window, with the firewall in the way.
         val (more, _) = model("more", firewallOn = true) { _, book -> linkedPhone(book) }

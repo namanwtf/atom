@@ -29,12 +29,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,6 +118,9 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
                         item { Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = 16.dp)) { Working() } }
                     }
                 }
+                // Lines fade out under the header instead of being cut.
+                Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Ink.Page, Ink.Page.copy(alpha = 0f)))))
+                VerticalScrollbar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp))
             }
         }
         Column(
@@ -134,7 +139,10 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chooseAi: () -> 
 
 @Composable
 private fun EmptyChat(s: WindowModel.State, chooseAi: () -> Unit, linkPhone: () -> Unit, pick: (String) -> Unit) {
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+      val visible = maxHeight
+      ScrollArea(Modifier.fillMaxSize()) {
+       Box(Modifier.fillMaxWidth().heightIn(min = visible), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,6 +168,8 @@ private fun EmptyChat(s: WindowModel.State, chooseAi: () -> Unit, linkPhone: () 
                 }
             }
         }
+       }
+      }
     }
 }
 
