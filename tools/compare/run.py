@@ -560,6 +560,17 @@ def final_text(es):
     return es[-1].get("text", "") if es else ""
 
 
+def chat_texts(prompt):
+    """The texts on the app's screen at the end of a task, without the prompt itself: what the user sees."""
+    if PKG not in foreground():
+        return []
+    try:
+        return [n.text for n in nodes() if n.text and n.text.strip() != prompt.strip()]
+    except Exception as e:  # a screen that cannot be read must not lose the task's result
+        log(f"  screen unreadable: {e}")
+        return []
+
+
 def zen():
     return sh("settings get global zen_mode").strip()
 
@@ -605,8 +616,16 @@ def t_sched(ctx):
 
 
 def t_web(ctx):
-    ok = re.search(r"documentation|illustrative|permission|literature|coordination", ctx["answer"], re.I) is not None
-    return ok, "answer describes the example.com text"
+    rx = r"documentation|illustrative|permission|literature|coordination"
+    if re.search(rx, ctx["answer"], re.I):
+        return True, "answer describes the example.com text"
+    # An app may read the page itself and show what it says with no model text at all (the new app did in run
+    # 53220928624: "The page says: This domain is for use in documentation examples...", while the model's text
+    # was empty). What the user sees in the chat counts, the prompt itself aside.
+    shown = [t for t in ctx.get("screen", []) if re.search(rx, t, re.I)]
+    if shown:
+        return True, f"answer describes the example.com text (shown in the chat: {shown[0][:80]!r})"
+    return False, "answer describes the example.com text"
 
 
 def t_open(ctx):
@@ -653,7 +672,7 @@ def run_task(label, key, prompt, pre, check, done=None):
     sent = send(prompt)
     es, finished = wait_done(tag, t0 - 1, TASK_TIMEOUT, until=done) if sent else ([], False)
     t1 = max([e.get("t_end", t0) for e in es] or [time.time()])
-    ctx.update(calls=all_calls(es), answer=final_text(es))
+    ctx.update(calls=all_calls(es), answer=final_text(es), screen=chat_texts(prompt))
     # A task the phone itself shows done (Settings in front) is judged by the phone, model request or not.
     ok, why = check(ctx) if es or (done and finished) else (False, "no request reached the model")
     crashes = crash_lines()

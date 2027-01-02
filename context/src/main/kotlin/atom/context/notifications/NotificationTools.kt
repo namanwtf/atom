@@ -41,6 +41,16 @@ internal fun isAllAppsFilter(raw: String?): Boolean {
     return q.isBlank() || q in allAppsFilters
 }
 
+/**
+ * The app filter to use once resolved. ATOM's own notifications are never listed, so a filter naming ATOM (a small
+ * model passed app="io.github.namanwtf.atom" for "what was my last notification", comparison run 53220928624) would
+ * always come back empty: it means every app instead.
+ */
+internal fun usableFilter(resolved: String?): String? = resolved?.takeUnless { it.startsWith("io.github.namanwtf.atom") }
+
+/** The line before the full list when the named app had nothing showing. */
+internal const val NOTHING_FROM_APP = "Nothing from that app is showing. Every notification:"
+
 /** Packages of the system itself: "Android System" notices (keyboard configured, USB, charging) and the shade. */
 private val systemPackages = setOf("android", "com.android.systemui", "com.android.providers.downloads")
 
@@ -87,10 +97,13 @@ internal class NotificationTools(context: Context) {
             requireAccess()
             val listener = AtomNotificationListener.instance
                 ?: throw Missing("Notification access is on but the listener is not connected yet; try again in a moment.")
-            val pkg = resolveFilter(args.optString("app"))
+            val named = resolveFilter(args.optString("app"))
             val limit = (args.optInt("limit") ?: 30).coerceIn(1, 100)
-            val active = runCatching { listener.activeNotifications }.getOrNull().orEmpty()
-                .filter { it.packageName != app.packageName && (pkg == null || it.packageName == pkg) }
+            val shade = runCatching { listener.activeNotifications }.getOrNull().orEmpty().filter { it.packageName != app.packageName }
+            // A named app with nothing showing gets the whole list instead, so a wrong guess still answers the question.
+            val pkg = named?.takeIf { p -> shade.any { it.packageName == p } }
+            val active = shade
+                .filter { pkg == null || it.packageName == pkg }
                 .sortedByDescending { it.postTime }
                 .mapNotNull { sbn ->
                     val n = sbn.notification
@@ -112,7 +125,8 @@ internal class NotificationTools(context: Context) {
             // The newest real notification first; the system's own, ongoing ones and ATOM's come after, under a heading.
             val (background, real) = active.partition { it.second }
             val lines = real.map { line(it.first) } + if (background.isEmpty()) emptyList() else listOf(BACKGROUND_HEADING) + background.map { line(it.first) }
-            ToolResult.sensitive("${active.size} notifications:\n" + lines.joinToString("\n"))
+            val head = if (named != null && pkg == null) "$NOTHING_FROM_APP\n" else ""
+            ToolResult.sensitive("$head${active.size} notifications:\n" + lines.joinToString("\n"))
         }
     }
 
@@ -122,7 +136,7 @@ internal class NotificationTools(context: Context) {
     // "what was my last notification" when it simply could not name an app.
     private suspend fun resolveFilter(raw: String?): String? {
         if (isAllAppsFilter(raw)) return null
-        return runCatching { AppResolver.resolve(app, raw!!.trim()).packageName }.getOrNull()
+        return usableFilter(runCatching { AppResolver.resolve(app, raw!!.trim()).packageName }.getOrNull())
     }
 
     private fun history() = CtxTool(

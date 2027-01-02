@@ -1,3 +1,36 @@
+# ATOM 4.0.71 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
+
+## What 4.0.71 brings
+
+- **Your last notification, every time.** Asked "What was my last notification about?", a small AI once asked ATOM
+  for notifications from ATOM itself. ATOM never lists its own, so it found nothing and said so. A request naming
+  ATOM, or naming an app with nothing showing, now gets every notification, with a line saying the named app had
+  none.
+- **Fairer comparison test (test only).** The comparison with the old app now also counts a web page answer that the
+  app shows in the chat, not only what the AI wrote. It applies to both apps.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI (build and unit tests) | f678037b on fix/notif-own-filter, 2 Jan 04:54 to 05:03 UTC | passed |
+| Phone tests: last notification (d), a real-app task (x), messaging (zo) | f678037b, 2 Jan 04:54 to 05:18 UTC | all passed: d 172 s, x 183 s, zo 113 s |
+| Comparison with the old app | f3507156 on fix/compare-screen-answer, 2 Jan 02:53 to 05:01 UTC | ran to the end; new app 5 of 8, old app 0 of 8 (below) |
+| CI on this release | this branch | the required "build" check must pass before merge |
+
+- **Comparison:** the new app passed "hi", Do Not Disturb, the last notification, the daily reminder and open
+  Settings. It missed the web page: the test's own AI server on the test machine dropped the reply four times (after
+  40, 35, 150 and 20 s), so no answer came back. The same task finished on the third try in the 4.0.69 run. It also
+  missed the shell sum: the small AI wrote the command with a bracket missing. The old app missed all eight. Its
+  first task never reached the AI (20 minutes), and after that it asked questions back instead of acting. Idle for
+  10 minutes with the screen off, the new app used 101 ms of processor time and held no wake locks.
+- **Not run again:** the full phone tests, screenshots and the offline AI model check. The app change is limited to
+  the notification read, which tests d, x and zo cover.
+
+Result: ready
+
 # ATOM 4.0.70 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
