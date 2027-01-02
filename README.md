@@ -170,7 +170,11 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.72, the current release**
+**4.0.73, the current release**
+
+- **Files and pictures in the computer chat:** drop files on the ATOM window, paste a picture, or pick files with the clip button. An AI that can see looks at the pictures; text files are read as data, never as orders; other files are passed to ATOM by their place on the computer.
+
+**4.0.72**
 
 - **Typos aren't blamed on Linux:** when a shell command fails because of a typo and Linux isn't installed, ATOM now says what the error is instead of telling you to install Linux.
 

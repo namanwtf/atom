@@ -39,10 +39,10 @@ class DesktopChatTest {
     }
 
     /** Answers with the given turns in order and keeps every request it got. */
-    private class ScriptedEngine(private val turns: List<List<LlmEvent>>) : LlmEngine {
+    private class ScriptedEngine(private val turns: List<List<LlmEvent>>, vision: Boolean = false) : LlmEngine {
         val requests = CopyOnWriteArrayList<LlmRequest>()
         override val id = "scripted"
-        override val capabilities = EngineCapabilities(nativeToolCalls = true, vision = false, contextWindow = 32_000, onDevice = false)
+        override val capabilities = EngineCapabilities(nativeToolCalls = true, vision = vision, contextWindow = 32_000, onDevice = false)
         override fun stream(request: LlmRequest): Flow<LlmEvent> {
             requests += request
             return flowOf(*turns.getOrElse(requests.size - 1) { listOf(LlmEvent.TextDelta("No more."), LlmEvent.Finished(FinishReason.Stop)) }.toTypedArray())
@@ -118,5 +118,28 @@ class DesktopChatTest {
         }
         assertTrue(systemOf(listOf(battery, tool("memory_read"), tool("memory_append"))).contains("The user's memory is on the phone"))
         assertTrue(!systemOf(listOf(battery)).contains("The user's memory is on the phone"))
+    }
+
+    @Test
+    fun anAttachedPictureReachesAnAiThatSeesAndStaysForTheNextQuestion() = runBlocking {
+        val ctx = object : ToolContext {
+            override val taskId = "t"
+            override suspend fun confirm(action: String) = false
+        }
+        val picture = ChatFiles.pasted(java.awt.image.BufferedImage(20, 10, java.awt.image.BufferedImage.TYPE_INT_RGB), 1)
+        val engine = ScriptedEngine(
+            listOf(
+                listOf(LlmEvent.TextDelta("A black box."), LlmEvent.Finished(FinishReason.Stop)),
+                listOf(LlmEvent.TextDelta("Still black."), LlmEvent.Finished(FinishReason.Stop)),
+            ),
+            vision = true,
+        )
+        val chat = DesktopChat(engine, "m", { emptyList() }, "Pixel", "Desk")
+        assertEquals("A black box.", chat.send("What is this?", ctx, files = listOf(picture)))
+        val first = engine.requests[0].messages.last { it.role == Role.User }
+        assertEquals(1, first.parts.count { it is atom.core.llm.ContentPart.Image })
+        assertTrue(first.text.startsWith("What is this?"))
+        chat.send("And now?", ctx)
+        assertEquals(1, engine.requests[1].messages.sumOf { m -> m.parts.count { it is atom.core.llm.ContentPart.Image } })
     }
 }

@@ -1,3 +1,46 @@
+# ATOM 4.0.73 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
+
+## What 4.0.73 brings
+
+- **Files and pictures in the computer chat.** Drop files on the ATOM window, paste a picture (Cmd or Ctrl+V), or
+  pick files with the clip button next to the text box. Waiting files show as chips above the text box, each with a
+  button to take it off. Nothing is sent until Enter. Pictures are shrunk to at most 1568 pixels on the long side and
+  go to an AI that can see; if the chosen AI can't see pictures, it is told so and ATOM can open them. Text files
+  (up to 512 KB, cut at 40,000 letters) go in marked as data from the file, never as orders. Other files and folders
+  are passed by their place on the computer. Up to 8 files and 4 pictures per message. A picture stays in the chat,
+  so a follow-up question about it still works.
+- **Comparison log says why a request ended (test only).** When the app hangs up or the stream breaks, the log now
+  keeps the reason.
+- **Today bookings test scrolls further (test only).** It stopped scrolling while the booking row was cut at the
+  bottom of the screen, so it missed the row's time and hide button.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI (build and unit tests, with the new file tests) | 5f1e594c on feat/desktop-attach, 2 Jan 09:17 to 09:23 UTC | passed |
+| CI with the window pictures, including the chat with two files waiting | ea9d69fa, 2 Jan 10:45 to 10:50 UTC | passed; pictures checked light and dark |
+| Full phone tests | 0f655f71 (same app as 4.0.72), 2 Jan 09:12 to 10:43 UTC | 72 passed, 3 failed, 2 skipped (below) |
+| Phone tests again: zv, zl, gm | 6d0f8e92, 2 Jan 10:44 to 11:12 UTC | zv and zl passed; gm failed (optional) |
+| Real-app test with DeepSeek | main, 2 Jan 09:12 to 09:48 UTC | all 32 tasks and 3 web tasks passed; optional rb missed |
+| CI on this release | this branch | the required "build" check must pass before merge |
+
+- **zv** (bookings in Today) failed in the full run because the test stopped scrolling too early; with the test fixed
+  it passed in 60 s. **zl** (conversation list) failed to open the list once, then passed in 214 s. Both were seen
+  failing this way before on slow test phones.
+- **gm** (pointing the way to dark mode) is optional and failed both times: the AI did not point at the Display or
+  Dark theme row. ATOM changed nothing by itself. It has failed this way before.
+- **Skipped:** a (vibe coding) because the Linux download printed nothing for 12 minutes (network on the test
+  machine), and ej because it needs Engram's test build.
+- **rb** (optional real-app checklist in Notes): ATOM made a plain note, not a checklist, and said plainly it was
+  not done. The app's checklist choice sits behind "Create a new note", which the AI did not tap.
+- **Not run again:** the comparison with the old app and the offline AI model check. The phone app's code is the
+  same as 4.0.72; this release changes the computer app and tests.
+
+Result: ready
+
 # ATOM 4.0.72 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.

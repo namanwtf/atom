@@ -250,6 +250,8 @@ class Handler(BaseHTTPRequestHandler):
                         answer.error = data[:500].decode(errors="replace")
         except (BrokenPipeError, ConnectionResetError) as e:
             entry["client_gone"] = type(e).__name__  # the app hung up (Stop, timeout)
+        except Exception as e:  # anything else (the server cut the stream, a bad chunk): kept in the log, not lost
+            entry["proxy_error"] = f"{type(e).__name__}: {e}"[:300]
         finally:
             conn.close()
             entry["t_end"] = time.time()

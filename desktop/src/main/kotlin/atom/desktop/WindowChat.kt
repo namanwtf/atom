@@ -1,5 +1,22 @@
 package atom.desktop
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import java.awt.FileDialog
+import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.Transferable
+import java.awt.image.BufferedImage
+import java.io.File
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -63,6 +80,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -88,7 +106,7 @@ private val ChatWidth = 760.dp
  * middle, ATOM's question before a risky step as a card above the box, and the box itself (Enter sends, Shift+Enter
  * starts a new line). The top bar and the box are frosted glass: the chat scrolls under them, blurred.
  */
-@OptIn(ExperimentalScrollBarApi::class)
+@OptIn(ExperimentalScrollBarApi::class, ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, chooseAi: () -> Unit, linkPhone: () -> Unit) {
     var input by remember { mutableStateOf(TextFieldValue("")) }
@@ -105,7 +123,7 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
     val rows = s.lines.size + if (s.working) 1 else 0
     LaunchedEffect(rows) { if (rows > 0) list.animateScrollToItem(rows - 1) }
     val send = send@{
-        if (s.working || input.text.isBlank()) return@send
+        if (s.working || (input.text.isBlank() && s.files.isEmpty())) return@send
         if (s.ai == null) {
             chooseAi()
             return@send
@@ -119,7 +137,29 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
     var dockHeight by remember { mutableIntStateOf(0) }
     val top = with(density) { barHeight.toDp() }
     val bottom = with(density) { dockHeight.toDp() }
-    Box(Modifier.fillMaxSize()) {
+    // Files dragged over the window: a frame says they can be dropped; dropped, they wait in the box.
+    var dragging by remember { mutableStateOf(false) }
+    val drop = remember(model) {
+        object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) { dragging = true }
+            override fun onExited(event: DragAndDropEvent) { dragging = false }
+            override fun onEnded(event: DragAndDropEvent) { dragging = false }
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                dragging = false
+                val files = droppedFiles(event.awtTransferable)
+                if (files.isEmpty()) return false
+                model.attach(files)
+                runCatching { focus.requestFocus() }
+                return true
+            }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().dragAndDropTarget(
+            shouldStartDragAndDrop = { e -> e.awtTransferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) },
+            target = drop,
+        ),
+    ) {
         Box(Modifier.fillMaxSize().hazeSource(glass)) {
             if (s.lines.isEmpty() && !s.working) {
                 EmptyChat(s, top, bottom, chooseAi, linkPhone) {
@@ -177,9 +217,97 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
             s.question?.let { q ->
                 Box(Modifier.widthIn(max = ChatWidth).fillMaxWidth().padding(bottom = 12.dp)) { Approval(q.action, model::answer) }
             }
-            Composer(input, { input = it }, send, s.working, focus, Modifier.widthIn(max = ChatWidth).fillMaxWidth())
+            Composer(
+                input, { input = it }, send, s.working, focus, Modifier.widthIn(max = ChatWidth).fillMaxWidth(),
+                files = s.files,
+                attach = { pickFiles().takeIf { it.isNotEmpty() }?.let(model::attach) },
+                detach = model::detach,
+                paste = { pasteFromClipboard(model) },
+            )
             Spacer(Modifier.height(7.dp))
-            Text("Enter sends · Shift+Enter starts a new line", style = Type.Small, color = Ink.Faint)
+            Text("Enter sends · Shift+Enter starts a new line · Drop files or paste a picture to add them", style = Type.Small, color = Ink.Faint)
+        }
+        if (dragging) DropFrame()
+    }
+}
+
+/** The frame over the chat while files are dragged onto it. */
+@Composable
+private fun DropFrame() {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier.fillMaxSize().padding(14.dp).clip(shape).background(Ink.AccentSoft.copy(alpha = 0.55f)).border(2.dp, Ink.Accent, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Glyphs.Clip, null, Modifier.size(34.dp), tint = Ink.Accent)
+            Spacer(Modifier.height(10.dp))
+            Text("Drop to add to your message", style = Type.RowStrong, color = Ink.Text)
+            Spacer(Modifier.height(4.dp))
+            Text("Pictures, text files and documents. Nothing is sent until you press Enter.", style = Type.Summary, color = Ink.Muted)
+        }
+    }
+}
+
+/** The files in a drop, or none when it carries something else. */
+internal fun droppedFiles(t: Transferable): List<File> = runCatching {
+    if (!t.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) return emptyList()
+    (t.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>).orEmpty().filterIsInstance<File>()
+}.getOrDefault(emptyList())
+
+/** The system's file picker, several files at once; empty when the user cancels. */
+private fun pickFiles(): List<File> = runCatching {
+    val dialog = FileDialog(null as Frame?, "Add files to your message", FileDialog.LOAD).apply { isMultipleMode = true }
+    dialog.isVisible = true
+    dialog.files.toList()
+}.getOrDefault(emptyList())
+
+/**
+ * A paste that carries a picture or files (a screenshot, files copied in Finder or Explorer) adds them to the
+ * message; true when it did, so the box does not also paste their name. Plain text pastes as usual.
+ */
+private fun pasteFromClipboard(model: WindowModel): Boolean = runCatching {
+    val clip = Toolkit.getDefaultToolkit().systemClipboard
+    when {
+        clip.isDataFlavorAvailable(DataFlavor.javaFileListFlavor) -> {
+            val files = (clip.getData(DataFlavor.javaFileListFlavor) as? List<*>).orEmpty().filterIsInstance<File>()
+            if (files.isEmpty()) false else { model.attach(files); true }
+        }
+        clip.isDataFlavorAvailable(DataFlavor.imageFlavor) -> {
+            val picture = clip.getData(DataFlavor.imageFlavor) as? java.awt.Image ?: return@runCatching false
+            model.attachPicture(toBuffered(picture))
+            true
+        }
+        else -> false
+    }
+}.getOrDefault(false)
+
+private fun toBuffered(picture: java.awt.Image): BufferedImage {
+    if (picture is BufferedImage) return picture
+    val w = picture.getWidth(null).coerceAtLeast(1)
+    val h = picture.getHeight(null).coerceAtLeast(1)
+    return BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB).also { b ->
+        val g = b.createGraphics()
+        try { g.drawImage(picture, 0, 0, null) } finally { g.dispose() }
+    }
+}
+
+/** A file waiting to go with the message: its kind, its name, and a cross to take it off. */
+@Composable
+private fun FileChip(file: ChatFile, remove: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.clip(shape).background(Ink.Raised).border(1.dp, Ink.Edge, shape).padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (file.kind == ChatFile.Kind.Picture) Glyphs.Picture else Glyphs.File, null, Modifier.size(16.dp), tint = Ink.Muted)
+        Spacer(Modifier.width(6.dp))
+        Text(file.name, style = Type.Summary, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
+        Box(
+            Modifier.padding(start = 2.dp).size(24.dp).clip(CircleShape).clickable(onClick = remove).pointerHoverIcon(PointerIcon.Hand),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Glyphs.Close, "Remove ${file.name}", Modifier.size(14.dp), tint = Ink.Muted)
         }
     }
 }
@@ -334,37 +462,71 @@ private fun Approval(action: String, answer: (Boolean) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Composer(value: TextFieldValue, change: (TextFieldValue) -> Unit, send: () -> Unit, working: Boolean, focus: FocusRequester, modifier: Modifier) {
+private fun Composer(
+    value: TextFieldValue,
+    change: (TextFieldValue) -> Unit,
+    send: () -> Unit,
+    working: Boolean,
+    focus: FocusRequester,
+    modifier: Modifier,
+    files: List<ChatFile> = emptyList(),
+    attach: () -> Unit = {},
+    detach: (ChatFile) -> Unit = {},
+    paste: () -> Boolean = { false },
+) {
     val text = value.text
     val shape = RoundedCornerShape(24.dp)
-    Row(
-        modifier.clip(shape).background(Ink.Card).border(1.dp, Ink.Edge, shape).padding(start = 20.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Box(Modifier.weight(1f).heightIn(min = 38.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) {
-                Text(if (working) "ATOM is working…" else "Message ATOM", style = Type.Body, color = Ink.Faint)
+    Column(modifier.clip(shape).background(Ink.Card).border(1.dp, Ink.Edge, shape)) {
+        if (files.isNotEmpty()) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                files.forEach { f -> FileChip(f) { detach(f) } }
             }
-            BasicTextField(
-                value = value,
-                onValueChange = change,
-                textStyle = Type.Body.copy(color = Ink.Text),
-                cursorBrush = SolidColor(Ink.Accent),
-                maxLines = 8,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && !it.isShiftPressed) { send(); true } else false
-                },
-            )
         }
-        Spacer(Modifier.width(8.dp))
-        val ready = !working && text.isNotBlank()
-        Box(
-            Modifier.size(38.dp).clip(CircleShape).background(if (ready) Ink.Accent else Ink.Raised)
-                .clickable(enabled = ready, onClick = send).pointerHoverIcon(if (ready) PointerIcon.Hand else PointerIcon.Default),
-            contentAlignment = Alignment.Center,
+        Row(
+            Modifier.fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            Icon(Glyphs.ArrowUp, "Send", Modifier.size(19.dp), tint = if (ready) Ink.OnAccent else Ink.Faint)
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).clickable(enabled = !working, onClick = attach).pointerHoverIcon(PointerIcon.Hand),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Glyphs.Clip, "Add files", Modifier.size(19.dp), tint = Ink.Muted)
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.weight(1f).heightIn(min = 38.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+                if (text.isEmpty()) {
+                    Text(if (working) "ATOM is working…" else "Message ATOM", style = Type.Body, color = Ink.Faint)
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = change,
+                    textStyle = Type.Body.copy(color = Ink.Text),
+                    cursorBrush = SolidColor(Ink.Accent),
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {
+                        when {
+                            it.type == KeyEventType.KeyDown && it.key == Key.Enter && !it.isShiftPressed -> { send(); true }
+                            it.type == KeyEventType.KeyDown && it.key == Key.V && (it.isMetaPressed || it.isCtrlPressed) -> paste()
+                            else -> false
+                        }
+                    },
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            val ready = !working && (text.isNotBlank() || files.isNotEmpty())
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(if (ready) Ink.Accent else Ink.Raised)
+                    .clickable(enabled = ready, onClick = send).pointerHoverIcon(if (ready) PointerIcon.Hand else PointerIcon.Default),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Glyphs.ArrowUp, "Send", Modifier.size(19.dp), tint = if (ready) Ink.OnAccent else Ink.Faint)
+            }
         }
     }
 }

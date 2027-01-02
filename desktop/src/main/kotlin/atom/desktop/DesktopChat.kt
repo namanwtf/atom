@@ -5,6 +5,7 @@ import atom.core.agent.AgentConfig
 import atom.core.agent.AgentEvent
 import atom.core.llm.ChatMessage
 import atom.core.llm.LlmEngine
+import atom.core.llm.Role
 import atom.core.tool.Tool
 import atom.core.tool.ToolContext
 import atom.core.tool.ToolRegistry
@@ -137,23 +138,33 @@ class DesktopChat(
 ) {
     private val history = earlier.map { (fromUser, text) -> if (fromUser) ChatMessage.user(text) else ChatMessage.assistant(text) }.toMutableList()
 
-    /** Sends [text]; streams the answer to [onText] and each phone step to [onStep]; returns the full answer. */
-    suspend fun send(text: String, ctx: ToolContext, onText: (String) -> Unit = {}, onStep: (String) -> Unit = {}): String {
+    /**
+     * Sends [text] with the [files] the user attached; streams the answer to [onText] and each phone step to
+     * [onStep]; returns the full answer.
+     */
+    suspend fun send(
+        text: String,
+        ctx: ToolContext,
+        onText: (String) -> Unit = {},
+        onStep: (String) -> Unit = {},
+        files: List<ChatFile> = emptyList(),
+    ): String {
         val offered = tools()
         val agent = Agent(engine, ToolRegistry(offered), AgentConfig(model = model, systemPrompt = prompt(offered), maxSteps = 20, maxOutputTokens = 4096))
-        val turn = history + ChatMessage.user(text)
+        val asked = ChatMessage(Role.User, ChatFiles.parts(text, files, vision = runCatching { engine.capabilities.vision }.getOrDefault(false)))
+        val turn = history + asked
         var answer = ""
         agent.run(turn, ctx).collect { e ->
             when (e) {
                 is AgentEvent.Text -> onText(e.delta)
                 is AgentEvent.ToolStarted -> onStep(e.call.name)
                 is AgentEvent.Done -> {
-                    history += ChatMessage.user(text)
+                    history += asked
                     history += e.newMessages
                     answer = e.finalText
                 }
                 is AgentEvent.Failed -> {
-                    history += ChatMessage.user(text)
+                    history += asked
                     history += e.newMessages
                     answer = "Sorry, that did not work: ${e.message}"
                 }
