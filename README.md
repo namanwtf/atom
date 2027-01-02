@@ -170,7 +170,11 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.70, the current release**
+**4.0.71, the current release**
+
+- **Your last notification, every time:** asked what a notification said, ATOM now reads all of them even when the AI names the wrong app, or ATOM itself.
+
+**4.0.70**
 
 - **Mac downloads again:** the Mac computer app (Apple chips and Intel) is back; 4.0.68 and 4.0.69 came out without it.
 
