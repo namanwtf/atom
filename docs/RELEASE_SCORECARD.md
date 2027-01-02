@@ -1,3 +1,36 @@
+# ATOM 4.0.70 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
+
+## What 4.0.70 brings
+
+- **Mac downloads again.** The Mac packages for 4.0.68 and 4.0.69 were not built: the step that writes why ATOM
+  Live uses the microphone tried to add a line that the packaging tool (jpackage) now writes itself, and stopped
+  with "Entry Already Exists". It now sets that line, then checks that ATOM's own wording is there. The phone app,
+  the Windows and Linux computer apps and the offline AI pack came out for both releases; only the two Mac
+  packages were missing.
+- Nothing else changes: the phone app and the computer app's code are the same as 4.0.69.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| All four computer packages (Mac with Apple chips, Intel Mac, Windows, Linux), each with the packaged app's self-test | c729d9a6 on test/desktop-mac-plist, 2 Jan 00:53 to 01:01 UTC | all four passed: Linux 00:53 to 00:55, Windows 00:53 to 00:57, Mac 00:53 to 01:00, Intel Mac 00:53 to 01:01 |
+| CI on this release | 0b007db6, 2 Jan 01:03 to 01:06 UTC | passed; failed only the check that this scorecard is written |
+| Phone tests and comparison | 4.0.69's, on the same phone app | see 4.0.69 below: all core phone tests passed on the final code; new app 8 of 8, old app 7 of 8 |
+| Comparison with the old app on the published 4.0.69 | main 86e6d7f8, 2 Jan 00:09 to 01:39 UTC | ran to the end; new app 6 of 8 by the test's count, old app 5 of 8 (below) |
+
+- **Comparison on the published 4.0.69:** the new app passed "hi", Do Not Disturb, the daily reminder, open Settings, the
+  shell sum and the stop test. On the web page task the test counted a miss, but the picture of the screen shows the
+  right answer ("The page says: This domain is for use in documentation examples..."): ATOM read the page itself and
+  the test only looks at what the AI wrote. On the last-notification task the small test AI read the screen and said
+  it would look further instead of answering. The old app missed the last notification, the daily reminder and the
+  shell sum. Idle for 10 minutes with the screen off, the new app used 109 ms of processor time and held no wake locks.
+- **Not run again:** the full phone tests, screenshots and the offline AI model check. This release changes only how
+  the Mac packages are built, after the app itself is built and tested.
+
+Result: ready
+
 # ATOM 4.0.69 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines (an Android phone emulator
