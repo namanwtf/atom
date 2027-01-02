@@ -85,7 +85,8 @@ def main():
             t = e.get("timings") or {}
             print(e.get("label"), e.get("messages"), "msgs", e.get("tools"), "tools", "prompt", u, "processed", t.get("prompt_n"),
                   "cached", t.get("cache_n"), f"{e.get('t_end', 0) - e.get('t_start', 0):.0f}s",
-                  [c["name"] for c in e.get("tool_calls", [])], repr((e.get("text") or "")[:80]), e.get("error") or "")
+                  [c["name"] for c in e.get("tool_calls", [])], repr((e.get("text") or "")[:80]), e.get("error") or "",
+                  *(f"{k}={e[k]}" for k in ("status", "keepalive_s", "client_gone", "proxy_error") if e.get(k) is not None and not (k == "status" and e[k] == 200)))
     except OSError as e:
         print(f"no proxy log: {e}")
     print("=====END=====")
