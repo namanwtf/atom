@@ -170,7 +170,11 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.73, the current release**
+**4.0.74, the current release**
+
+- **Speak your message on the computer:** tap the microphone next to the send button and talk; after a pause your words appear in the box, ready to send with Enter. It uses a speech key you already have (OpenAI, Gemini or Groq).
+
+**4.0.73**
 
 - **Files and pictures in the computer chat:** drop files on the ATOM window, paste a picture, or pick files with the clip button. An AI that can see looks at the pictures; text files are read as data, never as orders; other files are passed to ATOM by their place on the computer.
 

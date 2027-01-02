@@ -53,6 +53,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +120,16 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
         model.draft(null)
         runCatching { focus.requestFocus() }
     }
+    // Spoken words: added after what is typed, ready to read over and send.
+    LaunchedEffect(s.spoken) {
+        val w = s.spoken ?: return@LaunchedEffect
+        val typed = input.text.trimEnd()
+        val text = if (typed.isEmpty()) w else "$typed $w"
+        input = TextFieldValue(text, TextRange(text.length))
+        model.spokenTaken()
+        runCatching { focus.requestFocus() }
+    }
+    val voice by model.voice.state.collectAsState()
     val list = rememberLazyListState()
     val rows = s.lines.size + if (s.working) 1 else 0
     LaunchedEffect(rows) { if (rows > 0) list.animateScrollToItem(rows - 1) }
@@ -223,11 +234,41 @@ internal fun ChatPane(model: WindowModel, s: WindowModel.State, chrome: Chrome, 
                 attach = { pickFiles().takeIf { it.isNotEmpty() }?.let(model::attach) },
                 detach = model::detach,
                 paste = { pasteFromClipboard(model) },
+                voice = voice,
+                speak = model::speak,
             )
             Spacer(Modifier.height(7.dp))
-            Text("Enter sends · Shift+Enter starts a new line · Drop files or paste a picture to add them", style = Type.Small, color = Ink.Faint)
+            Text("Enter sends · Shift+Enter starts a new line · Drop files or paste a picture · Tap the microphone to speak", style = Type.Small, color = Ink.Faint)
         }
         if (dragging) DropFrame()
+    }
+}
+
+/**
+ * The microphone button: quiet when idle, filled while listening (brighter while a voice is heard), faint while the
+ * words are written down.
+ */
+@Composable
+private fun MicButton(voice: ChatVoice.State, speak: () -> Unit) {
+    val listening = voice.phase == ChatVoice.Phase.Listening
+    val writing = voice.phase == ChatVoice.Phase.Writing
+    val fill = when {
+        listening && voice.hearing -> Ink.Accent
+        listening -> Ink.AccentSoft
+        else -> Color.Transparent
+    }
+    val tint = when {
+        listening && voice.hearing -> Ink.OnAccent
+        listening -> Ink.Accent
+        writing -> Ink.Faint
+        else -> Ink.Muted
+    }
+    Box(
+        Modifier.size(38.dp).clip(CircleShape).background(fill).clickable(enabled = !writing, onClick = speak)
+            .pointerHoverIcon(if (writing) PointerIcon.Default else PointerIcon.Hand),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Glyphs.Mic, if (listening) "Stop listening" else "Speak your message", Modifier.size(19.dp), tint = tint)
     }
 }
 
@@ -475,6 +516,8 @@ private fun Composer(
     attach: () -> Unit = {},
     detach: (ChatFile) -> Unit = {},
     paste: () -> Boolean = { false },
+    voice: ChatVoice.State = ChatVoice.State(),
+    speak: () -> Unit = {},
 ) {
     val text = value.text
     val shape = RoundedCornerShape(24.dp)
@@ -501,7 +544,13 @@ private fun Composer(
             Spacer(Modifier.width(6.dp))
             Box(Modifier.weight(1f).heightIn(min = 38.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
                 if (text.isEmpty()) {
-                    Text(if (working) "ATOM is working…" else "Message ATOM", style = Type.Body, color = Ink.Faint)
+                    val hint = when {
+                        voice.phase == ChatVoice.Phase.Listening -> "Listening… pause or tap the microphone when you're done"
+                        voice.phase == ChatVoice.Phase.Writing -> "Writing down your words…"
+                        working -> "ATOM is working…"
+                        else -> "Message ATOM"
+                    }
+                    Text(hint, style = Type.Body, color = Ink.Faint)
                 }
                 BasicTextField(
                     value = value,
@@ -518,7 +567,9 @@ private fun Composer(
                     },
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
+            MicButton(voice, speak)
+            Spacer(Modifier.width(4.dp))
             val ready = !working && (text.isNotBlank() || files.isNotEmpty())
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(if (ready) Ink.Accent else Ink.Raised)

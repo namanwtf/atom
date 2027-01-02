@@ -1,3 +1,35 @@
+# ATOM 4.0.74 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
+
+## What 4.0.74 brings
+
+- **Speak your message on the computer.** A microphone button now sits next to the send button in the computer
+  chat. Tap it and talk; a pause of about two seconds, a second tap or one minute ends listening, and the words go
+  into the text box to read over. Nothing is sent until Enter. The button fills while ATOM listens and brightens
+  while it hears a voice. Speech to text uses a key the user already has (OpenAI, Gemini or Groq, the chosen AI's
+  first); the sound goes only to that provider, is never saved, and is dropped once the words come back. Without
+  such a key, with no microphone, or when the computer blocks it, ATOM says so in plain words and typing still works.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI (build and unit tests, with six new tests for speaking) | ee1067f5 on feat/desktop-voice-typing, 2 Jan 11:31 to 11:36 UTC | passed |
+| CI on this release | this branch | the required "build" check must pass before merge |
+
+- **New tests:** the words come back after a pause and the microphone is let go; a second tap stops and keeps the
+  words heard so far; no speech key or no AI gives a plain note without opening the microphone; a blocked or
+  missing microphone is explained; silence or empty words give a note, not an empty message; the window puts the
+  words in the box and sends nothing by itself.
+- **Not run again:** the phone tests, the real-app test, the comparison and the offline AI model check. The phone
+  app's code is the same as 4.0.73, which passed them (full phone tests 2 Jan 09:12 to 11:12 UTC, real-app test
+  09:12 to 09:48 UTC; see the 4.0.73 scorecard). This release changes only the computer app.
+- **Not tested on a real microphone:** the test machines have no microphone; the recording uses the same
+  microphone code as ATOM Live on the computer.
+
+Result: ready
+
 # ATOM 4.0.73 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
