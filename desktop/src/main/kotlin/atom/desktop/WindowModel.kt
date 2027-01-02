@@ -47,11 +47,19 @@ class WindowModel(
     /** Makes the chat for a chosen AI; tests pass a scripted one. */
     private val makeChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name, earlier = ChatLog.earlier(home))
-        Chat { text, ctx, onStep -> c.send(text, ctx, onStep = onStep) }
+        object : Chat {
+            override suspend fun send(text: String, ctx: ToolContext, onStep: (String) -> Unit) = c.send(text, ctx, onStep = onStep)
+            override suspend fun send(text: String, files: List<ChatFile>, ctx: ToolContext, onStep: (String) -> Unit) =
+                c.send(text, ctx, onStep = onStep, files = files)
+        }
     },
 ) {
     fun interface Chat {
         suspend fun send(text: String, ctx: ToolContext, onStep: (String) -> Unit): String
+
+        /** With the files the user attached; a chat that takes words only gets them described. */
+        suspend fun send(text: String, files: List<ChatFile>, ctx: ToolContext, onStep: (String) -> Unit): String =
+            send(ChatFiles.describe(text, files), ctx, onStep)
     }
 
     data class Line(val who: Who, val text: String)
@@ -69,6 +77,8 @@ class WindowModel(
         val ai: DesktopAi? = null,
         val lines: List<Line> = emptyList(),
         val working: Boolean = false,
+        /** Files and pictures waiting to go with the next message. */
+        val files: List<ChatFile> = emptyList(),
         val question: Question? = null,
         /** What the linked phone may use on this computer. */
         val sharing: Sharing? = null,
@@ -264,23 +274,51 @@ class WindowModel(
         return null
     }
 
-    /** Sends [text] to ATOM; the answer, and each step on the phone, appear as lines. */
+    /** Sends [text] to ATOM, with the files waiting; the answer, and each step on the phone, appear as lines. */
     fun send(text: String) {
         val message = text.trim()
-        if (message.isEmpty() || _state.value.working) return
+        val files = _state.value.files
+        if ((message.isEmpty() && files.isEmpty()) || _state.value.working) return
         val ai = _state.value.ai
         if (ai == null) {
             note("Choose an AI first (the AI button), so ATOM can answer here.")
             return
         }
-        add(Line(Who.You, message))
-        _state.update { it.copy(working = true) }
+        add(Line(Who.You, ChatFiles.shown(message, files)))
+        _state.update { it.copy(working = true, files = emptyList()) }
         scope.launch {
-            val reply = runCatching { chatFor(ai).send(message, context) { step -> add(Line(Who.Step, step)) } }
+            val reply = runCatching { chatFor(ai).send(message, files, context) { step -> add(Line(Who.Step, step)) } }
             reply.onSuccess { add(Line(Who.Atom, it.ifBlank { "(no answer)" })) }
                 .onFailure { add(Line(Who.Note, "ATOM could not answer: ${it.message ?: it::class.simpleName}")) }
             _state.update { it.copy(working = false) }
         }
+    }
+
+    /** Reads [files] (dropped or picked) to go with the next message; what cannot go is said in the chat. */
+    fun attach(files: List<File>) {
+        if (files.isEmpty()) return
+        scope.launch {
+            val loaded = files.map { ChatFiles.load(it) }
+            loaded.filterIsInstance<ChatFiles.Outcome.Refused>().forEach { note(it.why) }
+            hold(loaded.filterIsInstance<ChatFiles.Outcome.Added>().map { it.file })
+        }
+    }
+
+    /** A picture pasted from the clipboard, to go with the next message. */
+    fun attachPicture(picture: java.awt.image.BufferedImage) {
+        scope.launch {
+            val n = _state.value.files.count { it.path == null } + 1
+            runCatching { ChatFiles.pasted(picture, n) }.onSuccess { hold(listOf(it)) }.onFailure { note("ATOM could not read the pasted picture.") }
+        }
+    }
+
+    /** Takes [file] off the next message. */
+    fun detach(file: ChatFile) = _state.update { s -> s.copy(files = s.files.filter { it !== file }) }
+
+    private fun hold(incoming: List<ChatFile>) {
+        var left: String? = null
+        _state.update { s -> ChatFiles.add(s.files, incoming).let { (all, note) -> left = note; s.copy(files = all) } }
+        left?.let(::note)
     }
 
     /** The user's answer to the phone's question shown in the window. */
