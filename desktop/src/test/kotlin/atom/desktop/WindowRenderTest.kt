@@ -189,6 +189,15 @@ class WindowRenderTest {
         shot("chat-empty", empty)
         shot("ai-dialog", empty, start = Pane.Ai, aiDialog = true)
 
+        // Files waiting to go with the next message: a text file and a PDF, shown as chips over the text box.
+        val attached = File(dir, "attached").also { it.mkdirs() }
+        val notes = File(attached, "Trip notes.txt").also { it.writeText("Flight at 9, hotel near the station.") }
+        val pdf = File(attached, "Boarding pass.pdf").also { it.writeBytes(byteArrayOf(0x25, 0x50, 0x44, 0x46, 0x2d)) }
+        empty.attach(listOf(notes, pdf))
+        waitFor("the two files") { empty.state.value.files.size == 2 }
+        shot("chat-files", empty)
+        empty.state.value.files.toList().forEach { empty.detach(it) }
+
         // A linked and connected phone, a chat with steps, ATOM working and asking before a risky step.
         val (chat, chatHub) = model("chat", makeChat = scripted) { home, _ -> chatHistory(home) }
         connectPhone(chat, chatHub)
