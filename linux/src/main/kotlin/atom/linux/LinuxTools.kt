@@ -70,6 +70,22 @@ object LinuxTools {
         "the real result, so answer from it. Only if it says a command was not found, tell the user that command needs " +
         "Linux: ATOM's Linux screen, Install."
 
+    /**
+     * The note for a command that ran in Android's shell because Linux is not installed. A command that failed for its
+     * own sake (a missing bracket: a small model once told the user to install Linux for "echo $((6*7)", comparison
+     * run 53238452928) is said to be the command's fault, so Linux is named only for a command that was not found.
+     */
+    internal fun fellBackNote(exitCode: Int, stderr: String): String =
+        if (exitCode == 0 || NOT_FOUND.containsMatchIn(stderr)) {
+            FELL_BACK_NOTE
+        } else {
+            "Linux is not installed, so this ran in Android's own shell. The command itself failed (the error above: a " +
+                "typo, a missing bracket or quote), not for lack of Linux: tell the user what the error says, or fix " +
+                "the command and run it again. Do not tell the user to install Linux for it."
+        }
+
+    private val NOT_FOUND = Regex("(?i)not found|inaccessible or not found|no such file or directory")
+
     /** Keeps the head and the tail: errors and summaries usually sit at the end. */
     /**
      * [s] cut to about [max] characters: the start and the end, which hold the command's setup and its result. When
@@ -225,7 +241,7 @@ private class RunTool(private val app: Context) : Tool, PerCallRisk {
             // Without All files access, Android leaves other apps' files out of what ATOM's shell sees in shared
             // storage: an empty `ls` or `find` there is not proof that nothing is there. Root sees everything.
             if (env != ShellEnv.Root && SharedStorage.mentions(command)) append(SharedStorage.note(app, "Seeing other apps' files in shared storage"))
-            if (run.fellBack) append("\n(").append(LinuxTools.FELL_BACK_NOTE).append(')')
+            if (run.fellBack) append("\n(").append(LinuxTools.fellBackNote(r.exitCode, r.stderr)).append(')')
         }
         return ToolResult(body, isError = r.exitCode != 0)
     }

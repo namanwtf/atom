@@ -47,6 +47,16 @@ class LinuxToolsTest {
     }
 
     @Test
+    fun aBrokenCommandIsNotBlamedOnLinux() {
+        // A missing bracket fails in Android's shell for its own sake: the note must not send the user to install Linux.
+        val broken = LinuxTools.fellBackNote(2, "/system/bin/sh: syntax error: unexpected end of file")
+        assertTrue("Do not tell the user to install Linux" in broken, broken)
+        // A command Android does not have is the case where Linux helps, and a command that worked keeps the usual note.
+        assertEquals(LinuxTools.FELL_BACK_NOTE, LinuxTools.fellBackNote(127, "/system/bin/sh: python3: inaccessible or not found"))
+        assertEquals(LinuxTools.FELL_BACK_NOTE, LinuxTools.fellBackNote(0, ""))
+    }
+
+    @Test
     fun capKeepsHeadAndTail() {
         val s = "A".repeat(500) + "MIDDLE" + "Z".repeat(500)
         val out = LinuxTools.cap(s, 200)
