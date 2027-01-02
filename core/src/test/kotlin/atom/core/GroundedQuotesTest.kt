@@ -57,6 +57,11 @@ class GroundedQuotesTest {
         assertNull(MadeUpData.answerFor("What did I miss?", "notifications_current", shade))
         assertNull(MadeUpData.answerFor("What was my last notification about?", "device_status", shade))
         assertNull(MadeUpData.answerFor("What was my last notification about?", "notifications_current", "No notifications are showing."))
+        // A named app with nothing showing gets the whole list under a note line; the note is not the answer.
+        assertEquals(
+            "Your last notification (just now): Shell: Dinner — Pizza at 8",
+            MadeUpData.answerFor("What was my last notification about?", "notifications_current", "Nothing from that app is showing. Every notification:\n$shade"),
+        )
     }
 
     private class Shade : Tool {
