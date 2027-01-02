@@ -3889,12 +3889,16 @@ def s_today_bookings(res):
         res.check("bookings=Table booked (sample)" in out, "the booking is in Today's data")
         launch("today", wait=4)
         seen = set(on_screen())
-        for _ in range(5):
-            if "Bookings to add" in seen and any(s.startswith("Table booked") for s in seen):
+        # Short, slow swipes until the whole row is on screen, its hide button too: seeing only the title means the row is
+        # cut at the bottom edge, and a long fling can carry it past the top before its time line was ever read.
+        for _ in range(10):
+            if "Bookings to add" in seen and any(s.startswith("Table booked") for s in seen) \
+                    and find("^Not a booking, hide it$") is not None:
                 break
-            sh("input swipe 540 1800 540 600 300")
+            sh("input swipe 540 1500 540 900 600")
             time.sleep(1.5)
             seen.update(on_screen())
+        seen.update(on_screen())
         shot(f"e2e_{res.key}_bookings")
         res.check("Bookings to add" in seen, "the Bookings to add section shows")
         res.check(any(s.startswith("Table booked") for s in seen), "with the table")
