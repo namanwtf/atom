@@ -39,6 +39,8 @@ class WindowModel(
     val startLive: (() -> Unit)? = null,
     /** Shows a reminder or a finished task in the system's notifications. */
     private val notify: (title: String, text: String) -> Unit = { t, x -> Notify.show(t, x) },
+    /** Speaking a message into the chat box (the microphone button); tests pass one with a fake microphone. */
+    val voice: ChatVoice = ChatVoice(scope),
     /** Makes the chat a scheduled task runs in (fresh, without the window's chat); tests pass a scripted one. */
     private val makeTaskChat: (DesktopAi, suspend () -> List<Tool>, String) -> Chat = { ai, tools, phone ->
         val c = DesktopChat(ai.engine(), ai.model, tools, phone, hub.name)
@@ -103,6 +105,8 @@ class WindowModel(
         val draft: String? = null,
         /** Asking the phone for its AI setup: what happens now, or null. */
         val aiAsk: String? = null,
+        /** Words the user spoke, for the chat box to add to what is typed there; taken once by the chat. */
+        val spoken: String? = null,
     )
 
     enum class MemoryProblem { NoPhone, Away, NotShared, Failed }
@@ -402,6 +406,12 @@ class WindowModel(
 
     /** Puts [text] in the chat box (for a task to make from the Tasks page); the chat takes it once. */
     fun draft(text: String?) = _state.update { it.copy(draft = text) }
+
+    /** The microphone button: starts listening for a spoken message, or stops. The words go to the box, not sent. */
+    fun speak() = voice.toggle(_state.value.ai, words = { w -> _state.update { it.copy(spoken = w) } }, note = ::note)
+
+    /** The chat box took the spoken words. */
+    fun spokenTaken() = _state.update { it.copy(spoken = null) }
 
     // ---- tasks ---------------------------------------------------------------------------------------------------
 
