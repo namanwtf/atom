@@ -193,11 +193,11 @@ def back(wait=1.2):
     time.sleep(wait)
 
 
-def type_text(text):
+def type_text(text, wait=0.8):
     # `input text` takes %s for spaces; quote the rest for the device shell.
     escaped = text.replace("%", "\\%").replace(" ", "%s")
     sh(f"input text {shlex.quote(escaped)}")
-    time.sleep(0.8)
+    time.sleep(wait)
 
 
 def hide_keyboard():
@@ -463,6 +463,36 @@ def wait_idle(timeout=240):
     return False
 
 
+def composer_text():
+    """The text in the chat's own message field (the lowest edit field that is not a search box), or ""."""
+    box = [n for n in nodes() if n.edit and not re.search(r"search", n.text + " " + n.hint + " " + n.desc, re.I)]
+    return max(box, key=lambda n: n.bounds[3]).text if box else ""
+
+
+def type_steadily(prompt, chunk=4, timeout=20):
+    """Types [prompt] a few characters at a time, waiting for each piece to show before the next. One long `input text`
+    lost its tail on the slow CI emulator (run 53238452928: "Run the shell command echo $((6*7)" was sent without
+    ") and tell me the output."), as it did in the phone tests. Tries three times, clearing the field between."""
+    shown = ""
+    for attempt in range(3):
+        for i in range(0, len(prompt), chunk):
+            type_text(prompt[i:i + chunk], wait=0)
+            want = prompt[: i + chunk].rstrip()[-12:]
+            end = time.time() + timeout
+            while time.time() < end:
+                shown = composer_text()
+                if shown.rstrip().endswith(want):
+                    break
+                time.sleep(0.5)
+        if prompt in shown:
+            return True
+        log(f"  typed {prompt!r} but the field holds {shown!r}; clearing it and typing again")
+        sh("input keycombination 113 29")  # Ctrl+A
+        sh("input keyevent KEYCODE_DEL")
+        time.sleep(2)
+    return False
+
+
 def send(prompt):
     ns = nodes()
     if drawer_open(ns):
@@ -475,7 +505,7 @@ def send(prompt):
         return False
     composer = max(box, key=lambda n: n.bounds[3])  # the lowest field is the composer
     tap_node(composer, 1)
-    type_text(prompt)
+    type_steadily(prompt)
     time.sleep(1)
     s = find(r"^Send$|^send$|Send message", clickable_first=True)
     if s is None:

@@ -170,7 +170,11 @@ No telemetry, no analytics, no account and no ATOM server. Every line of code is
 
 ## What's new
 
-**4.0.71, the current release**
+**4.0.72, the current release**
+
+- **Typos aren't blamed on Linux:** when a shell command fails because of a typo and Linux isn't installed, ATOM now says what the error is instead of telling you to install Linux.
+
+**4.0.71**
 
 - **Your last notification, every time:** asked what a notification said, ATOM now reads all of them even when the AI names the wrong app, or ATOM itself.
 

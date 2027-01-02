@@ -1,3 +1,35 @@
+# ATOM 4.0.72 release scorecard
+
+Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
+
+## What 4.0.72 brings
+
+- **Typos aren't blamed on Linux.** Without Linux installed, ATOM runs shell commands in Android's own shell. When
+  such a command failed because of a typo (a missing bracket or quote), ATOM told the AI that Linux was missing, and
+  the AI told the user to install Linux. ATOM now says the command itself failed and gives the error. It still
+  mentions Linux when the command's program isn't there.
+- **Comparison test types the whole request (test only).** The comparison with the old app had typed
+  "Run the shell command echo $((6*7)" with the last bracket lost. It now types a few letters at a time and checks
+  the text box before sending. This applies to both apps.
+
+## Checks
+
+| Check | Code | Result |
+|---|---|---|
+| CI (build and unit tests) | a8f9ec4e on fix/compare-steady-typing, 2 Jan 06:53 to 07:02 UTC | passed |
+| Phone tests: shell task with the screen off (m), turning down an approval (zc) | a8f9ec4e, 2 Jan 06:53 to 07:15 UTC | both passed: m 168 s, zc 398 s |
+| Comparison with the old app | a8f9ec4e, 2 Jan 06:53 to 08:37 UTC | new app 8 of 8, old app 6 of 8 (below) |
+| CI on this release | this branch | the required "build" check must pass before merge |
+
+- **Comparison:** the new app passed all eight tasks: "hi", Do Not Disturb, the last notification, the daily
+  reminder, the web page, open Settings, the shell sum (it answered 42) and stop. The old app missed the last
+  notification and the shell sum; for the sum it said Linux had to be installed first. Idle for 10 minutes with the
+  screen off, the new app used 111 ms of processor time and held no wake locks or wake-up alarms.
+- **Not run again:** the full phone tests, screenshots and the offline AI model check. The app change is limited to
+  the note ATOM adds after a shell command runs without Linux, which tests m and zc and the comparison cover.
+
+Result: ready
+
 # ATOM 4.0.71 release scorecard
 
 Written for the owner, in plain words. Everything below ran on GitHub's test machines, never on a personal computer.
